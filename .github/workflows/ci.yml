@@ -1,0 +1,64 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # This repository's commits have SHA-256 ids, which actions/checkout
+      # cannot fetch (it sets up a SHA-1 repository first). The repository is
+      # public, so plain git fetches the commit without a token.
+      - name: Check out
+        env:
+          REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "$REF"
+          git checkout --detach FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: The committed editor bundle matches vendor-src
+        working-directory: vendor-src
+        run: |
+          npm ci
+          npm run build
+          git diff --exit-code -- ../vendor
+
+      - name: Install the test tools
+        run: |
+          pip install -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Cache Pyodide
+        uses: actions/cache@v4
+        with:
+          path: pyodide-local
+          key: pyodide-${{ hashFiles('app/config.js', 'tools/fetch_pyodide.py') }}
+
+      - name: Fetch Pyodide
+        run: test -f pyodide-local/pyodide.js || python tools/fetch_pyodide.py
+
+      - name: Browser tests
+        env:
+          DEWCODE_PYODIDE_DIR: pyodide-local
+        run: python -m pytest -n 3 --timeout 600

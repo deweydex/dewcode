@@ -1,0 +1,27 @@
+{
+  "name": "dewcode-vendor",
+  "private": true,
+  "description": "Bundles the editor and the Markdown renderer into ../vendor/. Run `npm ci && npm run build` after changing this folder, and commit the result.",
+  "scripts": {
+    "build": "esbuild editor.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/editor.js && esbuild markdown.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/markdown.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.18.0",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-css": "^6.3.0",
+    "@codemirror/lang-html": "^6.4.0",
+    "@codemirror/lang-javascript": "^6.2.0",
+    "@codemirror/lang-markdown": "^6.3.0",
+    "@codemirror/lang-python": "^6.1.0",
+    "@codemirror/lang-sql": "^6.8.0",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@lezer/highlight": "^1.2.0",
+    "marked": "^15.0.0"
+  }
+}

@@ -1,0 +1,700 @@
+// The notebook page: the cells, the toolbar, the sidebar and the dialog for
+// keeping a copy. main.js calls openNotebook() and later dispose().
+
+import { Engine } from "./engine.js";
+import { createEditor } from "./editor.js";
+import { renderMarkdown } from "./markdown.js";
+import { sanitize } from "./sanitize.js";
+import { saveNotebook, newCell } from "./store.js";
+import { toIpynb, toPy, toShareCode } from "./formats.js";
+import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
+import { el, icon, menu, toast, download, slug } from "./ui.js";
+
+export const KINDS = {
+  python: { label: "Python", runs: true },
+  text: { label: "Text", runs: false },
+  sql: { label: "SQL", runs: true },
+  javascript: { label: "JavaScript", runs: true },
+  web: { label: "Web", runs: true },
+};
+
+const SHARE_WARN_LENGTH = 8000;
+
+// mode: "own" (saved as it changes), "help" or "shared" (changes are not kept).
+export function openNotebook({ main, masthead, notebook, mode = "own", onCopy }) {
+  const nb = notebook;
+  const views = new Map();          // cell id -> { root, editors, output, ... }
+  let current = null;
+  let runCounter = 0;
+  let saveTimer = null;
+  let running = false;
+  let stopAll = false;
+  let variables = [];
+  let disposed = false;
+
+  // ------------------------------------------------------------ the engine
+
+  const engine = new Engine({
+    onStatus: (text, state) => { statusText.textContent = text; statusDot.dataset.state = state; },
+    onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
+  });
+  engine.start().catch(() => {});
+
+  // ------------------------------------------------------------ masthead
+
+  const nameInput = el("input", { class: "nb-name", value: nb.name, "aria-label": "Notebook name", spellcheck: "false" });
+  const fitName = () => { nameInput.style.width = `${Math.max(8, nameInput.value.length + 2)}ch`; };
+  fitName();
+  nameInput.addEventListener("input", fitName);
+  nameInput.addEventListener("input", () => { nb.name = nameInput.value.trim() || "Untitled notebook"; document.title = `${nb.name} · dewcode`; scheduleSave(); });
+  nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") nameInput.blur(); });
+  const savedNote = el("span", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? "Saved in this browser" : "");
+  masthead.replaceChildren(nameInput, savedNote);
+  document.title = `${nb.name} · dewcode`;
+
+  // ------------------------------------------------------------ toolbar
+
+  const statusDot = el("span", { class: "status-dot", "data-state": "busy" });
+  const statusText = el("span", {}, "Starting Python…");
+  const runAllButton = el("button", { type: "button", onclick: () => runAll() }, icon("run-all"), "Run all");
+  const stopButton = el("button", { type: "button", disabled: "", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
+  const restartButton = el("button", { type: "button", onclick: () => restart() }, icon("restart"), "Restart");
+  const keepButton = el("button", { type: "button", onclick: () => openKeepDialog() }, icon("keep"), "Keep a copy");
+  const sidebarButton = el("button", { type: "button", class: "quiet", "aria-expanded": "false", "aria-controls": "sidebar", onclick: () => toggleSidebar() }, icon("sidebar"), "Sidebar");
+  const toolbar = el("div", { class: "toolbar" },
+    el("div", { class: "inner" }, runAllButton, stopButton, restartButton, keepButton, sidebarButton,
+      el("span", { class: "status", role: "status" }, statusDot, statusText)));
+
+  const cellsRoot = el("div", { class: "notebook", id: "cells" });
+  const area = el("div", { class: "notebook-area" }, toolbar, cellsRoot);
+  const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
+  const handle = sidebarHandle(sidebar);
+  const workbench = el("div", { class: "workbench" }, area, handle, sidebar);
+  main.replaceChildren(workbench);
+
+  if (mode !== "own") {
+    const words = mode === "help"
+      ? "This is the Help notebook. Run and change anything; changes here aren't kept."
+      : "Someone shared this notebook with you. Run and change anything; changes aren't kept until you make your own copy.";
+    cellsRoot.append(el("div", { class: "read-only-note" }, el("span", {}, words),
+      el("button", { type: "button", class: "primary", onclick: () => onCopy?.(nb) }, "Make my own copy")));
+  }
+
+  // ------------------------------------------------------------ saving
+
+  function scheduleSave() {
+    if (mode !== "own") return;
+    clearTimeout(saveTimer);
+    savedNote.textContent = "Saving…";
+    saveTimer = setTimeout(save, 500);
+  }
+
+  async function save() {
+    clearTimeout(saveTimer);
+    if (mode !== "own") return;
+    try {
+      nb.updated = await saveNotebook(nb);
+      savedNote.textContent = "Saved in this browser";
+    } catch (err) {
+      savedNote.textContent = "Not saved";
+      toast(`This browser refused to save the notebook (${err.message}). Download a copy with Keep a copy.`, { timeout: 0 });
+    }
+  }
+
+  // ------------------------------------------------------------ JavaScript cells
+
+  // One sandboxed frame per notebook, so JavaScript cells share their values
+  // the way Python cells do, and none of them can reach this page or its storage.
+  const jsFrame = el("iframe", { sandbox: "allow-scripts", hidden: "", title: "JavaScript cells", srcdoc: JS_FRAME });
+  workbench.append(jsFrame);
+  const jsReady = new Promise((resolve) => { jsFrame.addEventListener("load", resolve, { once: true }); });
+  let jsWaiting = null;
+  const webFrames = new Map();
+
+  function onFrameMessage(e) {
+    const data = e.data || {};
+    if (e.source === jsFrame.contentWindow && data.dc === 1 && jsWaiting && data.id === jsWaiting.id) {
+      if (data.kind === "done") { const w = jsWaiting; jsWaiting = null; w.resolve(data.ok); }
+      else if (data.kind === "stream") w_out({ type: "stream", name: data.name, text: data.text });
+      else if (data.kind === "result") w_out({ type: "display", data: { "text/plain": data.text } });
+      else if (data.kind === "error") w_out({ type: "error", ename: "Error", text: data.text, hint: "" });
+    }
+    for (const frame of webFrames.values()) {
+      if (e.source === frame.contentWindow && data.dcweb === 1) frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
+    }
+  }
+  const w_out = (o) => jsWaiting?.output(o);
+  window.addEventListener("message", onFrameMessage);
+
+  async function runJavaScript(cell, output) {
+    await jsReady;
+    const id = Math.random().toString(36).slice(2);
+    return new Promise((resolve) => {
+      jsWaiting = { id, resolve, output };
+      jsFrame.contentWindow.postMessage({ dc: 1, id, code: cell.source }, "*");
+    });
+  }
+
+  function renderWeb(cell, view) {
+    const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "Web cell page" });
+    frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source}`
+      + "<script>new ResizeObserver(()=>parent.postMessage({dcweb:1,h:document.documentElement.scrollHeight},'*')).observe(document.documentElement)<\/script></body></html>";
+    view.output.replaceChildren(frame);
+    webFrames.set(cell.id, frame);
+  }
+
+  // ------------------------------------------------------------ cells
+
+  function cellNumber(cell) { return nb.cells.indexOf(cell) + 1; }
+
+  function buildCell(cell) {
+    const kind = KINDS[cell.kind];
+    const countEl = el("span", { class: "cell-count" });
+    const margin = el("div", { class: "cell-margin" }, el("span", { class: "cell-kind" }, kind.label), countEl);
+    const output = el("div", { class: "output", "aria-live": "polite" });
+    const meta = el("div", { class: "run-meta" });
+    const tools = el("div", { class: "cell-tools" });
+    if (kind.runs) tools.append(el("button", { type: "button", class: "run-button", title: "Run (Shift+Enter)", onclick: () => runCell(cell) }, icon("run"), "Run"));
+    if (cell.kind === "text") tools.append(el("button", { type: "button", title: "Edit", onclick: () => editText(cell) }, "Edit"));
+    tools.append(el("button", { type: "button", "aria-label": "More for this cell", title: "More", onclick: (e) => cellMenu(cell, e.currentTarget) }, icon("more")));
+    const body = el("div", { class: "cell-body" }, el("div", { class: "cell-head" }, tools));
+    const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id, "aria-label": `${kind.label} cell` }, margin, body);
+    const view = { root, output, meta, countEl, editors: [], prose: null };
+
+    const keys = {
+      run: () => runCell(cell),
+      runAndNext: () => { runCell(cell); focusNext(cell); },
+      escape: cell.kind === "text" ? () => renderText(cell) : null,
+    };
+    const onFocus = () => setCurrent(cell);
+    const complete = cell.kind === "python" ? (code, line, column) => engine.complete(code, line, column) : null;
+
+    if (cell.kind === "web") {
+      const htmlHost = el("div", { class: "cell-editor" });
+      const cssHost = el("div", { class: "cell-editor" });
+      body.append(el("div", { class: "web-editors" },
+        el("div", {}, el("div", { class: "label" }, "HTML"), htmlHost),
+        el("div", {}, el("div", { class: "label" }, "CSS"), cssHost)));
+      view.editors.push(createEditor({ parent: htmlHost, doc: cell.source, language: "html", keys, onFocus, hint: "HTML: what's on the page", onChange: (t) => { cell.source = t; edited(cell); } }));
+      view.editors.push(createEditor({ parent: cssHost, doc: cell.css || "", language: "css", keys, onFocus, hint: "CSS: how it looks", onChange: (t) => { cell.css = t; edited(cell); } }));
+    } else {
+      const host = el("div", { class: "cell-editor" });
+      body.append(host);
+      const hints = { python: "Write Python here. Shift+Enter runs it.", text: "Write notes here. # makes a heading, **two stars** make bold.", sql: "Write SQL here. Shift+Enter runs it.", javascript: "Write JavaScript here. Shift+Enter runs it." };
+      const language = cell.kind === "text" ? "text" : cell.kind;
+      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, hint: hints[cell.kind], onChange: (t) => { cell.source = t; edited(cell); } }));
+    }
+    if (cell.kind === "text") {
+      view.prose = el("div", { class: "cell-prose", tabindex: "0", role: "button", "aria-label": "Text cell, press Enter to edit" });
+      view.prose.addEventListener("dblclick", () => editText(cell));
+      view.prose.addEventListener("click", (e) => { if (!e.target.closest("a")) editText(cell); });
+      view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); editText(cell); } });
+      body.append(view.prose);
+    }
+    body.append(output, meta);
+    root.addEventListener("focusin", () => setCurrent(cell));
+    views.set(cell.id, view);
+    if (cell.kind === "text") { if (cell.source.trim()) renderText(cell); }
+    else renderOutputs(cell);
+    showCount(cell);
+    return view;
+  }
+
+  function edited(cell) {
+    if (cell.ran && !cell.stale) { cell.stale = true; showCount(cell); }
+    scheduleSave();
+  }
+
+  function showCount(cell) {
+    const view = views.get(cell.id);
+    if (!view) return;
+    view.countEl.textContent = cell.count ? `[${cell.count}]` : "";
+    view.countEl.classList.toggle("stale", !!cell.stale);
+    view.countEl.title = cell.stale ? "Edited since it ran" : "";
+    const showTimes = loadSettings().runTimes;
+    view.meta.textContent = showTimes && cell.ms != null && !cell.stale ? `Ran in ${formatMs(cell.ms)}` : cell.stale && cell.count ? "Edited since it ran" : "";
+    view.root.classList.toggle("failed", cell.ok === false);
+  }
+
+  function renderText(cell) {
+    const view = views.get(cell.id);
+    if (!cell.source.trim()) return;
+    view.prose.innerHTML = renderMarkdown(cell.source);
+    view.root.classList.add("rendered");
+  }
+
+  function editText(cell) {
+    const view = views.get(cell.id);
+    view.root.classList.remove("rendered");
+    view.editors[0].focus();
+  }
+
+  function setCurrent(cell) {
+    if (current === cell) return;
+    if (current && current.kind === "text" && views.get(current.id)) renderText(current);
+    if (current) views.get(current.id)?.root.classList.remove("current");
+    current = cell;
+    views.get(cell.id)?.root.classList.add("current");
+  }
+
+  function focusCell(cell) {
+    const view = views.get(cell.id);
+    if (!view) return;
+    if (cell.kind === "text" && view.root.classList.contains("rendered")) { setCurrent(cell); view.prose.focus(); return; }
+    view.editors[0].focus();
+  }
+
+  function focusNext(cell) {
+    const i = nb.cells.indexOf(cell);
+    let next = nb.cells[i + 1];
+    if (!next) { next = addCell(cell.kind === "text" ? "python" : cell.kind, i + 1); }
+    focusCell(next);
+    views.get(next.id)?.root.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // ------------------------------------------------------------ the list of cells
+
+  function seam(index) {
+    const s = el("div", { class: "seam", role: "group", "aria-label": "Add a cell here" });
+    for (const [kind, { label }] of Object.entries(KINDS)) {
+      s.append(el("button", { type: "button", class: "add", onclick: () => focusCell(addCell(kind, index)) }, `+ ${label}`));
+    }
+    return s;
+  }
+
+  function layout() {
+    const keep = cellsRoot.querySelector(".read-only-note");
+    const parts = [];
+    if (keep) parts.push(keep);
+    if (!nb.cells.length) {
+      parts.push(el("div", { class: "empty-notebook" },
+        el("p", {}, "An empty notebook. Your work saves itself in this browser as you go."),
+        el("div", { class: "actions" }, ...Object.entries(KINDS).map(([kind, { label }]) =>
+          el("button", { type: "button", class: kind === "python" ? "primary" : undefined, onclick: () => focusCell(addCell(kind, 0)) }, `+ ${label}`)))));
+    }
+    nb.cells.forEach((cell, i) => {
+      parts.push(seam(i));
+      parts.push((views.get(cell.id) || buildCell(cell)).root);
+    });
+    if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
+    cellsRoot.replaceChildren(...parts);
+  }
+
+  function addCell(kind, index, source = "", extra = {}) {
+    const cell = newCell(kind, source, kind === "web" ? { css: "", ...extra } : extra);
+    nb.cells.splice(index, 0, cell);
+    layout();
+    scheduleSave();
+    return cell;
+  }
+
+  function removeCell(cell) {
+    const index = nb.cells.indexOf(cell);
+    nb.cells.splice(index, 1);
+    const view = views.get(cell.id);
+    view?.editors.forEach((v) => v.destroy());
+    views.delete(cell.id);
+    webFrames.delete(cell.id);
+    if (current === cell) current = null;
+    layout();
+    scheduleSave();
+    toast(`${KINDS[cell.kind].label} cell deleted.`, { action: "Undo", onAction: () => { nb.cells.splice(index, 0, cell); layout(); scheduleSave(); } });
+  }
+
+  function moveCell(cell, by) {
+    const i = nb.cells.indexOf(cell);
+    const j = i + by;
+    if (j < 0 || j >= nb.cells.length) return;
+    nb.cells.splice(i, 1);
+    nb.cells.splice(j, 0, cell);
+    layout();
+    focusCell(cell);
+    scheduleSave();
+  }
+
+  function cellMenu(cell, anchor) {
+    const i = nb.cells.indexOf(cell);
+    const items = [];
+    if (KINDS[cell.kind].runs) {
+      items.push(["Run this and all above", () => runRange(0, i)]);
+      items.push(["Run this and all below", () => runRange(i, nb.cells.length - 1)]);
+      items.push(["Clear output", () => { cell.outputs = []; cell.count = null; cell.ms = null; cell.ok = undefined; cell.stale = false; renderOutputs(cell); showCount(cell); scheduleSave(); }]);
+      items.push(null);
+    }
+    items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css } : {}))]);
+    items.push(["Move up", () => moveCell(cell, -1), i === 0]);
+    items.push(["Move down", () => moveCell(cell, 1), i === nb.cells.length - 1]);
+    items.push(null);
+    items.push(["Delete", () => removeCell(cell), false, "danger"]);
+    menu(anchor, items);
+  }
+
+  // ------------------------------------------------------------ output
+
+  function renderOutputs(cell) {
+    const view = views.get(cell.id);
+    if (!view) return;
+    view.output.replaceChildren();
+    for (const o of cell.outputs || []) appendOutput(view.output, o);
+  }
+
+  function appendOutput(container, o) {
+    if (o.type === "stream") {
+      const last = container.lastElementChild;
+      if (last && last.classList.contains("stream") && last.dataset.name === (o.name || "stdout")) { last.textContent += o.text; return; }
+      container.append(el("pre", { class: "stream", "data-name": o.name || "stdout" }, o.text));
+      return;
+    }
+    if (o.type === "note") { container.append(el("p", { class: "note" }, o.text)); return; }
+    if (o.type === "error") {
+      const box = el("div", { class: "error", role: "alert" }, el("pre", {}, o.text));
+      if (o.hint) box.append(el("p", { class: "hint" }, o.hint));
+      container.append(box);
+      return;
+    }
+    if (o.type === "display") container.append(renderDisplay(o.data || {}));
+  }
+
+  function renderDisplay(data) {
+    if (data["text/html"]) { const d = el("div", { class: "rich" }); d.innerHTML = sanitize(data["text/html"]); return d; }
+    for (const mime of ["image/png", "image/jpeg"]) {
+      if (data[mime]) return el("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
+    }
+    if (data["image/svg+xml"]) return el("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
+    if (data["text/markdown"]) { const d = el("div", { class: "rich cell-prose" }); d.innerHTML = renderMarkdown(data["text/markdown"]); return d; }
+    return el("pre", { class: "result" }, data["text/plain"] ?? "");
+  }
+
+  function collect(cell, o) {
+    const outputs = cell.outputs;
+    const last = outputs[outputs.length - 1];
+    if (o.type === "stream" && last && last.type === "stream" && last.name === o.name) last.text += o.text;
+    else outputs.push(o);
+    const view = views.get(cell.id);
+    if (view) appendOutput(view.output, o);
+  }
+
+  function askInput(cell, prompt, answer) {
+    const view = views.get(cell.id);
+    const field = el("input", { type: "text", "aria-label": prompt || "Your answer", autocomplete: "off" });
+    const row = el("div", { class: "input-row" }, el("span", { class: "stream" }, prompt), field,
+      el("button", { type: "button", class: "primary", onclick: () => send() }, "Enter"));
+    const send = () => {
+      const value = field.value;
+      row.remove();
+      collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
+      answer(value);
+    };
+    field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+    view.output.append(row);
+    field.focus();
+  }
+
+  // ------------------------------------------------------------ running
+
+  async function runCell(cell) {
+    if (cell.kind === "text") { renderText(cell); return true; }
+    if (running) { toast("A cell is still running. Wait for it, or press Stop."); return false; }
+    running = true;
+    stopButton.removeAttribute("disabled");
+    const view = views.get(cell.id);
+    cell.outputs = [];
+    view.output.replaceChildren();
+    view.root.classList.remove("failed");
+    let ok = true;
+    let ms = 0;
+    const started = performance.now();
+    try {
+      if (cell.kind === "web") { renderWeb(cell, view); }
+      else if (cell.kind === "javascript") { ok = await runJavaScript(cell, (o) => collect(cell, o)); ms = Math.round(performance.now() - started); }
+      else {
+        const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell) }, {
+          onOutput: (o) => collect(cell, o),
+          onInput: (prompt, answer) => askInput(cell, prompt, answer),
+        });
+        ok = result.ok; ms = result.ms;
+      }
+    } finally {
+      running = false;
+      stopButton.setAttribute("disabled", "");
+    }
+    cell.count = ++runCounter;
+    cell.ms = ms;
+    cell.ok = ok;
+    cell.ran = true;
+    cell.stale = false;
+    showCount(cell);
+    if (activeTab === "files") renderSidebar();
+    scheduleSave();
+    return ok;
+  }
+
+  async function runRange(from, to) {
+    stopAll = false;
+    for (let i = from; i <= to && i < nb.cells.length; i++) {
+      const cell = nb.cells[i];
+      if (!KINDS[cell.kind].runs) { if (cell.kind === "text") renderText(cell); continue; }
+      const ok = await runCell(cell);
+      if (!ok || stopAll) break;
+    }
+  }
+
+  function runAll() { return runRange(0, nb.cells.length - 1); }
+
+  async function restart() {
+    statusText.textContent = "Starting Python again…";
+    runCounter = 0;
+    for (const cell of nb.cells) { if (cell.count) { cell.stale = true; showCount(cell); } }
+    await engine.restart();
+  }
+
+  // ------------------------------------------------------------ sidebar
+
+  let activeTab = "files";
+  const TABS = [["files", "Files"], ["variables", "Variables"], ["settings", "Settings"]];
+
+  function toggleSidebar(force) {
+    const open = force ?? sidebar.hidden;
+    sidebar.hidden = !open;
+    handle.hidden = !open;
+    sidebarButton.setAttribute("aria-expanded", String(open));
+    if (open) renderSidebar();
+  }
+
+  function renderSidebar() {
+    if (sidebar.hidden) return;
+    const tabs = el("div", { role: "tablist", "aria-label": "Sidebar" });
+    for (const [id, label] of TABS) {
+      tabs.append(el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === activeTab), "aria-controls": "sidebar-panel",
+        onclick: () => { activeTab = id; renderSidebar(); } }, label));
+    }
+    tabs.append(el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => toggleSidebar(false) }, icon("close")));
+    const panel = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${activeTab}` });
+    sidebar.replaceChildren(tabs, panel);
+    if (activeTab === "files") renderFiles(panel);
+    else if (activeTab === "variables") renderVariables(panel);
+    else renderSettings(panel);
+  }
+
+  async function renderFiles(panel) {
+    const upload = el("input", { type: "file", multiple: "", hidden: "" });
+    upload.addEventListener("change", async () => {
+      for (const file of upload.files) await engine.writeFile(file.name, await file.arrayBuffer());
+      renderSidebar();
+    });
+    panel.append(
+      el("p", { class: "panel-note" }, "The files your code can open, kept in this browser. Python's folder is /files."),
+      el("div", { class: "panel-actions" }, el("button", { type: "button", onclick: () => upload.click() }, icon("upload"), "Upload"), upload));
+    const list = el("table", { class: "file-list" });
+    panel.append(list);
+    let files;
+    try { files = await engine.listFiles(); } catch { list.replaceWith(el("p", { class: "panel-note" }, "Python is starting…")); return; }
+    if (!files.length) { list.replaceWith(el("p", { class: "panel-note" }, "No files yet. Upload one, or write one from a cell: open('notes.txt', 'w').")); return; }
+    for (const f of files) {
+      list.append(el("tr", {},
+        el("td", {}, f.path),
+        el("td", { class: "type" }, formatSize(f.size)),
+        el("td", {},
+          el("button", { type: "button", class: "quiet", "aria-label": `Download ${f.path}`, onclick: async () => download(new Blob([await engine.readFile(f.path)]), f.path.split("/").pop()) }, icon("download")),
+          el("button", { type: "button", class: "quiet", "aria-label": `Delete ${f.path}`, onclick: async () => { if (confirm(`Delete ${f.path}?`)) { await engine.removeFile(f.path); renderSidebar(); } } }, icon("delete")))));
+    }
+  }
+
+  function renderVariables(panel) {
+    if (!variables.length) { panel.append(el("p", { class: "panel-note" }, "Names your code makes appear here after a cell runs.")); return; }
+    const table = el("table", { class: "var-table" });
+    for (const v of variables) table.append(el("tr", {}, el("td", {}, v.name), el("td", {}, el("div", { class: "type" }, v.type), el("div", { class: "value" }, v.value))));
+    panel.append(table);
+  }
+
+  function renderSettings(panel) {
+    panel.append(settingsPanel(() => renderSidebar()));
+  }
+
+  const offSettings = onSettings(() => { for (const cell of nb.cells) showCount(cell); });
+
+  // ------------------------------------------------------------ keep a copy
+
+  async function openKeepDialog() {
+    const base = slug(nb.name) || "notebook";
+    const dialog = el("dialog", { "aria-labelledby": "keep-title" });
+    const linkNote = el("span", {}, "A link with the whole notebook inside it. Outputs are left out.");
+    dialog.append(
+      el("h2", { id: "keep-title" }, "Keep a copy"),
+      el("ul", { class: "keep-list" },
+        el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([JSON.stringify(toIpynb(nb), null, 1)], { type: "application/x-ipynb+json" }), `${base}.ipynb`) }, icon("download"), ".ipynb"),
+          el("span", {}, "A Jupyter notebook, with outputs. Opens in Jupyter, Colab and VS Code.")),
+        el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([toPy(nb)], { type: "text/x-python" }), `${base}.py`) }, icon("download"), ".py"),
+          el("span", {}, "One Python file. Text, SQL, JavaScript and Web cells become comments.")),
+        el("li", {}, el("button", { type: "button", onclick: async () => {
+          const code = await toShareCode(nb);
+          const url = `${location.origin}${location.pathname}#/share/${code}`;
+          try { await navigator.clipboard.writeText(url); linkNote.textContent = "Link copied."; } catch { linkNote.textContent = url; }
+          if (url.length > SHARE_WARN_LENGTH) linkNote.textContent += ` It is ${url.length.toLocaleString()} characters long; some apps cut links this long, so send the .ipynb instead.`;
+        } }, icon("link"), "Copy a link"), linkNote),
+        el("li", {}, el("button", { type: "button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, icon("print"), "Print or PDF"),
+          el("span", {}, "The browser's print dialog. Choose Save as PDF for a file."))),
+      el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  // ------------------------------------------------------------ start
+
+  layout();
+  if (nb.cells.length) setCurrent(nb.cells[0]);
+  window.addEventListener("beforeunload", save);
+
+  return {
+    notebook: nb,
+    engine,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      // A dialog or menu left open would sit over the next page and block it.
+      for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
+      document.querySelector(".menu")?.remove();
+      save();
+      offSettings();
+      window.removeEventListener("message", onFrameMessage);
+      window.removeEventListener("beforeunload", save);
+      for (const view of views.values()) view.editors.forEach((v) => v.destroy());
+      engine.terminate();
+    },
+  };
+}
+
+// The edge between the notebook and the sidebar. Drag it, or focus it and use
+// the arrow keys; double-click puts the width back. The width is remembered.
+const SIDEBAR_MIN = 256;
+const sidebarMax = () => Math.max(SIDEBAR_MIN, Math.round(window.innerWidth * 0.6));
+
+function sidebarHandle(sidebar) {
+  const handle = el("div", { class: "sidebar-handle", role: "separator", tabindex: "0", hidden: "",
+    "aria-orientation": "vertical", "aria-controls": "sidebar", "aria-label": "Sidebar width",
+    title: "Drag to change the sidebar's width" });
+  const current = () => Math.round(sidebar.getBoundingClientRect().width) || loadSettings().sidebarWidth;
+  const setWidth = (px, keep = true) => {
+    const width = Math.min(sidebarMax(), Math.max(SIDEBAR_MIN, Math.round(px)));
+    document.documentElement.style.setProperty("--sidebar-width", `${width}px`);
+    handle.setAttribute("aria-valuenow", String(width));
+    handle.setAttribute("aria-valuemin", String(SIDEBAR_MIN));
+    handle.setAttribute("aria-valuemax", String(sidebarMax()));
+    if (keep) updateSettings({ sidebarWidth: width });
+  };
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startWidth = current();
+    handle.classList.add("dragging");
+    const move = (ev) => setWidth(startWidth + (startX - ev.clientX), false);
+    const up = (ev) => {
+      handle.releasePointerCapture(ev.pointerId);
+      handle.classList.remove("dragging");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      setWidth(current());
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+  });
+  handle.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 64 : 16;
+    if (e.key === "ArrowLeft") setWidth(current() + step);
+    else if (e.key === "ArrowRight") setWidth(current() - step);
+    else if (e.key === "Home") setWidth(SIDEBAR_MIN);
+    else if (e.key === "End") setWidth(sidebarMax());
+    else return;
+    e.preventDefault();
+  });
+  handle.addEventListener("dblclick", () => setWidth(352));
+  return handle;
+}
+
+export function settingsPanel(rerender) {
+  const s = loadSettings();
+  const wrap = el("div", {});
+  const segmented = (key, options, label) => {
+    const group = el("div", { class: "segmented", role: "group", "aria-label": label });
+    for (const [value, text] of options) {
+      group.append(el("button", { type: "button", "aria-pressed": String(s[key] === value), onclick: () => { updateSettings({ [key]: value }); rerender(); } }, text));
+    }
+    return el("div", { class: "setting" }, el("span", {}, label), group);
+  };
+  const range = (key, min, max, step, label, unit) => {
+    const input = el("input", { type: "range", min, max, step, value: s[key], "aria-label": label });
+    const out = el("output", {}, `${s[key]}${unit}`);
+    input.addEventListener("input", () => { out.textContent = `${input.value}${unit}`; updateSettings({ [key]: Number(input.value) }); });
+    return el("div", { class: "setting" }, el("span", {}, label, " ", out), input);
+  };
+  const toggle = (key, label) => {
+    const input = el("input", { type: "checkbox", "aria-label": label });
+    input.checked = !!s[key];
+    input.addEventListener("change", () => updateSettings({ [key]: input.checked }));
+    return el("label", { class: "setting" }, el("span", {}, label), input);
+  };
+  const select = (key, options, label) => {
+    const sel = el("select", { "aria-label": label });
+    for (const [value, text] of options) sel.append(el("option", { value, ...(s[key] === value ? { selected: "" } : {}) }, text));
+    sel.addEventListener("change", () => updateSettings({ [key]: sel.value }));
+    return el("div", { class: "setting" }, el("span", {}, label), sel);
+  };
+  const swatches = () => {
+    const group = el("div", { class: "swatches", role: "group", "aria-label": "Accent colour" });
+    for (const [value, name, colour] of ACCENTS) {
+      group.append(el("button", { type: "button", class: "swatch", style: `background: ${colour}`, title: name, "aria-label": name,
+        "aria-pressed": String(s.accent === value), onclick: () => { updateSettings({ accent: value }); rerender(); } }));
+    }
+    return el("div", { class: "setting" }, el("span", {}, "Accent colour"), group);
+  };
+  wrap.append(
+    el("h3", {}, "Page"),
+    segmented("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], "Theme"),
+    swatches(),
+    select("font", [["atkinson", "Atkinson (default)"], ["serif", "Serif"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
+    segmented("contrast", [["normal", "Normal"], ["high", "High"]], "Contrast"),
+    range("textSize", 16, 24, 1, "Text size", "px"),
+    range("width", 34, 60, 1, "Line width", "rem"),
+    el("h3", {}, "Editor"),
+    range("codeSize", 12, 22, 1, "Code size", "px"),
+    segmented("spacing", [["compact", "Compact"], ["cozy", "Cozy"], ["relaxed", "Relaxed"]], "Spacing"),
+    segmented("cursor", [["thin", "Thin"], ["medium", "Medium"], ["thick", "Thick"]], "Cursor"),
+    toggle("lineNumbers", "Line numbers"),
+    toggle("activeLine", "Highlight the current line"),
+    el("h3", {}, "Python"),
+    toggle("runTimes", "Show how long each cell took"),
+    el("div", { class: "panel-actions" }, el("button", { type: "button", onclick: () => { resetSettings(); rerender(); } }, "Reset all settings")));
+  return wrap;
+}
+
+function formatMs(ms) { return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`; }
+function formatSize(n) { return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`; }
+
+// The frame JavaScript cells run in. It has no access to the page: it is
+// sandboxed without allow-same-origin, so it cannot read dewcode's storage.
+const JS_FRAME = `<!doctype html><meta charset="utf-8"><script>
+const send = (m) => parent.postMessage(Object.assign({ dc: 1 }, m), "*");
+const show = (v) => { if (typeof v === "string") return v; try { const s = JSON.stringify(v, null, 2); return s === undefined ? String(v) : s; } catch (e) { return String(v); } };
+let current = null;
+for (const level of ["log", "info", "warn", "error"]) {
+  const original = console[level];
+  console[level] = (...args) => { send({ id: current, kind: "stream", name: level === "log" || level === "info" ? "stdout" : "stderr", text: args.map(show).join(" ") + "\\n" }); original.apply(console, args); };
+}
+addEventListener("error", (e) => send({ id: current, kind: "error", text: String(e.message) }));
+addEventListener("unhandledrejection", (e) => send({ id: current, kind: "error", text: String(e.reason) }));
+addEventListener("message", async (e) => {
+  if (e.source !== parent || !e.data || e.data.dc !== 1) return;
+  current = e.data.id;
+  try {
+    let result = (0, eval)(e.data.code);
+    if (result && typeof result.then === "function") result = await result;
+    if (result !== undefined) send({ id: current, kind: "result", text: show(result) });
+    send({ id: current, kind: "done", ok: true });
+  } catch (err) {
+    send({ id: current, kind: "error", text: (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err)) });
+    send({ id: current, kind: "done", ok: false });
+  }
+});
+<\/script>`;

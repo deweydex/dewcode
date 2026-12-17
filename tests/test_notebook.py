@@ -1,0 +1,288 @@
+"""The notebook: every kind of cell, saving, keeping a copy, the sidebar."""
+
+import json
+
+from conftest import needs_python
+from helpers import PYTHON_START, add_cell, new_notebook, output, run
+from playwright.sync_api import expect
+
+
+@needs_python
+def test_python_cells_share_names_and_the_last_line_shows_itself(page):
+    new_notebook(page)
+    first = add_cell(page, "python", 'print("hello")\nx = 41')
+    run(page, first)
+    second = add_cell(page, "python", "x + 1")
+    run(page, second)
+    assert output(first).strip() == "hello"
+    assert output(second).strip() == "42"
+    assert first.locator(".cell-count").inner_text() == "[1]"
+    assert second.locator(".cell-count").inner_text() == "[2]"
+
+
+@needs_python
+def test_print_output_arrives_while_the_cell_is_still_running(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.6)")
+    run(page, add_cell(page, "python", "1"))  # Python is ready
+    cell.locator(".run-button").click()
+    page.wait_for_function("el => el.querySelector('.output').textContent.includes('tick 0')", arg=cell.element_handle(), timeout=5000)
+    assert "tick 2" not in output(cell)
+    page.wait_for_function("el => el.querySelector('.output').textContent.includes('tick 2')", arg=cell.element_handle(), timeout=10000)
+
+
+@needs_python
+def test_a_dataframe_shows_as_a_table_and_a_plot_without_show(page):
+    new_notebook(page)
+    table = add_cell(page, "python", "import pandas as pd\npd.DataFrame({'a': [1, 2], 'b': [3, 4]})")
+    run(page, table)
+    expect(table.locator(".output table")).to_have_count(1)
+    plot = add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2, 3]);")
+    run(page, plot)
+    expect(plot.locator(".output img")).to_have_count(1)
+    two = add_cell(page, "python", "plt.plot([1]); plt.show()\nplt.plot([2]);")
+    run(page, two)
+    expect(two.locator(".output img")).to_have_count(2)
+
+
+@needs_python
+def test_display_html_and_markdown_work_as_in_jupyter(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "from IPython.display import HTML, Markdown\ndisplay(HTML('<b id=\"bold\">bold</b>'))\ndisplay(Markdown('# Title'))\nNone")
+    run(page, cell)
+    assert cell.locator(".output b#bold").inner_text() == "bold"
+    assert cell.locator(".output h1").inner_text() == "Title"
+
+
+@needs_python
+def test_an_error_shows_only_the_students_lines_and_a_hint(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "def area(r):\n    return 3.14 * radius ** 2\n\narea(2)")
+    run(page, cell)
+    text = output(cell)
+    assert "NameError" in text
+    assert "<cell 1>" in text and "line 2" in text
+    assert "pyodide" not in text.lower() and "dewcode_runtime" not in text
+    assert "doesn't know the name 'radius'" in cell.locator(".hint").inner_text()
+    assert "failed" in cell.get_attribute("class")
+
+
+@needs_python
+def test_sql_cells_share_one_database_with_python(page):
+    new_notebook(page)
+    sql = add_cell(page, "sql", "CREATE TABLE t (n INTEGER, word TEXT);\nINSERT INTO t VALUES (1, 'one'), (2, 'two');\nSELECT * FROM t ORDER BY n;")
+    run(page, sql)
+    assert sql.locator(".output th").all_inner_texts() == ["n", "word"]
+    expect(sql.locator(".output tbody tr")).to_have_count(2)
+    py = add_cell(page, "python", "db.execute('SELECT COUNT(*) FROM t').fetchone()[0]")
+    run(page, py)
+    assert output(py).strip() == "2"
+    missing = add_cell(page, "sql", "SELECT * FROM pupils;")
+    run(page, missing)
+    assert "no such table" in output(missing)
+    assert "doesn't exist yet" in missing.locator(".hint").inner_text()
+
+
+@needs_python
+def test_input_waits_for_an_answer_typed_under_the_cell(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "name = input('Name? ')\nprint('Hello', name)")
+    cell.locator(".run-button").click()
+    field = cell.locator(".input-row input")
+    field.wait_for(timeout=PYTHON_START)
+    field.fill("Saoirse")
+    field.press("Enter")
+    page.wait_for_function("el => el.querySelector('.output').textContent.includes('Hello Saoirse')", arg=cell.element_handle())
+    assert "Name? Saoirse" in output(cell)
+
+
+@needs_python
+def test_stop_interrupts_a_long_cell_and_keeps_python_names(page):
+    new_notebook(page)
+    keep = add_cell(page, "python", "kept = 'still here'")
+    run(page, keep)
+    loop = add_cell(page, "python", "while True:\n    pass")
+    loop.locator(".run-button").click()
+    page.wait_for_timeout(800)
+    page.get_by_role("button", name="Stop").click()
+    page.wait_for_function("el => el.querySelector('.cell-count').textContent === '[2]'", arg=loop.element_handle(), timeout=15000)
+    assert "KeyboardInterrupt" in output(loop) or "Stopped" in output(loop)
+    check = add_cell(page, "python", "kept")
+    run(page, check)
+    assert "still here" in output(check)
+
+
+@needs_python
+def test_files_written_by_code_appear_in_the_sidebar_and_import(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "with open('helper.py', 'w') as f:\n    f.write('def twice(n):\\n    return 2 * n\\n')\nimport helper\nhelper.twice(21)")
+    run(page, cell)
+    assert output(cell).strip() == "42"
+    page.get_by_role("button", name="Sidebar").click()
+    page.get_by_role("tab", name="Files").click()
+    page.wait_for_selector(".file-list td:text('helper.py')")
+    page.get_by_role("tab", name="Variables").click()
+    page.wait_for_selector(".var-table td:text('helper')", state="detached")
+
+
+@needs_python
+def test_variables_tab_lists_the_students_names(page):
+    new_notebook(page)
+    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ncount = 3"))
+    page.get_by_role("button", name="Sidebar").click()
+    page.get_by_role("tab", name="Variables").click()
+    rows = page.locator(".var-table tr").all_inner_texts()
+    joined = "\n".join(rows)
+    assert "scores" in joined and "3 rows, 1 columns" in joined
+    assert "count" in joined
+    assert "pd" not in [r.split("\n")[0] for r in rows]  # modules are left out
+
+
+def test_text_cells_render_markdown_and_drop_anything_that_runs(page):
+    new_notebook(page)
+    cell = add_cell(page, "text", "# Notes\n\nSome **bold**.\n\n<img src=x onerror=\"window.hacked=1\"><script>window.hacked=2</script>")
+    page.keyboard.press("Escape")
+    assert cell.locator(".cell-prose h1").inner_text() == "Notes"
+    assert cell.locator(".cell-prose strong").inner_text() == "bold"
+    assert cell.locator(".cell-prose script").count() == 0
+    assert cell.locator(".cell-prose img").get_attribute("onerror") is None
+    assert page.evaluate("window.hacked") is None
+
+
+def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
+    new_notebook(page)
+    first = add_cell(page, "javascript", "var n = 20;\nconsole.log('set');\nn + 1")
+    run(page, first, timeout=10000)
+    assert output(first).split() == ["set", "21"]
+    second = add_cell(page, "javascript", "n * 2")
+    run(page, second, timeout=10000)
+    assert output(second).strip() == "40"
+    snoop = add_cell(page, "javascript", "parent.document.title")
+    run(page, snoop, timeout=10000)
+    assert "Error" in output(snoop)
+
+
+def test_web_cells_render_their_page_in_a_sandboxed_frame(page):
+    new_notebook(page)
+    cell = add_cell(page, "web", "<h1 id='t'>Hi</h1>", css="h1 { color: rgb(1, 2, 3); }")
+    run(page, cell, timeout=10000)
+    frame = cell.locator("iframe.web-frame")
+    assert "allow-same-origin" not in frame.get_attribute("sandbox")
+    inner = frame.content_frame
+    inner.locator("#t").wait_for()
+    assert inner.locator("#t").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
+
+
+def test_work_saves_itself_and_is_listed_on_the_home_page(page):
+    new_notebook(page)
+    page.locator(".nb-name").fill("Week one")
+    add_cell(page, "text", "Some notes")
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    address = page.url
+    page.goto("/")
+    page.get_by_role("link", name="Week one").wait_for()
+    page.goto(address)
+    page.wait_for_selector(".cell")
+    assert "Some notes" in page.locator(".cell").first.inner_text()
+
+
+def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
+    new_notebook(page)
+    page.locator(".nb-name").fill("Round trip")
+    add_cell(page, "python", "x = 1")
+    add_cell(page, "text", "## A heading")
+    add_cell(page, "sql", "SELECT 1;")
+    add_cell(page, "javascript", "1 + 1")
+    add_cell(page, "web", "<p>hi</p>", css="p { color: red; }")
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    for suffix in (".ipynb", ".py"):
+        page.get_by_role("button", name="Keep a copy").click()
+        with page.expect_download() as info:
+            page.locator("dialog button", has_text=suffix).click()
+        path = tmp_path / f"copy{suffix}"
+        info.value.save_as(path)
+        page.locator("dialog button", has_text="Close").click()
+        if suffix == ".ipynb":
+            data = json.loads(path.read_text())
+            assert [c["cell_type"] for c in data["cells"]] == ["code", "markdown", "markdown", "markdown", "markdown"]
+            assert data["cells"][2]["metadata"]["dewcode"]["kind"] == "sql"
+        page.goto("/")
+        page.locator(".home-hero input[type=file]").set_input_files(str(path))
+        page.wait_for_selector(".cell")
+        kinds = [c.get_attribute("data-kind") for c in page.locator(".cell").all()]
+        assert kinds == ["python", "text", "sql", "javascript", "web"], suffix
+        assert page.locator(".nb-name").input_value() == "Round trip"
+        web = page.locator(".cell[data-kind=web] .cm-content")
+        assert web.nth(1).inner_text() == "p { color: red; }"
+
+
+def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
+    new_notebook(page)
+    page.locator(".nb-name").fill("Shared one")
+    add_cell(page, "python", "print('from a link')")
+    page.get_by_role("button", name="Keep a copy").click()
+    page.locator("dialog button", has_text="Copy a link").click()
+    page.wait_for_selector("dialog :text('Link copied.')")
+    link = page.evaluate("navigator.clipboard.readText()")
+    assert "#/share/" in link
+    page.goto(link)
+    page.wait_for_selector(".read-only-note")
+    assert "print('from a link')" in page.locator(".cell .cm-content").inner_text()
+    page.get_by_role("button", name="Make my own copy").click()
+    page.wait_for_url("**/#/n/*")
+    page.goto("/")
+    # The original and the copy. expect() keeps looking until the list has loaded.
+    expect(page.get_by_role("link", name="Shared one")).to_have_count(2)
+
+
+def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
+    new_notebook(page)
+    add_cell(page, "python", "a = 1")
+    add_cell(page, "python", "b = 2")
+    cells = page.locator(".cell")
+    cells.nth(1).locator("button[aria-label='More for this cell']").click()
+    page.locator(".menu button", has_text="Move up").click()
+    assert cells.nth(0).locator(".cm-content").inner_text() == "b = 2"
+    cells.nth(0).locator("button[aria-label='More for this cell']").click()
+    page.locator(".menu button", has_text="Duplicate").click()
+    expect(cells).to_have_count(3)
+    cells.nth(0).locator("button[aria-label='More for this cell']").click()
+    page.locator(".menu button", has_text="Delete").click()
+    expect(cells).to_have_count(2)
+    page.locator(".toast button", has_text="Undo").click()
+    expect(cells).to_have_count(3)
+
+
+def test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard(page):
+    page.set_viewport_size({"width": 1400, "height": 900})
+    new_notebook(page)
+    page.get_by_role("button", name="Sidebar").click()
+    sidebar = page.locator("#sidebar")
+    start = sidebar.bounding_box()["width"]
+    handle = page.get_by_role("separator", name="Sidebar width")
+    box = handle.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 200)
+    page.mouse.down()
+    page.mouse.move(box["x"] - 100, box["y"] + 200, steps=5)
+    page.mouse.up()
+    wider = sidebar.bounding_box()["width"]
+    assert abs(wider - (start + 100)) < 12
+    handle.focus()
+    page.keyboard.press("ArrowRight")
+    assert sidebar.bounding_box()["width"] < wider
+    page.reload()
+    page.wait_for_selector(".cell, .empty-notebook")
+    page.get_by_role("button", name="Sidebar").click()
+    assert abs(page.locator("#sidebar").bounding_box()["width"] - (wider - 16)) < 12
+
+
+def test_settings_change_the_theme_and_accent_from_the_sidebar(page):
+    new_notebook(page)
+    page.get_by_role("button", name="Sidebar").click()
+    page.get_by_role("tab", name="Settings").click()
+    page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()
+    page.get_by_role("button", name="Heather").click()
+    assert page.locator("html").get_attribute("data-theme") == "dark"
+    assert page.locator("html").get_attribute("data-accent") == "heather"
+    page.get_by_role("button", name="Reset all settings").click()
+    assert page.locator("html").get_attribute("data-theme") is None

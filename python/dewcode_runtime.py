@@ -1,0 +1,400 @@
+"""What a dewcode notebook's Python cells run inside.
+
+engine/worker.js loads this module once Pyodide has started, then calls
+run_cell() for a Python cell and run_sql() for a SQL cell. Everything a
+student sees from Python reaches the page through emit(), which the worker
+passes to setup().
+
+It follows Jupyter wherever Jupyter has a way of doing a thing: the last line's
+value shows itself, display() shows a value mid-cell, IPython.display's HTML and
+Markdown work, and a value is shown through its richest _repr_*_ method. A
+notebook written here then runs unchanged in Jupyter or Colab, and the reverse.
+"""
+
+from __future__ import annotations
+
+import base64
+import builtins
+import io
+import json
+import linecache
+import os
+import sqlite3
+import sys
+import traceback
+import types
+
+from pyodide.code import eval_code_async
+
+_emit = None          # emit(kind, json_text), set by setup()
+_read_input = None    # read_input(prompt) -> str | None, set by setup()
+
+# The student's names. Every Python cell runs in this one namespace, so a name
+# one cell makes is there for the next, and Restart begins a new one.
+user_ns: dict = {"__name__": "__main__", "__builtins__": builtins}
+
+# The one database every SQL cell uses, and Python sees as `db`.
+db = sqlite3.connect(":memory:")
+user_ns["db"] = db
+
+
+def setup(emit, read_input) -> None:
+    global _emit, _read_input
+    _emit = emit
+    _read_input = read_input
+    builtins.input = _input
+    builtins.display = display
+    _install_ipython()
+    _prepare_matplotlib()
+
+
+def _send(kind: str, payload: dict) -> None:
+    if _emit is not None:
+        _emit(kind, json.dumps(payload))
+
+
+# ---------------------------------------------------------------- display
+
+def _bundle(obj) -> dict:
+    """The ways to show obj, richest first, as Jupyter's mime bundle."""
+    data: dict = {}
+    if _is_figure(obj):
+        data["image/png"] = _figure_png(obj)
+    elif _is_pil_image(obj):
+        buffer = io.BytesIO()
+        obj.save(buffer, format="PNG")
+        data["image/png"] = base64.b64encode(buffer.getvalue()).decode()
+    else:
+        for method, mime in (
+            ("_repr_html_", "text/html"),
+            ("_repr_markdown_", "text/markdown"),
+            ("_repr_svg_", "image/svg+xml"),
+            ("_repr_png_", "image/png"),
+            ("_repr_jpeg_", "image/jpeg"),
+        ):
+            show = getattr(obj, method, None)
+            if show is None or isinstance(obj, type):
+                continue
+            try:
+                value = show()
+            except Exception:
+                continue
+            if value is None:
+                continue
+            if isinstance(value, bytes):
+                value = base64.b64encode(value).decode()
+            data[mime] = value
+    try:
+        data["text/plain"] = repr(obj)
+    except Exception as exc:  # a broken __repr__ should not break the cell
+        data["text/plain"] = f"<{type(obj).__name__}: repr failed with {exc!r}>"
+    return data
+
+
+def display(*objs, **_ignored) -> None:
+    """Show each value below the cell, the way Jupyter's display() does."""
+    _flush_stdout()
+    for obj in objs:
+        _send("display", {"data": _bundle(obj)})
+
+
+class HTML:
+    def __init__(self, data: str = ""):
+        self.data = data
+
+    def _repr_html_(self):
+        return self.data
+
+
+class Markdown:
+    def __init__(self, data: str = ""):
+        self.data = data
+
+    def _repr_markdown_(self):
+        return self.data
+
+
+class Image:
+    def __init__(self, data: bytes | None = None, filename: str | None = None):
+        if filename is not None:
+            with open(filename, "rb") as f:
+                data = f.read()
+        self.data = data or b""
+
+    def _repr_png_(self):
+        return self.data
+
+
+def _install_ipython() -> None:
+    """A small IPython.display, enough for notebooks written for Jupyter."""
+    package = types.ModuleType("IPython")
+    package.__path__ = []
+    module = types.ModuleType("IPython.display")
+    module.display = display
+    module.HTML = HTML
+    module.Markdown = Markdown
+    module.Image = Image
+    package.display = module
+    # matplotlib and others call IPython.get_ipython() when they see IPython
+    # loaded; None tells them, truthfully, that no IPython shell is running.
+    package.get_ipython = lambda: None
+    sys.modules.setdefault("IPython", package)
+    sys.modules.setdefault("IPython.display", module)
+
+
+# ---------------------------------------------------------------- matplotlib
+
+def _prepare_matplotlib() -> None:
+    os.environ["MPLBACKEND"] = "Agg"
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return
+    plt.show = lambda *args, **kwargs: _show_figures()
+
+
+def _is_figure(obj) -> bool:
+    return type(obj).__name__ == "Figure" and type(obj).__module__.startswith("matplotlib")
+
+
+def _is_pil_image(obj) -> bool:
+    return type(obj).__module__.startswith("PIL.") and hasattr(obj, "save") and hasattr(obj, "mode")
+
+
+def _figure_png(fig) -> str:
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format="png", dpi=110, bbox_inches="tight")
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
+def _show_figures() -> None:
+    """Show every open figure, then close them, as plt.show() does in Jupyter."""
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is None:
+        return
+    _flush_stdout()
+    for number in plt.get_fignums():
+        figure = plt.figure(number)
+        _send("display", {"data": {"image/png": _figure_png(figure), "text/plain": repr(figure)}})
+    plt.close("all")
+
+
+# ---------------------------------------------------------------- input()
+
+def _input(prompt: str = "") -> str:
+    _flush_stdout()
+    if _read_input is None:
+        raise RuntimeError("input() is not available here.")
+    answer = _read_input(str(prompt))
+    if answer is None:
+        raise RuntimeError(
+            "input() needs this page to be isolated, and the browser has not allowed it. "
+            "Reload the page once; if input() still fails, this browser cannot pause Python "
+            "to wait for typing."
+        )
+    if answer == "\x03":
+        raise KeyboardInterrupt
+    return str(answer)
+
+
+def _flush_stdout() -> None:
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------- running a cell
+
+async def run_cell(code: str, filename: str) -> bool:
+    """Run a Python cell. True when it finished without an error."""
+    linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
+    try:
+        result = await eval_code_async(code, globals=user_ns, filename=filename)
+    except BaseException as exc:
+        _show_figures()
+        _report(exc)
+        return False
+    _show_figures()
+    if result is not None:
+        user_ns["_"] = result
+        display(result)
+    _flush_stdout()
+    return True
+
+
+def run_sql(code: str, filename: str) -> bool:
+    """Run a SQL cell's statements against db, and show what the last one gives."""
+    statements = _split_sql(code)
+    if not statements:
+        return True
+    cursor = None
+    try:
+        for statement in statements:
+            cursor = db.execute(statement)
+        db.commit()
+    except sqlite3.Error as exc:
+        _report(exc, sql=True)
+        return False
+    if cursor is not None and cursor.description:
+        columns = [d[0] for d in cursor.description]
+        rows = cursor.fetchall()
+        _send("display", {"data": _table(columns, rows)})
+    elif cursor is not None and cursor.rowcount >= 0:
+        changed = cursor.rowcount
+        _send("note", {"text": f"{changed} row{'s' if changed != 1 else ''} changed."})
+    else:
+        _send("note", {"text": "Done."})
+    return True
+
+
+def _split_sql(code: str) -> list[str]:
+    statements, current = [], ""
+    for line in code.splitlines(keepends=True):
+        current += line
+        if sqlite3.complete_statement(current):
+            if current.strip().strip(";").strip():
+                statements.append(current.strip())
+            current = ""
+    if current.strip() and not all(row.strip().startswith("--") for row in current.strip().splitlines()):
+        statements.append(current.strip())
+    return statements
+
+
+def _table(columns, rows, limit: int = 200) -> dict:
+    import html
+    head = "".join(f"<th>{html.escape(str(c))}</th>" for c in columns)
+    body = "".join(
+        "<tr>" + "".join(f"<td>{html.escape('NULL' if v is None else str(v))}</td>" for v in row) + "</tr>"
+        for row in rows[:limit]
+    )
+    more = f"<p class=\"note\">Showing {limit} of {len(rows)} rows.</p>" if len(rows) > limit else ""
+    count = f"<p class=\"note\">{len(rows)} row{'s' if len(rows) != 1 else ''}</p>" if len(rows) <= limit else ""
+    text = " | ".join(map(str, columns)) + "\n" + "\n".join(" | ".join(map(str, r)) for r in rows[:limit])
+    return {"text/html": f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>{more}{count}",
+            "text/plain": text}
+
+
+# ---------------------------------------------------------------- errors
+
+def _report(exc: BaseException, sql: bool = False) -> None:
+    _flush_stdout()
+    if isinstance(exc, KeyboardInterrupt):
+        _send("error", {"ename": "KeyboardInterrupt", "evalue": "",
+                        "text": "Stopped.", "hint": ""})
+        return
+    if sql:
+        text = f"{type(exc).__name__}: {exc}"
+    else:
+        te = traceback.TracebackException(type(exc), exc, exc.__traceback__)
+        # Only the student's own lines: dewcode's and Pyodide's frames say nothing to them.
+        te.stack = traceback.StackSummary.from_list(
+            [frame for frame in te.stack if frame.filename.startswith("<cell")]
+        )
+        text = "".join(te.format()).rstrip()
+    _send("error", {"ename": type(exc).__name__, "evalue": str(exc),
+                    "text": text, "hint": hint_for(exc)})
+
+
+def hint_for(exc: BaseException) -> str:
+    """One plain sentence for the errors students meet most often."""
+    message = str(exc)
+    if isinstance(exc, NameError):
+        name = getattr(exc, "name", None) or (message.split("'")[1] if "'" in message else "that name")
+        return (f"Python doesn't know the name {name!r} yet. If a cell above makes it, run that cell "
+                "first; otherwise check the spelling, capitals included.")
+    if isinstance(exc, IndentationError):
+        return ("The spaces at the start of a line don't line up. Lines in the same block need the "
+                "same indent, and a line ending in a colon needs an indented line after it.")
+    if isinstance(exc, SyntaxError):
+        return ("Python couldn't read this line. Look for a missing bracket, quote mark or colon, "
+                "on this line or the one before.")
+    if isinstance(exc, ModuleNotFoundError):
+        return ("That library isn't available in the browser. A pure-Python package can be "
+                "installed first: run  import micropip; await micropip.install('its-name')")
+    if isinstance(exc, ZeroDivisionError):
+        return "A number was divided by zero somewhere on this line."
+    if isinstance(exc, KeyError) and type(exc).__module__ == "builtins":
+        return ("That key isn't there. For a pandas table, check the column's exact name with "
+                "df.columns; for a dictionary, with d.keys().")
+    if isinstance(exc, sqlite3.OperationalError) and "no such table" in message:
+        return "That table doesn't exist yet. Run the cell that makes it, or check the spelling."
+    if isinstance(exc, sqlite3.OperationalError) and "syntax error" in message:
+        return "SQL couldn't read the statement near the word it names. Check commas and quote marks."
+    if isinstance(exc, TypeError) and "not supported between" in message:
+        return "Those two values are different types; convert one first, for example with int() or str()."
+    return ""
+
+
+# ---------------------------------------------------------------- the sidebar
+
+def variables() -> str:
+    """The student's names, for the Variables tab, as JSON."""
+    rows = []
+    for name, value in list(user_ns.items()):
+        if name.startswith("_") or name in ("db",) or isinstance(value, types.ModuleType):
+            continue
+        rows.append({"name": name, "type": type(value).__name__, "value": _summary(value)})
+    rows.sort(key=lambda r: r["name"].lower())
+    return json.dumps(rows)
+
+
+def _summary(value) -> str:
+    kind = type(value).__name__
+    try:
+        if kind == "DataFrame":
+            r, c = value.shape
+            return f"{r} rows, {c} columns: " + ", ".join(map(str, list(value.columns)[:6]))
+        if kind == "Series":
+            return f"{len(value)} values"
+        if kind == "ndarray":
+            return f"shape {value.shape}, {value.dtype}"
+        if isinstance(value, (list, tuple, set, frozenset, dict)):
+            text = repr(value)
+            return f"{len(value)} items: " + (text if len(text) <= 60 else text[:57] + "…")
+        if callable(value):
+            return "function" if isinstance(value, types.FunctionType) else kind
+        text = repr(value)
+        return text if len(text) <= 80 else text[:77] + "…"
+    except Exception:
+        return kind
+
+
+def complete(code: str, line: int, column: int) -> str:
+    """Name completions from the live session, through jedi when it is loaded."""
+    try:
+        import jedi
+    except ImportError:
+        return "[]"
+    try:
+        script = jedi.Interpreter(code, [user_ns])
+        found = script.complete(line, column)
+    except Exception:
+        return "[]"
+    return json.dumps([{"label": c.name, "type": c.type} for c in found[:80]])
+
+
+def restart_state() -> None:
+    """Forget the student's names and tables (used by tests; Restart starts a new worker)."""
+    global db
+    user_ns.clear()
+    user_ns.update({"__name__": "__main__", "__builtins__": builtins})
+    db = sqlite3.connect(":memory:")
+    user_ns["db"] = db
+
+
+__all__ = [
+    "HTML",
+    "Image",
+    "Markdown",
+    "complete",
+    "display",
+    "hint_for",
+    "run_cell",
+    "run_sql",
+    "setup",
+    "variables",
+]
