@@ -11,8 +11,9 @@
   // Apply the reader's settings before the page draws (app/settings.js keeps them).
   try {
     const s = JSON.parse(localStorage.getItem("dewcode:settings") || "{}");
+    if (s.version !== 2 && s.font === "atkinson") delete s.font;  // the old default, not a choice
     const r = document.documentElement;
-    for (const [k, d] of [["theme", "auto"], ["accent", "ink"], ["font", "atkinson"], ["contrast", "normal"], ["spacing", "cozy"], ["cursor", "thin"]]) {
+    for (const [k, d] of [["theme", "auto"], ["accent", "ink"], ["font", "serif"], ["contrast", "normal"], ["spacing", "cozy"], ["cursor", "thin"]]) {
       if (s[k] && s[k] !== d) r.setAttribute("data-" + k, s[k]);
     }
     if (s.textSize) r.style.setProperty("--text-size", s.textSize + "px");
@@ -150,7 +151,7 @@
           <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
           <li>The Help notebook, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
           <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
-          <li>Set in Atkinson Hyperlegible, designed by the Braille Institute for readers with low vision.</li>
+          <li>Set in Literata, drawn for long reading on screens, with code in Atkinson Hyperlegible Mono, designed by the Braille Institute so letters like l, I and 1 can't be confused. Atkinson Hyperlegible is in Settings for the page too.</li>
         </ul>
       </div>
     </details>

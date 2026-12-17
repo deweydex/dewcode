@@ -76,7 +76,7 @@ connection.
 | Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
 | Starters | A gallery of six to eight notebooks | Something to begin from besides an empty page |
 | Look | A school copybook: cool white page, blue-black ink, a red margin line | Students know a copybook; the margin gives each cell a place for its kind and run number |
-| Type | Atkinson Hyperlegible Next and Mono, kept in the site | Drawn by the Braille Institute so similar letters (l, I, 1; O, 0) can't be confused, which matters most in code |
+| Type | Literata for the page, Atkinson Hyperlegible Mono for code, both kept in the site | A serif drawn for long reading on screens; code keeps the Braille Institute's mono, where confusing l, I and 1 or O and 0 costs most. Atkinson Hyperlegible Next stays one choice away in Settings |
 | Themes | Light, dark, or follow the computer | Both are designed, not one derived from the other |
 | Accent colour | Six to choose from, each tuned for light and dark | A reader can make the page theirs; every choice still passes contrast checks |
 | Sidebar width | Dragged by its edge, or set from the keyboard, and remembered | Readers who enlarge the text or widen the lines need room to rebalance |
@@ -586,7 +586,7 @@ these scripts from a file opened off disk. For a room with no internet at all.
 In the sidebar's Settings tab, in three groups:
 
 - **Page:** theme (follow the computer, light, dark); accent colour (six, see
-  [Look](#look)); font (Atkinson, serif, this computer's, monospace; Lexend and
+  [Look](#look)); font (Literata, Atkinson Hyperlegible, this computer's, monospace; Lexend and
   OpenDyslexic to come); high contrast; text size (16 to 24 px); line width
   (34 to 60 rem).
 - **Editor:** code size; spacing (compact, cozy, relaxed); cursor (thin, medium,
@@ -619,8 +619,13 @@ shadows, no cards, a hairline under the bar.
 | Margin | `#d2414b` | `#ee7a82` | The margin line, and errors |
 | Mark | `#d4692a` | `#d4692a` | The dewcode drop |
 
-The type is Atkinson Hyperlegible Next for the page and Atkinson Hyperlegible
-Mono for code, in one family, kept in the site rather than fetched.
+The type is Literata for the page and Atkinson Hyperlegible Mono for code,
+both kept in the site rather than fetched, so every computer shows the same
+letters and they work offline. Literata is a serif drawn for reading at
+length on screens; the page's line height rises to 1.65 for it. Atkinson
+Hyperlegible Next, the earlier default, is a choice in Settings. Settings keep
+only what differs from the defaults, so a changed default reaches everyone who
+didn't choose otherwise.
 
 The accent can be changed in Settings to one of six, each with its own value
 for each theme, chosen so text in the accent and text on it pass WCAG AA:
