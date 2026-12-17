@@ -1,0 +1,5 @@
+pytest>=8
+pytest-xdist>=3
+pytest-timeout>=2
+playwright>=1.47
+ruff>=0.6

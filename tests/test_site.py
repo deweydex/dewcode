@@ -1,0 +1,90 @@
+"""The pages around the notebook: home, About, links, settings. No Python needed."""
+
+from conftest import ROOT
+
+
+def test_home_says_what_dewcode_is_and_offers_a_start(page):
+    page.goto("/")
+    hero = page.locator(".home-hero")
+    assert "Python in your browser" in hero.inner_text() or "run Python in your browser" in hero.inner_text()
+    assert hero.get_by_role("link", name="New notebook").is_visible()
+    assert hero.get_by_role("button", name="Open a file").is_visible()
+    assert "Nothing here yet" in page.locator("#mine-title + *").inner_text()
+    assert page.locator(".home-section .ruled li").count() >= 4  # the examples
+    assert page.errors == []
+
+
+def test_about_page_links_to_the_source_dewlab_and_the_author(page):
+    page.goto("#/about")
+    page.wait_for_selector("h1:text('About dewcode')")
+    links = {a.inner_text(): a.get_attribute("href") for a in page.locator(".prose a").all()}
+    assert links["The source code"] == "https://github.com/deweydex/dewcode"
+    assert links["Report a problem or suggest a change"] == "https://github.com/deweydex/dewcode/issues/new"
+    assert links["dewlab"] == "https://deweydex.github.io/dewlab/"
+    assert links["Josh Aaron"] == "https://deweydex.github.io/"
+    footer = {a.inner_text(): a.get_attribute("href") for a in page.locator(".site-footer a").all()}
+    assert footer["Source code on GitHub"] == "https://github.com/deweydex/dewcode"
+    assert footer["dewlab tutorials"] == "https://deweydex.github.io/dewlab/"
+
+
+def test_every_address_outside_dewcode_is_named_in_config_only():
+    """Moving to dewcode.ie, or dewlab moving, is a change to app/config.js alone."""
+    for path in [*(ROOT / "app").glob("*.js"), ROOT / "index.html"]:
+        if path.name == "config.js":
+            continue
+        text = path.read_text()
+        for host in ("github.com/deweydex", "deweydex.github.io", "cdn.jsdelivr.net"):
+            assert host not in text, f"{path.name} names {host}; put it in app/config.js"
+
+
+def test_unknown_addresses_say_so(page):
+    page.goto("#/n/not-a-notebook")
+    page.wait_for_selector("h1:text('Not here')")
+    assert "kept in the browser they were made in" in page.inner_text("main")
+
+
+def test_theme_and_accent_apply_before_the_page_draws(page):
+    page.goto("/")
+    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'dark', accent: 'moss', sidebarWidth: 420}))")
+    page.reload()
+    root = page.locator("html")
+    assert root.get_attribute("data-theme") == "dark"
+    assert root.get_attribute("data-accent") == "moss"
+    paper = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()")
+    accent = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+    assert paper == "#131a29"
+    assert accent == "#8fd18f"  # moss, in its dark-theme value
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width').trim()") == "420px"
+
+
+def test_light_theme_is_light_even_on_a_dark_computer(browser, site_url):
+    context = browser.new_context(base_url=site_url, color_scheme="dark")
+    page = context.new_page()
+    page.goto("/")
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()") == "#131a29"
+    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'light'}))")
+    page.reload()
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()") == "#fbfcfe"
+    context.close()
+
+
+def test_accent_colours_pass_contrast_in_both_themes(page):
+    """Each accent, as text on the page and with text on it, reads at WCAG AA."""
+    page.goto("/")
+    result = page.evaluate("""() => {
+      const lum = (rgb) => { const c = rgb.match(/\\d+/g).slice(0, 3).map(Number).map(v => v / 255)
+        .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      const probe = document.createElement('div'); document.body.append(probe);
+      const read = (v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+      const out = [];
+      for (const theme of ['light', 'dark']) for (const accent of ['ink', 'sea', 'moss', 'heather', 'rust', 'slate']) {
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-accent', accent);
+        out.push([theme, accent, ratio(read('--accent'), read('--paper')), ratio(read('--accent'), read('--accent-ink'))]);
+      }
+      return out;
+    }""")
+    for theme, accent, on_paper, under_text in result:
+        assert on_paper >= 4.5, f"{accent} on the {theme} page: {on_paper:.2f}"
+        assert under_text >= 4.5, f"text on {accent} in {theme}: {under_text:.2f}"

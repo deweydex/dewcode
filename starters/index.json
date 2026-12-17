@@ -1,0 +1,22 @@
+[
+ {
+  "file": "hello-python.ipynb",
+  "title": "Hello, Python",
+  "description": "Printing, names, input() and loops: the first hour."
+ },
+ {
+  "file": "chart-from-a-table.ipynb",
+  "title": "A chart from a table",
+  "description": "A pandas table, some questions, a bar chart and a CSV file."
+ },
+ {
+  "file": "ask-a-table.ipynb",
+  "title": "Ask a table questions with SQL",
+  "description": "SELECT, WHERE, ORDER BY and AVG on a table of films, then into pandas."
+ },
+ {
+  "file": "a-small-web-page.ipynb",
+  "title": "A small web page",
+  "description": "HTML, CSS and a little JavaScript, side by side."
+ }
+]

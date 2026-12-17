@@ -1,1 +1,37 @@
 # dewcode
+
+A notebook for Python that runs in a web browser. Write code in cells, run
+them, and see tables, plots and errors under each one, with notes in between.
+Nothing to install, no account, and your work stays on your own computer.
+
+dewcode is made for students meeting programming and data for the first time,
+and for their teachers. Python runs in the browser through
+[Pyodide](https://pyodide.org), with numpy, pandas and matplotlib ready, and
+SQL, JavaScript and Web cells beside it. Notebooks open and save as Jupyter
+`.ipynb` files, so work moves to Jupyter, Colab or VS Code and back.
+
+- **Use it:** https://deweydex.github.io/dewcode/ (dewcode.ie soon)
+- **How it is designed, and what is still to come:** [DESIGN.md](DESIGN.md)
+- **Changing it, or reporting a problem:** [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Running It on Your Computer
+
+The site is static files, so any web server will do:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. The first visit reloads itself once: a small
+service worker (`coi-serviceworker.js`) adds the headers that let Python pause
+for `input()` and be stopped mid-cell.
+
+## Licence
+
+dewcode's code is under the [Mozilla Public License 2.0](LICENSE). The Help
+notebook and the examples (`notebooks/`, `starters/`) are under
+[CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their cells
+under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
+conditions. The bundled libraries keep their own licences: see
+[vendor/NOTICES.md](vendor/NOTICES.md) and
+[style/fonts/LICENSE-atkinson-hyperlegible.txt](style/fonts/LICENSE-atkinson-hyperlegible.txt).
