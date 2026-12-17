@@ -29,8 +29,16 @@ function unfence(text) {
   return match ? match[2] : text;
 }
 
+// The output that describes interact()'s controls (python/dewcode_widgets.py).
+export const INTERACT = "application/vnd.dewcode.interact+json";
+
 function outputsToIpynb(outputs = []) {
-  return outputs.map((o) => {
+  // Jupyter cannot draw interact()'s controls from a saved file, so they leave
+  // as the line naming the function and its values, then what it last showed.
+  const flat = outputs.flatMap((o) => (o.type === "display" && o.data?.[INTERACT]
+    ? [{ type: "display", data: { "text/plain": o.data["text/plain"] || "interactive()" } }, ...(o.widgetOutputs || [])]
+    : [o]));
+  return flat.map((o) => {
     if (o.type === "stream") return { output_type: "stream", name: o.name || "stdout", text: lines(o.text) };
     if (o.type === "display") return { output_type: "display_data", data: o.data, metadata: {} };
     if (o.type === "error") return { output_type: "error", ename: o.ename || "Error", evalue: o.evalue || "", traceback: [o.text] };

@@ -3,21 +3,26 @@
 //
 //   const engine = new Engine({ onStatus });
 //   await engine.run({ kind: "python", code, number }, { onOutput, onInput });
+//   await engine.callWidget(widgetId, values, { onOutput });   // an interact() control changed
 //   engine.stop();      // interrupt, or start Python again if it cannot be interrupted
 //   engine.restart();   // forget every name and table
 
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
 const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
-const RUNTIME_URL = new URL("../python/dewcode_runtime.py", import.meta.url).href;
+const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_runtime.py"]
+  .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 export class Engine {
-  constructor({ onStatus = () => {}, onVariables = () => {} } = {}) {
+  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {} } = {}) {
     this.onStatus = onStatus;
     this.onVariables = onVariables;
+    this.onRestart = onRestart;
     this.worker = null;
     this.ready = null;
-    this.current = null;      // { id, resolve, handlers }
+    // Everything sent to Python and not yet done, by id: cells and widget
+    // calls. The worker takes them one at a time, in the order sent.
+    this.runs = new Map();    // id -> { resolve, handlers }
     this.asks = new Map();
     this.nextId = 1;
     this.isolated = self.crossOriginIsolated === true;
@@ -34,7 +39,7 @@ export class Engine {
     }
     this.ready = new Promise((resolve, reject) => { this.readyResolve = resolve; this.readyReject = reject; });
     this.worker.postMessage({
-      type: "init", indexURL: PYODIDE_URL, preload: PRELOADED, runtimeURL: RUNTIME_URL,
+      type: "init", indexURL: PYODIDE_URL, preload: PRELOADED, pythonURLs: PYTHON_URLS,
       interruptBuffer: this.interruptBuffer, inputBuffer: this.inputBuffer,
     });
     return this.ready;
@@ -52,36 +57,47 @@ export class Engine {
       }
       case "fatal": {
         if (msg.ask && this.asks.has(msg.ask)) { this.asks.get(msg.ask).reject(new Error(msg.text)); this.asks.delete(msg.ask); return; }
-        if (!this.current) { this.onStatus(`Python could not start: ${msg.text}`, "error"); this.readyReject?.(new Error(msg.text)); return; }
-        this.current.handlers.onOutput({ type: "error", ename: "Error", text: msg.text, hint: "" });
-        this.finish({ ok: false, ms: 0 });
+        const run = this.runs.get(msg.id);
+        if (!run) { this.onStatus(`Python could not start: ${msg.text}`, "error"); this.readyReject?.(new Error(msg.text)); return; }
+        run.handlers.onOutput({ type: "error", ename: "Error", text: msg.text, hint: "" });
+        this.finish(msg.id, { ok: false, ms: 0 });
         return;
       }
       case "done":
         this.onVariables(msg.vars || []);
-        this.finish({ ok: msg.ok, ms: msg.ms });
+        this.finish(msg.id, { ok: msg.ok, ms: msg.ms });
         return;
       case "input":
-        this.current?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));
+        this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));
         return;
       default:
-        if (this.current && msg.id === this.current.id) this.current.handlers.onOutput(msg);
+        this.runs.get(msg.id)?.handlers.onOutput(msg);
     }
   }
 
-  finish(result) {
-    const current = this.current;
-    this.current = null;
-    current?.resolve(result);
+  finish(id, result) {
+    const run = this.runs.get(id);
+    this.runs.delete(id);
+    run?.resolve(result);
   }
 
-  async run({ kind, code, number }, handlers) {
+  get busy() { return this.runs.size > 0; }
+
+  async send(message, handlers) {
     await this.start();
     const id = this.nextId++;
     return new Promise((resolve) => {
-      this.current = { id, resolve, handlers };
-      this.worker.postMessage({ type: "run", id, kind, code, number, filename: `<cell ${number}>` });
+      this.runs.set(id, { resolve, handlers });
+      this.worker.postMessage({ ...message, id });
     });
+  }
+
+  run({ kind, code, number }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>` }, handlers);
+  }
+
+  callWidget(widget, values, handlers) {
+    return this.send({ type: "widget", widget, values }, handlers);
   }
 
   answer(text) {
@@ -98,14 +114,15 @@ export class Engine {
   // Stop the running cell. Python keeps its names when it can be interrupted;
   // otherwise it starts again, and the cell's output says so.
   stop() {
-    if (!this.current) return;
+    if (!this.busy) return;
     if (this.isolated) {
       new Uint8Array(this.interruptBuffer)[0] = 2; // SIGINT
       const flag = new Int32Array(this.inputBuffer, 0, 2);
       if (Atomics.load(flag, 0) === 0) { Atomics.store(flag, 0, 2); Atomics.notify(flag, 0); }
       return;
     }
-    this.current.handlers.onOutput({
+    const [first] = this.runs.values();
+    first.handlers.onOutput({
       type: "error", ename: "Stopped",
       text: "Stopped. Python had to start again, so names made by earlier cells are gone: run those cells again.",
       hint: "",
@@ -114,15 +131,16 @@ export class Engine {
   }
 
   restart() {
-    const current = this.current;
-    this.current = null;
+    const runs = [...this.runs.values()];
+    this.runs.clear();
     this.worker?.terminate();
     this.worker = null;
     this.ready = null;
     for (const ask of this.asks.values()) ask.reject(new Error("Python restarted"));
     this.asks.clear();
-    current?.resolve({ ok: false, ms: 0, stopped: true });
+    for (const run of runs) run.resolve({ ok: false, ms: 0, stopped: true });
     this.onVariables([]);
+    this.onRestart();
     return this.start();
   }
 

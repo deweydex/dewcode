@@ -28,8 +28,9 @@ rest still run. CI runs everything on every pull request.
 ## Where Things Are
 
 `DESIGN.md` has a map of the files under "How It Is Built". In short: the page
-is `index.html` and `app/`, Python runs in `engine/worker.js` and
-`python/dewcode_runtime.py`, the look is `style/dewcode.css`, and the Help
+is `index.html` and `app/`, Python runs in `engine/worker.js`,
+`python/dewcode_runtime.py` and `python/dewcode_widgets.py` (for `interact()`),
+the look is `style/dewcode.css`, and the Help
 notebook and examples are `.ipynb` files in `notebooks/` and `starters/`.
 
 ## Rules the Checks Hold You To

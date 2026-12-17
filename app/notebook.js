@@ -6,7 +6,7 @@ import { createEditor } from "./editor.js";
 import { renderMarkdown } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
 import { saveNotebook, newCell } from "./store.js";
-import { toIpynb, toPy, toShareCode } from "./formats.js";
+import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 
@@ -31,12 +31,15 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   let stopAll = false;
   let variables = [];
   let disposed = false;
+  const widgets = new Map();        // interact() widget id -> its controls, while Python has it
+  let widgetCalls = 0;
 
   // ------------------------------------------------------------ the engine
 
   const engine = new Engine({
     onStatus: (text, state) => { statusText.textContent = text; statusDot.dataset.state = state; },
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
+    onRestart: () => forgetWidgets(),
   });
   engine.start().catch(() => {});
 
@@ -300,6 +303,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     view?.editors.forEach((v) => v.destroy());
     views.delete(cell.id);
     webFrames.delete(cell.id);
+    forgetWidgets(cell);
     if (current === cell) current = null;
     layout();
     scheduleSave();
@@ -323,7 +327,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     if (KINDS[cell.kind].runs) {
       items.push(["Run this and all above", () => runRange(0, i)]);
       items.push(["Run this and all below", () => runRange(i, nb.cells.length - 1)]);
-      items.push(["Clear output", () => { cell.outputs = []; cell.count = null; cell.ms = null; cell.ok = undefined; cell.stale = false; renderOutputs(cell); showCount(cell); scheduleSave(); }]);
+      items.push(["Clear output", () => { forgetWidgets(cell); cell.outputs = []; cell.count = null; cell.ms = null; cell.ok = undefined; cell.stale = false; renderOutputs(cell); showCount(cell); scheduleSave(); }]);
       items.push(null);
     }
     items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css } : {}))]);
@@ -343,7 +347,8 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     for (const o of cell.outputs || []) appendOutput(view.output, o);
   }
 
-  function appendOutput(container, o) {
+  function appendOutput(container, o, cell = null) {
+    if (o.type === "display" && o.data?.[INTERACT]) { container.append(widgetView(o, cell)); return; }
     if (o.type === "stream") {
       const last = container.lastElementChild;
       if (last && last.classList.contains("stream") && last.dataset.name === (o.name || "stdout")) { last.textContent += o.text; return; }
@@ -370,13 +375,145 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     return el("pre", { class: "result" }, data["text/plain"] ?? "");
   }
 
-  function collect(cell, o) {
-    const outputs = cell.outputs;
+  // Keep an output, joining a run of print() text into one, as Jupyter does.
+  function keep(outputs, o) {
     const last = outputs[outputs.length - 1];
     if (o.type === "stream" && last && last.type === "stream" && last.name === o.name) last.text += o.text;
     else outputs.push(o);
+  }
+
+  function collect(cell, o) {
+    if (o.widget != null && widgets.has(o.widget)) { widgets.get(o.widget).receive(o); return; }
+    const { id: _id, widget: _widget, ...output } = o;
+    keep(cell.outputs, output);
     const view = views.get(cell.id);
-    if (view) appendOutput(view.output, o);
+    if (view) appendOutput(view.output, output, cell);
+  }
+
+  // ------------------------------------------------------------ interact()
+
+  // The controls interact() asked for, and what its function last showed under
+  // them. `cell` is null for outputs drawn from a saved notebook: Python no
+  // longer has the function, so the controls are shown but cannot be used.
+  function widgetView(o, cell) {
+    const spec = o.data[INTERACT];
+    o.widgetOutputs ||= [];
+    const out = el("div", { class: "widget-output" });
+    for (const x of o.widgetOutputs) appendOutput(out, x);
+    const fields = [];
+    const controls = el("div", { class: "widget-controls" });
+    const uid = `w${Math.random().toString(36).slice(2, 8)}`;
+
+    for (const [i, c] of spec.controls.entries()) {
+      const id = `${uid}-${i}`;
+      if (c.kind === "int" || c.kind === "float") {
+        const places = c.kind === "float" ? decimals(c.step) : 0;
+        const field = el("input", { type: "range", id, min: c.min, max: c.max, step: c.step, value: c.value });
+        const shown = el("output", { for: id }, Number(c.value).toFixed(places));
+        field.addEventListener("input", () => { c.value = field.valueAsNumber; shown.textContent = field.valueAsNumber.toFixed(places); changed(); });
+        controls.append(el("div", { class: "control" }, el("label", { for: id }, c.label), field, shown));
+        fields.push(field);
+      } else if (c.kind === "select") {
+        const field = el("select", { id }, ...c.options.map((label, n) => el("option", { value: String(n) }, label)));
+        field.value = String(c.value);
+        field.addEventListener("change", () => { c.value = Number(field.value); changed(); });
+        controls.append(el("div", { class: "control" }, el("label", { for: id }, c.label), field));
+        fields.push(field);
+      } else if (c.kind === "check") {
+        const field = el("input", { type: "checkbox", id });
+        field.checked = !!c.value;
+        field.addEventListener("change", () => { c.value = field.checked; changed(); });
+        controls.append(el("div", { class: "control check" }, field, el("label", { for: id }, c.label)));
+        fields.push(field);
+      } else {
+        const field = el("input", { type: "text", id, value: c.value, placeholder: c.placeholder || "", autocomplete: "off", spellcheck: "false" });
+        field.addEventListener("input", () => { c.value = field.value; changed(); });
+        field.addEventListener("keydown", (e) => { if (e.key === "Enter" && spec.manual) { e.preventDefault(); update(); } });
+        controls.append(el("div", { class: "control" }, el("label", { for: id }, c.label), field));
+        fields.push(field);
+      }
+    }
+    if (spec.manual) {
+      // The cell has its own Run button, so this one says whose it is to a screen reader.
+      const name = spec.manual_name || "Run";
+      const button = el("button", { type: "button", class: "primary", "aria-label": name === "Run" ? `Run ${spec.function}` : name, onclick: () => update() }, icon("run"), name);
+      controls.append(el("div", { class: "control" }, button));
+      fields.push(button);
+    }
+    const note = el("p", { class: "note widget-note", hidden: "" }, "Run the cell to use these controls.");
+    const root = el("div", { class: "widget", role: "group", "aria-label": `Controls for ${spec.function}` }, controls, note, out);
+
+    let busy = false;
+    let again = false;
+    let fresh = false;   // the last call's output is still shown, until the new one starts
+    let live = !!cell;
+
+    function values() { return Object.fromEntries(spec.controls.map((c) => [c.name, c.value])); }
+    function changed() { scheduleSave(); if (!spec.manual) update(); }
+    function clearIfFresh() { if (fresh) { out.replaceChildren(); o.widgetOutputs = []; fresh = false; } }
+
+    function receive(x) {
+      clearIfFresh();
+      const { id: _id, widget: _widget, ...output } = x;
+      keep(o.widgetOutputs, output);
+      appendOutput(out, output);
+    }
+
+    // A slider dragged quickly changes many times a second. One call runs at a
+    // time; changes made meanwhile are gathered into one more call at the end.
+    async function update() {
+      if (!live) return;
+      if (busy) { again = true; return; }
+      busy = true;
+      fresh = true;
+      widgetCalls++;
+      syncStop();
+      root.setAttribute("aria-busy", "true");
+      try {
+        await engine.callWidget(spec.id, values(), { onOutput: receive, onInput: (prompt, answer) => askInput(cell, prompt, answer) });
+      } finally {
+        busy = false;
+        widgetCalls--;
+        syncStop();
+        root.removeAttribute("aria-busy");
+      }
+      clearIfFresh();
+      scheduleSave();
+      if (again) { again = false; update(); }
+    }
+
+    function disable() {
+      live = false;
+      again = false;
+      for (const field of fields) field.disabled = true;
+      note.hidden = false;
+      root.classList.add("stale");
+    }
+
+    if (live) widgets.set(spec.id, { cell, receive, disable });
+    else disable();
+    return root;
+  }
+
+  function decimals(step) {
+    const text = String(step);
+    if (text.includes("e-")) return Number(text.split("e-")[1]);
+    return text.includes(".") ? text.split(".")[1].length : 0;
+  }
+
+  // Controls whose function Python no longer has: after Restart, or when their
+  // cell runs again or is cleared or deleted.
+  function forgetWidgets(cell = null) {
+    for (const [id, widget] of widgets) {
+      if (cell && widget.cell !== cell) continue;
+      widget.disable();
+      widgets.delete(id);
+    }
+  }
+
+  function syncStop() {
+    if (running || widgetCalls > 0) stopButton.removeAttribute("disabled");
+    else stopButton.setAttribute("disabled", "");
   }
 
   function askInput(cell, prompt, answer) {
@@ -401,8 +538,9 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     if (cell.kind === "text") { renderText(cell); return true; }
     if (running) { toast("A cell is still running. Wait for it, or press Stop."); return false; }
     running = true;
-    stopButton.removeAttribute("disabled");
+    syncStop();
     const view = views.get(cell.id);
+    forgetWidgets(cell);
     cell.outputs = [];
     view.output.replaceChildren();
     view.root.classList.remove("failed");
@@ -421,7 +559,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
       }
     } finally {
       running = false;
-      stopButton.setAttribute("disabled", "");
+      syncStop();
     }
     cell.count = ++runCounter;
     cell.ms = ms;
