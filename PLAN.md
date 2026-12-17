@@ -19,6 +19,12 @@ is ticked when it is built and tested, not when it is started.
 - [x] DESIGN.md and README brought up to date
 - [x] Pull request opened
 
+## 1b. Done alongside
+
+- [x] About, shorter and in the author's own voice
+- [x] A new mark: a rust drop with curly braces cut out, on navy
+- [ ] Review the tests: keep what checks behaviour, drop what pins wording
+
 ## 2. Files you can look at
 
 - [ ] Choosing a file in the Files tab shows it in the sidebar: text as text, a CSV as a table, a picture as a picture
@@ -40,7 +46,8 @@ is ticked when it is built and tested, not when it is started.
 - [ ] File view (the whole notebook as one .py or .ipynb text)
 - [ ] Keep a copy as a single .html page
 - [ ] A real folder on the computer (Chrome, Edge) and the browser's private file store
-- [ ] Install as an app, and a zip that runs offline
+- [x] Install as an app: one service worker for isolation and keeping dewcode, Python kept once a notebook opens
+- [ ] A zip that runs offline, for a room with no internet
 - [ ] Maths in text cells (KaTeX)
 - [ ] Lexend and OpenDyslexic as font choices
 - [ ] Examples 5 to 8

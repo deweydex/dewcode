@@ -4,6 +4,7 @@
 import { listNotebooks, deleteNotebook, getNotebook, saveNotebook, newId } from "./store.js";
 import { toIpynb } from "./formats.js";
 import { el, icon, menu, download, slug, when, toast } from "./ui.js";
+import { installOffer, install, onOfflineChange } from "./offline.js";
 
 export async function renderHome({ main, masthead, openFile, starters }) {
   masthead.replaceChildren();
@@ -16,11 +17,12 @@ export async function renderHome({ main, masthead, openFile, starters }) {
     el("h1", {}, "dewcode", drop()),
     el("p", { class: "lede" }, "A place to write, run and explore code."),
     el("p", {}, "Bring code, notes and results together in one document. Made for teaching, learning and exploration, with Python, SQL, JavaScript and HTML/CSS."),
-    el("p", { class: "hint" }, "Free to use. No installation, no accounts and no built-in AI. Your work stays in your browser."),
+    el("p", { class: "hint" }, "Free to use. Nothing to install, no accounts and no built-in AI. Your work stays in your browser."),
     el("div", { class: "actions" },
       el("a", { class: "button primary", href: "#/new" }, icon("new"), "New notebook"),
       el("button", { type: "button", onclick: () => fileInput.click() }, icon("open"), "Open a file"),
       el("a", { class: "button", href: "#/help" }, "How it works"),
+      installButton(),
       fileInput));
 
   const mine = el("section", { class: "home-section", "aria-labelledby": "mine-title" }, el("h2", { id: "mine-title" }, "Your notebooks"));
@@ -79,14 +81,42 @@ export async function renderHome({ main, masthead, openFile, starters }) {
   main.replaceChildren(el("div", { class: "page" }, hero, mine, examples, teaching));
 }
 
+// Shown only when the browser offers to install dewcode (Chrome and Edge do;
+// About explains the others).
+function installButton() {
+  const button = el("button", { type: "button", class: "install-button", hidden: "", onclick: () => install() }, icon("download"), "Install dewcode");
+  // The button is made before the page is put up, so it stops listening only
+  // once it has been on the page and left it.
+  let placed = false;
+  const show = () => {
+    if (button.isConnected) placed = true;
+    else if (placed) { off(); return; }
+    button.hidden = !installOffer();
+  };
+  const off = onOfflineChange(show);
+  show();
+  return button;
+}
+
+// The dewcode drop (dewnote's drop, so the two belong together), with the
+// curly braces of code cut out of it. Drawn in the
+// accent colour; the braces are the page showing through.
 export function drop() {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 12 16");
-  svg.setAttribute("class", "drop-mark");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "140 70 232 358");
+  svg.setAttribute("class", "drop-mark braces");
   svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M6 0C6 0 0 7.2 0 10.5a6 6 0 0 0 12 0C12 7.2 6 0 6 0z");
-  path.setAttribute("fill", "currentColor");
-  svg.append(path);
+  const shape = document.createElementNS(ns, "path");
+  shape.setAttribute("d", "M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z");
+  shape.setAttribute("fill", "currentColor");
+  const braces = document.createElementNS(ns, "path");
+  braces.setAttribute("d", "M225.2 227.8c-19.8 0 -27.5 8.8 -27.5 27.5v13.2c0 15.4 -7.7 27.5 -24.2 27.5 16.5 0 24.2 12.1 24.2 27.5v13.2c0 18.7 7.7 27.5 27.5 27.5M286.8 227.8c19.8 0 27.5 8.8 27.5 27.5v13.2c0 15.4 7.7 27.5 24.2 27.5 -16.5 0 -24.2 12.1 -24.2 27.5v13.2c0 18.7 -7.7 27.5 -27.5 27.5");
+  braces.setAttribute("fill", "none");
+  braces.setAttribute("stroke-width", "24");
+  braces.setAttribute("stroke-linecap", "round");
+  braces.setAttribute("stroke-linejoin", "round");
+  braces.style.stroke = "var(--paper)";
+  svg.append(shape, braces);
   return svg;
 }

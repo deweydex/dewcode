@@ -20,6 +20,7 @@ import { fromIpynb, fromPy, fromShareCode } from "./formats.js";
 import { LINKS } from "./config.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
+import { startOffline, keepForOffline, installOffer, install, onOfflineChange, offlineSummary, installed } from "./offline.js";
 
 const main = document.getElementById("main");
 const masthead = document.getElementById("masthead-slot");
@@ -77,7 +78,20 @@ function renderAbout() {
   document.title = "About dewcode";
   const page = document.getElementById("about-template").content.cloneNode(true);
   for (const a of page.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
+  // An address shown as words, without https:// or a closing slash.
+  for (const span of page.querySelectorAll("[data-host]")) span.textContent = LINKS[span.dataset.host].replace(/^https?:\/\//, "").replace(/\/$/, "");
   main.replaceChildren(el("div", { class: "page prose" }, page));
+  const slot = main.querySelector("#offline-slot");
+  const show = () => {
+    if (!slot.isConnected) { off(); return; }
+    const offer = installOffer();
+    slot.replaceChildren(el("p", { class: "offline-state" }, offlineSummary()),
+      installed() ? el("p", {}, "You're using dewcode as an installed app.")
+        : offer ? el("p", {}, el("button", { type: "button", class: "primary", onclick: () => install() }, "Install dewcode"))
+        : el("p", {}, "To install: in Chrome or Edge, the install button in the address bar. In Safari on a Mac, File, then Add to Dock. On an iPad, Share, then Add to Home Screen. Firefox can't install apps, but still keeps dewcode for offline use."));
+  };
+  const off = onOfflineChange(show);
+  show();
 }
 
 // The Reference on a page of its own, for reading beside another window. It
@@ -120,6 +134,7 @@ async function route() {
     return;
   }
   document.body.classList.add("on-notebook");
+  keepForOffline({ python: true });
   if (head === "n") {
     const nb = await getNotebook(arg).catch(() => null);
     if (!nb) { showNotFound("There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
@@ -155,6 +170,7 @@ function smallScreenNote() {
 }
 
 smallScreenNote();
+startOffline();
 for (const a of document.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
