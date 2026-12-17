@@ -4,6 +4,7 @@ import json
 
 from conftest import needs_python
 from helpers import PYTHON_START, add_cell, new_notebook, output, run
+from playwright.sync_api import expect
 
 
 @needs_python
@@ -35,13 +36,13 @@ def test_a_dataframe_shows_as_a_table_and_a_plot_without_show(page):
     new_notebook(page)
     table = add_cell(page, "python", "import pandas as pd\npd.DataFrame({'a': [1, 2], 'b': [3, 4]})")
     run(page, table)
-    assert table.locator(".output table").count() == 1
+    expect(table.locator(".output table")).to_have_count(1)
     plot = add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2, 3]);")
     run(page, plot)
-    assert plot.locator(".output img").count() == 1
+    expect(plot.locator(".output img")).to_have_count(1)
     two = add_cell(page, "python", "plt.plot([1]); plt.show()\nplt.plot([2]);")
     run(page, two)
-    assert two.locator(".output img").count() == 2
+    expect(two.locator(".output img")).to_have_count(2)
 
 
 @needs_python
@@ -72,7 +73,7 @@ def test_sql_cells_share_one_database_with_python(page):
     sql = add_cell(page, "sql", "CREATE TABLE t (n INTEGER, word TEXT);\nINSERT INTO t VALUES (1, 'one'), (2, 'two');\nSELECT * FROM t ORDER BY n;")
     run(page, sql)
     assert sql.locator(".output th").all_inner_texts() == ["n", "word"]
-    assert sql.locator(".output tbody tr").count() == 2
+    expect(sql.locator(".output tbody tr")).to_have_count(2)
     py = add_cell(page, "python", "db.execute('SELECT COUNT(*) FROM t').fetchone()[0]")
     run(page, py)
     assert output(py).strip() == "2"
@@ -230,8 +231,8 @@ def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
     page.get_by_role("button", name="Make my own copy").click()
     page.wait_for_url("**/#/n/*")
     page.goto("/")
-    page.locator(".ruled .title", has_text="Shared one").first.wait_for()
-    assert page.get_by_role("link", name="Shared one").count() == 2  # the original and the copy
+    # The original and the copy. expect() keeps looking until the list has loaded.
+    expect(page.get_by_role("link", name="Shared one")).to_have_count(2)
 
 
 def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
@@ -244,12 +245,12 @@ def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
     assert cells.nth(0).locator(".cm-content").inner_text() == "b = 2"
     cells.nth(0).locator("button[aria-label='More for this cell']").click()
     page.locator(".menu button", has_text="Duplicate").click()
-    assert cells.count() == 3
+    expect(cells).to_have_count(3)
     cells.nth(0).locator("button[aria-label='More for this cell']").click()
     page.locator(".menu button", has_text="Delete").click()
-    assert cells.count() == 2
+    expect(cells).to_have_count(2)
     page.locator(".toast button", has_text="Undo").click()
-    assert cells.count() == 3
+    expect(cells).to_have_count(3)
 
 
 def test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard(page):

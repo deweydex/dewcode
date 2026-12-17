@@ -10,26 +10,29 @@ from helpers import PYTHON_START
 STARTERS = [s["file"] for s in json.loads((ROOT / "starters" / "index.json").read_text())]
 
 
+# What the notebook is doing, read from the page: an input() waiting, a cell
+# that failed, or every cell run. None while it is still working.
+STATE = """() => {
+  const cells = [...document.querySelectorAll('.cell:not([data-kind=text])')];
+  if (document.querySelector('.input-row input')) return 'input';
+  if (cells.some((c) => c.querySelector('.error'))) return 'failed';
+  if (cells.every((c) => c.querySelector('.cell-count').textContent)) return 'done';
+  return null;
+}"""
+
+
 def run_everything(page):
+    """Run all, answering input() when it asks, until every cell has run or one fails."""
     page.get_by_role("button", name="Run all").click()
-    runnable = page.locator(".cell:not([data-kind=text])")
-    total = runnable.count()
-    for i in range(total):
-        cell = runnable.nth(i)
-        while True:
-            if cell.locator(".cell-count").inner_text():
-                break
-            if cell.locator(".input-row input").count():
-                cell.locator(".input-row input").fill("1990")
-                cell.locator(".input-row input").press("Enter")
-            page.wait_for_timeout(150)
-            if cell.locator(".error").count():
-                break
+    while page.wait_for_function(STATE).json_value() == "input":
+        field = page.locator(".input-row input")
+        field.fill("1990")
+        field.press("Enter")
     failures = []
-    for i in range(total):
-        cell = runnable.nth(i)
+    for cell in page.locator(".cell:not([data-kind=text])").all():
         if cell.locator(".error").count() or not cell.locator(".cell-count").inner_text():
-            failures.append(f"cell {i + 1}: {cell.locator('.cm-content').first.inner_text()[:60]!r} -> {cell.locator('.output').inner_text()[:300]}")
+            code = cell.locator(".cm-content").first.inner_text()[:60]
+            failures.append(f"{code!r} -> {cell.locator('.output').inner_text()[:300]}")
     return failures
 
 

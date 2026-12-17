@@ -1,6 +1,7 @@
 """The pages around the notebook: home, About, links, settings. No Python needed."""
 
 from conftest import ROOT
+from playwright.sync_api import expect
 
 
 def test_home_says_what_dewcode_is_and_offers_a_start(page):
@@ -10,7 +11,7 @@ def test_home_says_what_dewcode_is_and_offers_a_start(page):
     assert hero.get_by_role("link", name="New notebook").is_visible()
     assert hero.get_by_role("button", name="Open a file").is_visible()
     assert "Nothing here yet" in page.locator("#mine-title + *").inner_text()
-    assert page.locator(".home-section .ruled li").count() >= 4  # the examples
+    expect(page.locator(".home-section .ruled li")).to_have_count(4)  # the examples
     assert page.errors == []
 
 
