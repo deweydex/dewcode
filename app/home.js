@@ -85,10 +85,13 @@ export async function renderHome({ main, masthead, openFile, starters }) {
 // About explains the others).
 function installButton() {
   const button = el("button", { type: "button", class: "install-button", hidden: "", onclick: () => install() }, icon("download"), "Install dewcode");
+  // The button is made before the page is put up, so it stops listening only
+  // once it has been on the page and left it.
+  let placed = false;
   const show = () => {
-    if (!button.isConnected && button.dataset.shown) { off(); return; }
+    if (button.isConnected) placed = true;
+    else if (placed) { off(); return; }
     button.hidden = !installOffer();
-    button.dataset.shown = "1";
   };
   const off = onOfflineChange(show);
   show();
