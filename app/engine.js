@@ -34,7 +34,9 @@ export class Engine {
     this.worker.onmessage = (e) => this.receive(e.data);
     this.worker.onerror = (e) => this.onStatus(`Python stopped: ${e.message || "unknown error"}`, "error");
     if (this.isolated) {
-      this.interruptBuffer = new SharedArrayBuffer(1);
+      // Byte 0 is Python's Stop flag; the number at byte 4 says which run
+      // Stop was pressed for.
+      this.interruptBuffer = new SharedArrayBuffer(8);
       this.inputBuffer = new SharedArrayBuffer(8 + 64 * 1024);
     }
     this.ready = new Promise((resolve, reject) => { this.readyResolve = resolve; this.readyReject = reject; });
@@ -116,7 +118,16 @@ export class Engine {
   stop() {
     if (!this.busy) return;
     if (this.isolated) {
-      new Uint8Array(this.interruptBuffer)[0] = 2; // SIGINT
+      const [running] = this.runs.keys();
+      const stopFlag = new Uint8Array(this.interruptBuffer, 0, 1);
+      new Int32Array(this.interruptBuffer, 4, 1)[0] = running;
+      stopFlag[0] = 2; // SIGINT
+      // Python can take the flag in its own workings around the cell's code
+      // and carry on, so ask again until that run has ended.
+      clearInterval(this.stopTimer);
+      this.stopTimer = setInterval(() => {
+        if (this.runs.has(running)) stopFlag[0] = 2; else clearInterval(this.stopTimer);
+      }, 200);
       const flag = new Int32Array(this.inputBuffer, 0, 2);
       if (Atomics.load(flag, 0) === 0) { Atomics.store(flag, 0, 2); Atomics.notify(flag, 0); }
       return;
@@ -131,6 +142,7 @@ export class Engine {
   }
 
   restart() {
+    clearInterval(this.stopTimer);
     const runs = [...this.runs.values()];
     this.runs.clear();
     this.worker?.terminate();

@@ -113,6 +113,22 @@ def test_stop_interrupts_a_long_cell_and_keeps_python_names(page):
 
 
 @needs_python
+def test_stop_pressed_as_a_cell_starts_still_stops_it(page):
+    # Stop can come before the cell's code has begun, while its imports are
+    # still being found; it must wait for the code, not be lost on the way.
+    new_notebook(page)
+    run(page, add_cell(page, "python", "kept = 'still here'"))
+    for _ in range(3):
+        loop = add_cell(page, "python", "import json\nwhile True:\n    pass")
+        loop.locator(".run-button").click()
+        page.get_by_role("button", name="Stop").click()
+        page.wait_for_function("el => el.querySelector('.cell-count').textContent !== ''", arg=loop.element_handle(), timeout=15000)
+    check = add_cell(page, "python", "kept")
+    run(page, check)
+    assert "still here" in output(check)
+
+
+@needs_python
 def test_files_written_by_code_appear_in_the_sidebar_and_import(page):
     new_notebook(page)
     cell = add_cell(page, "python", "with open('helper.py', 'w') as f:\n    f.write('def twice(n):\\n    return 2 * n\\n')\nimport helper\nhelper.twice(21)")

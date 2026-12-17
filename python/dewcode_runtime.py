@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import builtins
+import contextlib
 import io
 import json
 import linecache
@@ -29,6 +30,7 @@ from pyodide.code import eval_code_async
 
 _emit = None          # emit(kind, json_text), set by setup()
 _read_input = None    # read_input(prompt) -> str | None, set by setup()
+_stoppable = None     # stoppable(on): Stop reaches Python only while on, set by setup()
 
 # The student's names. Every Python cell runs in this one namespace, so a name
 # one cell makes is there for the next, and Restart begins a new one.
@@ -39,10 +41,11 @@ db = sqlite3.connect(":memory:")
 user_ns["db"] = db
 
 
-def setup(emit, read_input) -> None:
-    global _emit, _read_input
+def setup(emit, read_input, stoppable=None) -> None:
+    global _emit, _read_input, _stoppable
     _emit = emit
     _read_input = read_input
+    _stoppable = stoppable
     builtins.input = _input
     builtins.display = display
     _install_ipython()
@@ -220,11 +223,29 @@ def _flush_stdout() -> None:
 
 # ---------------------------------------------------------------- running a cell
 
+@contextlib.contextmanager
+def _stop_allowed():
+    """Let Stop reach Python only while a cell's own code runs.
+
+    Python looks for Stop whenever any Python runs, Pyodide's own included. A
+    Stop taken by the code that hands a cell to the browser's event loop is
+    lost, and the cell's code then runs on with nothing able to stop it.
+    """
+    if _stoppable is not None:
+        _stoppable(True)
+    try:
+        yield
+    finally:
+        if _stoppable is not None:
+            _stoppable(False)
+
+
 async def run_cell(code: str, filename: str) -> bool:
     """Run a Python cell. True when it finished without an error."""
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     try:
-        result = await eval_code_async(code, globals=user_ns, filename=filename)
+        with _stop_allowed():
+            result = await eval_code_async(code, globals=user_ns, filename=filename)
     except BaseException as exc:
         _show_figures()
         _report(exc)
@@ -243,7 +264,8 @@ async def run_cell(code: str, filename: str) -> bool:
 def call_widget(widget_id: int, values_json: str) -> bool:
     """Run an interact() function again with its controls' new values."""
     try:
-        return widgets.call(widget_id, values_json)
+        with _stop_allowed():
+            return widgets.call(widget_id, values_json)
     finally:
         _flush_stdout()
 
@@ -255,8 +277,9 @@ def run_sql(code: str, filename: str) -> bool:
         return True
     cursor = None
     try:
-        for statement in statements:
-            cursor = db.execute(statement)
+        with _stop_allowed():
+            for statement in statements:
+                cursor = db.execute(statement)
         db.commit()
     except sqlite3.Error as exc:
         _report(exc, sql=True)

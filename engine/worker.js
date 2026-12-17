@@ -20,6 +20,8 @@ let runtime = null;
 let currentId = null;
 let inputFlag = null;     // Int32Array over the shared input buffer
 let inputBytes = null;
+let interrupt = null;     // Uint8Array over Python's Stop flag: 2 means Stop
+let stopFor = null;       // Int32Array: the run Stop was last pressed for
 let queue = Promise.resolve();
 
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
@@ -52,6 +54,20 @@ function readInput(prompt) {
   return new TextDecoder().decode(inputBytes.slice(0, length));
 }
 
+// Stop reaches Python only while a cell's own code runs (dewcode_runtime turns
+// it on and off). A Stop pressed for this run before its code began is kept;
+// one meant for an earlier run is dropped.
+function stoppable(on) {
+  if (!interrupt) return;
+  if (on) {
+    interrupt[0] = stopFor[0] === currentId ? 2 : 0;
+    pyodide.setInterruptBuffer(interrupt);
+  } else {
+    pyodide.setInterruptBuffer(undefined);
+    interrupt[0] = 0;
+  }
+}
+
 function emit(kind, json) {
   post({ type: kind, id: currentId, ...JSON.parse(json) });
 }
@@ -61,7 +77,10 @@ const handlers = {
     status("Starting Python…");
     importScripts(msg.indexURL + "pyodide.js");
     pyodide = await loadPyodide({ indexURL: msg.indexURL });
-    if (msg.interruptBuffer) pyodide.setInterruptBuffer(new Uint8Array(msg.interruptBuffer));
+    if (msg.interruptBuffer) {
+      interrupt = new Uint8Array(msg.interruptBuffer, 0, 1);
+      stopFor = new Int32Array(msg.interruptBuffer, 4, 1);
+    }
     if (msg.inputBuffer) {
       inputFlag = new Int32Array(msg.inputBuffer, 0, 2);
       inputBytes = new Uint8Array(msg.inputBuffer, 8);
@@ -85,7 +104,7 @@ const handlers = {
     }
     pyodide.runPython("import sys; sys.path.insert(0, '/files'); sys.path.insert(0, '/home/pyodide')");
     runtime = pyodide.pyimport("dewcode_runtime");
-    runtime.setup(emit, readInput);
+    runtime.setup(emit, readInput, stoppable);
     status("Python is ready", "ready");
     post({ type: "ready" });
   },
@@ -105,6 +124,7 @@ const handlers = {
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
     else ok = await runtime.run_cell(msg.code, msg.filename);
+    stoppable(false);  // in case a Stop landed while Python was turning it off
     await syncFiles(false);
     const vars = JSON.parse(runtime.variables());
     status("Python is ready", "ready");
@@ -118,6 +138,7 @@ const handlers = {
     const started = performance.now();
     status("Running");
     const ok = runtime.call_widget(msg.widget, JSON.stringify(msg.values));
+    stoppable(false);
     await syncFiles(false);
     const vars = JSON.parse(runtime.variables());
     status("Python is ready", "ready");
