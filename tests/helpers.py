@@ -12,7 +12,7 @@ def new_notebook(page):
 
 def add_cell(page, kind: str, code: str, css: str | None = None):
     """Add a cell of this kind at the end, type code into it, and return it."""
-    label = {"python": "+ Python", "text": "+ Text", "sql": "+ SQL", "javascript": "+ JavaScript", "web": "+ Web"}[kind]
+    label = {"python": "+ Python", "text": "+ Text", "sql": "+ SQL", "javascript": "+ JavaScript", "web": "+ HTML/CSS"}[kind]
     if page.locator(".empty-notebook").count():
         page.locator(".empty-notebook button", has_text=label).click()
     else:

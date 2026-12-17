@@ -1,0 +1,49 @@
+# What comes next
+
+A working checklist, ticked as each step lands. DESIGN.md says what dewcode
+is and why; this file says what is being built now and in what order. A step
+is ticked when it is built and tested, not when it is started.
+
+## 1. The Reference, and two changes to cells (this branch)
+
+- [x] Notes for Python, SQL, JavaScript, and HTML & CSS, written for a first course (`reference/*.md`)
+- [x] A Reference tab in the sidebar: a language chooser, a search box, folding sections
+- [x] Examples coloured as a cell colours them, each with Insert and Copy
+- [x] Insert goes into the current cell when it is the right kind, or into a new cell below
+- [x] A colour picker: hex, rgb(), hsl() and the nearest colour name, with how readable text is on it
+- [x] The Reference on a page of its own (`#/reference`), linked from the top of every page
+- [x] "Web" cells are called HTML/CSS wherever a student sees them (still stored as `web`)
+- [x] Text cells open only from their Edit button, which reads Display while open; clicking the words selects them
+- [x] Tests: the notes' examples run, the tab, Insert, the colour picker, the page, text cells
+- [x] Look at it in light and dark, at laptop and desktop widths
+- [x] DESIGN.md and README brought up to date
+- [ ] Pull request opened
+
+## 2. Files you can look at
+
+- [ ] Choosing a file in the Files tab shows it in the sidebar: text as text, a CSV as a table, a picture as a picture
+- [ ] Open in a new tab, for a closer look (an .html file opens as its text, so it cannot reach your notebooks)
+- [ ] Use in a cell: puts the line that opens it into the current cell (`pd.read_csv("scores.csv")`, `open("notes.txt")`)
+- [ ] A file a cell has just written shows as new
+
+## 3. The left-hand column: open notebooks as tabs
+
+- [ ] Open notebooks listed down the left of the margin line, the current one unfolding to its headings
+- [ ] Click a heading to go to it; the heading you are in is marked as you scroll
+- [ ] Help opens as a read-only notebook in this column, beside your work
+- [ ] About becomes an overlay that never takes you away from a notebook
+- [ ] On a narrower window the column folds into a strip along the top
+- [ ] Tooltips of dewcode's own: on hover after a short pause and on keyboard focus, with the key for each action
+
+## 4. Later, from DESIGN.md's list
+
+- [ ] File view (the whole notebook as one .py or .ipynb text)
+- [ ] Keep a copy as a single .html page
+- [ ] A real folder on the computer (Chrome, Edge) and the browser's private file store
+- [ ] Install as an app, and a zip that runs offline
+- [ ] Maths in text cells (KaTeX)
+- [ ] Lexend and OpenDyslexic as font choices
+- [ ] Examples 5 to 8
+- [ ] Notices for the libraries dewcode ships
+- [ ] An accessibility check with axe
+- [ ] dewcode.ie

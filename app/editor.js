@@ -5,7 +5,7 @@ import {
   EditorState, Compartment, Prec, defaultKeymap, history, historyKeymap, indentWithTab,
   indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle, indentUnit,
   closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, searchKeymap, highlightSelectionMatches,
-  tags, python, sql, SQLite, javascript, html, css, markdown,
+  tags, highlightCode, python, sql, SQLite, javascript, html, css, markdown,
 } from "../vendor/editor.js";
 import { loadSettings, onSettings } from "./settings.js";
 
@@ -99,4 +99,39 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;
+}
+
+// Code to read, not edit (the Reference's examples), coloured exactly as a
+// cell would colour it, without the weight of an editor for each one.
+export function highlightInto(element, code, language) {
+  const support = LANGUAGES[language]?.();
+  if (!support) { element.textContent = code; return element; }
+  const tree = support.language.parser.parse(code);
+  highlightCode(code, tree, highlight, (text, classes) => {
+    if (!classes) { element.append(text); return; }
+    const span = document.createElement("span");
+    span.className = classes;
+    span.textContent = text;
+    element.append(span);
+  }, () => element.append("\n"));
+  return element;
+}
+
+// Put text where the cursor is in an editor (or over what is selected), and go
+// there. A block (a whole example) goes on lines of its own: if the cursor's
+// line already has writing on it, the block starts on the line below.
+export function insertAtCursor(view, text, { block = false } = {}) {
+  const { state } = view;
+  const range = state.selection.main;
+  if (block && range.empty) {
+    const line = state.doc.lineAt(range.head);
+    if (line.text.trim()) {
+      const insert = "\n" + text;
+      view.dispatch({ changes: { from: line.to, insert }, selection: { anchor: line.to + insert.length }, scrollIntoView: true });
+      view.focus();
+      return;
+    }
+  }
+  view.dispatch(state.replaceSelection(text), { scrollIntoView: true });
+  view.focus();
 }

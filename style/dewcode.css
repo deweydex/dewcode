@@ -278,8 +278,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* Text cells read as writing on the page, not as code. */
 .cell[data-kind="text"] .cell-editor { background: transparent; border-style: dashed; }
 .cell[data-kind="text"].rendered .cell-editor { display: none; }
-.cell-prose { padding: 0.35rem 0.1rem 0.2rem; cursor: text; border-radius: var(--radius); }
-.cell-prose:hover { background: color-mix(in srgb, var(--paper-sunk) 60%, transparent); }
+.cell-prose { padding: 0.35rem 0.1rem 0.2rem; border-radius: var(--radius); }
 .cell-prose > :first-child { margin-top: 0; }
 .cell-prose > :last-child { margin-bottom: 0; }
 .cell-prose h1 { font-size: 1.9rem; letter-spacing: -0.02em; margin: 0.3em 0 0.4em; }
@@ -293,7 +292,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-prose blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
 .cell-prose img { max-width: 100%; }
 
-/* Web cells: two editors side by side, the page below. */
+/* HTML/CSS cells: two editors side by side, the page below. */
 .web-editors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
 .web-editors .label { font-size: 0.7rem; color: var(--pencil); padding: 0.15rem 0.4rem 0; }
 @media (max-width: 44rem) { .web-editors { grid-template-columns: 1fr; } }
@@ -397,9 +396,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   flex: none; border-left: 1px solid var(--rule); background: var(--paper);
   position: sticky; top: 3.05rem; height: calc(100vh - 3.05rem); overflow-y: auto; display: flex; flex-direction: column;
 }
-.sidebar [role="tablist"] { display: flex; border-bottom: 1px solid var(--rule); padding: 0 0.5rem; position: sticky; top: 0; background: var(--paper); }
+.sidebar [role="tablist"] { display: flex; border-bottom: 1px solid var(--rule); padding: 0 0.25rem 0 0.5rem; position: sticky; top: 0; background: var(--paper); }
 .sidebar [role="tab"] {
-  border: none; border-radius: 0; border-bottom: 3px solid transparent; padding: 0.7rem 0.7rem 0.55rem; color: var(--pencil); font-size: 0.85rem;
+  border: none; border-radius: 0; border-bottom: 3px solid transparent; padding: 0.7rem 0.5rem 0.55rem; color: var(--pencil); font-size: 0.85rem;
 }
 .sidebar [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
 .sidebar [role="tab"]:hover { color: var(--ink); }
@@ -541,3 +540,79 @@ main:focus { outline: none; }
 .keys-table th { text-align: left; font-weight: 400; padding: 0.3rem 1rem 0.3rem 0; white-space: nowrap; vertical-align: top; }
 .keys-table td { padding: 0.3rem 0; }
 .keys-table tr + tr > * { border-top: 1px solid var(--rule); }
+
+/* ---------- The Reference ---------- */
+
+/* In the sidebar it fills the panel; on its own page it is one column. */
+.reference-panel { padding-top: 0.7rem !important; }
+.reference { display: flex; flex-direction: column; gap: 0.6rem; }
+.ref-languages { align-self: flex-start; flex-wrap: wrap; }
+.ref-find { position: relative; }
+.ref-find .icon { position: absolute; left: 0.55rem; top: 50%; translate: 0 -50%; width: 0.95rem; height: 0.95rem; color: var(--pencil); pointer-events: none; }
+.ref-search {
+  width: 100%; font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.4em 0.6em 0.4em 2em;
+}
+.ref-search:focus-visible { border-color: var(--accent); }
+.prose-small { line-height: 1.5; }
+.prose-small > :first-child { margin-top: 0; }
+.prose-small > :last-child { margin-bottom: 0; }
+.prose-small p { margin: 0.4em 0; }
+.prose-small code { font-family: var(--font-code); font-size: 0.92em; background: var(--paper-sunk); padding: 0.05em 0.3em; border-radius: 4px; }
+.ref-intro { color: var(--pencil); }
+.ref-body { border-top: 1px solid var(--rule); }
+
+/* A section is a fold: its name on a ruled line, its entries inside. */
+.ref-section { border-bottom: 1px solid var(--rule); }
+.ref-section > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.1rem;
+}
+.ref-section > summary::-webkit-details-marker { display: none; }
+.ref-section > summary::before {
+  content: ""; width: 0.4rem; height: 0.4rem; border-right: 1.5px solid var(--pencil); border-bottom: 1.5px solid var(--pencil);
+  rotate: -45deg; transition: rotate 120ms; flex: none;
+}
+.ref-section[open] > summary::before { rotate: 45deg; }
+.ref-section > summary:hover h3 { color: var(--accent); }
+.sidebar .ref-section h3, .reference .ref-section h3 { margin: 0; font-size: 0.92rem; color: var(--ink); }
+.ref-section[hidden] { display: none; }
+
+.ref-entry { padding: 0.2rem 0 0.9rem 0.85rem; }
+.ref-entry[hidden] { display: none; }
+.ref-entry h4 { margin: 0.35rem 0 0.25rem; font-size: 0.9rem; }
+.ref-example { margin: 0.45rem 0 0; }
+.ref-code {
+  margin: 0; background: var(--paper-sunk); border: 1px solid var(--rule); border-radius: var(--radius) var(--radius) 0 0;
+  padding: 0.5rem 0.65rem; font-family: var(--font-code); font-size: 0.82rem; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word; tab-size: 4;
+}
+.ref-tools {
+  display: flex; align-items: center; gap: 0.25rem; border: 1px solid var(--rule); border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius); padding: 0.15rem 0.25rem 0.15rem 0.65rem;
+}
+.ref-lang { margin-right: auto; font-size: 0.72rem; color: var(--pencil); }
+button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
+.ref-none[hidden] { display: none; }
+
+/* The stand-alone page: the same notes, wider, beside nothing. */
+.reference-page { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+.reference-page h1 { margin: 0 0 0.4rem; }
+.reference-page .ref-code { font-size: 0.86rem; }
+
+/* ---------- The colour picker ---------- */
+
+.colour-picker { margin-top: 0.5rem; display: grid; gap: 0.45rem; }
+.colour-inputs { display: flex; gap: 0.4rem; align-items: center; }
+.colour-inputs input[type="color"] {
+  inline-size: 2.6rem; block-size: 2.1rem; padding: 0.1rem; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper); cursor: pointer;
+}
+.colour-typed {
+  flex: 1; min-width: 0; font-family: var(--font-code); font-size: 0.85rem; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.4em 0.55em;
+}
+.colour-typed[aria-invalid="true"] { border-color: var(--margin); }
+.colour-sample { border-radius: var(--radius); padding: 0.7rem 0.75rem; font-size: 0.85rem; border: 1px solid var(--rule); }
+.colour-forms { display: grid; grid-template-columns: max-content 1fr; gap: 0.1rem 0.7rem; margin: 0; align-items: center; }
+.colour-forms dt { font-size: 0.78rem; color: var(--pencil); }
+.colour-forms dd { margin: 0; display: flex; align-items: center; gap: 0.2rem; min-width: 0; }
+.colour-forms code { font-family: var(--font-code); font-size: 0.8rem; margin-right: auto; overflow-wrap: anywhere; }

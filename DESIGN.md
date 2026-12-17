@@ -29,6 +29,7 @@ connection.
 - [Working Offline](#working-offline)
 - [Appearance and Look](#appearance-and-look)
 - [Help and Starters](#help-and-starters)
+- [The Reference](#the-reference)
 - [Accessibility](#accessibility)
 - [Privacy](#privacy)
 - [How It Is Built](#how-it-is-built)
@@ -59,7 +60,7 @@ connection.
 |---|---|---|
 | Relation to dewlab | Standalone; an About-page link only | dewcode is offered to anyone, and doubled work is accepted for now |
 | Starting point | A new page and a new, smaller engine, with dewlab's tested parts as the reference | dewlab's engine (about 1,600 lines) carries seams for its tutorials that dewcode doesn't need; dewcode's worker does the same jobs in under 200 |
-| Cell kinds | Python, Text, SQL, JavaScript, Web | All five are kept |
+| Cell kinds | Python, Text, SQL, JavaScript, HTML/CSS | All five are kept |
 | Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
 | Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
@@ -68,7 +69,9 @@ connection.
 | Several notebooks | A home list, plus tabs for the open ones | A clear list of what exists, and quick switching |
 | Files | In the browser, plus a real folder in Chrome and Edge | As in dewlab's Notebook |
 | Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
-| Layout | One sidebar with tabs: Files, Variables, Settings | One place to look |
+| Layout | One sidebar with tabs: Files, Variables, Reference, Settings | One place to look |
+| Reference | Short notes per language in the sidebar, with examples to insert; a colour picker | A first course looks up the same few things again and again; beside the cell, the answer is one click from where it is used |
+| Editing a text cell | Only from its Edit button, which reads Display while open | Clicking the words selects them, so a teacher can point at a line and a student can copy it, without the words turning into Markdown |
 | Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
 | Starters | A gallery of six to eight notebooks | Something to begin from besides an empty page |
 | Look | A school copybook: cool white page, blue-black ink, a red margin line | Students know a copybook; the margin gives each cell a place for its kind and run number |
@@ -83,7 +86,8 @@ connection.
 ## The Site's Pages
 
 dewcode is one web page whose address, after `#`, says what to show. Every
-page has the same masthead (the dewcode mark, then Notebooks, Help and About)
+page has the same masthead (the dewcode mark, then Notebooks, Help, Reference
+and About)
 and, except the notebook page, the same footer.
 
 | Address | Page | What it is for |
@@ -94,6 +98,7 @@ and, except the notebook page, the same footer.
 | `#/start/<file>` | (none) | Makes your own copy of an example and opens it |
 | `#/help` | Help | The Help notebook: run and change anything, nothing is kept |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
+| `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
 | `#/about` | About | What dewcode is, privacy, how it works, how to help, related work, licence |
 | anything else | Not here | Says so, and links home |
 
@@ -176,13 +181,15 @@ a wide one. Its edge can be dragged to make it wider or narrower; with the edge
 focused, the arrow keys do the same (Shift for bigger steps), Home and End go to
 the narrowest and widest, and a double-click puts it back. The width is
 remembered. The cells keep their own line width (a Settings choice), so a wider
-sidebar takes empty space before it squeezes the cells. It has three tabs:
+sidebar takes empty space before it squeezes the cells. It has four tabs:
 
 - **Files:** the files Python can see, with New file, Upload, Download and
   Delete, and, in Chrome and Edge, Use a folder on my computer.
 - **Variables:** every name the student's code has made, with its type and a
   short view of its value, refreshed after each run. A table shows its shape; a
   list shows its length.
+- **Reference:** short notes on each language, with examples; see
+  [The Reference](#the-reference).
 - **Settings:** appearance, editor, Python (restart, run times shown or not),
   and which kinds of cell the seam offers.
 
@@ -196,7 +203,7 @@ with the up and down arrows, and a screen reader hears its new place. The
 **kind** is a button: it offers the other four kinds, and a cell keeps its
 words when it changes, losing only its output, with Undo.
 
-Over the cell's top right are its Run button (Python, SQL, JavaScript and Web
+Over the cell's top right are its Run button (Python, SQL, JavaScript and HTML/CSS
 only) and a ⋯ menu: Run this and all above, Run this and all below, Clear
 output, Hide code or Show code, Hide output or Show output, Duplicate, Move up,
 Move down and Delete. Hidden code or output leaves a one-line stub ("Show code
@@ -208,10 +215,10 @@ margin's count is struck through.
 | Kind | What it does |
 |---|---|
 | **Python** | Runs in the shared Python session. Every Python cell sees the names earlier cells made. Output, plots and errors appear below it. |
-| **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it; click to edit. Can hold a picture, which stays inside the notebook. |
+| **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Help notebook says so. |
-| **Web** | Two editors, HTML and CSS. **Render** shows the page in a sandboxed frame below. A script in the HTML runs inside that frame and cannot reach the notebook. |
+| **HTML/CSS** | Two editors, HTML and CSS. **Render** shows the page in a sandboxed frame below. A script in the HTML runs inside that frame and cannot reach the notebook. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -260,14 +267,28 @@ says so.
 | Each kind of argument makes the control Jupyter makes, and a wrong one says what would work | `tests/test_widgets.py`, in plain Python |
 | A file a cell writes appears in the Files tab, and a .py file imports | `test_files_written_by_code_appear_in_the_sidebar_and_import` |
 
-### SQL, Text, JavaScript and Web Cells
+### SQL, Text, JavaScript and HTML/CSS Cells
 
 | Criterion | Checked by |
 |---|---|
 | SQL cells share one database with Python's `db`; a missing table gets a hint | `test_sql_cells_share_one_database_with_python` |
 | Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
-| Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
+| HTML/CSS cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
+| A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
+
+### The Reference
+
+| Criterion | Checked by |
+|---|---|
+| Every entry has one example or one tool, in a language dewcode runs | `test_every_entry_has_one_example_or_a_tool_in_a_known_language` |
+| Every Python example runs in dewcode's Python | `test_the_python_examples_run` |
+| Every SQL example runs on a new database | `test_the_sql_examples_run_each_on_a_new_database` |
+| Every JavaScript example runs | `test_the_javascript_examples_run` |
+| The tab opens on the current cell's language, keeps a chosen one, and finds | `test_the_reference_opens_on_the_current_cells_language_and_finds` |
+| Insert goes into the current cell when it is the right kind, or a new cell below | `test_insert_puts_an_example_in_the_current_cell_or_a_new_one` |
+| The colour picker gives hex, rgb(), hsl() and the nearest name, and refuses what isn't a colour | `test_the_colour_picker_gives_each_form_and_the_nearest_name` |
+| The page of its own shows all four languages, coloured, with Copy and no Insert | `test_the_reference_page_shows_every_language_with_copy_but_no_insert` |
 
 ### The Notebook as a Whole
 
@@ -446,11 +467,11 @@ One dialog, from the toolbar, with:
 
 | Way | What it gives |
 |---|---|
-| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and Web cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode`, so other tools show them as text and dewcode restores them. Outputs are kept. |
-| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and Web cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
+| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and HTML/CSS cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode`, so other tools show them as text and dewcode restores them. Outputs are kept. |
+| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and HTML/CSS cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
 | **Share as a link** | The notebook packed into the address: compressed (deflate), then base64url, after `#/share/`. Opening the link shows the notebook read-only, with **Make my own copy**. Nothing is stored anywhere; the part after `#` is never sent to a server. Pictures and outputs are left out to keep links short, and a link over 8,000 characters warns that some apps will cut it. |
 | **Print or save as PDF** | The browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
-| **.html** | A single web page that runs the notebook when opened (it needs the internet the first time). Python and SQL run; JavaScript and Web cells run in sandboxed frames as they do in dewcode. Read-only. |
+| **.html** | A single web page that runs the notebook when opened (it needs the internet the first time). Python and SQL run; JavaScript and HTML/CSS cells run in sandboxed frames as they do in dewcode. Read-only. |
 
 **Open a file** brings in `.ipynb` and `.py`. An `.ipynb` from elsewhere keeps
 its outputs until a cell is run. Anything dewcode cannot run (a `%%bash` cell,
@@ -554,7 +575,7 @@ is short, with cells to run and change:
 7. SQL: a table, a query, reading `db` from Python.
 8. Files: writing and reading one, importing your own module.
 9. `input()`.
-10. JavaScript and Web cells, and why `let` stays inside its cell.
+10. JavaScript and HTML/CSS cells, and why `let` stays inside its cell.
 11. Keeping your work: the ways to keep a copy, and what clearing the browser does.
 12. What is different here: turtle, the web, threads, plots as pictures, Stop.
 13. Keys.
@@ -573,12 +594,47 @@ Six to eight notebooks on the home list. The first four are written:
    chart, a CSV file.
 3. **Ask a table questions with SQL**: SELECT, WHERE, ORDER BY and AVG on a
    table of Irish animated films, then into pandas.
-4. **A small web page**: a Web cell, and a JavaScript cell beside it.
+4. **A small web page**: an HTML/CSS cell, and a JavaScript cell beside it.
 
 To come: **Explore with a slider** (`interact()`), **Files and modules**,
 **Maths with sympy**, **Make a game loop**.
 
 Each opens as the student's own copy. The same browser check runs every starter.
+
+## The Reference
+
+Short notes on the things a first course looks up most, one set per language:
+Python, SQL, JavaScript, and HTML & CSS together. They sit in the sidebar's
+Reference tab, beside the cell being written, and on a page of their own at
+`#/reference`.
+
+Each language is a list of folding sections (Showing and asking, Loops, Lists,
+Joining tables, Layout and so on). Each section holds entries: a name, a
+sentence or two on what it does, and one example that runs on its own. The
+examples are coloured by the same highlighter as the cells, so a student sees
+an example as it will look once it is theirs.
+
+- **Choosing a language.** The tab opens on the language of the cell being
+  worked on (Python from a Text cell). Once the reader picks one, it stays.
+- **Find.** The box filters as you type, across names, words and code, and
+  opens the sections that match.
+- **Insert** puts the example into the current cell when it is the right kind,
+  on lines of its own below the cursor's line, and moves the cursor there. A
+  CSS example goes into an HTML/CSS cell's CSS box. When the current cell is
+  another kind, the example goes into a new cell below it. The page of its own
+  has no Insert, and leaves out the sentences that mention it.
+- **Copy** puts the example on the clipboard.
+- **The colour picker**, under HTML & CSS and under Python's charts: a swatch
+  and a box that takes a hex code or any of CSS's 148 names, a sample with the
+  text colour that reads best on it and the contrast ratio, and the colour as
+  hex, rgb(), hsl() and its name or nearest name, each with Copy. Insert puts
+  the hex code or name at the cursor, in quote marks in Python.
+
+The notes are Markdown files in `reference/`, one per language, so a teacher can
+change them without touching code: `##` for a section, `###` for an entry, one
+fenced example per entry (`norun` after the language for one the tests should
+not run, such as `input()`), and `::colour-picker` for the picker. They are
+teaching material, under the same licence as the Help notebook.
 
 ## Accessibility
 
@@ -644,7 +700,7 @@ classes have used:
 |---|---|---|
 | The worker | `assets/pyodide-worker.js`, `input-wait.js` | One file; input() and Stop share one pair of buffers |
 | Output and errors | `assets/dewlab_tools.py` | Jupyter's display() in place of dewlab's show(); hints rewritten |
-| .ipynb and .py | `compose/notebook.js` | The same fenced-markdown scheme for SQL, JavaScript and Web cells, under a `dewcode` key |
+| .ipynb and .py | `compose/notebook.js` | The same fenced-markdown scheme for SQL, JavaScript and HTML/CSS cells, under a `dewcode` key |
 | JavaScript cells | `compose/js-cell-engine.js` | One sandboxed frame per notebook |
 | The editor | dewlab's CodeMirror bundle | dewcode's own colours, read from the stylesheet |
 
@@ -674,7 +730,7 @@ merged with its tests before the next begins:
 2. The look: two mockups, one chosen, the stylesheet.
 3. The engine, carried across; a Python cell that runs, stops and restarts.
 4. Saving, the home list, tabs and the address.
-5. Text cells, then SQL, JavaScript and Web cells.
+5. Text cells, then SQL, JavaScript and HTML/CSS cells.
 6. Display, matplotlib, `input()`, errors.
 7. Files, in all three places.
 8. The sidebar: Files, Variables, Settings, with every appearance setting.
@@ -698,7 +754,10 @@ The first version, December 2026. Built and tested:
   import, name completion;
 - saving in the browser, the home list, Make a copy, Delete;
 - Keep a copy: .ipynb, .py, a share link, print or PDF; Open a file;
-- the sidebar: Files (list, upload, download, delete), Variables, Settings;
+- the sidebar: Files (list, upload, download, delete), Variables, Reference,
+  Settings;
+- the Reference: notes for four languages with examples to insert or copy, a
+  colour picker, and a page of its own;
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
 - a sidebar whose width can be dragged or set from the keyboard;
