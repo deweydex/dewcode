@@ -23,6 +23,7 @@
 
 :root {
   /* Light: a copybook page. */
+  --mark: #d4692a;          /* the dewcode drop: rust, whatever the accent */
   --paper: #fbfcfe;
   --paper-sunk: #f1f4f9;     /* behind code */
   --ink: #1b2440;            /* text: blue-black */
@@ -132,7 +133,7 @@ button, .button { white-space: nowrap; }
   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--paper); z-index: 20;
 }
 .wordmark { font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; display: inline-flex; align-items: baseline; }
-.wordmark .drop { color: var(--accent); }
+.wordmark .drop { color: var(--mark); }
 .masthead nav { margin-left: auto; display: flex; gap: 1.1rem; font-size: 0.9rem; align-items: center; }
 .masthead nav a { color: var(--pencil); text-decoration: none; }
 .masthead nav a:hover, .masthead nav a[aria-current="page"] { color: var(--ink); text-decoration: underline; }
@@ -154,7 +155,7 @@ button, .button { white-space: nowrap; }
 .page { width: min(100% - 2.5rem, 46rem); margin: 0 auto; padding: 2.5rem 0 3rem; }
 .home-hero { padding: 1.5rem 0 2.25rem; }
 .home-hero h1 { font-size: clamp(2.6rem, 7vw, 3.8rem); letter-spacing: -0.03em; font-weight: 700; }
-.home-hero h1 .drop { color: var(--accent); }
+.home-hero h1 .drop { color: var(--mark); }
 .home-hero .lede { font-size: 1.15rem; max-width: 34rem; margin: 0.6rem 0 1.4rem; color: var(--ink); }
 .home-hero .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .home-hero .actions button, .home-hero .actions .button { font-size: 0.95rem; padding: 0.6em 1em; }
@@ -472,7 +473,7 @@ dialog h2 { margin-bottom: 0.75rem; }
 
 /* ---------- The wordmark's drop, and page-level layout ---------- */
 
-.drop-mark { width: 0.42em; height: 0.56em; color: var(--accent); margin-left: 0.06em; flex: none; align-self: flex-start; margin-top: 0.12em; }
+.drop-mark { width: 0.42em; height: 0.52em; color: var(--mark); margin-left: 0.06em; flex: none; align-self: flex-start; margin-top: 0.12em; }
 .home-hero h1 { display: inline-flex; align-items: flex-start; }
 .home-hero h1 .drop-mark { margin-top: 0.18em; }
 .masthead-slot { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
@@ -616,3 +617,6 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .colour-forms dt { font-size: 0.78rem; color: var(--pencil); }
 .colour-forms dd { margin: 0; display: flex; align-items: center; gap: 0.2rem; min-width: 0; }
 .colour-forms code { font-family: var(--font-code); font-size: 0.8rem; margin-right: auto; overflow-wrap: anywhere; }
+.install-button[hidden] { display: none; }
+.offline-state { background: var(--accent-wash); border-radius: var(--radius); padding: 0.55rem 0.85rem; font-size: 0.95rem; }
+.home-hero h1 .drop-mark.braces { width: 0.56em; height: 0.71em; margin-left: 0.08em; margin-top: 0.06em; }

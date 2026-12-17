@@ -1,0 +1,150 @@
+"""The installable app: dewcode's service worker isolates the page as GitHub
+Pages needs, keeps dewcode and Python for use without the internet, and the
+page offers to install it where the browser can.
+
+The offline tests use a server of their own that, like GitHub Pages, sends no
+isolation headers, and then switch it off: nothing is left to answer but what
+the service worker kept."""
+
+from __future__ import annotations
+
+import functools
+import json
+import struct
+import sys
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import conftest
+import pytest
+from conftest import needs_python
+from helpers import PYTHON_START, add_cell, new_notebook, run
+from playwright.sync_api import expect
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import offline_files  # noqa: E402
+
+
+class PagesHandler(conftest.Handler):
+    """The test site's handler, less the isolation headers GitHub Pages can't send."""
+
+    def end_headers(self):
+        SimpleHTTPRequestHandler.end_headers(self)
+
+
+@pytest.fixture
+def pages(browser):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(PagesHandler, directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    context = browser.new_context(base_url=url)
+    page = context.new_page()
+
+    def switch_off():
+        server.shutdown()
+        server.server_close()
+
+    page.switch_off = switch_off
+    yield page
+    context.close()
+    if server.socket.fileno() != -1:
+        switch_off()
+
+
+def offline_state(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('dewcode:offline') || 'null')")
+
+
+def test_the_offline_list_is_up_to_date():
+    kept = (ROOT / "offline-files.json").read_text(encoding="utf-8")
+    assert kept == offline_files.text(), "run: python tools/offline_files.py"
+    files = json.loads(kept)
+    for needed in ("index.html", "manifest.webmanifest", "app/main.js", "engine/worker.js",
+                   "python/dewcode_runtime.py", "notebooks/help.ipynb", "reference/python.md", "vendor/editor.js"):
+        assert needed in files
+
+
+def png_size(path):
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", data[16:24])
+
+
+def test_the_manifest_names_icons_that_exist():
+    manifest = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == "./" and manifest["scope"] == "./"
+    purposes = set()
+    for icon in manifest["icons"]:
+        path = ROOT / icon["src"]
+        assert path.exists(), icon["src"]
+        if icon["type"] == "image/png":
+            w, h = png_size(path)
+            assert f"{w}x{h}" == icon["sizes"]
+        purposes.add(icon["purpose"])
+    assert {"any", "maskable"} <= purposes
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="manifest" href="manifest.webmanifest">' in page
+    assert png_size(ROOT / "style/icons/icon-180.png") == (180, 180)
+
+
+def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
+    pages.goto("")
+    # Without the headers, the page reloads once under the service worker.
+    pages.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
+    pages.wait_for_function("localStorage.getItem('dewcode:offline')", timeout=30000)
+    assert offline_state(pages)["python"] is None  # the home page alone doesn't fetch Python
+
+    pages.switch_off()
+    pages.reload()
+    expect(pages.locator(".home-hero")).to_be_visible()
+    assert pages.evaluate("crossOriginIsolated")
+    pages.goto("#/reference")
+    expect(pages.locator(".ref-section").first).to_be_visible()
+    pages.goto("#/help")
+    expect(pages.locator(".cell").first).to_be_visible()
+    pages.goto("#/about")
+    expect(pages.locator(".offline-state")).to_have_text(
+        "dewcode's pages are kept in this browser. Open a notebook to keep Python too.")
+
+
+@needs_python
+def test_python_runs_offline_once_a_notebook_has_opened(pages):
+    pages.goto("")
+    pages.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
+    new_notebook(pages)
+    cell = run(pages, add_cell(pages, "python", "import pandas as pd\nint(pd.Series([1, 2]).sum())"))
+    expect(cell.locator(".output")).to_have_text("3")
+    pages.wait_for_function("(JSON.parse(localStorage.getItem('dewcode:offline')) || {}).python", timeout=PYTHON_START)
+
+    pages.switch_off()
+    pages.reload()
+    cell = pages.locator(".cell").first
+    cell.locator(".output").evaluate("el => el.replaceChildren()")
+    cell.locator(".run-button").click()
+    expect(cell.locator(".output")).to_have_text("3", timeout=PYTHON_START)
+    pages.goto("#/about")
+    expect(pages.locator(".offline-state")).to_have_text("Ready offline: dewcode and Python are kept in this browser.")
+
+
+def test_install_appears_only_when_the_browser_offers_it(page):
+    page.goto("")
+    button = page.get_by_role("button", name="Install dewcode")
+    expect(button).to_be_hidden()
+    # Chrome and Edge announce the offer with beforeinstallprompt; stand in for it.
+    page.evaluate("""() => {
+      const offer = new Event("beforeinstallprompt", { cancelable: true });
+      offer.prompt = () => { window.prompted = true; };
+      offer.userChoice = Promise.resolve({ outcome: "accepted" });
+      window.dispatchEvent(offer);
+    }""")
+    expect(button).to_be_visible()
+    button.click()
+    page.wait_for_function("window.prompted === true")
+    expect(button).to_be_hidden()  # an offer is good for one prompt
+
+    page.goto("#/about")
+    expect(page.get_by_role("button", name="Install dewcode")).to_have_count(0)
+    expect(page.locator("#offline-slot")).to_contain_text("Add to Dock")

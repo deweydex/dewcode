@@ -42,6 +42,11 @@ notebook and examples are `.ipynb` files in `notebooks/` and `starters/`.
 - **`vendor/` is built from `vendor-src/`.** After changing `vendor-src/`, run
   `npm ci && npm run build` there and commit the result. CI rebuilds it and
   fails if the two differ.
+- **`offline-files.json` lists what the site serves.** After adding, removing
+  or changing a file under `app/`, `engine/`, `python/`, `style/`, `vendor/`,
+  `notebooks/`, `starters/` or `reference/`, run `python tools/offline_files.py`
+  and commit the result. The service worker keeps those files for offline use,
+  and a test fails while the list is out of date.
 - **New colours pass contrast.** Each accent is checked at WCAG AA, as text on
   the page and under text, in both themes.
 

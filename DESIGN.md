@@ -99,7 +99,7 @@ and, except the notebook page, the same footer.
 | `#/help` | Help | The Help notebook: run and change anything, nothing is kept |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
-| `#/about` | About | What dewcode is, privacy, how it works, how to help, related work, licence |
+| `#/about` | About | Who made dewcode and why, privacy, offline and installing, how to help, licence |
 | anything else | Not here | Says so, and links home |
 
 ### Home
@@ -119,10 +119,11 @@ From top to bottom:
 
 ### About
 
-The About page answers, in order: what dewcode is and who it is for; what it
-does; where your work is kept and what never leaves the browser; how it works
-(Pyodide, and the first download); how to help (report a problem, the source
-code, how to contribute); related work (dewlab, and the author's own page); the
+The About page is short and in the author's own voice (Joshua Aaron, with
+links to the author's site and GitHub). In order: who made dewcode and why; what it
+does; where your work is kept and what never leaves the browser; using it
+without the internet, with what this browser has kept and how to install; how
+to report a problem or help; elsewhere (dewlab, the author's site and GitHub); the
 licences and the projects dewcode is built on.
 
 ### The Footer and the Links
@@ -311,6 +312,16 @@ says so.
 | The home page says what dewcode is and offers a start | `test_home_says_what_dewcode_is_and_offers_a_start` |
 | About and the footer link to the source, dewlab and the author | `test_about_page_links_to_the_source_dewlab_and_the_author` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
+
+### Offline and Installing
+
+| Criterion | Checked by |
+|---|---|
+| Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, home, the Reference, Help and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
+| Once a notebook has opened, Python runs with the server switched off | `test_python_runs_offline_once_a_notebook_has_opened` |
+| `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
+| The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
+| Install appears only when the browser offers it, and an offer prompts once | `test_install_appears_only_when_the_browser_offers_it` |
 | Only `app/config.js` names addresses outside dewcode | `test_every_address_outside_dewcode_is_named_in_config_only` |
 | Theme and accent apply before the page draws | `test_theme_and_accent_apply_before_the_page_draws` |
 | Light means light even on a computer set to dark | `test_light_theme_is_light_even_on_a_dark_computer` |
@@ -484,18 +495,36 @@ say) arrives as a Python cell with a notice listing what will not work.
 dewcode is a progressive web app: a browser can install it, with its own icon
 and window, and after the first visit it opens without the internet.
 
-One service worker does two jobs, and must, because a page has only one:
+One service worker, `sw.js`, does two jobs, and must, because a site gets only
+one:
 
 1. **Cross-origin isolation.** It adds the `Cross-Origin-Opener-Policy` and
    `Cross-Origin-Embedder-Policy` headers that GitHub Pages cannot set. Without
-   them, `input()` and Stop do not work. (dewlab uses the separate
-   `coi-serviceworker` for this; dewcode folds it into its own worker.)
-2. **Caching.** It keeps the page, its scripts, Pyodide's core and the five
-   preloaded packages on install. A library loaded on import is kept the first
-   time it is fetched, so it is there offline afterwards.
+   them, `input()` and Stop do not work. On a first visit the page reloads once
+   so the worker can add them. (This part is adapted from `coi-serviceworker`,
+   which dewlab uses on its own.)
+2. **Keeping dewcode.** Once a page has loaded, it asks the worker to keep
+   dewcode's own files, listed in `offline-files.json` with a fingerprint of
+   each, so only a changed file is fetched again. Python, about 40 MB, is kept
+   once a notebook has been opened, or when dewcode runs as an installed app:
+   someone who only reads the home page doesn't download it. A library loaded on
+   import is kept the first time it loads.
 
-A new release replaces the cache when the student next opens dewcode online,
-with a quiet "dewcode was updated" note.
+dewcode's own files are fetched fresh whenever the network answers, so a new
+release arrives at once with no "updated" note to read; the kept copy answers
+when the network fails, or takes more than four seconds. Python's files are
+served from the kept copy first: their address names the Pyodide version, so
+they never change, and a new version's files replace the old ones.
+
+Nothing heavy happens while the worker installs, because a browser holds back
+a page's requests until it has: a first visit would wait for the whole
+download.
+
+**Installing.** The manifest (`manifest.webmanifest`) gives the app its name,
+icons (one drawn for Android's masks) and own window. Where the browser offers
+to install (Chrome, Edge), the home page shows **Install dewcode**. About says
+where things stand in this browser (kept, Python kept, or not yet) and how to
+install in Safari and on an iPad.
 
 ### The Zip
 
@@ -541,6 +570,7 @@ shadows, no cards, a hairline under the masthead and toolbar.
 | Rule | `#d3ddec` | `#2c3750` | Lines and borders |
 | Accent | `#2747b5` | `#93a9ff` | The main action, links, the current cell |
 | Margin | `#d2414b` | `#ee7a82` | The margin line, and errors |
+| Mark | `#d4692a` | `#d4692a` | The dewcode drop |
 
 The type is Atkinson Hyperlegible Next for the page and Atkinson Hyperlegible
 Mono for code, in one family, kept in the site rather than fetched.
@@ -558,6 +588,13 @@ for each theme, chosen so text in the accent and text on it pass WCAG AA:
 | Slate | `#44546f` | `#b6c2d9` |
 
 The margin line stays red whichever accent is chosen: it is dewcode's mark.
+
+**The logo** is a rust drop with a pair of curly braces cut out of it, on a
+navy square (`#1b2a4a`) for the app icon and favicon: dewnote's navy and rust,
+so the two read as one family. On the page the drop stands beside the word
+dewcode, rust in both themes and whatever the accent; in the masthead it is
+too small to carry the braces, so it is a plain drop there. The maskable icon
+keeps the drop inside the middle 72%, so Android's masks never cut it.
 
 ## Help and Starters
 
@@ -763,7 +800,9 @@ The first version, December 2026. Built and tested:
 - a sidebar whose width can be dragged or set from the keyboard;
 - cells moved by a grip, their kind changed from the margin, and their code or
   output hidden; Restart and run all, Clear all outputs and a Keys list;
-- `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button.
+- `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
+- the installable app: one service worker for isolation and keeping dewcode,
+  Python kept once a notebook opens, a manifest and icons, and Install.
 
 Not built yet, in the order they are planned:
 
@@ -771,7 +810,7 @@ Not built yet, in the order they are planned:
 2. Tabs for several open notebooks.
 3. File view (the notebook as one Python file).
 4. A real folder on the computer, and OPFS; files are in IndexedDB for now.
-5. The installable app and the offline zip.
+5. The offline zip.
 6. Maths in text cells (KaTeX), and pictures pasted into text cells.
 7. Lexend and OpenDyslexic among the fonts.
 8. Examples five to eight: sliders, files and modules, sympy, a game loop.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dewcode: Write, run and explore code</title>
-<meta name="description" content="Bring code, notes and results together in your browser. Free to use, with Python, SQL, JavaScript and HTML/CSS. No installation, accounts or built-in AI.">
+<meta name="description" content="Bring code, notes and results together in your browser. Free to use, with Python, SQL, JavaScript and HTML/CSS. Nothing to install, no accounts, no built-in AI.">
 <link rel="icon" href="style/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style/dewcode.css">
 <script>
@@ -21,16 +21,39 @@
     if (s.sidebarWidth) r.style.setProperty("--sidebar-width", s.sidebarWidth + "px");
   } catch (e) { /* no settings kept: the defaults apply */ }
 </script>
-<!-- GitHub Pages cannot send the headers that let Python pause for input() and
-     be stopped mid-cell; this service worker adds them, reloading the page once
-     on a first visit. -->
-<script src="coi-serviceworker.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#fbfcfe" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131a29" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="style/icons/icon-180.png">
+<script>
+  // dewcode's service worker (sw.js) adds the headers that let Python pause for
+  // input() and be stopped mid-cell, which GitHub Pages cannot send, and keeps
+  // dewcode for use without the internet. On a first visit the page reloads
+  // once, so the worker can add those headers to it.
+  (() => {
+    const sw = navigator.serviceWorker;
+    if (!sw || !window.isSecureContext) return;
+    const credentialless = !(window.chrome || window.netscape);
+    const tell = (worker) => worker && worker.postMessage({ type: "coepCredentialless", value: credentialless });
+    tell(sw.controller);
+    const once = "dewcode:reloaded-for-isolation";
+    const reload = () => {
+      if (window.crossOriginIsolated !== false || sessionStorage.getItem(once)) return;
+      sessionStorage.setItem(once, "1");
+      window.location.reload();
+    };
+    sw.addEventListener("controllerchange", () => { tell(sw.controller); reload(); });
+    sw.register("sw.js").then((registration) => {
+      if (registration.active && !sw.controller) reload();
+    }, (error) => console.error("dewcode's service worker did not register:", error));
+  })();
+</script>
 <script type="module" src="app/main.js"></script>
 </head>
 <body>
 <a class="visually-hidden" href="#main">Skip to the page</a>
 <header class="masthead">
-  <a class="wordmark" href="#/" aria-label="dewcode, your notebooks">dewcode<svg class="drop-mark" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 0C6 0 0 7.2 0 10.5a6 6 0 0 0 12 0C12 7.2 6 0 6 0z" fill="currentColor"/></svg></a>
+  <a class="wordmark" href="#/" aria-label="dewcode, your notebooks">dewcode<svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></a>
   <span id="masthead-slot" class="masthead-slot"></span>
   <nav aria-label="dewcode">
     <a href="#/">Notebooks</a>
@@ -52,47 +75,55 @@
 
 <template id="about-template">
   <h1>About dewcode</h1>
-  <p>dewcode brings code, notes and results together in a web browser. You can write and run small pieces of code (called cells), see what happens and add explanations as you go. It is free to use and made for teaching, learning and exploration.</p>
+  <p>Hi, I'm <a data-link="author">Joshua Aaron</a>. I teach programming and data, and I made dewcode as a free place to write code, run it and keep notes and results beside it: for teaching, learning and exploring.</p>
 
-  <h2>Teaching and learning</h2>
-  <p>Notebooks can bring together questions, explanations, starter code and experiments. You can share a notebook as a link or file through Moodle or Teams, and download your work as a notebook, Python file or PDF.</p>
-  <p>There is no built-in AI assistant. You can adjust fonts, text sizes, spacing, contrast and colours in the notebook settings.</p>
-
-  <h2>What it does</h2>
+  <h2>What you can do</h2>
   <ul>
-    <li>Runs Python 3.13 with numpy, pandas and matplotlib ready, and loads most other common libraries the first time you import them.</li>
-    <li>Runs SQL against a database your Python code can read too.</li>
-    <li>Has JavaScript and HTML/CSS cells for trying out pages, beside your Python.</li>
-    <li>Opens and saves Jupyter notebooks (.ipynb), so your work moves to Jupyter, Colab or VS Code and back.</li>
+    <li>Run Python 3.13, with numpy, pandas and matplotlib ready to use.</li>
+    <li>Write SQL, JavaScript, and HTML and CSS beside your Python.</li>
+    <li>Look things up in the Reference, with examples to try.</li>
+    <li>Share a notebook as a link or a file, through Moodle, Teams or email.</li>
+    <li>Download your work as a notebook, a Python file or a PDF.</li>
+    <li>Open and save Jupyter notebooks, so your work moves to Jupyter, Colab or VS Code.</li>
+    <li>Change the font, text size, spacing, contrast and colours to suit you.</li>
   </ul>
 
   <h2>Your work stays with you</h2>
-  <p>dewcode has no accounts, no server of its own, no analytics and no cookies. Your notebooks and files are kept in this browser, on this computer. Nothing leaves it unless you send it, by downloading a file or copying a link. A share link carries the notebook inside the part of the address after <code>#</code>, which browsers don't send to any server.</p>
-  <p>Because your work lives in this browser, clearing the browser's data clears your notebooks. Download a copy of anything you want to keep.</p>
-
-  <h2>Do I need an internet connection?</h2>
-  <p>Once the page and the tools and libraries you need have loaded, you can continue working offline. Opening a new page, loading another library or accessing online resources may still require a connection.</p>
-
-  <h2>How it works</h2>
-  <p>Python runs inside your browser through <a data-link="pyodide">Pyodide</a>, a version of Python built for the web. The first visit downloads it, about 30 MB; after that it comes from the browser's cache.</p>
-
-  <h2>Help make it better</h2>
-  <p>dewcode is free software and its code is open. If something doesn't work, or works in a way that confuses you or your students, say so: a report is the most useful thing you can send.</p>
-  <ul class="links">
-    <li><a data-link="newIssue">Report a problem or suggest a change</a><span>Opens an issue on GitHub. You need a free GitHub account.</span></li>
-    <li><a data-link="source">The source code</a><span>Everything dewcode is, on GitHub.</span></li>
-    <li><a data-link="contributing">How to contribute</a><span>Setting it up on your computer, running the checks, sending a change.</span></li>
+  <ul>
+    <li>No accounts, no analytics, no cookies, and no AI assistant built in.</li>
+    <li>Your notebooks stay in this browser until you download or share them.</li>
+    <li>Clearing the browser's data clears them too, so download anything you want to keep.</li>
   </ul>
 
-  <h2>Related</h2>
+  <h2>Without the internet</h2>
+  <ul>
+    <li>Install dewcode as an app, or keep using it here.</li>
+    <li>Open a notebook once while you're online, and Python works offline after that.</li>
+  </ul>
+  <div id="offline-slot"></div>
+
+  <h2>Tell me what you think</h2>
+  <p>If something breaks or confuses you, I'd love to hear about it.</p>
   <ul class="links">
-    <li><a data-link="dewlab">dewlab</a><span>Tutorials in Python and data, written for a classroom, by the same author.</span></li>
-    <li><a data-link="author">Josh Aaron</a><span>The author's own page.</span></li>
+    <li><a data-link="newIssue">Report a problem or suggest a change</a><span>On GitHub, with a free account.</span></li>
+    <li><a data-link="source">The source code</a><span>dewcode is free software.</span></li>
+    <li><a data-link="contributing">How to contribute</a><span>Run it yourself and send a change.</span></li>
+  </ul>
+
+  <h2>Elsewhere</h2>
+  <ul class="links">
+    <li><a data-link="dewlab">dewlab</a><span>My Python and data tutorials for the classroom.</span></li>
+    <li><a data-link="author">My website</a><span data-host="author"></span></li>
+    <li><a data-link="github">My GitHub</a><span data-host="github"></span></li>
   </ul>
 
   <h2>Licence and thanks</h2>
-  <p>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>. The Help notebook, the examples and the Reference are under Creative Commons BY-NC-SA 4.0, and the code inside them under MIT-0, so you can copy that code into anything without conditions.</p>
-  <p>dewcode is built on <a data-link="pyodide">Pyodide</a>, CodeMirror, marked and coi-serviceworker, and set in Atkinson Hyperlegible, designed by the Braille Institute for readers with low vision.</p>
+  <ul>
+    <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
+    <li>The Help notebook, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
+    <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
+    <li>Set in Atkinson Hyperlegible, designed by the Braille Institute for readers with low vision.</li>
+  </ul>
 </template>
 </body>
 </html>

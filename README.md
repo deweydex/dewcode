@@ -22,9 +22,10 @@ The site is static files, so any web server will do:
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The first visit reloads itself once: a small
-service worker (`coi-serviceworker.js`) adds the headers that let Python pause
-for `input()` and be stopped mid-cell.
+Then open http://localhost:8000. The first visit reloads itself once: dewcode's
+service worker (`sw.js`) adds the headers that let Python pause for `input()`
+and be stopped mid-cell, and keeps dewcode so it opens without the internet.
+dewcode can be installed as an app from Chrome, Edge or Safari.
 
 ## Publishing
 

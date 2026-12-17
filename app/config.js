@@ -17,6 +17,7 @@ export const LINKS = {
   licence: "https://github.com/deweydex/dewcode/blob/main/LICENSE",
   dewlab: "https://deweydex.github.io/dewlab/",
   author: "https://deweydex.github.io/",
+  github: "https://github.com/deweydex",
   pyodide: "https://pyodide.org",
 };
 
