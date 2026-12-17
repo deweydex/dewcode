@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dewcode: Python in your browser</title>
-<meta name="description" content="Write and run Python in your browser, with SQL, plots and data tables. Nothing to install, no account, and your work stays on this computer.">
+<title>dewcode: Write, run and explore code</title>
+<meta name="description" content="Bring code, notes and results together in your browser. Free to use, with Python, SQL, JavaScript and HTML/CSS. No installation, accounts or built-in AI.">
 <link rel="icon" href="style/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style/dewcode.css">
 <script>
@@ -52,7 +52,11 @@
 
 <template id="about-template">
   <h1>About dewcode</h1>
-  <p>dewcode is a notebook for Python that runs in a web browser. You write code in cells, run each one and see what it gives, with notes in between. It is made for students meeting programming and data for the first time, and for their teachers.</p>
+  <p>dewcode brings code, notes and results together in a web browser. You can write and run small pieces of code (called cells), see what happens and add explanations as you go. It is free to use and made for teaching, learning and exploration.</p>
+
+  <h2>Teaching and learning</h2>
+  <p>Notebooks can bring together questions, explanations, starter code and experiments. You can share a notebook as a link or file through Moodle or Teams, and download your work as a notebook, Python file or PDF.</p>
+  <p>There is no built-in AI assistant. You can adjust fonts, text sizes, spacing, contrast and colours in the notebook settings.</p>
 
   <h2>What it does</h2>
   <ul>
@@ -65,6 +69,9 @@
   <h2>Your work stays with you</h2>
   <p>dewcode has no accounts, no server of its own, no analytics and no cookies. Your notebooks and files are kept in this browser, on this computer. Nothing leaves it unless you send it, by downloading a file or copying a link. A share link carries the notebook inside the part of the address after <code>#</code>, which browsers don't send to any server.</p>
   <p>Because your work lives in this browser, clearing the browser's data clears your notebooks. Download a copy of anything you want to keep.</p>
+
+  <h2>Do I need an internet connection?</h2>
+  <p>Once the page and the tools and libraries you need have loaded, you can continue working offline. Opening a new page, loading another library or accessing online resources may still require a connection.</p>
 
   <h2>How it works</h2>
   <p>Python runs inside your browser through <a data-link="pyodide">Pyodide</a>, a version of Python built for the web. The first visit downloads it, about 30 MB; after that it comes from the browser's cache.</p>
