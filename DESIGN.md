@@ -76,6 +76,8 @@ connection.
 | Themes | Light, dark, or follow the computer | Both are designed, not one derived from the other |
 | Accent colour | Six to choose from, each tuned for light and dark | A reader can make the page theirs; every choice still passes contrast checks |
 | Sidebar width | Dragged by its edge, or set from the keyboard, and remembered | Readers who enlarge the text or widen the lines need room to rebalance |
+| Moving a cell | A grip in the margin, dragged, or moved with the arrow keys once focused; Move up and Move down stay in the cell's menu | One step per two clicks was slow for a long move; Alt+arrows already move a line inside the editor, so the keys belong to the grip |
+| Phones | A note that dewcode works best on a bigger screen, until a phone layout is designed | A notebook needs room; a cramped page with no word of why is worse than a plain note |
 | First version | Everything above, released together | One launch to colleagues |
 
 ## The Site's Pages
@@ -140,18 +142,26 @@ only change, and a test checks that no other file names these addresses.
 From top to bottom:
 
 1. **The masthead:** the dewcode mark (a link to the home list), the notebook's
-   name (click to rename), and the sidebar button.
+   name (click to rename), and whether it is saved.
 2. **Tabs** for the notebooks open in this browser tab. Hidden when only one is
    open, since one tab explains nothing.
-3. **The toolbar**, one row: Run all, Stop, Restart, Cells / File (the view),
-   and Keep a copy, which opens the keeping and sharing dialog.
+3. **The toolbar**, one row: Run all, Stop, Restart, Keep a copy (which opens
+   the keeping and sharing dialog), and a ⋯ menu for the rest of the notebook:
+   Restart and run all, Clear all outputs (with Undo), Show all hidden code and
+   output when some is hidden, and Keys. At the right end, by where the sidebar
+   opens, are the status line and the Sidebar button. Cells / File, to switch
+   view, joins it when File view is built.
 4. **The cells.** Between any two cells, and before the first, a faint line
    offers the five kinds of cell. It shows fully on hover, focus or tap.
-5. A status line for what Python is doing ("Starting Python…", "Running cell
-   3", "Loading scipy…").
+5. The status line, in the toolbar, says what Python is doing ("Starting
+   Python…", "Running cell 3", "Loading scipy…").
 
-An empty notebook shows two buttons, **Python** and **Text**, and one sentence:
-your work saves itself in this browser.
+An empty notebook shows a button for each kind of cell and one sentence: your
+work saves itself in this browser.
+
+On a screen narrower than about 640 pixels, a note under the masthead says
+dewcode works best on a bigger screen, and can be closed for the visit. A phone
+layout is a separate piece of work.
 
 **File view** shows the whole notebook as one Python file, in the `.py` format
 described under [Saving, Keeping and Sharing](#saving-keeping-and-sharing), and
@@ -178,11 +188,22 @@ sidebar takes empty space before it squeezes the cells. It has three tabs:
 
 ## Cells
 
-Every cell has a header with its kind, a ⋯ menu and a Run button (Python, SQL,
-JavaScript and Web only). The menu holds: Run this and all above, Run this and
-all below, Clear output, Duplicate, Move up, Move down and Delete. A cell is
-dragged by its header. After a run, the header shows when it ran and for how
-long; if the code has changed since, it says *edited since*.
+A cell's margin holds a grip, its kind and the order it ran in. The **grip** (six
+dots, shown on hover, on the current cell and on focus) moves the cell: drag
+it, and a line shows where the cell will land; the page scrolls near the top
+and bottom of the window, and Escape cancels. Focused, the grip moves the cell
+with the up and down arrows, and a screen reader hears its new place. The
+**kind** is a button: it offers the other four kinds, and a cell keeps its
+words when it changes, losing only its output, with Undo.
+
+Over the cell's top right are its Run button (Python, SQL, JavaScript and Web
+only) and a ⋯ menu: Run this and all above, Run this and all below, Clear
+output, Hide code or Show code, Hide output or Show output, Duplicate, Move up,
+Move down and Delete. Hidden code or output leaves a one-line stub ("Show code
+(12 lines)", "Show output") that shows it again; it is kept with the notebook,
+and in a `.ipynb` copy as JupyterLab's own `source_hidden` and `outputs_hidden`.
+Under the cell is how long it took; if the code has changed since it ran, the
+margin's count is struck through.
 
 | Kind | What it does |
 |---|---|
@@ -193,8 +214,10 @@ long; if the code has changed since, it says *edited since*.
 | **Web** | Two editors, HTML and CSS. **Render** shows the page in a sandboxed frame below. A script in the HTML runs inside that frame and cannot reach the notebook. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
-stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents or accepts a
-suggestion; Esc closes a suggestion list or the sidebar.
+stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
+suggests names in Python and Enter takes one; Esc closes a suggestion list or
+finishes a text cell; the arrows move a cell from its grip. The ⋯ menu's
+**Keys** lists them.
 
 Python cells complete names as the student types, from the live session, so a
 DataFrame's columns complete after the cell that made it has run. Pausing on a
@@ -213,6 +236,9 @@ says so.
 | Shift+Enter runs a cell and moves to the next, making one at the end, but never after an empty cell | `test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_empty_one` |
 | The margin shows the cell's kind and the order it ran in, struck through once the cell is edited | `test_python_cells_share_names…` (order) |
 | A cell can be moved, duplicated and deleted, and a deletion can be undone | `test_cells_can_be_moved_duplicated_deleted_and_brought_back` |
+| A cell moves by dragging its grip, with a line where it will land, and by the arrows on the focused grip; Escape cancels a drag | `test_a_cell_moves_by_dragging_its_grip_and_by_arrow_keys_on_it` |
+| A cell's kind changes from its margin, keeping its words and dropping its output, with Undo | `test_a_cells_kind_changes_from_its_margin_and_keeps_its_words` |
+| Hidden code and output leave a stub, and stay hidden after a reload and in a `.ipynb` copy | `test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy` |
 | A cell's tools appear on hover and focus, and can be reached by keyboard | Not yet tested |
 | How long a cell took shows under it, unless turned off in Settings | Not yet tested |
 
@@ -253,6 +279,9 @@ says so.
 | Every cell of the Help notebook runs | `test_every_help_cell_runs` |
 | Every cell of every example runs | `test_every_example_cell_runs` |
 | The sidebar's edge can be dragged and moved by keyboard, and its width is kept | `test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard` |
+| The Sidebar button is last in the toolbar, beside where the sidebar opens | `test_the_sidebar_button_is_last_in_the_toolbar_beside_the_sidebar` |
+| Clear all outputs empties every cell and can be undone; Keys lists the keys | `test_the_notebook_menu_clears_every_output_and_can_bring_them_back` |
+| Restart and run all runs every cell in order from a fresh Python | `test_restart_and_run_all_runs_every_cell_from_a_fresh_start` |
 
 ### The Site
 
@@ -260,6 +289,7 @@ says so.
 |---|---|
 | The home page says what dewcode is and offers a start | `test_home_says_what_dewcode_is_and_offers_a_start` |
 | About and the footer link to the source, dewlab and the author | `test_about_page_links_to_the_source_dewlab_and_the_author` |
+| A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
 | Only `app/config.js` names addresses outside dewcode | `test_every_address_outside_dewcode_is_named_in_config_only` |
 | Theme and accent apply before the page draws | `test_theme_and_accent_apply_before_the_page_draws` |
 | Light means light even on a computer set to dark | `test_light_theme_is_light_even_on_a_dark_computer` |
@@ -672,6 +702,8 @@ The first version, December 2026. Built and tested:
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
 - a sidebar whose width can be dragged or set from the keyboard;
+- cells moved by a grip, their kind changed from the margin, and their code or
+  output hidden; Restart and run all, Clear all outputs and a Keys list;
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button.
 
 Not built yet, in the order they are planned:

@@ -63,16 +63,20 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   const stopButton = el("button", { type: "button", disabled: "", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
   const restartButton = el("button", { type: "button", onclick: () => restart() }, icon("restart"), "Restart");
   const keepButton = el("button", { type: "button", onclick: () => openKeepDialog() }, icon("keep"), "Keep a copy");
-  const sidebarButton = el("button", { type: "button", class: "quiet", "aria-expanded": "false", "aria-controls": "sidebar", onclick: () => toggleSidebar() }, icon("sidebar"), "Sidebar");
+  const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", title: "More", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
+  // The sidebar button sits at the right end, beside where the sidebar opens.
+  const sidebarButton = el("button", { type: "button", class: "quiet sidebar-button", "aria-expanded": "false", "aria-controls": "sidebar", onclick: () => toggleSidebar() }, icon("sidebar"), "Sidebar");
   const toolbar = el("div", { class: "toolbar" },
-    el("div", { class: "inner" }, runAllButton, stopButton, restartButton, keepButton, sidebarButton,
-      el("span", { class: "status", role: "status" }, statusDot, statusText)));
+    el("div", { class: "inner" }, runAllButton, stopButton, restartButton, keepButton, moreButton,
+      el("span", { class: "status", role: "status" }, statusDot, statusText), sidebarButton));
+  // Says where a cell moved to, for a screen reader; the page shows it already.
+  const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
   const area = el("div", { class: "notebook-area" }, toolbar, cellsRoot);
   const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
   const handle = sidebarHandle(sidebar);
-  const workbench = el("div", { class: "workbench" }, area, handle, sidebar);
+  const workbench = el("div", { class: "workbench" }, area, handle, sidebar, announcer);
   main.replaceChildren(workbench);
 
   if (mode !== "own") {
@@ -153,7 +157,17 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   function buildCell(cell) {
     const kind = KINDS[cell.kind];
     const countEl = el("span", { class: "cell-count" });
-    const margin = el("div", { class: "cell-margin" }, el("span", { class: "cell-kind" }, kind.label), countEl);
+    // The margin: a grip to move the cell, its kind (a button that changes it), and the order it ran in.
+    const grip = el("button", { type: "button", class: "cell-grip", "aria-label": `Move this ${kind.label} cell: drag it, or press the up and down arrows`, title: "Drag to move, or press \u2191 and \u2193" }, icon("grip"));
+    grip.addEventListener("pointerdown", (e) => startDrag(cell, e));
+    grip.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      moveCellTo(cell, nb.cells.indexOf(cell) + (e.key === "ArrowUp" ? -1 : 1));
+      views.get(cell.id)?.grip.focus();
+    });
+    const kindButton = el("button", { type: "button", class: "cell-kind", "aria-haspopup": "menu", "aria-label": `${kind.label} cell: change its kind`, title: "Change the kind of cell", onclick: (e) => kindMenu(cell, e.currentTarget) }, kind.label);
+    const margin = el("div", { class: "cell-margin" }, el("div", { class: "cell-margin-row" }, grip, kindButton), countEl);
     const output = el("div", { class: "output", "aria-live": "polite" });
     const meta = el("div", { class: "run-meta" });
     const tools = el("div", { class: "cell-tools" });
@@ -162,7 +176,10 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     tools.append(el("button", { type: "button", "aria-label": "More for this cell", title: "More", onclick: (e) => cellMenu(cell, e.currentTarget) }, icon("more")));
     const body = el("div", { class: "cell-body" }, el("div", { class: "cell-head" }, tools));
     const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id, "aria-label": `${kind.label} cell` }, margin, body);
-    const view = { root, output, meta, countEl, editors: [], prose: null };
+    const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
+    const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
+    body.append(codeStub);
+    const view = { root, output, meta, countEl, grip, codeStub, outputStub, editors: [], prose: null };
 
     const keys = {
       run: () => runCell(cell),
@@ -194,9 +211,10 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
       view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); editText(cell); } });
       body.append(view.prose);
     }
-    body.append(output, meta);
+    body.append(output, outputStub, meta);
     root.addEventListener("focusin", () => setCurrent(cell));
     views.set(cell.id, view);
+    applyHidden(cell);
     if (cell.kind === "text") { if (cell.source.trim()) renderText(cell); }
     else renderOutputs(cell);
     showCount(cell);
@@ -244,6 +262,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     const view = views.get(cell.id);
     if (!view) return;
     if (cell.kind === "text" && view.root.classList.contains("rendered")) { setCurrent(cell); view.prose.focus(); return; }
+    if (cell.hideCode) { setCurrent(cell); view.codeStub.focus(); return; }
     view.editors[0].focus();
   }
 
@@ -311,14 +330,160 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   }
 
   function moveCell(cell, by) {
-    const i = nb.cells.indexOf(cell);
-    const j = i + by;
-    if (j < 0 || j >= nb.cells.length) return;
-    nb.cells.splice(i, 1);
-    nb.cells.splice(j, 0, cell);
+    if (moveCellTo(cell, nb.cells.indexOf(cell) + by)) focusCell(cell);
+  }
+
+  // Put a cell at place `to` (counted from 0) among the cells. False if it can't go there.
+  function moveCellTo(cell, to) {
+    const from = nb.cells.indexOf(cell);
+    if (to < 0 || to >= nb.cells.length || to === from) return false;
+    nb.cells.splice(from, 1);
+    nb.cells.splice(to, 0, cell);
+    layout();
+    scheduleSave();
+    announcer.textContent = `Moved to place ${to + 1} of ${nb.cells.length}.`;
+    return true;
+  }
+
+  // Dragging a cell by its grip. The seam where it would land shows a line;
+  // near the top or bottom of the window the page scrolls; Escape cancels.
+  function startDrag(cell, e) {
+    if (e.button !== 0 || nb.cells.length < 2) return;
+    e.preventDefault();
+    const grip = e.currentTarget;
+    grip.setPointerCapture(e.pointerId);
+    const root = views.get(cell.id).root;
+    const from = nb.cells.indexOf(cell);
+    const seams = [...cellsRoot.querySelectorAll(":scope > .seam")];
+    let target = from;
+    let y = e.clientY;
+    let frame = 0;
+    root.classList.add("dragging");
+    document.body.classList.add("dragging-cell");
+
+    function place() {
+      target = nb.cells.length;
+      for (let i = 0; i < nb.cells.length; i++) {
+        const r = views.get(nb.cells[i].id).root.getBoundingClientRect();
+        if (y < r.top + r.height / 2) { target = i; break; }
+      }
+      const stays = target === from || target === from + 1;
+      seams.forEach((s, i) => s.classList.toggle("drop", !stays && i === target));
+    }
+    function scroll() {
+      const edge = 72;
+      const by = y < edge ? -(edge - y) / 3 : y > innerHeight - edge ? (y - innerHeight + edge) / 3 : 0;
+      if (by) { window.scrollBy(0, by); place(); }
+      frame = requestAnimationFrame(scroll);
+    }
+    const move = (ev) => { y = ev.clientY; place(); };
+    const key = (ev) => { if (ev.key === "Escape") { target = from; end({ type: "cancel" }); } };
+    function end(ev) {
+      cancelAnimationFrame(frame);
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", end);
+      grip.removeEventListener("pointercancel", end);
+      document.removeEventListener("keydown", key);
+      root.classList.remove("dragging");
+      document.body.classList.remove("dragging-cell");
+      seams.forEach((s) => s.classList.remove("drop"));
+      if (ev.type === "pointerup" && target !== from && target !== from + 1) {
+        moveCellTo(cell, target > from ? target - 1 : target);
+        views.get(cell.id)?.grip.focus();
+      }
+    }
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+    document.addEventListener("keydown", key);
+    place();
+    frame = requestAnimationFrame(scroll);
+  }
+
+  function kindMenu(cell, anchor) {
+    menu(anchor, Object.entries(KINDS).map(([kind, { label }]) =>
+      [kind === cell.kind ? `${label}, as now` : label, () => changeKind(cell, kind), kind === cell.kind]), { align: "left" });
+  }
+
+  // A cell keeps its words when its kind changes; its output belonged to the
+  // old kind, so it goes. A Web cell's CSS is kept in case it changes back.
+  function changeKind(cell, kind) {
+    const before = cell.kind;
+    if (kind === before) return;
+    const view = views.get(cell.id);
+    view?.editors.forEach((v) => v.destroy());
+    views.delete(cell.id);
+    webFrames.delete(cell.id);
+    forgetWidgets(cell);
+    cell.kind = kind;
+    if (kind === "web" && cell.css == null) cell.css = "";
+    if (!KINDS[kind].runs) { delete cell.hideCode; delete cell.hideOutput; }
+    Object.assign(cell, { outputs: [], count: null, ms: null, ok: undefined, stale: false, ran: false });
     layout();
     focusCell(cell);
     scheduleSave();
+    toast(`Now a ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => changeKind(cell, before) });
+  }
+
+  function applyHidden(cell) {
+    const view = views.get(cell.id);
+    if (!view) return;
+    view.root.classList.toggle("code-hidden", !!cell.hideCode);
+    view.root.classList.toggle("output-hidden", !!cell.hideOutput);
+    const count = (cell.source.match(/\n/g) || []).length + 1;
+    view.codeStub.textContent = `Show code (${count} line${count === 1 ? "" : "s"})`;
+    view.codeStub.hidden = !cell.hideCode;
+    view.outputStub.hidden = !cell.hideOutput;
+  }
+
+  function setHidden(cell, key, hidden) {
+    if (hidden) cell[key] = true;
+    else delete cell[key];
+    applyHidden(cell);
+    scheduleSave();
+    if (key === "hideCode" && !hidden) focusCell(cell);
+    else if (hidden) views.get(cell.id)?.[key === "hideCode" ? "codeStub" : "outputStub"].focus();
+  }
+
+  function clearCell(cell) {
+    forgetWidgets(cell);
+    Object.assign(cell, { outputs: [], count: null, ms: null, ok: undefined, stale: false });
+    renderOutputs(cell);
+    showCount(cell);
+    views.get(cell.id)?.root.classList.remove("failed");
+  }
+
+  function clearAllOutputs() {
+    const saved = nb.cells.map((c) => [c, { outputs: c.outputs, count: c.count, ms: c.ms, ok: c.ok, stale: c.stale }]);
+    nb.cells.forEach(clearCell);
+    scheduleSave();
+    toast("Every output cleared.", { action: "Undo", onAction: () => {
+      for (const [c, was] of saved) { Object.assign(c, was); renderOutputs(c); showCount(c); }
+      scheduleSave();
+    } });
+  }
+
+  async function restartAndRunAll() {
+    stopAll = true;
+    await restart();
+    await runAll();
+  }
+
+  function notebookMenu(anchor) {
+    const anyOutput = nb.cells.some((c) => c.outputs?.length || c.count);
+    const anyHidden = nb.cells.some((c) => c.hideCode || c.hideOutput);
+    const items = [
+      ["Restart and run all", () => restartAndRunAll()],
+      ["Clear all outputs", () => clearAllOutputs(), !anyOutput],
+    ];
+    if (anyHidden) {
+      items.push(null, ["Show all hidden code and output", () => {
+        for (const c of nb.cells) { delete c.hideCode; delete c.hideOutput; applyHidden(c); }
+        scheduleSave();
+      }]);
+    }
+    items.push(null, ["Keys", () => openKeysDialog()]);
+    menu(anchor, items);
   }
 
   function cellMenu(cell, anchor) {
@@ -327,7 +492,10 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     if (KINDS[cell.kind].runs) {
       items.push(["Run this and all above", () => runRange(0, i)]);
       items.push(["Run this and all below", () => runRange(i, nb.cells.length - 1)]);
-      items.push(["Clear output", () => { forgetWidgets(cell); cell.outputs = []; cell.count = null; cell.ms = null; cell.ok = undefined; cell.stale = false; renderOutputs(cell); showCount(cell); scheduleSave(); }]);
+      items.push(["Clear output", () => { clearCell(cell); scheduleSave(); }]);
+      items.push(null);
+      items.push([cell.hideCode ? "Show code" : "Hide code", () => setHidden(cell, "hideCode", !cell.hideCode)]);
+      items.push([cell.hideOutput ? "Show output" : "Hide output", () => setHidden(cell, "hideOutput", !cell.hideOutput)]);
       items.push(null);
     }
     items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css } : {}))]);
@@ -677,6 +845,29 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
         } }, icon("link"), "Copy a link"), linkNote),
         el("li", {}, el("button", { type: "button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, icon("print"), "Print or PDF"),
           el("span", {}, "The browser's print dialog. Choose Save as PDF for a file."))),
+      el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  function openKeysDialog() {
+    const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd" : "Ctrl";
+    const rows = [
+      ["Shift+Enter", "Run the cell and move to the next one"],
+      [`${mod}+Enter`, "Run the cell and stay in it"],
+      ["Escape", "Finish editing a text cell"],
+      ["Tab", "Indent the line"],
+      ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
+      [`${mod}+F`, "Find and replace in the cell"],
+      [`${mod}+Z`, "Undo typing in a cell"],
+      ["\u2191 \u2193 on a cell's grip", "Move the cell up or down"],
+    ];
+    const dialog = el("dialog", { "aria-labelledby": "keys-title" },
+      el("h2", { id: "keys-title" }, "Keys"),
+      el("table", { class: "keys-table" },
+        el("tbody", {}, ...rows.map(([keys, what]) => el("tr", {}, el("th", { scope: "row" }, el("kbd", {}, keys)), el("td", {}, what))))),
+      el("p", { class: "panel-note" }, "A cell's grip is the six dots beside its kind, in the margin. Tab reaches it."),
       el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));
     dialog.addEventListener("close", () => dialog.remove());
     document.body.append(dialog);

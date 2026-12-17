@@ -26,6 +26,7 @@ const PATHS = {
   upload: "M12 19V8m0 0-4 4m4-4 4 4M5 5h14",
   sidebar: "M4 5h16v14H4zM15 5v14",
   more: "M6 12h.01M12 12h.01M18 12h.01",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   close: "M6 6l12 12M18 6 6 18",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   print: "M7 9V4h10v5M7 17H5v-6h14v6h-2M7 14h10v6H7z",
@@ -44,15 +45,17 @@ export function icon(name) {
   const filled = name === "run" || name === "run-all" || name === "stop";
   path.setAttribute("fill", filled ? "currentColor" : "none");
   path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", name === "more" ? "3" : "1.8");
+  path.setAttribute("stroke-width", name === "more" || name === "grip" ? "3" : "1.8");
   path.setAttribute("stroke-linecap", "round");
   path.setAttribute("stroke-linejoin", "round");
   svg.append(path);
   return svg;
 }
 
-// items: [label, action, disabled?, className?] or null for a divider.
-export function menu(anchor, items) {
+// items: [label, action, disabled, class], or null for a rule. A menu opens
+// under its anchor, lined up with the anchor's right edge, or its left edge
+// with { align: "left" } for an anchor at the left of the page.
+export function menu(anchor, items, { align = "right" } = {}) {
   document.querySelector(".menu")?.remove();
   const box = el("div", { class: "menu", role: "menu" });
   for (const item of items) {
@@ -63,7 +66,7 @@ export function menu(anchor, items) {
   }
   const rect = anchor.getBoundingClientRect();
   box.style.top = `${rect.bottom + window.scrollY + 4}px`;
-  box.style.left = `${Math.max(8, rect.right + window.scrollX - 208)}px`;
+  box.style.left = `${Math.max(8, (align === "left" ? rect.left : rect.right - 208) + window.scrollX)}px`;
   document.body.append(box);
   box.querySelector("button:not([disabled])")?.focus();
   const onKey = (e) => {

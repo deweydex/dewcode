@@ -127,6 +127,20 @@ async function route() {
   showNotFound("dewcode has no page at this address.");
 }
 
+// dewcode is laid out for a laptop or larger. A phone gets a plain word about
+// that, once per visit, rather than a cramped page with no explanation.
+function smallScreenNote() {
+  const narrow = matchMedia("(max-width: 40rem)");
+  const note = el("div", { class: "small-screen-note", role: "note", hidden: "" },
+    el("p", {}, "dewcode works best on a bigger screen: a laptop, a desktop, or a tablet turned sideways. You can look around here, but the cells will be cramped."),
+    el("button", { type: "button", onclick: () => { sessionStorage.setItem("dewcode:small-screen-note", "closed"); note.hidden = true; } }, "Close"));
+  const show = () => { note.hidden = !narrow.matches || sessionStorage.getItem("dewcode:small-screen-note") === "closed"; };
+  narrow.addEventListener("change", show);
+  document.querySelector(".masthead").after(note);
+  show();
+}
+
+smallScreenNote();
 for (const a of document.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
