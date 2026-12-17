@@ -7,14 +7,16 @@ import { el, icon, menu, download, slug, when, toast } from "./ui.js";
 
 export async function renderHome({ main, masthead, openFile, starters }) {
   masthead.replaceChildren();
-  document.title = "dewcode: Python in your browser";
+  document.title = "dewcode: Write, run and explore code";
 
   const fileInput = el("input", { type: "file", accept: ".ipynb,.py,application/x-ipynb+json,text/x-python", hidden: "" });
   fileInput.addEventListener("change", () => { if (fileInput.files[0]) openFile(fileInput.files[0]); });
 
   const hero = el("section", { class: "home-hero" },
     el("h1", {}, "dewcode", drop()),
-    el("p", { class: "lede" }, "Write and run Python in your browser, with SQL, plots and data tables. Nothing to install, no account, and your work stays on this computer."),
+    el("p", { class: "lede" }, "A place to write, run and explore code."),
+    el("p", {}, "Bring code, notes and results together in one document. Made for teaching, learning and exploration, with Python, SQL, JavaScript and HTML/CSS."),
+    el("p", { class: "hint" }, "Free to use. No installation, no accounts and no built-in AI. Your work stays in your browser."),
     el("div", { class: "actions" },
       el("a", { class: "button primary", href: "#/new" }, icon("new"), "New notebook"),
       el("button", { type: "button", onclick: () => fileInput.click() }, icon("open"), "Open a file"),
@@ -26,7 +28,7 @@ export async function renderHome({ main, masthead, openFile, starters }) {
   if (list === null) {
     mine.append(el("p", { class: "empty-list" }, "This browser won't let dewcode keep notebooks (a private window can do this). You can still work, then download a copy."));
   } else if (!list.length) {
-    mine.append(el("p", { class: "empty-list" }, "Nothing here yet. A new notebook appears in this list and saves itself as you work."));
+    mine.append(el("p", { class: "empty-list" }, "Your notebooks will appear here and save automatically as you work. They are stored in this browser, so you can also download a copy to keep or submit."));
   } else {
     const ul = el("ul", { class: "ruled" });
     for (const item of list) {
@@ -60,14 +62,21 @@ export async function renderHome({ main, masthead, openFile, starters }) {
 
   const examples = el("section", { class: "home-section", "aria-labelledby": "examples-title" },
     el("h2", { id: "examples-title" }, "Start from an example"),
-    el("p", { class: "hint" }, "Each one opens as your own copy, so change anything."));
+    el("p", { class: "hint" }, "Each example opens as your own copy, ready to explore and change."));
   const ul = el("ul", { class: "ruled" });
   for (const s of starters) {
     ul.append(el("li", {}, el("a", { class: "title", href: `#/start/${s.file}` }, s.title), el("span", { class: "desc" }, s.description)));
   }
   examples.append(ul);
 
-  main.replaceChildren(el("div", { class: "page" }, hero, mine, examples));
+  const teaching = el("section", { class: "home-section", "aria-labelledby": "teaching-title" },
+    el("h2", { id: "teaching-title" }, "Teaching and learning with dewcode"),
+    el("p", {}, "Notebooks bring questions, explanations, starter code and experiments together. A teacher can share a notebook through Moodle or Teams, and students can download their work as a notebook, Python file or PDF."),
+    el("p", {}, "Fonts, text sizes, spacing, contrast and colours can be adjusted to suit individual preferences."),
+    el("p", {}, "Once the page and the necessary tools and libraries have loaded, you can continue working without an internet connection. Loading new libraries or accessing online resources may still need a connection."),
+    el("p", {}, el("a", { href: "#/about" }, "More about dewcode")));
+
+  main.replaceChildren(el("div", { class: "page" }, hero, mine, examples, teaching));
 }
 
 export function drop() {
