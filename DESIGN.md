@@ -210,7 +210,7 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| Shift+Enter runs a cell and moves to the next, making one at the end | Not yet tested |
+| Shift+Enter runs a cell and moves to the next, making one at the end, but never after an empty cell | `test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_empty_one` |
 | The margin shows the cell's kind and the order it ran in, struck through once the cell is edited | `test_python_cells_share_names…` (order) |
 | A cell can be moved, duplicated and deleted, and a deletion can be undone | `test_cells_can_be_moved_duplicated_deleted_and_brought_back` |
 | A cell's tools appear on hover and focus, and can be reached by keyboard | Not yet tested |

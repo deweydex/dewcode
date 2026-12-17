@@ -180,7 +180,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     } else {
       const host = el("div", { class: "cell-editor" });
       body.append(host);
-      const hints = { python: "Write Python here. Shift+Enter runs it.", text: "Write notes here. # makes a heading, **two stars** make bold.", sql: "Write SQL here. Shift+Enter runs it.", javascript: "Write JavaScript here. Shift+Enter runs it." };
+      const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
       const language = cell.kind === "text" ? "text" : cell.kind;
       view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, hint: hints[cell.kind], onChange: (t) => { cell.source = t; edited(cell); } }));
     }
@@ -247,7 +247,12 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   function focusNext(cell) {
     const i = nb.cells.indexOf(cell);
     let next = nb.cells[i + 1];
-    if (!next) { next = addCell(cell.kind === "text" ? "python" : cell.kind, i + 1); }
+    if (!next) {
+      // At the end, a new cell follows, as in Jupyter, but not after an empty
+      // one: that would only add a second empty cell under the first.
+      if (!cell.source.trim()) return;
+      next = addCell(cell.kind === "text" ? "python" : cell.kind, i + 1);
+    }
     focusCell(next);
     views.get(next.id)?.root.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }

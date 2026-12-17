@@ -286,3 +286,18 @@ def test_settings_change_the_theme_and_accent_from_the_sidebar(page):
     assert page.locator("html").get_attribute("data-accent") == "heather"
     page.get_by_role("button", name="Reset all settings").click()
     assert page.locator("html").get_attribute("data-theme") is None
+
+
+def test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_empty_one(page):
+    new_notebook(page)
+    first = add_cell(page, "javascript", "1 + 1")
+    add_cell(page, "javascript", "2 + 2")
+    cells = page.locator(".cell")
+    first.locator(".cm-content").click()
+    page.keyboard.press("Shift+Enter")
+    expect(first.locator(".output")).to_have_text("2")
+    expect(cells).to_have_count(2)  # in a middle cell it moves to the next
+    page.keyboard.press("Shift+Enter")
+    expect(cells).to_have_count(3)  # at the end, after a cell with code, a new one follows
+    page.keyboard.press("Shift+Enter")
+    expect(cells).to_have_count(3)  # but not after an empty one
