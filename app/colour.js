@@ -129,7 +129,7 @@ export function colourPicker({ start = "#2a7f62", insert = null, insertHint = ""
       el("dt", {}, label),
       el("dd", {}, el("code", {}, value), copyButton(value, what),
         insert && (label === "Hex" || label === "Name")
-          ? el("button", { type: "button", class: "quiet small", title: insertHint, "aria-label": `Insert ${what}`, onclick: () => insert(label === "Hex" ? hex : near.name) }, "Insert")
+          ? el("button", { type: "button", class: "quiet small", "data-tip": insertHint, "aria-label": `Insert ${what}`, onclick: () => insert(label === "Hex" ? hex : near.name) }, "Insert")
           : null),
     ]));
   }

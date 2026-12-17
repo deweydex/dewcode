@@ -10,6 +10,7 @@ import { saveNotebook, newCell } from "./store.js";
 import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
+import { headingsIn } from "./rail.js";
 
 export const KINDS = {
   python: { label: "Python", a: "a", runs: true },
@@ -23,7 +24,9 @@ export const KINDS = {
 const SHARE_WARN_LENGTH = 8000;
 
 // mode: "own" (saved as it changes), "help" or "shared" (changes are not kept).
-export function openNotebook({ main, masthead, notebook, mode = "own", onCopy }) {
+// rail: the column of open notebooks (rail.js), which this fills with headings.
+// onName: told when the notebook is renamed.
+export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, rail = null, onName = () => {} }) {
   const nb = notebook;
   const views = new Map();          // cell id -> { root, editors, output, ... }
   let current = null;
@@ -51,7 +54,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   const fitName = () => { nameInput.style.width = `${Math.max(8, nameInput.value.length + 2)}ch`; };
   fitName();
   nameInput.addEventListener("input", fitName);
-  nameInput.addEventListener("input", () => { nb.name = nameInput.value.trim() || "Untitled notebook"; document.title = `${nb.name} · dewcode`; scheduleSave(); });
+  nameInput.addEventListener("input", () => { nb.name = nameInput.value.trim() || "Untitled notebook"; document.title = `${nb.name} · dewcode`; rail?.setName(nb.name); onName(nb.name); scheduleSave(); });
   nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") nameInput.blur(); });
   const savedNote = el("span", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? "Saved in this browser" : "");
   masthead.replaceChildren(nameInput, savedNote);
@@ -61,11 +64,11 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
 
   const statusDot = el("span", { class: "status-dot", "data-state": "busy" });
   const statusText = el("span", {}, "Starting Python…");
-  const runAllButton = el("button", { type: "button", onclick: () => runAll() }, icon("run-all"), "Run all");
-  const stopButton = el("button", { type: "button", disabled: "", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
-  const restartButton = el("button", { type: "button", onclick: () => restart() }, icon("restart"), "Restart");
+  const runAllButton = el("button", { type: "button", "data-tip": "Run every cell, top to bottom", onclick: () => runAll() }, icon("run-all"), "Run all");
+  const stopButton = el("button", { type: "button", disabled: "", "data-tip": "Stop the code that is running", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
+  const restartButton = el("button", { type: "button", "data-tip": "Start Python again, forgetting every name", onclick: () => restart() }, icon("restart"), "Restart");
   const keepButton = el("button", { type: "button", onclick: () => openKeepDialog() }, icon("keep"), "Keep a copy");
-  const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", title: "More", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
+  const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
   // The sidebar button sits at the right end, beside where the sidebar opens.
   const sidebarButton = el("button", { type: "button", class: "quiet sidebar-button", "aria-expanded": "false", "aria-controls": "sidebar", onclick: () => toggleSidebar() }, icon("sidebar"), "Sidebar");
   const toolbar = el("div", { class: "toolbar" },
@@ -80,6 +83,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   const handle = sidebarHandle(sidebar);
   const workbench = el("div", { class: "workbench" }, area, handle, sidebar, announcer);
   main.replaceChildren(workbench);
+  if (rail) { rail.put(workbench, toolbar); rail.setName(nb.name); rail.onHeading = (i) => goToHeading(i); }
 
   if (mode !== "own") {
     const words = mode === "help"
@@ -160,7 +164,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     const kind = KINDS[cell.kind];
     const countEl = el("span", { class: "cell-count" });
     // The margin: a grip to move the cell, its kind (a button that changes it), and the order it ran in.
-    const grip = el("button", { type: "button", class: "cell-grip", "aria-label": `Move this ${kind.label} cell: drag it, or press the up and down arrows`, title: "Drag to move, or press \u2191 and \u2193" }, icon("grip"));
+    const grip = el("button", { type: "button", class: "cell-grip", "aria-label": `Move this ${kind.label} cell: drag it, or press the up and down arrows`, "data-tip": "Drag to move it", "data-key": "\u2191 \u2193" }, icon("grip"));
     grip.addEventListener("pointerdown", (e) => startDrag(cell, e));
     grip.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -168,12 +172,12 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
       moveCellTo(cell, nb.cells.indexOf(cell) + (e.key === "ArrowUp" ? -1 : 1));
       views.get(cell.id)?.grip.focus();
     });
-    const kindButton = el("button", { type: "button", class: "cell-kind", "aria-haspopup": "menu", "aria-label": `${kind.label} cell: change its kind`, title: "Change the kind of cell", onclick: (e) => kindMenu(cell, e.currentTarget) }, kind.label);
+    const kindButton = el("button", { type: "button", class: "cell-kind", "aria-haspopup": "menu", "aria-label": `${kind.label} cell: change its kind`, "data-tip": "Change the kind of cell", onclick: (e) => kindMenu(cell, e.currentTarget) }, kind.label);
     const margin = el("div", { class: "cell-margin" }, el("div", { class: "cell-margin-row" }, grip, kindButton), countEl);
     const output = el("div", { class: "output", "aria-live": "polite" });
     const meta = el("div", { class: "run-meta" });
     const tools = el("div", { class: "cell-tools" });
-    if (kind.runs) tools.append(el("button", { type: "button", class: "run-button", title: "Run (Shift+Enter)", onclick: () => runCell(cell) }, icon("run"), "Run"));
+    if (kind.runs) tools.append(el("button", { type: "button", class: "run-button", "data-tip": "Run this cell", "data-key": "Shift+Enter", onclick: () => runCell(cell) }, icon("run"), "Run"));
     // A text cell changes only from its Edit button, so its words can be
     // selected and copied like any page's. While it is being edited the
     // button reads Display, and shows the words written out again.
@@ -181,7 +185,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
       ? el("button", { type: "button", class: "text-toggle", onclick: () => (views.get(cell.id).root.classList.contains("rendered") ? editText(cell) : displayText(cell)) }, "Display")
       : null;
     if (textButton) tools.append(textButton);
-    tools.append(el("button", { type: "button", "aria-label": "More for this cell", title: "More", onclick: (e) => cellMenu(cell, e.currentTarget) }, icon("more")));
+    tools.append(el("button", { type: "button", "aria-label": "More for this cell", "data-tip": "More for this cell", onclick: (e) => cellMenu(cell, e.currentTarget) }, icon("more")));
     const body = el("div", { class: "cell-body" }, el("div", { class: "cell-head" }, tools));
     const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id, "aria-label": `${kind.label} cell` }, margin, body);
     const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
@@ -233,6 +237,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
 
   function edited(cell) {
     if (cell.ran && !cell.stale) { cell.stale = true; showCount(cell); }
+    if (cell.kind === "text") scheduleOutline();
     scheduleSave();
   }
 
@@ -241,7 +246,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     if (!view) return;
     view.countEl.textContent = cell.count ? `[${cell.count}]` : "";
     view.countEl.classList.toggle("stale", !!cell.stale);
-    view.countEl.title = cell.stale ? "Edited since it ran" : "";
+    if (cell.stale) view.countEl.dataset.tip = "Edited since it ran"; else delete view.countEl.dataset.tip;
     const showTimes = loadSettings().runTimes;
     view.meta.textContent = showTimes && cell.ms != null && !cell.stale ? `Ran in ${formatMs(cell.ms)}` : cell.stale && cell.count ? "Edited since it ran" : "";
     view.root.classList.toggle("failed", cell.ok === false);
@@ -251,6 +256,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     const view = views.get(cell.id);
     if (!cell.source.trim()) return;
     view.prose.innerHTML = renderMarkdown(cell.source);
+    scheduleOutline();
     view.root.classList.add("rendered");
     view.textButton.textContent = "Edit";
   }
@@ -326,7 +332,54 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     });
     if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
     cellsRoot.replaceChildren(...parts);
+    scheduleOutline();
   }
+
+  // ------------------------------------------------------------ headings, for the column on the left
+
+  let outline = [];                 // { cell, n (which heading in the cell), level, text }
+  let outlineTimer = null;
+  function scheduleOutline() {
+    if (!rail) return;
+    clearTimeout(outlineTimer);
+    outlineTimer = setTimeout(() => {
+      outline = nb.cells.filter((c) => c.kind === "text").flatMap((cell) => headingsIn(cell.source).map((h, n) => ({ cell, n, ...h })));
+      rail.setHeadings(outline.map(({ level, text }) => ({ level, text })));
+      markReading();
+    }, 250);
+  }
+
+  // Where a heading is on the page: the heading itself in a text cell that
+  // is showing its words, or else the top of its cell.
+  function headingPlace(h) {
+    const view = views.get(h.cell.id);
+    if (!view) return null;
+    if (view.root.classList.contains("rendered")) return view.prose.querySelectorAll("h1, h2, h3")[h.n] || view.root;
+    return view.root;
+  }
+
+  function goToHeading(i) {
+    const h = outline[i];
+    const place = h && headingPlace(h);
+    if (!place) return;
+    place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setCurrent(h.cell);
+    const view = views.get(h.cell.id);
+    (view.root.classList.contains("rendered") ? view.prose : view.editors[0])?.focus({ preventScroll: true });
+    rail.mark(i);
+  }
+
+  // The heading being read: the last one above a line a little under the toolbar.
+  let readingFrame = 0;
+  function markReading() {
+    if (!rail || !outline.length) { rail?.mark(-1); return; }
+    const line = toolbar.getBoundingClientRect().bottom + 48;
+    let at = -1;
+    outline.forEach((h, i) => { const place = headingPlace(h); if (place && place.getBoundingClientRect().top <= line) at = i; });
+    rail.mark(at);
+  }
+  const onScroll = () => { cancelAnimationFrame(readingFrame); readingFrame = requestAnimationFrame(markReading); };
+  if (rail) window.addEventListener("scroll", onScroll, { passive: true });
 
   function addCell(kind, index, source = "", extra = {}) {
     const cell = newCell(kind, source, kind === "web" ? { css: "", ...extra } : extra);
@@ -952,6 +1005,9 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
       offSettings();
       window.removeEventListener("message", onFrameMessage);
       window.removeEventListener("beforeunload", save);
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(outlineTimer);
+      rail?.dispose();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());
       engine.terminate();
     },
@@ -966,7 +1022,7 @@ const sidebarMax = () => Math.max(SIDEBAR_MIN, Math.round(window.innerWidth * 0.
 function sidebarHandle(sidebar) {
   const handle = el("div", { class: "sidebar-handle", role: "separator", tabindex: "0", hidden: "",
     "aria-orientation": "vertical", "aria-controls": "sidebar", "aria-label": "Sidebar width",
-    title: "Drag to change the sidebar's width" });
+    "data-tip": "Drag to change the sidebar's width" });
   const current = () => Math.round(sidebar.getBoundingClientRect().width) || loadSettings().sidebarWidth;
   const setWidth = (px, keep = true) => {
     const width = Math.min(sidebarMax(), Math.max(SIDEBAR_MIN, Math.round(px)));
@@ -1037,7 +1093,7 @@ export function settingsPanel(rerender) {
   const swatches = () => {
     const group = el("div", { class: "swatches", role: "group", "aria-label": "Accent colour" });
     for (const [value, name, colour] of ACCENTS) {
-      group.append(el("button", { type: "button", class: "swatch", style: `background: ${colour}`, title: name, "aria-label": name,
+      group.append(el("button", { type: "button", class: "swatch", style: `background: ${colour}`, "data-tip": name, "aria-label": name,
         "aria-pressed": String(s.accent === value), onclick: () => { updateSettings({ accent: value }); rerender(); } }));
     }
     return el("div", { class: "setting" }, el("span", {}, "Accent colour"), group);

@@ -7,7 +7,7 @@
 //   #/help          the Help notebook (changes not kept)
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
-//   #/about         about dewcode
+//   #/about         the home list, with About over it
 //
 // Everything after # stays in the browser, so the site is a set of static
 // files and a share link is never sent to any server.
@@ -18,8 +18,11 @@ import { openNotebook } from "./notebook.js";
 import { getNotebook, saveNotebook, blankNotebook, newId } from "./store.js";
 import { fromIpynb, fromPy, fromShareCode } from "./formats.js";
 import { LINKS } from "./config.js";
-import { el, toast } from "./ui.js";
+import { el, icon, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
+import { railView } from "./rail.js";
+import { rememberTab, forgetTab } from "./tabs.js";
+import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installOffer, install, onOfflineChange, offlineSummary, installed } from "./offline.js";
 
 const main = document.getElementById("main");
@@ -53,6 +56,8 @@ async function openFile(file) {
 }
 
 async function makeOwnCopy(notebook) {
+  // A shared notebook's tab gives way to the copy; Help's stays open.
+  if (location.hash.startsWith("#/share/")) forgetTab(location.hash);
   const copy = structuredClone(notebook);
   copy.id = newId();
   copy.created = copy.updated = Date.now();
@@ -73,17 +78,21 @@ function showNotFound(text) {
   main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your notebooks"))));
 }
 
-function renderAbout() {
-  masthead.replaceChildren();
-  document.title = "About dewcode";
+// About opens over whatever page is showing, so it never takes anyone away
+// from a notebook. Escape or Close puts them back where they were.
+function openAbout() {
+  document.querySelector("dialog.about")?.close();
   const page = document.getElementById("about-template").content.cloneNode(true);
   for (const a of page.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
   // An address shown as words, without https:// or a closing slash.
   for (const span of page.querySelectorAll("[data-host]")) span.textContent = LINKS[span.dataset.host].replace(/^https?:\/\//, "").replace(/\/$/, "");
-  main.replaceChildren(el("div", { class: "page prose" }, page));
-  const slot = main.querySelector("#offline-slot");
+  const close = el("button", { type: "button", class: "quiet about-close", "aria-label": "Close About", onclick: () => dialog.close() }, icon("close"));
+  const dialog = el("dialog", { class: "about", "aria-labelledby": "about-title" }, close, el("div", { class: "prose" }, page));
+  dialog.querySelector("h1").id = "about-title";
+  // A click on the shaded page around it closes it too.
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+  const slot = dialog.querySelector("#offline-slot");
   const show = () => {
-    if (!slot.isConnected) { off(); return; }
     const offer = installOffer();
     slot.replaceChildren(el("p", { class: "offline-state" }, offlineSummary()),
       installed() ? el("p", {}, "You're using dewcode as an installed app.")
@@ -92,6 +101,10 @@ function renderAbout() {
   };
   const off = onOfflineChange(show);
   show();
+  dialog.addEventListener("close", () => { off(); dialog.remove(); });
+  document.body.append(dialog);
+  dialog.showModal();
+  close.focus();
 }
 
 // The Reference on a page of its own, for reading beside another window. It
@@ -116,7 +129,14 @@ async function route() {
   window.scrollTo(0, 0);
 
   if (head === "" ) { await renderHome({ main, masthead, openFile, starters }); return; }
-  if (head === "about") { renderAbout(); return; }
+  if (head === "about") {
+    // An About address opens the home list with About over it.
+    history.replaceState(null, "", "#/");
+    setCurrentNav("");
+    await renderHome({ main, masthead, openFile, starters });
+    openAbout();
+    return;
+  }
   if (head === "reference") { renderReference(); return; }
   if (head === "new") {
     const nb = blankNotebook();
@@ -135,25 +155,36 @@ async function route() {
   }
   document.body.classList.add("on-notebook");
   keepForOffline({ python: true });
+  const here = location.hash;
+  let nb = null;
+  let mode = "own";
   if (head === "n") {
-    const nb = await getNotebook(arg).catch(() => null);
-    if (!nb) { showNotFound("There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
-    open = openNotebook({ main, masthead, notebook: nb, mode: "own" });
-    return;
-  }
-  if (head === "help") {
-    const nb = await fetchNotebook("notebooks/help.ipynb");
+    nb = await getNotebook(arg).catch(() => null);
+    if (!nb) { forgetTab(here); showNotFound("There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
+  } else if (head === "help") {
+    nb = await fetchNotebook("notebooks/help.ipynb");
     nb.name = "Help";
-    open = openNotebook({ main, masthead, notebook: nb, mode: "help", onCopy: makeOwnCopy });
+    mode = "help";
+  } else if (head === "share") {
+    try { nb = await fromShareCode(arg); } catch { forgetTab(here); showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
+    mode = "shared";
+  } else {
+    showNotFound("dewcode has no page at this address.");
     return;
   }
-  if (head === "share") {
-    let nb;
-    try { nb = await fromShareCode(arg); } catch { showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
-    open = openNotebook({ main, masthead, notebook: nb, mode: "shared", onCopy: makeOwnCopy });
-    return;
-  }
-  showNotFound("dewcode has no page at this address.");
+  if (location.hash !== here) return;  // moved on while it loaded
+  rememberTab(here, nb.name);
+  const rail = railView({ route: here, onClose: closeTab });
+  open = openNotebook({ main, masthead, notebook: nb, mode, rail, onCopy: makeOwnCopy, onName: (name) => rememberTab(here, name) });
+  open.rail = rail;
+}
+
+// Closing the notebook being shown goes to the one beside it, or to the home
+// list when it was the last. Closing another just takes it off the list.
+function closeTab(route) {
+  const next = forgetTab(route);
+  if (route === location.hash) location.hash = next || "#/";
+  else open?.rail?.refresh();
 }
 
 // dewcode is laid out for a laptop or larger. A phone gets a plain word about
@@ -170,7 +201,9 @@ function smallScreenNote() {
 }
 
 smallScreenNote();
+startTips();
 startOffline();
+for (const a of document.querySelectorAll('a[href="#/about"]')) a.addEventListener("click", (e) => { e.preventDefault(); openAbout(); });
 for (const a of document.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.

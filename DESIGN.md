@@ -99,16 +99,17 @@ and, except the notebook page, the same footer.
 | `#/help` | Help | The Help notebook: run and change anything, nothing is kept |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
-| `#/about` | About | Who made dewcode and why, privacy, offline and installing, how to help, licence |
+| `#/about` | Home, with About over it | Who made dewcode and why, privacy, offline and installing, how to help, licence |
 | anything else | Not here | Says so, and links home |
 
 ### Home
 
 From top to bottom:
 
-1. **The name and one sentence**: "Write and run Python in your browser, with
-   SQL, plots and data tables. Nothing to install, no account, and your work
-   stays on this computer."
+1. **The name and what it is**: "A place to write, run and explore code", a
+   sentence on what a notebook brings together and who it is for, and one on
+   what it costs and keeps: free, nothing to install, no accounts, no built-in
+   AI, and your work stays in your browser.
 2. **Three actions**: New notebook (the main one), Open a file, How it works
    (the Help notebook).
 3. **Your notebooks**, newest first, each with its number of cells and when it
@@ -119,7 +120,10 @@ From top to bottom:
 
 ### About
 
-The About page is short and in the author's own voice (Joshua Aaron, with
+About opens over whatever page is showing, so it never takes anyone away from
+a notebook; Escape, Close or a click outside it puts them back. An `#/about`
+address opens the home list with About over it. It is short and in the
+author's own voice (Joshua Aaron, with
 links to the author's site and GitHub). In order: who made dewcode and why; what it
 does; where your work is kept and what never leaves the browser; using it
 without the internet, with what this browser has kept and how to install; how
@@ -149,8 +153,7 @@ From top to bottom:
 
 1. **The masthead:** the dewcode mark (a link to the home list), the notebook's
    name (click to rename), and whether it is saved.
-2. **Tabs** for the notebooks open in this browser tab. Hidden when only one is
-   open, since one tab explains nothing.
+2. **The column of open notebooks**, left of the notebook: see below.
 3. **The toolbar**, one row: Run all, Stop, Restart, Keep a copy (which opens
    the keeping and sharing dialog), and a ⋯ menu for the rest of the notebook:
    Restart and run all, Clear all outputs (with Undo), Show all hidden code and
@@ -174,6 +177,34 @@ described under [Saving, Keeping and Sharing](#saving-keeping-and-sharing), and
 **Run the file** runs it top to bottom from a fresh start. It is the bridge to
 how Python is written everywhere else. Switching back gives the cells again,
 with any edits made in the file.
+
+### The Column of Open Notebooks
+
+The space left of the notebook lists the notebooks open in this browser tab,
+in the order they were opened, Help among them when it is open. Each is a link
+with a Close button. The one on show unfolds to its headings (`#` to `###` in
+its text cells, not inside code), which hang off a short margin line like the
+cells'. Choosing a heading scrolls to it, and the heading being read is marked
+as the page scrolls, with the same accent bar as the current cell.
+
+- The list belongs to the browser tab (sessionStorage): a new tab starts
+  empty, and closing a notebook here never deletes it.
+- Closing the notebook on show goes to the one beside it, or to the home list
+  when it was the last.
+- A Hide button folds the column to a thin strip, and the choice is kept, for a
+  smaller laptop with the sidebar open.
+- On a window narrower than about 1024 pixels the column becomes a strip of
+  names at the top of the toolbar, shown only when there are two or more.
+- Switching notebooks stops the Python of the one left, as leaving it always
+  has: each notebook has its own Python, started when it opens.
+
+### Tooltips
+
+dewcode draws its own tooltips rather than the browser's: after a short pause
+under the mouse, and at once when the keyboard reaches a control, with the key
+that does the same thing where there is one (Run: Shift+Enter; a grip: ↑ ↓).
+Escape, a click or scrolling hides one. A tooltip is tied to its control for
+screen readers while it shows, and sits above an open dialog.
 
 ### The Sidebar
 
@@ -309,9 +340,19 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| The home page says what dewcode is and offers a start | `test_home_says_what_dewcode_is_and_offers_a_start` |
 | About and the footer link to the source, dewlab and the author | `test_about_page_links_to_the_source_dewlab_and_the_author` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
+
+### The Column, About and Tooltips
+
+| Criterion | Checked by |
+|---|---|
+| Open notebooks are tabs that follow a rename; closing one goes to its neighbour, the last goes home, and nothing is deleted | `test_open_notebooks_are_tabs_that_rename_and_close` |
+| Help opens as a tab beside your own notebook | `test_help_opens_as_a_tab_beside_your_own_notebook` |
+| The notebook on show lists its headings, not those in code; choosing one goes there; the mark follows the reading and the list follows edits | `test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading` |
+| The column folds away and stays folded; on a narrower window it is a strip, only when there is a choice | `test_the_column_folds_away_and_becomes_a_strip_on_a_narrower_window` |
+| About opens over a notebook without leaving it, and an About address still works | `test_about_opens_over_a_notebook_without_leaving_it` |
+| Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 
 ### Offline and Installing
 
@@ -706,6 +747,8 @@ app/
   config.js               every outside address, the Pyodide release, the preloaded packages
   home.js                 the home page
   notebook.js             a notebook: cells, toolbar, sidebar, keeping a copy
+  rail.js, tabs.js        the column of open notebooks, and the list it shows
+  tips.js                 dewcode's own tooltips
   engine.js               the page's side of Python
   editor.js               the cell editor
   formats.js              .ipynb, .py and share links
@@ -798,6 +841,8 @@ The first version, December 2026. Built and tested:
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
 - a sidebar whose width can be dragged or set from the keyboard;
+- the column of open notebooks with each one's headings, About over the page,
+  and dewcode's own tooltips;
 - cells moved by a grip, their kind changed from the margin, and their code or
   output hidden; Restart and run all, Clear all outputs and a Keys list;
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;

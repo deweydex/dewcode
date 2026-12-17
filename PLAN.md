@@ -4,7 +4,7 @@ A working checklist, ticked as each step lands. DESIGN.md says what dewcode
 is and why; this file says what is being built now and in what order. A step
 is ticked when it is built and tested, not when it is started.
 
-## 1. The Reference, and two changes to cells (this branch)
+## 1. The Reference, and two changes to cells
 
 - [x] Notes for Python, SQL, JavaScript, and HTML & CSS, written for a first course (`reference/*.md`)
 - [x] A Reference tab in the sidebar: a language chooser, a search box, folding sections
@@ -32,17 +32,18 @@ is ticked when it is built and tested, not when it is started.
 - [ ] Use in a cell: puts the line that opens it into the current cell (`pd.read_csv("scores.csv")`, `open("notes.txt")`)
 - [ ] A file a cell has just written shows as new
 
-## 3. The left-hand column: open notebooks as tabs
+## 3. The left-hand column: open notebooks as tabs (this branch)
 
-- [ ] Open notebooks listed down the left of the margin line, the current one unfolding to its headings
-- [ ] Click a heading to go to it; the heading you are in is marked as you scroll
-- [ ] Help opens as a read-only notebook in this column, beside your work
-- [ ] About becomes an overlay that never takes you away from a notebook
-- [ ] On a narrower window the column folds into a strip along the top
-- [ ] Tooltips of dewcode's own: on hover after a short pause and on keyboard focus, with the key for each action
+- [x] Open notebooks listed down the left of the margin line, the current one unfolding to its headings
+- [x] Click a heading to go to it; the heading you are in is marked as you scroll
+- [x] Help opens as a read-only notebook in this column, beside your work
+- [x] About becomes an overlay that never takes you away from a notebook
+- [x] On a narrower window the column folds into a strip along the top, and a Hide button folds it away
+- [x] Tooltips of dewcode's own: on hover after a short pause and on keyboard focus, with the key for each action
 
 ## 4. Later, from DESIGN.md's list
 
+- [ ] Reference search: a heading that matches comes first (search "list", get Lists); look at better ways than folding sections
 - [ ] File view (the whole notebook as one .py or .ipynb text)
 - [ ] Keep a copy as a single .html page
 - [ ] A real folder on the computer (Chrome, Edge) and the browser's private file store
