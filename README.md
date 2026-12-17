@@ -7,7 +7,7 @@ Nothing to install, no account, and your work stays on your own computer.
 dewcode is made for students meeting programming and data for the first time,
 and for their teachers. Python runs in the browser through
 [Pyodide](https://pyodide.org), with numpy, pandas and matplotlib ready, and
-SQL, JavaScript and Web cells beside it. Notebooks open and save as Jupyter
+SQL, JavaScript and HTML/CSS cells beside it. Notebooks open and save as Jupyter
 `.ipynb` files, so work moves to Jupyter, Colab or VS Code and back.
 
 - **Use it:** https://deweydex.github.io/dewcode/ (dewcode.ie soon)
@@ -35,7 +35,8 @@ the repository's settings, Pages must publish from **GitHub Actions**.
 ## Licence
 
 dewcode's code is under the [Mozilla Public License 2.0](LICENSE). The Help
-notebook and the examples (`notebooks/`, `starters/`) are under
+notebook, the examples and the Reference (`notebooks/`, `starters/`,
+`reference/`) are under
 [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their cells
 under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
 conditions. The bundled libraries keep their own licences: see

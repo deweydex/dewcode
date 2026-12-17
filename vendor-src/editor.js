@@ -9,7 +9,7 @@ export { indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle,
 export { closeBrackets, closeBracketsKeymap, autocompletion,
          completionKeymap } from "@codemirror/autocomplete";
 export { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
-export { tags } from "@lezer/highlight";
+export { tags, highlightCode } from "@lezer/highlight";
 export { python } from "@codemirror/lang-python";
 export { sql, SQLite } from "@codemirror/lang-sql";
 export { javascript } from "@codemirror/lang-javascript";

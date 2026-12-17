@@ -36,7 +36,7 @@ jobs:
       - name: Gather the site's files
         run: |
           mkdir _site
-          cp -r index.html coi-serviceworker.js app engine python style vendor notebooks starters LICENSE LICENSES _site/
+          cp -r index.html coi-serviceworker.js app engine python style vendor notebooks starters reference LICENSE LICENSES _site/
           find _site -type f | sort
 
       - uses: actions/upload-pages-artifact@v3

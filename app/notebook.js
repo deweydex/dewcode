@@ -2,7 +2,8 @@
 // keeping a copy. main.js calls openNotebook() and later dispose().
 
 import { Engine } from "./engine.js";
-import { createEditor } from "./editor.js";
+import { createEditor, insertAtCursor } from "./editor.js";
+import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
 import { saveNotebook, newCell } from "./store.js";
@@ -11,11 +12,12 @@ import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 
 export const KINDS = {
-  python: { label: "Python", runs: true },
-  text: { label: "Text", runs: false },
-  sql: { label: "SQL", runs: true },
-  javascript: { label: "JavaScript", runs: true },
-  web: { label: "Web", runs: true },
+  python: { label: "Python", a: "a", runs: true },
+  text: { label: "Text", a: "a", runs: false },
+  sql: { label: "SQL", a: "an", runs: true },
+  javascript: { label: "JavaScript", a: "a", runs: true },
+  // Stored as "web" so saved notebooks keep working; shown as what goes in it.
+  web: { label: "HTML/CSS", a: "an", runs: true },
 };
 
 const SHARE_WARN_LENGTH = 8000;
@@ -143,7 +145,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   }
 
   function renderWeb(cell, view) {
-    const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "Web cell page" });
+    const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "HTML/CSS cell page" });
     frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source}`
       + "<script>new ResizeObserver(()=>parent.postMessage({dcweb:1,h:document.documentElement.scrollHeight},'*')).observe(document.documentElement)<\/script></body></html>";
     view.output.replaceChildren(frame);
@@ -172,14 +174,20 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     const meta = el("div", { class: "run-meta" });
     const tools = el("div", { class: "cell-tools" });
     if (kind.runs) tools.append(el("button", { type: "button", class: "run-button", title: "Run (Shift+Enter)", onclick: () => runCell(cell) }, icon("run"), "Run"));
-    if (cell.kind === "text") tools.append(el("button", { type: "button", title: "Edit", onclick: () => editText(cell) }, "Edit"));
+    // A text cell changes only from its Edit button, so its words can be
+    // selected and copied like any page's. While it is being edited the
+    // button reads Display, and shows the words written out again.
+    const textButton = cell.kind === "text"
+      ? el("button", { type: "button", class: "text-toggle", onclick: () => (views.get(cell.id).root.classList.contains("rendered") ? editText(cell) : displayText(cell)) }, "Display")
+      : null;
+    if (textButton) tools.append(textButton);
     tools.append(el("button", { type: "button", "aria-label": "More for this cell", title: "More", onclick: (e) => cellMenu(cell, e.currentTarget) }, icon("more")));
     const body = el("div", { class: "cell-body" }, el("div", { class: "cell-head" }, tools));
     const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id, "aria-label": `${kind.label} cell` }, margin, body);
     const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
     const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
     body.append(codeStub);
-    const view = { root, output, meta, countEl, grip, codeStub, outputStub, editors: [], prose: null };
+    const view = { root, output, meta, countEl, grip, codeStub, outputStub, textButton, editors: [], prose: null };
 
     const keys = {
       run: () => runCell(cell),
@@ -205,10 +213,12 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
       view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, hint: hints[cell.kind], onChange: (t) => { cell.source = t; edited(cell); } }));
     }
     if (cell.kind === "text") {
-      view.prose = el("div", { class: "cell-prose", tabindex: "0", role: "button", "aria-label": "Text cell, press Enter to edit" });
-      view.prose.addEventListener("dblclick", () => editText(cell));
-      view.prose.addEventListener("click", (e) => { if (!e.target.closest("a")) editText(cell); });
-      view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); editText(cell); } });
+      // Clicking the words makes the cell the current one, and nothing more.
+      // From the keyboard, Enter on the words edits them, as the button does.
+      view.prose = el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit" });
+      view.prose.addEventListener("pointerdown", () => setCurrent(cell));
+      view.prose.addEventListener("focus", () => setCurrent(cell));
+      view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === view.prose) { e.preventDefault(); editText(cell); } });
       body.append(view.prose);
     }
     body.append(output, outputStub, meta);
@@ -242,12 +252,23 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     if (!cell.source.trim()) return;
     view.prose.innerHTML = renderMarkdown(cell.source);
     view.root.classList.add("rendered");
+    view.textButton.textContent = "Edit";
   }
 
   function editText(cell) {
     const view = views.get(cell.id);
     view.root.classList.remove("rendered");
+    view.textButton.textContent = "Display";
     view.editors[0].focus();
+  }
+
+  // Display from the button: write the words out and keep the keyboard on the
+  // cell, on its words. An empty cell has nothing to show, so it stays open.
+  function displayText(cell) {
+    const view = views.get(cell.id);
+    if (!cell.source.trim()) { view.editors[0].focus(); toast("Write something first: an empty text cell has nothing to display."); return; }
+    renderText(cell);
+    view.prose.focus();
   }
 
   function setCurrent(cell) {
@@ -406,7 +427,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   }
 
   // A cell keeps its words when its kind changes; its output belonged to the
-  // old kind, so it goes. A Web cell's CSS is kept in case it changes back.
+  // old kind, so it goes. An HTML/CSS cell's CSS is kept in case it changes back.
   function changeKind(cell, kind) {
     const before = cell.kind;
     if (kind === before) return;
@@ -422,7 +443,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     layout();
     focusCell(cell);
     scheduleSave();
-    toast(`Now a ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => changeKind(cell, before) });
+    toast(`Now ${KINDS[kind].a} ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => changeKind(cell, before) });
   }
 
   function applyHidden(cell) {
@@ -762,7 +783,13 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
   // ------------------------------------------------------------ sidebar
 
   let activeTab = "files";
-  const TABS = [["files", "Files"], ["variables", "Variables"], ["settings", "Settings"]];
+  const TABS = [["files", "Files"], ["variables", "Variables"], ["reference", "Reference"], ["settings", "Settings"]];
+  // The Reference is built once and kept, so its search and scroll survive
+  // switching tabs. It opens on the language of the cell being worked on,
+  // until the reader chooses one.
+  let reference = null;
+  let referenceChosen = false;
+  const REFERENCE_FOR = { python: "python", sql: "sql", javascript: "javascript", web: "web" };
 
   function toggleSidebar(force) {
     const open = force ?? sidebar.hidden;
@@ -784,6 +811,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     sidebar.replaceChildren(tabs, panel);
     if (activeTab === "files") renderFiles(panel);
     else if (activeTab === "variables") renderVariables(panel);
+    else if (activeTab === "reference") renderReference(panel);
     else renderSettings(panel);
   }
 
@@ -818,6 +846,37 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
     panel.append(table);
   }
 
+  function renderReference(panel) {
+    const follow = REFERENCE_FOR[current?.kind] || "python";
+    if (!reference) {
+      reference = referenceView({ language: follow, onLanguage: () => { referenceChosen = true; }, insert: insertExample });
+    } else if (!referenceChosen) {
+      reference.setLanguage(follow);
+    }
+    panel.classList.add("reference-panel");
+    panel.append(reference);
+  }
+
+  // An example from the Reference goes into the cell being worked on when it
+  // is the right kind (CSS into an HTML/CSS cell's CSS box), or else into a new
+  // cell below it. Returns what happened, for a screen reader.
+  function insertExample({ code, lang, block }) {
+    const kind = KIND_FOR[lang];
+    if (!kind) return "";
+    if (current && current.kind === kind && views.get(current.id)) {
+      const cell = current;
+      if (cell.hideCode) setHidden(cell, "hideCode", false);
+      const editors = views.get(cell.id).editors;
+      insertAtCursor(lang === "css" ? editors[1] : editors[0], code, { block });
+      return `Put in this ${KINDS[kind].label} cell.`;
+    }
+    const index = current ? nb.cells.indexOf(current) + 1 : nb.cells.length;
+    const cell = lang === "css" ? addCell("web", index, "", { css: code }) : addCell(kind, index, code);
+    const editors = views.get(cell.id)?.editors;
+    if (lang === "css" && editors?.[1]) editors[1].focus(); else focusCell(cell);
+    return `Put in a new ${KINDS[kind].label} cell below.`;
+  }
+
   function renderSettings(panel) {
     panel.append(settingsPanel(() => renderSidebar()));
   }
@@ -836,7 +895,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy })
         el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([JSON.stringify(toIpynb(nb), null, 1)], { type: "application/x-ipynb+json" }), `${base}.ipynb`) }, icon("download"), ".ipynb"),
           el("span", {}, "A Jupyter notebook, with outputs. Opens in Jupyter, Colab and VS Code.")),
         el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([toPy(nb)], { type: "text/x-python" }), `${base}.py`) }, icon("download"), ".py"),
-          el("span", {}, "One Python file. Text, SQL, JavaScript and Web cells become comments.")),
+          el("span", {}, "One Python file. Text, SQL, JavaScript and HTML/CSS cells become comments.")),
         el("li", {}, el("button", { type: "button", onclick: async () => {
           const code = await toShareCode(nb);
           const url = `${location.origin}${location.pathname}#/share/${code}`;

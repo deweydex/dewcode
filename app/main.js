@@ -6,12 +6,14 @@
 //   #/start/<file>  a copy of an example, then that copy
 //   #/help          the Help notebook (changes not kept)
 //   #/share/<code>  a notebook someone shared (changes not kept)
+//   #/reference     the Reference, on its own page
 //   #/about         about dewcode
 //
 // Everything after # stays in the browser, so the site is a set of static
 // files and a share link is never sent to any server.
 
 import { renderHome } from "./home.js";
+import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { getNotebook, saveNotebook, blankNotebook, newId } from "./store.js";
 import { fromIpynb, fromPy, fromShareCode } from "./formats.js";
@@ -78,6 +80,17 @@ function renderAbout() {
   main.replaceChildren(el("div", { class: "page prose" }, page));
 }
 
+// The Reference on a page of its own, for reading beside another window. It
+// has Copy but not Insert: Insert lives in a notebook's sidebar.
+function renderReference() {
+  masthead.replaceChildren();
+  document.title = "Reference · dewcode";
+  main.replaceChildren(el("div", { class: "reference-page" },
+    el("h1", {}, "Reference"),
+    el("p", { class: "ref-intro" }, "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the sidebar, where Insert puts an example straight into a cell."),
+    referenceView({ language: "python" })));
+}
+
 async function route() {
   open?.dispose();
   open = null;
@@ -90,6 +103,7 @@ async function route() {
 
   if (head === "" ) { await renderHome({ main, masthead, openFile, starters }); return; }
   if (head === "about") { renderAbout(); return; }
+  if (head === "reference") { renderReference(); return; }
   if (head === "new") {
     const nb = blankNotebook();
     await saveNotebook(nb).catch(() => {});

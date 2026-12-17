@@ -1,0 +1,421 @@
+# Python
+
+The words and patterns a first Python course uses most. Each example runs on its own. Press **Insert** to put one in your cell, then change it.
+
+## Showing and asking
+
+### print()
+Shows values under the cell. Commas put a space between them.
+```python
+name = "Aoife"
+print("Hello", name)
+```
+
+### f-strings
+An f-string is text with `f` before the quote mark. Anything in `{curly brackets}` is worked out and put into the text.
+```python
+name = "Aoife"
+age = 15
+print(f"{name} is {age} years old.")
+```
+
+### Rounding in an f-string
+`:.2f` after a value shows it with two decimal places.
+```python
+price = 3.14159
+print(f"That costs €{price:.2f}")
+```
+
+### input()
+Waits for you to type an answer under the cell. The answer is always text, so turn it into a number with `int()` or `float()` before doing sums.
+```python norun
+age = int(input("How old are you? "))
+print(f"Next year you'll be {age + 1}.")
+```
+
+## Names and types
+
+### Making a name
+`=` gives a value a name. A name can hold letters, digits and `_`, and can't start with a digit.
+```python
+score = 0
+score = score + 10
+print(score)
+```
+
+### The main types
+`int` is a whole number, `float` a number with a decimal point, `str` text, and `bool` is `True` or `False`.
+```python
+count = 3          # int
+height = 1.62      # float
+city = "Cork"      # str
+raining = True     # bool
+print(type(height))
+```
+
+### Changing type
+`int()`, `float()`, `str()` and `bool()` make a value of that type from another.
+```python
+text = "42"
+number = int(text)
+print(number + 1)
+print(str(number) + "!")
+```
+
+## Maths
+
+### Arithmetic
+`/` always gives a float. `//` divides and drops the remainder; `%` gives only the remainder; `**` is "to the power of".
+```python
+print(7 + 2, 7 - 2, 7 * 2, 7 / 2)
+print(7 // 2, 7 % 2, 7 ** 2)
+```
+
+### round(), abs(), min(), max(), sum()
+Built-in helpers for numbers.
+```python
+print(round(3.14159, 2))
+print(abs(-5))
+print(min(4, 9, 2), max(4, 9, 2))
+print(sum([10, 20, 30]))
+```
+
+### The math library
+`import math` gives square roots, π and more.
+```python
+import math
+
+print(math.sqrt(16))
+print(math.pi)
+print(math.floor(2.7), math.ceil(2.1))
+```
+
+### Random numbers
+`random.randint(a, b)` picks a whole number from a to b, both included. `random.choice()` picks one item from a list.
+```python
+import random
+
+print(random.randint(1, 6))
+print(random.choice(["rock", "paper", "scissors"]))
+```
+
+## Text
+
+### Length, capitals and spaces
+`len()` counts the characters. `.upper()`, `.lower()` and `.strip()` give a new piece of text; the original doesn't change.
+```python
+word = "  Hello  "
+print(len(word))
+print(word.strip().upper())
+```
+
+### Finding and replacing
+`in` checks whether one piece of text is inside another. `.replace()` swaps one piece for another.
+```python
+sentence = "I like cats"
+print("cats" in sentence)
+print(sentence.replace("cats", "dogs"))
+```
+
+### Splitting and joining
+`.split()` breaks text into a list of words; `.join()` puts a list back together.
+```python
+words = "red,green,blue".split(",")
+print(words)
+print(" and ".join(words))
+```
+
+### Slicing
+`text[start:stop]` takes part of the text. Counting starts at 0, and the stop position isn't included.
+```python
+word = "Python"
+print(word[0])
+print(word[0:3])
+print(word[-1])
+```
+
+## Decisions
+
+### if, elif, else
+Runs a block only when its condition is true. The block is the indented lines under the colon.
+```python
+mark = 72
+if mark >= 85:
+    print("Distinction")
+elif mark >= 40:
+    print("Pass")
+else:
+    print("Try again")
+```
+
+### Comparing
+`==` asks "equal?" (one `=` would give a name instead). `!=` is "not equal"; `<`, `<=`, `>` and `>=` compare sizes.
+```python
+x = 5
+print(x == 5, x != 5, x < 10, x >= 7)
+```
+
+### and, or, not
+Join conditions together.
+```python
+age = 16
+has_ticket = True
+if age >= 12 and has_ticket:
+    print("Come in")
+print(not has_ticket)
+```
+
+## Loops
+
+### for with range()
+`range(5)` counts 0, 1, 2, 3, 4. `range(1, 11)` counts 1 to 10.
+```python
+for i in range(1, 6):
+    print(i, i * i)
+```
+
+### for over a list
+Takes each item of the list in turn.
+```python
+for fruit in ["apple", "banana", "cherry"]:
+    print(fruit.upper())
+```
+
+### while
+Repeats while its condition is true. Make sure something inside the loop changes, or it never stops (press **Stop** if it doesn't).
+```python
+count = 3
+while count > 0:
+    print(count)
+    count = count - 1
+print("Lift off!")
+```
+
+### break and continue
+`break` leaves the loop; `continue` skips to the next turn.
+```python
+for n in range(10):
+    if n == 3:
+        continue
+    if n == 6:
+        break
+    print(n)
+```
+
+### enumerate()
+Gives each item with its position.
+```python
+for position, name in enumerate(["Ann", "Ben", "Cara"], start=1):
+    print(position, name)
+```
+
+## Lists
+
+### Making and reading a list
+A list keeps values in order, inside square brackets. `[0]` is the first item and `[-1]` the last.
+```python
+colours = ["red", "green", "blue"]
+print(colours[0], colours[-1], len(colours))
+```
+
+### Changing a list
+`.append()` adds to the end, `.insert()` at a position, `.remove()` takes out a value, `.pop()` takes out the last item and gives it back.
+```python
+items = ["a", "b"]
+items.append("c")
+items.insert(0, "start")
+items.remove("b")
+last = items.pop()
+print(items, last)
+```
+
+### Sorting
+`sorted()` gives a new sorted list; `.sort()` sorts the list itself.
+```python
+scores = [40, 85, 62]
+print(sorted(scores))
+print(sorted(scores, reverse=True))
+```
+
+### Making a list from a list
+A list comprehension builds a new list from an old one in a single line.
+```python
+numbers = [1, 2, 3, 4, 5]
+squares = [n * n for n in numbers]
+evens = [n for n in numbers if n % 2 == 0]
+print(squares, evens)
+```
+
+## Dictionaries
+
+### Making and reading a dictionary
+A dictionary links keys to values, like words to their meanings.
+```python
+ages = {"Ann": 15, "Ben": 16}
+print(ages["Ann"])
+print(ages.get("Cara", "not listed"))
+```
+
+### Changing a dictionary
+Give a key a value to add it or change it; `del` takes it out.
+```python
+ages = {"Ann": 15}
+ages["Ben"] = 16
+ages["Ann"] = 16
+del ages["Ben"]
+print(ages)
+```
+
+### Looping over a dictionary
+`.items()` gives each key with its value.
+```python
+ages = {"Ann": 15, "Ben": 16}
+for name, age in ages.items():
+    print(f"{name} is {age}")
+```
+
+## Functions
+
+### def and return
+A function is a named block of code you can run again and again. `return` gives a value back.
+```python
+def area(width, height):
+    return width * height
+
+print(area(3, 4))
+```
+
+### Default values
+An argument with `=` has a value to use when none is given.
+```python
+def greet(name, greeting="Hello"):
+    return f"{greeting}, {name}!"
+
+print(greet("Ann"))
+print(greet("Ben", "Dia duit"))
+```
+
+### Explaining a function
+A docstring, the text in triple quotes on the first line, says what the function does. `help()` shows it.
+```python
+def double(n):
+    """Give back twice n."""
+    return 2 * n
+
+help(double)
+```
+
+## Errors
+
+### try and except
+Runs the `try` block, and if a particular error happens, runs the `except` block instead of stopping.
+```python
+text = "twelve"
+try:
+    number = int(text)
+except ValueError:
+    number = 0
+    print(f"{text!r} isn't a number, so I used 0.")
+print(number)
+```
+
+### Common errors
+**NameError:** a name hasn't been made yet, or it's misspelt. **TypeError:** two values of the wrong types, like adding text to a number. **IndexError:** a position past the end of a list. **KeyError:** a key a dictionary doesn't have. **SyntaxError:** Python couldn't read the line; look for a missing bracket, quote mark or colon.
+```python
+try:
+    print("Age: " + 15)
+except TypeError as error:
+    print("TypeError:", error)
+```
+
+## Files
+
+### Writing a file
+`open(name, "w")` makes a file, or empties one that exists. `with` closes it when the block ends.
+```python
+with open("notes.txt", "w") as f:
+    f.write("first line\n")
+    f.write("second line\n")
+```
+
+### Reading a file
+`"r"` reads. Looping over the file gives one line at a time.
+```python
+with open("notes.txt", "w") as f:
+    f.write("first line\nsecond line\n")
+
+with open("notes.txt") as f:
+    for line in f:
+        print(line.strip())
+```
+
+## Tables with pandas
+
+### Making a table
+pandas keeps data in a table called a DataFrame. Each column has a name.
+```python
+import pandas as pd
+
+pets = pd.DataFrame({"name": ["Rex", "Tom", "Bo"], "kind": ["dog", "cat", "dog"], "age": [3, 5, 2]})
+pets
+```
+
+### Reading a CSV file
+A CSV file is a table saved as text, with commas between the columns.
+```python
+import pandas as pd
+
+with open("pets.csv", "w") as f:
+    f.write("name,age\nRex,3\nTom,5\n")
+pets = pd.read_csv("pets.csv")
+pets.head()
+```
+
+### Columns, rows and questions
+`df["column"]` picks a column. A condition in the square brackets keeps only the rows where it's true.
+```python
+import pandas as pd
+
+pets = pd.DataFrame({"name": ["Rex", "Tom", "Bo"], "kind": ["dog", "cat", "dog"], "age": [3, 5, 2]})
+print(pets["age"].mean())
+pets[pets["kind"] == "dog"]
+```
+
+### Groups and sorting
+`.groupby()` puts rows into groups and sums each one up; `.sort_values()` sorts the rows.
+```python
+import pandas as pd
+
+pets = pd.DataFrame({"kind": ["dog", "cat", "dog"], "age": [3, 5, 2]})
+print(pets.groupby("kind")["age"].mean())
+pets.sort_values("age", ascending=False)
+```
+
+## Charts with matplotlib
+
+### A line chart
+`plt.plot()` joins points with a line. The chart appears when the cell ends.
+```python
+import matplotlib.pyplot as plt
+
+days = [1, 2, 3, 4, 5]
+temperature = [12, 14, 11, 15, 17]
+plt.plot(days, temperature, marker="o")
+plt.title("Temperature this week")
+plt.xlabel("Day")
+plt.ylabel("°C")
+```
+
+### A bar chart
+`plt.bar()` draws one bar for each label.
+```python
+import matplotlib.pyplot as plt
+
+plt.bar(["Walk", "Bus", "Car"], [12, 7, 5], color="#2a7f62")
+plt.title("How we get to school")
+```
+
+### Colours
+A colour can be a name like `"teal"` or a hex code like `"#2a7f62"`. Pick one below and press **Insert**.
+
+::colour-picker
