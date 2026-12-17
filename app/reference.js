@@ -175,7 +175,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     const tools = el("div", { class: "ref-tools" }, el("span", { class: "ref-lang" }, kindLabel));
     if (insert) {
       tools.append(el("button", { type: "button", class: "quiet small", "aria-label": "Insert this example",
-        title: KIND_FOR[example.lang] ? `Put it in your ${example.lang === "css" || example.lang === "html" ? "HTML/CSS" : kindLabel} cell` : "",
+        "data-tip": KIND_FOR[example.lang] ? `Put it in your ${example.lang === "css" || example.lang === "html" ? "HTML/CSS" : kindLabel} cell` : "",
         onclick: () => tell(insert({ code: example.code, lang: example.lang, block: true })) }, "Insert"));
     }
     tools.append(copy);

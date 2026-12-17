@@ -25,6 +25,7 @@ const PATHS = {
   download: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",
   upload: "M12 19V8m0 0-4 4m4-4 4 4M5 5h14",
   sidebar: "M4 5h16v14H4zM15 5v14",
+  rail: "M4 5h16v14H4zM9 5v14",
   more: "M6 12h.01M12 12h.01M18 12h.01",
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",

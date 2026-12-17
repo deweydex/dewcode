@@ -2,6 +2,7 @@
 // and the examples to start from.
 
 import { listNotebooks, deleteNotebook, getNotebook, saveNotebook, newId } from "./store.js";
+import { forgetTab } from "./tabs.js";
 import { toIpynb } from "./formats.js";
 import { el, icon, menu, download, slug, when, toast } from "./ui.js";
 import { installOffer, install, onOfflineChange } from "./offline.js";
@@ -50,6 +51,7 @@ export async function renderHome({ main, masthead, openFile, starters }) {
         ["Delete", async () => {
           if (!confirm(`Delete "${item.name}"? This can't be undone. Download a copy first if you might want it.`)) return;
           await deleteNotebook(item.id);
+          forgetTab(`#/n/${item.id}`);
           toast(`Deleted "${item.name}".`);
           renderHome({ main, masthead, openFile, starters });
         }, false, "danger"],
