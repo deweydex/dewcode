@@ -17,7 +17,7 @@ is ticked when it is built and tested, not when it is started.
 - [x] Tests: the notes' examples run, the tab, Insert, the colour picker, the page, text cells
 - [x] Look at it in light and dark, at laptop and desktop widths
 - [x] DESIGN.md and README brought up to date
-- [ ] Pull request opened
+- [x] Pull request opened
 
 ## 2. Files you can look at
 
