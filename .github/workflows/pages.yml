@@ -1,0 +1,48 @@
+name: Publish the site
+
+# Publishes dewcode to GitHub Pages on every push to main. Only the files the
+# site serves are published: the tests, tools and editor sources stay behind.
+# Pages must be set to publish from GitHub Actions (Settings, Pages, Source).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # SHA-256 commit ids: actions/checkout can't fetch them (see ci.yml).
+      - name: Check out
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
+
+      - name: Gather the site's files
+        run: |
+          mkdir _site
+          cp -r index.html coi-serviceworker.js app engine python style vendor notebooks starters LICENSE LICENSES _site/
+          find _site -type f | sort
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v4
