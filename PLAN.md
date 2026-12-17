@@ -27,7 +27,7 @@ is ticked when it is built and tested, not when it is started.
 
 ## 2. Files you can look at
 
-- [ ] Choosing a file in the Files tab shows it in the sidebar: text as text, a CSV as a table, a picture as a picture
+- [ ] Choosing a file in the column shows it in the sidebar: text as text, a CSV as a table, a picture as a picture
 - [ ] Open in a new tab, for a closer look (an .html file opens as its text, so it cannot reach your notebooks)
 - [ ] Use in a cell: puts the line that opens it into the current cell (`pd.read_csv("scores.csv")`, `open("notes.txt")`)
 - [ ] A file a cell has just written shows as new
@@ -40,6 +40,16 @@ is ticked when it is built and tested, not when it is started.
 - [x] About becomes an overlay that never takes you away from a notebook
 - [x] On a narrower window the column folds into a strip along the top, and a Hide button folds it away
 - [x] Tooltips of dewcode's own: on hover after a short pause and on keyboard focus, with the key for each action
+
+## 3b. One page (this branch)
+
+- [x] No start page: the plain address opens your newest notebook, or a new one on a first visit
+- [x] The mark folds what dewcode is open and shut under the bar: what it is, how notebooks work, examples, who made it, and More (install, offline, licence, feedback)
+- [x] The column lists every notebook (each with its menu), then Help, then the files, with a + for each
+- [x] Files are read from Python's browser storage, so they show without Python; the sidebar loses its Files tab
+- [x] One bar: the notebook's buttons move up into it; it stays one line on a wide window
+- [x] The column's rows, the sidebar's tabs and the bar line up
+- [x] An empty, unnamed new notebook isn't kept; looking at a notebook doesn't make it the newest
 
 ## 4. Later, from DESIGN.md's list
 

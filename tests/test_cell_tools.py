@@ -100,7 +100,7 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
     expect(cell.locator(".output")).to_have_text("shown")
 
     page.goto("/")
-    page.locator(".home-hero input[type=file]").set_input_files(str(path))
+    page.locator("#open-file").set_input_files(str(path))
     expect(page.get_by_role("button", name="Show code (2 lines)")).to_be_visible()
 
 
@@ -121,10 +121,9 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
     page.get_by_role("dialog").get_by_role("button", name="Close").click()
 
 
-def test_the_sidebar_button_is_last_in_the_toolbar_beside_the_sidebar(page):
+def test_the_sidebar_button_is_last_in_the_bar_above_the_sidebar(page):
     new_notebook(page)
-    last = page.locator(".toolbar .inner > *").last
-    expect(last).to_have_text("Sidebar")
+    expect(page.locator(".masthead button").last).to_have_text("Sidebar")
 
 
 @needs_python

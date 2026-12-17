@@ -1,22 +1,19 @@
-"""The pages around the notebook: home, About, links, settings. No Python needed."""
+"""Around the notebook: About, links, addresses, settings. No Python needed."""
 
 from conftest import ROOT
 
 
-def test_about_page_links_to_the_source_dewlab_and_the_author(page):
+def test_about_links_to_the_source_dewlab_and_the_author(page):
     """About is written by the author, and links to their site and GitHub."""
     page.goto("#/about")
-    page.wait_for_selector("h1:text('About dewcode')")
-    links = {a.inner_text(): a.get_attribute("href") for a in page.locator(".prose a").all()}
+    page.wait_for_selector("#intro .intro-more[open]")
+    links = {a.inner_text(): a.get_attribute("href") for a in page.locator("#intro a[data-link]").all()}
     assert links["The source code"] == "https://github.com/deweydex/dewcode"
     assert links["Report a problem or suggest a change"] == "https://github.com/deweydex/dewcode/issues/new"
     assert links["dewlab"] == "https://deweydex.github.io/dewlab/"
     assert links["Joshua Aaron"] == "https://deweydex.github.io/"
     assert links["My website"] == "https://deweydex.github.io/"
     assert links["My GitHub"] == "https://github.com/deweydex"
-    footer = {a.inner_text(): a.get_attribute("href") for a in page.locator(".site-footer a").all()}
-    assert footer["Source code on GitHub"] == "https://github.com/deweydex/dewcode"
-    assert footer["dewlab tutorials"] == "https://deweydex.github.io/dewlab/"
 
 
 def test_every_address_outside_dewcode_is_named_in_config_only():

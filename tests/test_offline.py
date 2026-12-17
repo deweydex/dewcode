@@ -91,18 +91,16 @@ def test_the_manifest_names_icons_that_exist():
 
 
 def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
-    pages.goto("")
+    pages.goto("#/reference")  # a page with no notebook on it
     # Without the headers, the page reloads once under the service worker.
     pages.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
     pages.wait_for_function("localStorage.getItem('dewcode:offline')", timeout=30000)
-    assert offline_state(pages)["python"] is None  # the home page alone doesn't fetch Python
+    assert offline_state(pages)["python"] is None  # a page without a notebook doesn't fetch Python
 
     pages.switch_off()
     pages.reload()
-    expect(pages.locator(".home-hero")).to_be_visible()
-    assert pages.evaluate("crossOriginIsolated")
-    pages.goto("#/reference")
     expect(pages.locator(".ref-section").first).to_be_visible()
+    assert pages.evaluate("crossOriginIsolated")
     pages.goto("#/help")
     expect(pages.locator(".cell").first).to_be_visible()
     pages.goto("#/about")
@@ -147,4 +145,4 @@ def test_install_appears_only_when_the_browser_offers_it(page):
 
     page.goto("#/about")
     expect(page.get_by_role("button", name="Install dewcode")).to_have_count(0)
-    expect(page.locator("#offline-slot")).to_contain_text("Add to Dock")
+    expect(page.locator(".offline-slot")).to_contain_text("Add to Dock")

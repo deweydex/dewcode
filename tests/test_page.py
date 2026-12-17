@@ -1,0 +1,175 @@
+"""The page around the notebook: the column of notebooks and files, what dewcode
+is folded under the mark, and dewcode's own tooltips. No Python needed."""
+
+from helpers import add_cell, new_notebook
+from playwright.sync_api import expect
+
+
+def column(page):
+    return page.get_by_role("navigation", name="Notebooks and files")
+
+
+def names(page):
+    return column(page).locator(".library-list a")
+
+
+def test_the_plain_address_opens_the_newest_notebook_or_a_new_one(page):
+    page.goto("")
+    expect(page.locator(".empty-notebook")).to_be_visible()  # a first visit: a new notebook
+    page.locator(".nb-name").fill("Mine")
+    add_cell(page, "text", "kept")
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.goto("#/help")
+    page.goto("")
+    expect(page.locator(".nb-name")).to_have_value("Mine")
+    assert page.errors == []
+
+
+def test_every_notebook_is_in_the_column_with_help_last(page):
+    new_notebook(page)
+    page.locator(".nb-name").fill("First")
+    first = page.evaluate("location.hash")
+    new_notebook(page)
+    page.locator(".nb-name").fill("Second")
+    # Newest first; the two were saved a moment apart, so only Help's place is certain.
+    expect(names(page)).to_have_count(3)
+    expect(names(page).last).to_have_text("Help")
+    assert sorted(names(page).all_inner_texts()[:2]) == ["First", "Second"]
+    expect(column(page).locator("[aria-current=page]")).to_have_text("Second")
+
+    column(page).get_by_role("link", name="First").click()
+    expect(page.locator(".nb-name")).to_have_value("First")
+    assert page.evaluate("location.hash") == first
+    page.locator(".nb-name").fill("First, renamed")
+    expect(column(page).locator("[aria-current=page]")).to_have_text("First, renamed")
+
+    # Its menu deletes it, and the page moves to the newest one left.
+    column(page).get_by_role("button", name="More for First, renamed").click()
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("menuitem", name="Delete").click()
+    expect(page.locator(".nb-name")).to_have_value("Second")
+    expect(names(page)).to_have_text(["Second", "Help"])
+    assert page.errors == []
+
+
+def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
+    new_notebook(page)
+    page.locator(".nb-name").fill("Named")
+    new_notebook(page)
+    expect(names(page)).to_have_count(3)
+    expect(column(page).locator("[aria-current=page]")).to_have_text("Untitled notebook")
+    column(page).get_by_role("link", name="Named").click()
+    expect(names(page)).to_have_text(["Named", "Help"])
+    assert page.errors == []
+
+
+def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(page):
+    new_notebook(page)
+    for n in range(1, 4):
+        add_cell(page, "text", f"# Part {n}\n\nSome words.\n\n## Step {n}a\n\n```python\n# not a heading\n```")
+        add_cell(page, "python", "\n" * 30)
+    headings = column(page).locator(".rail-outline button")
+    expect(headings).to_have_text(["Part 1", "Step 1a", "Part 2", "Step 2a", "Part 3", "Step 3a"])
+
+    headings.nth(4).click()
+    target = page.locator(".cell-prose h1", has_text="Part 3")
+    expect(target).to_be_in_viewport()
+    expect(column(page).locator("[aria-current=location]")).to_have_text("Part 3")
+
+    # Scrolling by other means moves the mark to the heading being read.
+    page.locator(".cell-prose h2", has_text="Step 1a").evaluate("h => h.scrollIntoView({ block: 'start' })")
+    expect(column(page).locator("[aria-current=location]")).to_have_text("Step 1a")
+
+    # Editing a heading changes the list.
+    page.locator(".cell[data-kind=text]").first.get_by_role("button", name="Edit").click()
+    page.keyboard.press("ControlOrMeta+Home")
+    page.keyboard.press("End")
+    page.keyboard.insert_text(" begins")
+    expect(headings.first).to_have_text("Part 1 begins")
+    assert page.errors == []
+
+
+def test_the_column_folds_away_and_opens_over_a_narrow_window(page):
+    new_notebook(page)
+    page.get_by_role("button", name="Hide your notebooks and files").click()
+    expect(column(page)).to_be_hidden()
+    page.reload()
+    expect(column(page)).to_be_hidden()  # remembered
+    page.get_by_role("button", name="Show your notebooks and files").click()
+    expect(column(page)).to_be_visible()
+
+    page.set_viewport_size({"width": 900, "height": 700})
+    expect(column(page)).to_be_hidden()  # folded until asked for
+    page.get_by_role("button", name="Show your notebooks and files").click()
+    expect(column(page)).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(column(page)).to_be_hidden()
+    assert page.errors == []
+
+
+def test_files_added_in_the_column_are_kept_without_python(page):
+    page.goto("#/reference")  # a page with no notebook, so no Python
+    column(page).locator("input[type=file][multiple]").set_input_files(
+        files=[{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"hello"}])
+    expect(column(page).locator(".file-name")).to_have_text(["notes.txt"])
+    page.reload()
+    expect(column(page).locator(".file-name")).to_have_text(["notes.txt"])
+    page.once("dialog", lambda d: d.accept())
+    column(page).get_by_role("button", name="Delete notes.txt").click()
+    expect(column(page).locator(".file-name")).to_have_count(0)
+    assert page.errors == []
+
+
+def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook(page):
+    page.goto("")
+    intro = page.locator("#intro")
+    mark = page.get_by_role("button", name="About dewcode")
+    expect(intro).to_be_visible()  # open by itself on a first visit
+    expect(mark).to_have_attribute("aria-expanded", "true")
+    add_cell(page, "python", "x = 1")
+    here = page.evaluate("location.hash")
+
+    mark.click()
+    expect(intro).to_be_hidden()
+    page.reload()
+    expect(page.locator(".cell")).to_have_count(1)
+    expect(intro).to_be_hidden()  # it stays folded once folded
+
+    mark.click()
+    expect(intro).to_be_visible()
+    assert page.evaluate("location.hash") == here
+    expect(page.locator(".cell")).to_have_count(1)
+
+    # Starting from an example folds it away, so the notebook is what shows.
+    example = intro.locator(".intro-examples a").first
+    title = example.inner_text()
+    example.click()
+    expect(intro).to_be_hidden()
+    expect(page.locator(".nb-name")).to_have_value(title)  # the example has opened
+
+    # An About address opens it with everything in it.
+    page.goto("#/about")
+    expect(intro).to_be_visible()
+    expect(intro.locator("details.intro-more")).to_have_attribute("open", "")
+    expect(page.locator(".cell").first).to_be_visible()
+    assert page.errors == []
+
+
+def test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "1")
+    tip = page.get_by_role("tooltip")
+    run = cell.locator(".run-button")
+    run.hover()
+    expect(tip).to_be_visible()
+    expect(tip.locator("kbd")).to_have_text("Shift+Enter")
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+
+    cell.locator(".cell-grip").focus()
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")  # the grip again, reached by the keyboard
+    expect(tip).to_be_visible()
+    assert page.evaluate("document.activeElement.getAttribute('aria-describedby')") == "dewcode-tip"
+    assert page.locator("[title]:not(iframe)").count() == 0  # no browser tooltips left
+    assert page.errors == []

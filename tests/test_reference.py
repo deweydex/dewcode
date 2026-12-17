@@ -129,7 +129,7 @@ def test_the_reference_opens_on_the_current_cells_language_and_finds(page):
     search.fill("")
     # Once the reader picks a language it stays, whatever cell they are in.
     page.locator(".ref-languages button", has_text="JavaScript").click()
-    page.get_by_role("tab", name="Files").click()
+    page.get_by_role("tab", name="Settings").click()
     page.get_by_role("tab", name="Reference").click()
     expect(page.locator(".ref-languages [aria-pressed=true]")).to_have_text("JavaScript")
 
@@ -183,7 +183,6 @@ def test_the_colour_picker_gives_each_form_and_the_nearest_name(page):
 
 def test_the_reference_page_shows_every_language_with_copy_but_no_insert(page):
     page.goto("#/reference")
-    expect(page.locator(".masthead nav a[aria-current=page]")).to_have_text("Reference")
     for ref_id, label in (("python", "Python"), ("sql", "SQL"), ("javascript", "JavaScript"), ("web", "HTML & CSS")):
         page.locator(".ref-languages button", has_text=label).click()
         expect(page.locator(".ref-section")).to_have_count(len(parse(FILES[ref_id])))

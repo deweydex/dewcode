@@ -8,6 +8,10 @@ PYTHON_START = 180_000  # ms: Pyodide and pandas take a while on a cold machine
 def new_notebook(page):
     page.goto("#/new")
     page.wait_for_selector(".empty-notebook")
+    # A first visit opens what dewcode is above the notebook. Fold it, so the
+    # cells start at the top of the page (the browser remembers it folded).
+    if page.locator("#intro").is_visible():
+        page.get_by_role("button", name="About dewcode").click()
 
 
 def add_cell(page, kind: str, code: str, css: str | None = None):

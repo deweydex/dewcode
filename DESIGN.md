@@ -66,10 +66,11 @@ connection.
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
 | Help | A runnable Help notebook | Principle 4 |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, a read-only `.html` copy | All four |
-| Several notebooks | A home list, plus tabs for the open ones | A clear list of what exists, and quick switching |
+| Several notebooks | Every notebook in a column on the left, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other |
+| A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
 | Files | In the browser, plus a real folder in Chrome and Edge | As in dewlab's Notebook |
 | Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
-| Layout | One sidebar with tabs: Files, Variables, Reference, Settings | One place to look |
+| Layout | One bar; notebooks and files on the left; a sidebar on the right with Variables, Reference, Settings | The things you choose between on the left, the things you consult on the right |
 | Reference | Short notes per language in the sidebar, with examples to insert; a colour picker | A first course looks up the same few things again and again; beside the cell, the answer is one click from where it is used |
 | Editing a text cell | Only from its Edit button, which reads Display while open | Clicking the words selects them, so a teacher can point at a line and a student can copy it, without the words turning into Markdown |
 | Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
@@ -85,56 +86,60 @@ connection.
 
 ## The Site's Pages
 
-dewcode is one web page whose address, after `#`, says what to show. Every
-page has the same masthead (the dewcode mark, then Notebooks, Help, Reference
-and About)
-and, except the notebook page, the same footer.
+dewcode is one web page whose address, after `#`, says what to show. There is
+no start page: the page is always a notebook (or the Reference), under one bar
+and beside the column of notebooks and files.
 
 | Address | Page | What it is for |
 |---|---|---|
-| `#/` | Home | What dewcode is in one sentence, your notebooks, examples to start from |
+| `#/` | Your newest notebook | The one you last changed, or a new one on a first visit |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
 | `#/start/<file>` | (none) | Makes your own copy of an example and opens it |
 | `#/help` | Help | The Help notebook: run and change anything, nothing is kept |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
-| `#/about` | Home, with About over it | Who made dewcode and why, privacy, offline and installing, how to help, licence |
-| anything else | Not here | Says so, and links home |
+| `#/about` | Your newest notebook, with all of About open above it | For a link that should show who made dewcode, and how to install and help |
+| anything else | Not here | Says so, and links to your newest notebook |
 
-### Home
+### The Bar
 
-From top to bottom:
+One row across the top, on every page: the column's button (fold it away, or
+open it over the page on a narrow window); the mark, which folds what dewcode is
+open and shut; the notebook's name (click to rename) and whether it is saved;
+Run all, Stop, Restart, Keep a copy and the notebook's ⋯ menu; Python's status;
+and, at the right end above where it opens, the Sidebar button.
 
-1. **The name and what it is**: "A place to write, run and explore code", a
-   sentence on what a notebook brings together and who it is for, and one on
-   what it costs and keeps: free, nothing to install, no accounts, no built-in
-   AI, and your work stays in your browser.
-2. **Three actions**: New notebook (the main one), Open a file, How it works
-   (the Help notebook).
-3. **Your notebooks**, newest first, each with its number of cells and when it
-   changed, on ruled lines like a copybook's contents page. Each has a menu:
-   Make a copy, Download .ipynb, Delete (asking first). Empty, it says that a
-   new notebook appears here and saves itself.
-4. **Start from an example**, one line each, with what it teaches.
+On a wide window the bar stays one line, so a change in Python's status never
+pushes the page down. Below about 1440 pixels the mark shows without the word
+dewcode; below about 1280, Python's status is its coloured dot, with its words
+as a tooltip and for screen readers; below about 1150, "Saved in this browser"
+is left for screen readers. Under 1024 the bar may wrap.
 
-### About
+### What dewcode Is, Under the Mark
 
-About opens over whatever page is showing, so it never takes anyone away from
-a notebook; Escape, Close or a click outside it puts them back. An `#/about`
-address opens the home list with About over it. It is short and in the
-author's own voice (Joshua Aaron, with
-links to the author's site and GitHub). In order: who made dewcode and why; what it
-does; where your work is kept and what never leaves the browser; using it
-without the internet, with what this browser has kept and how to install; how
-to report a problem or help; elsewhere (dewlab, the author's site and GitHub); the
-licences and the projects dewcode is built on.
+Pressing the mark opens a band between the bar and the notebook, and pressing
+it again (or its Fold button) folds it away. It never leaves the page. It opens
+by itself on a first visit; after that the browser remembers whether it was last
+open or folded. Choosing New notebook, Open a file or an example folds it, so
+the notebook is what shows. In it:
 
-### The Footer and the Links
+1. **The name and what it is**: "A place to write, run and explore code".
+2. **About**, three lines: the languages, with notes and results beside the
+   code; free, nothing to install, no accounts, no AI built in; your work stays
+   in this browser. Then who made it: Joshua Aaron, for teaching, learning and
+   exploring.
+3. **How notebooks work**: a cell drawn small (its kind in the margin, the code,
+   what it printed) and two sentences.
+4. **New notebook**, **Open a file**, and **Install dewcode** when the browser
+   offers it.
+5. **Start from an example**, one line each, with what it teaches.
+6. **More about dewcode**, folded: what you can do, where your work is kept,
+   offline and installing (with what this browser has kept), how to report a
+   problem or help, elsewhere (dewlab, the author's site and GitHub), and the
+   licences and projects dewcode is built on.
 
-The footer carries About, Source code on GitHub, Report a problem, dewlab
-tutorials, and the licence in a few words. Every address outside dewcode is
-named once, in `app/config.js`:
+Every address outside dewcode is named once, in `app/config.js`:
 
 | Link | For now |
 |---|---|
@@ -147,56 +152,55 @@ named once, in `app/config.js`:
 When dewcode.ie, dewlab.ie or the author's own page are ready, that file is the
 only change, and a test checks that no other file names these addresses.
 
+### The Column: Notebooks and Files
+
+Left of the page, on every page:
+
+- **Notebooks**, with a + for New notebook or Open a file. Every notebook in
+  this browser, newest first, then a shared notebook while it is open, then
+  Help. Each of your own has a ⋯ menu: Make a copy, Download .ipynb, Delete
+  (asking first; deleting the one on show goes to the newest left). The one on
+  show unfolds to its headings (`#` to `###` in its text cells, not inside
+  code), which hang off a short margin line like the cells'. Choosing a heading
+  scrolls to it, and the heading being read is marked as the page scrolls, with
+  the same accent bar as the current cell.
+- **Files**, with a + to add some: the files a cell can open by name (Python's
+  `/files` folder), each with Download and Delete. They are read from the
+  browser's storage, so they show without Python running; while a notebook is
+  open, adding and deleting go through its Python, so the two agree. A file a
+  cell writes appears after the cell runs.
+
+The Notebooks and Files rows are as tall as the sidebar's tabs, so the column,
+the sidebar and the bar line up. The fold is remembered. On a window narrower
+than about 1024 pixels the column is folded until its button opens it over the
+page; Escape or choosing something closes it.
+
+A new notebook left empty and with its first name isn't kept when you leave it,
+so New notebook and first visits don't fill the column. Looking at a notebook
+doesn't save it, so it doesn't jump to the top; only a change does.
+Switching notebooks stops the Python of the one left: each notebook has its own
+Python, started when it opens.
+
 ## The Notebook Page
 
-From top to bottom:
-
-1. **The masthead:** the dewcode mark (a link to the home list), the notebook's
-   name (click to rename), and whether it is saved.
-2. **The column of open notebooks**, left of the notebook: see below.
-3. **The toolbar**, one row: Run all, Stop, Restart, Keep a copy (which opens
-   the keeping and sharing dialog), and a ⋯ menu for the rest of the notebook:
-   Restart and run all, Clear all outputs (with Undo), Show all hidden code and
-   output when some is hidden, and Keys. At the right end, by where the sidebar
-   opens, are the status line and the Sidebar button. Cells / File, to switch
-   view, joins it when File view is built.
-4. **The cells.** Between any two cells, and before the first, a faint line
-   offers the five kinds of cell. It shows fully on hover, focus or tap.
-5. The status line, in the toolbar, says what Python is doing ("Starting
-   Python…", "Running cell 3", "Loading scipy…").
+Under the bar, the cells. Between any two cells, and before the first, a faint
+line offers the five kinds of cell. It shows fully on hover, focus or tap. The ⋯
+menu in the bar holds the rest of the notebook: Restart and run all, Clear all
+outputs (with Undo), Show all hidden code and output when some is hidden, and
+Keys. Cells / File, to switch view, joins the bar when File view is built.
 
 An empty notebook shows a button for each kind of cell and one sentence: your
 work saves itself in this browser.
 
-On a screen narrower than about 640 pixels, a note under the masthead says
-dewcode works best on a bigger screen, and can be closed for the visit. A phone
-layout is a separate piece of work.
+On a screen narrower than about 640 pixels, a note under the bar says dewcode
+works best on a bigger screen, and can be closed for the visit. A phone layout
+is a separate piece of work.
 
 **File view** shows the whole notebook as one Python file, in the `.py` format
 described under [Saving, Keeping and Sharing](#saving-keeping-and-sharing), and
 **Run the file** runs it top to bottom from a fresh start. It is the bridge to
 how Python is written everywhere else. Switching back gives the cells again,
 with any edits made in the file.
-
-### The Column of Open Notebooks
-
-The space left of the notebook lists the notebooks open in this browser tab,
-in the order they were opened, Help among them when it is open. Each is a link
-with a Close button. The one on show unfolds to its headings (`#` to `###` in
-its text cells, not inside code), which hang off a short margin line like the
-cells'. Choosing a heading scrolls to it, and the heading being read is marked
-as the page scrolls, with the same accent bar as the current cell.
-
-- The list belongs to the browser tab (sessionStorage): a new tab starts
-  empty, and closing a notebook here never deletes it.
-- Closing the notebook on show goes to the one beside it, or to the home list
-  when it was the last.
-- A Hide button folds the column to a thin strip, and the choice is kept, for a
-  smaller laptop with the sidebar open.
-- On a window narrower than about 1024 pixels the column becomes a strip of
-  names at the top of the toolbar, shown only when there are two or more.
-- Switching notebooks stops the Python of the one left, as leaving it always
-  has: each notebook has its own Python, started when it opens.
 
 ### Tooltips
 
@@ -213,10 +217,9 @@ a wide one. Its edge can be dragged to make it wider or narrower; with the edge
 focused, the arrow keys do the same (Shift for bigger steps), Home and End go to
 the narrowest and widest, and a double-click puts it back. The width is
 remembered. The cells keep their own line width (a Settings choice), so a wider
-sidebar takes empty space before it squeezes the cells. It has four tabs:
+sidebar takes empty space before it squeezes the cells. It has three tabs
+(files are in the column on the left):
 
-- **Files:** the files Python can see, with New file, Upload, Download and
-  Delete, and, in Chrome and Edge, Use a folder on my computer.
 - **Variables:** every name the student's code has made, with its type and a
   short view of its value, refreshed after each run. A table shows its shape; a
   list shows its length.
@@ -297,7 +300,7 @@ says so.
 | interact_manual waits for its Run button, which a screen reader names apart from the cell's own | `test_manual_controls_wait_for_their_button` |
 | After Restart or a reload the controls keep their last result, cannot be moved, and say to run the cell; a copy for Jupyter keeps the result | `test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls` |
 | Each kind of argument makes the control Jupyter makes, and a wrong one says what would work | `tests/test_widgets.py`, in plain Python |
-| A file a cell writes appears in the Files tab, and a .py file imports | `test_files_written_by_code_appear_in_the_sidebar_and_import` |
+| A file a cell writes appears in the column, and a .py file imports | `test_files_written_by_code_appear_in_the_column_and_import` |
 
 ### SQL, Text, JavaScript and HTML/CSS Cells
 
@@ -326,13 +329,13 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| Work saves itself and is listed on the home page | `test_work_saves_itself_and_is_listed_on_the_home_page` |
+| Work saves itself and is listed in the column | `test_work_saves_itself_and_is_listed_in_the_column` |
 | .ipynb and .py copies open again with every kind of cell | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
 | A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
 | Every cell of the Help notebook runs | `test_every_help_cell_runs` |
 | Every cell of every example runs | `test_every_example_cell_runs` |
 | The sidebar's edge can be dragged and moved by keyboard, and its width is kept | `test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard` |
-| The Sidebar button is last in the toolbar, beside where the sidebar opens | `test_the_sidebar_button_is_last_in_the_toolbar_beside_the_sidebar` |
+| The Sidebar button is last in the bar, above where the sidebar opens | `test_the_sidebar_button_is_last_in_the_bar_above_the_sidebar` |
 | Clear all outputs empties every cell and can be undone; Keys lists the keys | `test_the_notebook_menu_clears_every_output_and_can_bring_them_back` |
 | Restart and run all runs every cell in order from a fresh Python | `test_restart_and_run_all_runs_every_cell_from_a_fresh_start` |
 
@@ -340,25 +343,27 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| About and the footer link to the source, dewlab and the author | `test_about_page_links_to_the_source_dewlab_and_the_author` |
+| About links to the source, dewlab and the author | `test_about_links_to_the_source_dewlab_and_the_author` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
 
-### The Column, About and Tooltips
+### The Page: the Column, the Mark and Tooltips
 
 | Criterion | Checked by |
 |---|---|
-| Open notebooks are tabs that follow a rename; closing one goes to its neighbour, the last goes home, and nothing is deleted | `test_open_notebooks_are_tabs_that_rename_and_close` |
-| Help opens as a tab beside your own notebook | `test_help_opens_as_a_tab_beside_your_own_notebook` |
+| The plain address opens the newest notebook, or a new one on a first visit | `test_the_plain_address_opens_the_newest_notebook_or_a_new_one` |
+| Every notebook is in the column with Help last; the one on show is marked and follows a rename; deleting it goes to the newest left | `test_every_notebook_is_in_the_column_with_help_last` |
+| A new notebook left empty and unnamed is not kept | `test_a_new_notebook_left_empty_and_unnamed_is_not_kept` |
 | The notebook on show lists its headings, not those in code; choosing one goes there; the mark follows the reading and the list follows edits | `test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading` |
-| The column folds away and stays folded; on a narrower window it is a strip, only when there is a choice | `test_the_column_folds_away_and_becomes_a_strip_on_a_narrower_window` |
-| About opens over a notebook without leaving it, and an About address still works | `test_about_opens_over_a_notebook_without_leaving_it` |
+| The column folds away and stays folded; on a narrower window it opens over the page and Escape closes it | `test_the_column_folds_away_and_opens_over_a_narrow_window` |
+| Files added in the column are kept, and deleted, without Python | `test_files_added_in_the_column_are_kept_without_python` |
+| The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 
 ### Offline and Installing
 
 | Criterion | Checked by |
 |---|---|
-| Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, home, the Reference, Help and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
+| Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, the Reference, Help and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
 | Once a notebook has opened, Python runs with the server switched off | `test_python_runs_offline_once_a_notebook_has_opened` |
 | `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
 | The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
@@ -494,7 +499,7 @@ Python works in one folder, `/files`. A student's `open("data.csv")`, their own
 It is kept in one of three places:
 
 1. **The browser's own storage** (OPFS), the default, in every current browser.
-2. **A folder on the computer**, in Chrome and Edge, chosen from the Files tab.
+2. **A folder on the computer**, in Chrome and Edge, chosen from the Files list in the column.
    dewcode reads and writes it directly, and remembers it. The browser asks
    again for permission after a restart.
 3. **IndexedDB**, where the browser cannot offer the first (some private
@@ -509,13 +514,13 @@ offers to load it again, since Python otherwise keeps the old version.
 
 Every change saves itself within a second, in this browser, in IndexedDB (not
 localStorage, whose five-megabyte limit a notebook with pictures can reach).
-Each notebook is one record; the home list reads only names and dates. If
+Each notebook is one record; the column reads only names and dates. If
 saving fails, a notice says so and offers a download, and the page does not let
 the student believe their work is safe.
 
 ### Keep a Copy
 
-One dialog, from the toolbar, with:
+One dialog, from Keep a copy in the bar, with:
 
 | Way | What it gives |
 |---|---|
@@ -547,8 +552,9 @@ one:
 2. **Keeping dewcode.** Once a page has loaded, it asks the worker to keep
    dewcode's own files, listed in `offline-files.json` with a fingerprint of
    each, so only a changed file is fetched again. Python, about 40 MB, is kept
-   once a notebook has been opened, or when dewcode runs as an installed app:
-   someone who only reads the home page doesn't download it. A library loaded on
+   once a notebook has been opened, or when dewcode runs as an installed app.
+   Since the page is a notebook, that is on a first visit, except to the
+   Reference on its own page. A library loaded on
    import is kept the first time it loads.
 
 dewcode's own files are fetched fresh whenever the network answers, so a new
@@ -563,7 +569,7 @@ download.
 
 **Installing.** The manifest (`manifest.webmanifest`) gives the app its name,
 icons (one drawn for Android's masks) and own window. Where the browser offers
-to install (Chrome, Edge), the home page shows **Install dewcode**. About says
+to install (Chrome, Edge), the band under the mark shows **Install dewcode**. Its More fold says
 where things stand in this browser (kept, Python kept, or not yet) and how to
 install in Safari and on an iPad.
 
@@ -600,7 +606,7 @@ rules, and a red margin line down the left of every notebook. The margin is the
 one strong mark: it holds each cell's kind and the number of its run, the way a
 copybook margin holds the question number. The cell being worked on gets a
 short bar of the accent colour on the margin line. Everything else is quiet: no
-shadows, no cards, a hairline under the masthead and toolbar.
+shadows, no cards, a hairline under the bar.
 
 | Name | Light | Dark | Used for |
 |---|---|---|---|
@@ -633,15 +639,16 @@ The margin line stays red whichever accent is chosen: it is dewcode's mark.
 **The logo** is a rust drop with a pair of curly braces cut out of it, on a
 navy square (`#1b2a4a`) for the app icon and favicon: dewnote's navy and rust,
 so the two read as one family. On the page the drop stands beside the word
-dewcode, rust in both themes and whatever the accent; in the masthead it is
-too small to carry the braces, so it is a plain drop there. The maskable icon
+dewcode, rust in both themes and whatever the accent; in the bar it is
+too small to carry the braces, so it is a plain drop there, and below the
+widest windows it stands without the word. The maskable icon
 keeps the drop inside the middle 72%, so Android's masks never cut it.
 
 ## Help and Starters
 
 ### The Help Notebook
 
-Opens from the masthead's Help and the home page's How it works. Each section
+Opens from Help, last in the column of notebooks. Each section
 is short, with cells to run and change:
 
 1. Your first cell: write, run, change, run again.
@@ -665,7 +672,7 @@ fails if any cell errors where it should not.
 
 ### Starters
 
-Six to eight notebooks on the home list. The first four are written:
+Six to eight notebooks, under the mark. The first four are written:
 
 1. **Hello, Python**: printing, names, `input()`, a loop.
 2. **A chart from a table**: a made-up class survey in pandas, questions, a bar
@@ -725,7 +732,7 @@ teaching material, under the same licence as the Help notebook.
 - Animations respect the reader's reduced-motion setting.
 - Lexend and OpenDyslexic are included in the site, not fetched from elsewhere.
 
-An automated accessibility check (axe) runs on the home list and a notebook page
+An automated accessibility check (axe) runs on a notebook page, with the band under the mark open and folded
 in each theme.
 
 ## Privacy
@@ -741,13 +748,14 @@ words.
 ### Layout
 
 ```
-index.html                the one page: masthead, footer, the About text
+index.html                the one page: the bar, the column, the band under the mark and its text
 app/
   main.js                 start-up and the address
   config.js               every outside address, the Pyodide release, the preloaded packages
-  home.js                 the home page
-  notebook.js             a notebook: cells, toolbar, sidebar, keeping a copy
-  rail.js, tabs.js        the column of open notebooks, and the list it shows
+  intro.js                what dewcode is: the band the mark folds open and shut
+  library.js              the column: every notebook, Help, and the files
+  files.js                the files, read from the browser storage Python keeps them in
+  notebook.js             a notebook: cells, its buttons in the bar, sidebar, keeping a copy
   tips.js                 dewcode's own tooltips
   engine.js               the page's side of Python
   editor.js               the cell editor
@@ -793,7 +801,7 @@ classes have used:
 | Help and starters | Every cell in them runs as it says |
 | Round trips | A notebook with every kind of cell survives `.ipynb`, `.py`, a link and `.html` |
 | Offline | The installed app opens and runs a cell with the network off |
-| Accessibility | axe finds nothing on the home list or a notebook page, in each theme |
+| Accessibility | axe finds nothing on a notebook page, band open and folded, in each theme |
 | Lint | ruff for Python, and a JavaScript check |
 
 CI runs all of them on every pull request. The site is published to GitHub
@@ -809,7 +817,7 @@ merged with its tests before the next begins:
 1. The repository: licence, CI, the vendor bundle, an empty page on Pages.
 2. The look: two mockups, one chosen, the stylesheet.
 3. The engine, carried across; a Python cell that runs, stops and restarts.
-4. Saving, the home list, tabs and the address.
+4. Saving, the column and the address.
 5. Text cells, then SQL, JavaScript and HTML/CSS cells.
 6. Display, matplotlib, `input()`, errors.
 7. Files, in all three places.
@@ -827,12 +835,12 @@ before the launch.
 
 The first version, December 2026. Built and tested:
 
-- the home page, About, Help, the examples, the not-here page;
+- the band under the mark, Help, the examples, the not-here page;
 - all five kinds of cell, with Run, Run all, Stop, Restart;
 - Python: shared names, the last line shown, live print(), display(), tables,
   plots, input(), Stop that keeps names, errors with hints, libraries loaded on
   import, name completion;
-- saving in the browser, the home list, Make a copy, Delete;
+- saving in the browser, the column, Make a copy, Delete;
 - Keep a copy: .ipynb, .py, a share link, print or PDF; Open a file;
 - the sidebar: Files (list, upload, download, delete), Variables, Reference,
   Settings;
