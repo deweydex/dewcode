@@ -1,0 +1,682 @@
+# The dewcode Notebook: Design
+
+dewcode is a notebook for Python that runs in a web browser, with nothing to
+install and no account. A student opens dewcode.ie, writes code in cells, runs
+it and keeps their work. This document describes what the first version does,
+how it is built and how each part is checked. It records the decisions made in
+December 2026 and the reasons for them, so that a later change can be made
+knowing what it changes.
+
+A first working version is built from it, and [Where It Stands](#where-it-stands)
+says which parts of this document it does and which it doesn't yet.
+
+dewcode stands on its own. It began as the Notebook inside dewlab, a site of
+tutorials, but it does not depend on dewlab, read dewlab's content or share
+dewlab's storage. Its About page links to dewlab, and that is the only
+connection.
+
+## Contents
+
+- [Principles](#principles)
+- [Decisions](#decisions)
+- [The Site's Pages](#the-sites-pages)
+- [The Notebook Page](#the-notebook-page)
+- [Cells](#cells)
+- [Criteria](#criteria)
+- [Python in dewcode](#python-in-dewcode)
+- [Files](#files)
+- [Saving, Keeping and Sharing](#saving-keeping-and-sharing)
+- [Working Offline](#working-offline)
+- [Appearance and Look](#appearance-and-look)
+- [Help and Starters](#help-and-starters)
+- [Accessibility](#accessibility)
+- [Privacy](#privacy)
+- [How It Is Built](#how-it-is-built)
+- [Order of Work](#order-of-work)
+- [Where It Stands](#where-it-stands)
+- [Risks and Open Questions](#risks-and-open-questions)
+- [Not in the First Version](#not-in-the-first-version)
+
+## Principles
+
+1. **A student's first minute matters most.** The page they land on says what
+   to do: write, run, and the work saves itself. Every other feature is one
+   step further away.
+2. **What a student learns here carries over.** Where Jupyter, Colab or
+   ordinary Python already has a way of doing something, dewcode uses it, so a
+   notebook moves between them unchanged and a habit learned here is right
+   elsewhere.
+3. **Nothing half-works.** A feature that cannot work in the browser is left
+   out and the Help notebook says so, rather than appearing and failing.
+4. **The documentation runs.** Help is a notebook whose examples are cells. If
+   a feature changes, a cell fails, and the help cannot quietly go out of date.
+5. **Nothing leaves the student's browser** unless they send it, by
+   downloading a file or copying a link.
+
+## Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Relation to dewlab | Standalone; an About-page link only | dewcode is offered to anyone, and doubled work is accepted for now |
+| Starting point | A new page and a new, smaller engine, with dewlab's tested parts as the reference | dewlab's engine (about 1,600 lines) carries seams for its tutorials that dewcode doesn't need; dewcode's worker does the same jobs in under 200 |
+| Cell kinds | Python, Text, SQL, JavaScript, Web | All five are kept |
+| Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
+| Widgets | Slider, dropdown and text box, through Jupyter's `interact()` | These work in the browser; buttons and image pickers do not |
+| turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
+| Help | A runnable Help notebook | Principle 4 |
+| Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, a read-only `.html` copy | All four |
+| Several notebooks | A home list, plus tabs for the open ones | A clear list of what exists, and quick switching |
+| Files | In the browser, plus a real folder in Chrome and Edge | As in dewlab's Notebook |
+| Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
+| Layout | One sidebar with tabs: Files, Variables, Settings | One place to look |
+| Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
+| Starters | A gallery of six to eight notebooks | Something to begin from besides an empty page |
+| Look | A school copybook: cool white page, blue-black ink, a red margin line | Students know a copybook; the margin gives each cell a place for its kind and run number |
+| Type | Atkinson Hyperlegible Next and Mono, kept in the site | Drawn by the Braille Institute so similar letters (l, I, 1; O, 0) can't be confused, which matters most in code |
+| Themes | Light, dark, or follow the computer | Both are designed, not one derived from the other |
+| Accent colour | Six to choose from, each tuned for light and dark | A reader can make the page theirs; every choice still passes contrast checks |
+| Sidebar width | Dragged by its edge, or set from the keyboard, and remembered | Readers who enlarge the text or widen the lines need room to rebalance |
+| First version | Everything above, released together | One launch to colleagues |
+
+## The Site's Pages
+
+dewcode is one web page whose address, after `#`, says what to show. Every
+page has the same masthead (the dewcode mark, then Notebooks, Help and About)
+and, except the notebook page, the same footer.
+
+| Address | Page | What it is for |
+|---|---|---|
+| `#/` | Home | What dewcode is in one sentence, your notebooks, examples to start from |
+| `#/new` | (none) | Makes an empty notebook and opens it |
+| `#/n/<id>` | A notebook | Your own notebook, saved as you work |
+| `#/start/<file>` | (none) | Makes your own copy of an example and opens it |
+| `#/help` | Help | The Help notebook: run and change anything, nothing is kept |
+| `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
+| `#/about` | About | What dewcode is, privacy, how it works, how to help, related work, licence |
+| anything else | Not here | Says so, and links home |
+
+### Home
+
+From top to bottom:
+
+1. **The name and one sentence**: "Write and run Python in your browser, with
+   SQL, plots and data tables. Nothing to install, no account, and your work
+   stays on this computer."
+2. **Three actions**: New notebook (the main one), Open a file, How it works
+   (the Help notebook).
+3. **Your notebooks**, newest first, each with its number of cells and when it
+   changed, on ruled lines like a copybook's contents page. Each has a menu:
+   Make a copy, Download .ipynb, Delete (asking first). Empty, it says that a
+   new notebook appears here and saves itself.
+4. **Start from an example**, one line each, with what it teaches.
+
+### About
+
+The About page answers, in order: what dewcode is and who it is for; what it
+does; where your work is kept and what never leaves the browser; how it works
+(Pyodide, and the first download); how to help (report a problem, the source
+code, how to contribute); related work (dewlab, and the author's own page); the
+licences and the projects dewcode is built on.
+
+### The Footer and the Links
+
+The footer carries About, Source code on GitHub, Report a problem, dewlab
+tutorials, and the licence in a few words. Every address outside dewcode is
+named once, in `app/config.js`:
+
+| Link | For now |
+|---|---|
+| Source code | https://github.com/deweydex/dewcode |
+| Report a problem | https://github.com/deweydex/dewcode/issues/new |
+| How to contribute | CONTRIBUTING.md in the repository |
+| dewlab | https://deweydex.github.io/dewlab/ |
+| The author's page | https://deweydex.github.io/ |
+
+When dewcode.ie, dewlab.ie or the author's own page are ready, that file is the
+only change, and a test checks that no other file names these addresses.
+
+## The Notebook Page
+
+From top to bottom:
+
+1. **The masthead:** the dewcode mark (a link to the home list), the notebook's
+   name (click to rename), and the sidebar button.
+2. **Tabs** for the notebooks open in this browser tab. Hidden when only one is
+   open, since one tab explains nothing.
+3. **The toolbar**, one row: Run all, Stop, Restart, Cells / File (the view),
+   and Keep a copy, which opens the keeping and sharing dialog.
+4. **The cells.** Between any two cells, and before the first, a faint line
+   offers the five kinds of cell. It shows fully on hover, focus or tap.
+5. A status line for what Python is doing ("Starting Python…", "Running cell
+   3", "Loading scipy…").
+
+An empty notebook shows two buttons, **Python** and **Text**, and one sentence:
+your work saves itself in this browser.
+
+**File view** shows the whole notebook as one Python file, in the `.py` format
+described under [Saving, Keeping and Sharing](#saving-keeping-and-sharing), and
+**Run the file** runs it top to bottom from a fresh start. It is the bridge to
+how Python is written everywhere else. Switching back gives the cells again,
+with any edits made in the file.
+
+### The Sidebar
+
+One panel opens on the right, over the page on a narrow screen and beside it on
+a wide one. Its edge can be dragged to make it wider or narrower; with the edge
+focused, the arrow keys do the same (Shift for bigger steps), Home and End go to
+the narrowest and widest, and a double-click puts it back. The width is
+remembered. The cells keep their own line width (a Settings choice), so a wider
+sidebar takes empty space before it squeezes the cells. It has three tabs:
+
+- **Files:** the files Python can see, with New file, Upload, Download and
+  Delete, and, in Chrome and Edge, Use a folder on my computer.
+- **Variables:** every name the student's code has made, with its type and a
+  short view of its value, refreshed after each run. A table shows its shape; a
+  list shows its length.
+- **Settings:** appearance, editor, Python (restart, run times shown or not),
+  and which kinds of cell the seam offers.
+
+## Cells
+
+Every cell has a header with its kind, a ⋯ menu and a Run button (Python, SQL,
+JavaScript and Web only). The menu holds: Run this and all above, Run this and
+all below, Clear output, Duplicate, Move up, Move down and Delete. A cell is
+dragged by its header. After a run, the header shows when it ran and for how
+long; if the code has changed since, it says *edited since*.
+
+| Kind | What it does |
+|---|---|
+| **Python** | Runs in the shared Python session. Every Python cell sees the names earlier cells made. Output, plots and errors appear below it. |
+| **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it; click to edit. Can hold a picture, which stays inside the notebook. |
+| **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
+| **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Help notebook says so. |
+| **Web** | Two editors, HTML and CSS. **Render** shows the page in a sandboxed frame below. A script in the HTML runs inside that frame and cannot reach the notebook. |
+
+Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
+stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents or accepts a
+suggestion; Esc closes a suggestion list or the sidebar.
+
+Python cells complete names as the student types, from the live session, so a
+DataFrame's columns complete after the cell that made it has run. Pausing on a
+name shows its documentation.
+
+## Criteria
+
+What each part must do, written so it can be checked. The test beside each is
+the browser test that checks it (all in `tests/`); a criterion with no test yet
+says so.
+
+### Every Cell
+
+| Criterion | Checked by |
+|---|---|
+| Shift+Enter runs a cell and moves to the next, making one at the end | Not yet tested |
+| The margin shows the cell's kind and the order it ran in, struck through once the cell is edited | `test_python_cells_share_names…` (order) |
+| A cell can be moved, duplicated and deleted, and a deletion can be undone | `test_cells_can_be_moved_duplicated_deleted_and_brought_back` |
+| A cell's tools appear on hover and focus, and can be reached by keyboard | Not yet tested |
+| How long a cell took shows under it, unless turned off in Settings | Not yet tested |
+
+### Python Cells
+
+| Criterion | Checked by |
+|---|---|
+| Cells share names; the last line's value shows itself | `test_python_cells_share_names_and_the_last_line_shows_itself` |
+| print() output arrives while the cell runs | `test_print_output_arrives_while_the_cell_is_still_running` |
+| A DataFrame shows as a table; a plot shows without plt.show(); plt.show() splits plots | `test_a_dataframe_shows_as_a_table_and_a_plot_without_show` |
+| display(), HTML() and Markdown() work as in Jupyter | `test_display_html_and_markdown_work_as_in_jupyter` |
+| An error shows only the student's own lines, with a plain hint | `test_an_error_shows_only_the_students_lines_and_a_hint` |
+| input() waits for an answer typed under the cell | `test_input_waits_for_an_answer_typed_under_the_cell` |
+| Stop interrupts a running cell and keeps earlier names | `test_stop_interrupts_a_long_cell_and_keeps_python_names` |
+| A file a cell writes appears in the Files tab, and a .py file imports | `test_files_written_by_code_appear_in_the_sidebar_and_import` |
+
+### SQL, Text, JavaScript and Web Cells
+
+| Criterion | Checked by |
+|---|---|
+| SQL cells share one database with Python's `db`; a missing table gets a hint | `test_sql_cells_share_one_database_with_python` |
+| Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
+| JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
+| Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
+
+### The Notebook as a Whole
+
+| Criterion | Checked by |
+|---|---|
+| Work saves itself and is listed on the home page | `test_work_saves_itself_and_is_listed_on_the_home_page` |
+| .ipynb and .py copies open again with every kind of cell | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
+| A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
+| Every cell of the Help notebook runs | `test_every_help_cell_runs` |
+| Every cell of every example runs | `test_every_example_cell_runs` |
+| The sidebar's edge can be dragged and moved by keyboard, and its width is kept | `test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard` |
+
+### The Site
+
+| Criterion | Checked by |
+|---|---|
+| The home page says what dewcode is and offers a start | `test_home_says_what_dewcode_is_and_offers_a_start` |
+| About and the footer link to the source, dewlab and the author | `test_about_page_links_to_the_source_dewlab_and_the_author` |
+| Only `app/config.js` names addresses outside dewcode | `test_every_address_outside_dewcode_is_named_in_config_only` |
+| Theme and accent apply before the page draws | `test_theme_and_accent_apply_before_the_page_draws` |
+| Light means light even on a computer set to dark | `test_light_theme_is_light_even_on_a_dark_computer` |
+| Every accent passes WCAG AA as text and under text, in both themes | `test_accent_colours_pass_contrast_in_both_themes` |
+| Settings change the theme and accent from the sidebar, and reset | `test_settings_change_the_theme_and_accent_from_the_sidebar` |
+
+## Python in dewcode
+
+Python is [Pyodide](https://pyodide.org) 0.29.5 (Python 3.13), running in a
+Web Worker so that the page stays responsive and **Stop** can interrupt a
+running cell.
+
+### What a Cell Starts With
+
+Nothing beyond Python itself is imported for the student. `numpy`, `pandas`,
+`matplotlib`, `sqlite3` and `Pillow` are loaded before the first cell runs, so
+importing them is instant; a cell still writes `import numpy as np`. Any other
+library Pyodide provides (scipy, sympy, scikit-learn and others) loads the first
+time a cell imports it, with "Loading scipy…" in the status line. `micropip`
+installs pure-Python packages from PyPI.
+
+### Showing Results
+
+dewcode follows Jupyter:
+
+- The value of a cell's last line is shown, unless it ends in `;` or is `None`.
+- A value is shown through its richest representation: `_repr_html_` (a pandas
+  DataFrame as a table), `_repr_svg_`, `_repr_png_`, `_repr_markdown_`, then
+  `repr()`.
+- `display(value)` shows a value mid-cell, the same way. It is available
+  without an import, as in Jupyter, and `from IPython.display import display,
+  HTML, Markdown` works, through a small `IPython.display` module that dewcode
+  provides.
+- `print()` output appears as it happens, not when the cell ends.
+
+### matplotlib
+
+- A figure drawn in a cell appears when the cell ends, without `plt.show()`.
+- `plt.show()` shows the figures drawn so far, so two calls in one cell give two
+  pictures.
+- A `FuncAnimation` left as the last line plays as a moving picture.
+- Figures are pictures (PNG). Zooming or panning with the mouse, and a figure
+  that redraws itself during a loop, do not work; the Help notebook shows how to
+  draw several frames or use a slider instead.
+
+### input()
+
+`input("Your name? ")` shows a box below the cell and waits for the answer, then
+the cell carries on. This depends on the page being cross-origin isolated (see
+[Working Offline](#working-offline)); where it is not, `input()` says so in
+plain words.
+
+### Widgets: interact()
+
+dewcode implements the part of Jupyter's `ipywidgets` that the browser can
+support: `interact`, used as a function or a decorator.
+
+```python
+from ipywidgets import interact
+
+@interact(size=(1, 10), colour=["red", "blue"], label="Hello")
+def draw(size, colour, label):
+    ...
+```
+
+| Argument | Control |
+|---|---|
+| `(low, high)` or `(low, high, step)`, whole numbers | Slider of whole numbers |
+| The same with any decimal | Slider of decimals |
+| A list or tuple of choices | Dropdown |
+| A string | Text box |
+
+Changing a control runs the function again with the new values, and its output
+replaces the previous output. `interact` with any other argument raises an
+error that names what is supported. Buttons and image pickers are not offered:
+they need Python on the page's own thread, which would lose Stop.
+
+### What Is Not Available
+
+Each of these is in the Help notebook, with what to do instead:
+
+- `turtle` and `tkinter`: there is no window system in the browser.
+- Reading a web address works only where that site allows pages from other
+  sites to read it (CORS). `pyodide.http.pyfetch()` is the reliable way;
+  `requests` and `urllib` work after `import pyodide_http;
+  pyodide_http.patch_all()`.
+- Threads and subprocesses.
+- Packages with compiled code that Pyodide does not provide.
+
+### Errors
+
+A traceback shows the student's own lines only, never dewcode's. Common errors
+get one plain-English sentence beneath them (a `NameError` for a name defined in
+a cell not yet run; an `IndentationError`; a SQL `no such table`). These hints
+are carried across from dewlab's tools, where they are tested.
+
+## Files
+
+Python works in one folder, `/files`. A student's `open("data.csv")`, their own
+`.py` modules and `import mymodule` all use it, and `os.getcwd()` says `/files`.
+It is kept in one of three places:
+
+1. **The browser's own storage** (OPFS), the default, in every current browser.
+2. **A folder on the computer**, in Chrome and Edge, chosen from the Files tab.
+   dewcode reads and writes it directly, and remembers it. The browser asks
+   again for permission after a restart.
+3. **IndexedDB**, where the browser cannot offer the first (some private
+   windows).
+
+When a student changes a `.py` file that a cell has already imported, a notice
+offers to load it again, since Python otherwise keeps the old version.
+
+## Saving, Keeping and Sharing
+
+### Saving
+
+Every change saves itself within a second, in this browser, in IndexedDB (not
+localStorage, whose five-megabyte limit a notebook with pictures can reach).
+Each notebook is one record; the home list reads only names and dates. If
+saving fails, a notice says so and offers a download, and the page does not let
+the student believe their work is safe.
+
+### Keep a Copy
+
+One dialog, from the toolbar, with:
+
+| Way | What it gives |
+|---|---|
+| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and Web cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode`, so other tools show them as text and dewcode restores them. Outputs are kept. |
+| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and Web cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
+| **Share as a link** | The notebook packed into the address: compressed (deflate), then base64url, after `#/share/`. Opening the link shows the notebook read-only, with **Make my own copy**. Nothing is stored anywhere; the part after `#` is never sent to a server. Pictures and outputs are left out to keep links short, and a link over 8,000 characters warns that some apps will cut it. |
+| **Print or save as PDF** | The browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
+| **.html** | A single web page that runs the notebook when opened (it needs the internet the first time). Python and SQL run; JavaScript and Web cells run in sandboxed frames as they do in dewcode. Read-only. |
+
+**Open a file** brings in `.ipynb` and `.py`. An `.ipynb` from elsewhere keeps
+its outputs until a cell is run. Anything dewcode cannot run (a `%%bash` cell,
+say) arrives as a Python cell with a notice listing what will not work.
+
+## Working Offline
+
+### The Installable App
+
+dewcode is a progressive web app: a browser can install it, with its own icon
+and window, and after the first visit it opens without the internet.
+
+One service worker does two jobs, and must, because a page has only one:
+
+1. **Cross-origin isolation.** It adds the `Cross-Origin-Opener-Policy` and
+   `Cross-Origin-Embedder-Policy` headers that GitHub Pages cannot set. Without
+   them, `input()` and Stop do not work. (dewlab uses the separate
+   `coi-serviceworker` for this; dewcode folds it into its own worker.)
+2. **Caching.** It keeps the page, its scripts, Pyodide's core and the five
+   preloaded packages on install. A library loaded on import is kept the first
+   time it is fetched, so it is there offline afterwards.
+
+A new release replaces the cache when the student next opens dewcode online,
+with a quiet "dewcode was updated" note.
+
+### The Zip
+
+`dewcode-offline.zip` holds the whole site with Pyodide and a larger set of
+packages included, and `serve.py`, a small server, since browsers do not run
+these scripts from a file opened off disk. For a room with no internet at all.
+
+## Appearance and Look
+
+### Settings
+
+In the sidebar's Settings tab, in three groups:
+
+- **Page:** theme (follow the computer, light, dark); accent colour (six, see
+  [Look](#look)); font (Atkinson, serif, this computer's, monospace; Lexend and
+  OpenDyslexic to come); high contrast; text size (16 to 24 px); line width
+  (34 to 60 rem).
+- **Editor:** code size; spacing (compact, cozy, relaxed); cursor (thin, medium,
+  thick); line numbers; highlight the current line.
+- **Python:** show how long each cell took. And one button to reset everything.
+
+dewlab's "cell buttons as icons, words or both" is left out: dewcode's cell
+buttons always carry words beside their icons, which settles the question.
+
+Settings are read before the page draws, so a dark-theme reader never sees a
+white flash.
+
+### Look
+
+The page is a school copybook. A cool white page, blue-black ink, faint blue
+rules, and a red margin line down the left of every notebook. The margin is the
+one strong mark: it holds each cell's kind and the number of its run, the way a
+copybook margin holds the question number. The cell being worked on gets a
+short bar of the accent colour on the margin line. Everything else is quiet: no
+shadows, no cards, a hairline under the masthead and toolbar.
+
+| Name | Light | Dark | Used for |
+|---|---|---|---|
+| Paper | `#fbfcfe` | `#131a29` | The page |
+| Paper, sunk | `#f1f4f9` | `#1b2335` | Behind code |
+| Ink | `#1b2440` | `#e4e9f5` | Text |
+| Pencil | `#5d6579` | `#a4adc2` | Second-rank text |
+| Rule | `#d3ddec` | `#2c3750` | Lines and borders |
+| Accent | `#2747b5` | `#93a9ff` | The main action, links, the current cell |
+| Margin | `#d2414b` | `#ee7a82` | The margin line, and errors |
+
+The type is Atkinson Hyperlegible Next for the page and Atkinson Hyperlegible
+Mono for code, in one family, kept in the site rather than fetched.
+
+The accent can be changed in Settings to one of six, each with its own value
+for each theme, chosen so text in the accent and text on it pass WCAG AA:
+
+| Accent | Light | Dark |
+|---|---|---|
+| Ink blue (default) | `#2747b5` | `#93a9ff` |
+| Sea | `#0b6b72` | `#6fd3d8` |
+| Moss | `#2f6b2f` | `#8fd18f` |
+| Heather | `#7a3e9d` | `#d1a6f0` |
+| Rust | `#a24a14` | `#f3a56e` |
+| Slate | `#44546f` | `#b6c2d9` |
+
+The margin line stays red whichever accent is chosen: it is dewcode's mark.
+
+## Help and Starters
+
+### The Help Notebook
+
+Opens from the masthead's Help and the home page's How it works. Each section
+is short, with cells to run and change:
+
+1. Your first cell: write, run, change, run again.
+2. Cells share names; the margin's run numbers; Restart and Run all.
+3. The last line shows itself; `display()`.
+4. Text cells.
+5. Libraries: what is ready, what loads on import, installing with micropip.
+6. Plots.
+7. SQL: a table, a query, reading `db` from Python.
+8. Files: writing and reading one, importing your own module.
+9. `input()`.
+10. JavaScript and Web cells, and why `let` stays inside its cell.
+11. Keeping your work: the ways to keep a copy, and what clearing the browser does.
+12. What is different here: turtle, the web, threads, plots as pictures, Stop.
+13. Keys.
+
+Sliders (`interact()`) and maths in text cells join it when they are built.
+
+A check runs every Help cell in the browser on every change to dewcode and
+fails if any cell errors where it should not.
+
+### Starters
+
+Six to eight notebooks on the home list. The first four are written:
+
+1. **Hello, Python**: printing, names, `input()`, a loop.
+2. **A chart from a table**: a made-up class survey in pandas, questions, a bar
+   chart, a CSV file.
+3. **Ask a table questions with SQL**: SELECT, WHERE, ORDER BY and AVG on a
+   table of Irish animated films, then into pandas.
+4. **A small web page**: a Web cell, and a JavaScript cell beside it.
+
+To come: **Explore with a slider** (`interact()`), **Files and modules**,
+**Maths with sympy**, **Make a game loop**.
+
+Each opens as the student's own copy. The same browser check runs every starter.
+
+## Accessibility
+
+- Every control can be reached and used from the keyboard, with a visible focus
+  ring.
+- Every icon button has a text label for screen readers, and the cell buttons
+  can show words.
+- Running, finished and failed cells are announced politely to screen readers.
+- Colour contrast meets WCAG 2.1 AA in every theme, and AAA in high contrast.
+- Animations respect the reader's reduced-motion setting.
+- Lexend and OpenDyslexic are included in the site, not fetched from elsewhere.
+
+An automated accessibility check (axe) runs on the home list and a notebook page
+in each theme.
+
+## Privacy
+
+dewcode has no accounts, no server of its own, no analytics and no cookies. It
+fetches its own files and Pyodide's, and a cell fetches what its code asks for.
+A share link carries the notebook in the part of the address after `#`, which
+browsers do not send to the server. The About page says all of this in plain
+words.
+
+## How It Is Built
+
+### Layout
+
+```
+index.html                the one page: masthead, footer, the About text
+app/
+  main.js                 start-up and the address
+  config.js               every outside address, the Pyodide release, the preloaded packages
+  home.js                 the home page
+  notebook.js             a notebook: cells, toolbar, sidebar, keeping a copy
+  engine.js               the page's side of Python
+  editor.js               the cell editor
+  formats.js              .ipynb, .py and share links
+  store.js                saving notebooks (IndexedDB)
+  settings.js             the reader's settings
+  markdown.js, sanitize.js  text cells, and cleaning HTML
+  ui.js                   elements, icons, menus, notices
+engine/worker.js          Python, in a Web Worker
+python/dewcode_runtime.py what Python cells run inside: display, errors, SQL, variables
+style/                    the stylesheet, its fonts and the site icon
+notebooks/help.ipynb      the Help notebook
+starters/                 the examples, and index.json listing them
+vendor-src/               CodeMirror and marked, bundled with esbuild into vendor/
+tools/fetch_pyodide.py    a trimmed Pyodide for the tests
+tests/                    the browser tests
+```
+
+No framework and no build step for the site itself: the browser loads the
+modules directly. The only bundle is `vendor/`, made from `vendor-src/` and
+committed, so the site needs no Node to serve.
+
+### What dewlab Taught
+
+dewcode's code is new, but each part follows a part of dewlab's Notebook that
+classes have used:
+
+| Part | Follows | What changed |
+|---|---|---|
+| The worker | `assets/pyodide-worker.js`, `input-wait.js` | One file; input() and Stop share one pair of buffers |
+| Output and errors | `assets/dewlab_tools.py` | Jupyter's display() in place of dewlab's show(); hints rewritten |
+| .ipynb and .py | `compose/notebook.js` | The same fenced-markdown scheme for SQL, JavaScript and Web cells, under a `dewcode` key |
+| JavaScript cells | `compose/js-cell-engine.js` | One sandboxed frame per notebook |
+| The editor | dewlab's CodeMirror bundle | dewcode's own colours, read from the stylesheet |
+
+### Checks
+
+| Check | What it proves |
+|---|---|
+| Python unit tests (pytest) | Display, `interact`, SQL, error hints and formats, without a browser |
+| Browser tests (Playwright) | Every feature in this document, in Chromium, from a student's side |
+| Help and starters | Every cell in them runs as it says |
+| Round trips | A notebook with every kind of cell survives `.ipynb`, `.py`, a link and `.html` |
+| Offline | The installed app opens and runs a cell with the network off |
+| Accessibility | axe finds nothing on the home list or a notebook page, in each theme |
+| Lint | ruff for Python, and a JavaScript check |
+
+CI runs all of them on every pull request. The site is published to GitHub
+Pages at dewcode.ie from `main`. The code is licensed MPL-2.0; the Help
+notebook and starters CC BY-NC-SA 4.0, with their code cells MIT-0, as in
+dewlab.
+
+## Order of Work
+
+The first version is released whole, but it is built in this order, each step
+merged with its tests before the next begins:
+
+1. The repository: licence, CI, the vendor bundle, an empty page on Pages.
+2. The look: two mockups, one chosen, the stylesheet.
+3. The engine, carried across; a Python cell that runs, stops and restarts.
+4. Saving, the home list, tabs and the address.
+5. Text cells, then SQL, JavaScript and Web cells.
+6. Display, matplotlib, `input()`, errors.
+7. Files, in all three places.
+8. The sidebar: Files, Variables, Settings, with every appearance setting.
+9. `.ipynb` and `.py`, then the link, print and `.html`.
+10. `interact()`.
+11. The installable app and the zip.
+12. The Help notebook and the starters.
+13. Accessibility pass; the About page; dewcode.ie.
+
+Colleagues can be shown each step on a preview address while it is built,
+before the launch.
+
+## Where It Stands
+
+The first version, December 2026. Built and tested:
+
+- the home page, About, Help, the examples, the not-here page;
+- all five kinds of cell, with Run, Run all, Stop, Restart;
+- Python: shared names, the last line shown, live print(), display(), tables,
+  plots, input(), Stop that keeps names, errors with hints, libraries loaded on
+  import, name completion;
+- saving in the browser, the home list, Make a copy, Delete;
+- Keep a copy: .ipynb, .py, a share link, print or PDF; Open a file;
+- the sidebar: Files (list, upload, download, delete), Variables, Settings;
+- every setting in [Appearance](#appearance-and-look), with six accents and
+  light and dark themes;
+- a sidebar whose width can be dragged or set from the keyboard.
+
+Not built yet, in the order they are planned:
+
+1. `interact()` sliders, dropdowns and text boxes.
+2. The read-only `.html` copy in Keep a copy.
+3. Tabs for several open notebooks.
+4. File view (the notebook as one Python file).
+5. A real folder on the computer, and OPFS; files are in IndexedDB for now.
+6. The installable app and the offline zip.
+7. Maths in text cells (KaTeX), and pictures pasted into text cells.
+8. Lexend and OpenDyslexic among the fonts.
+9. Examples four to eight: sliders, files and modules, sympy, a game loop.
+10. Notices for a changed module, and for a private window.
+11. An automated accessibility check (axe).
+
+## Risks and Open Questions
+
+- **Scope.** This is more than dewlab's Notebook does today, released at once.
+  The first feedback comes late. Showing steps on a preview address (above)
+  reduces the risk without changing the plan.
+- **The service worker.** Combining isolation and caching in one worker is the
+  least familiar part. It is built at step 11 but should be tried early, in a
+  small spike, since `input()` and Stop depend on it.
+- **Share links.** Long notebooks make long links, and some apps cut them. The
+  warning at 8,000 characters is a guess to check with real messages and
+  learning platforms.
+- **`interact()`.** Only part of `ipywidgets` is offered. A notebook from Colab
+  that builds widgets by hand (`widgets.IntSlider(...)`) will fail with a clear
+  error. Whether that matters depends on what teachers bring.
+- **Storage.** IndexedDB in a private window may be cleared when the window
+  closes. The page should notice a private window where it can and say so.
+- **Safari.** No real-folder support; OPFS writing from the page arrived late.
+  Each feature needs a Safari check by hand until CI can run WebKit.
+
+## Not in the First Version
+
+- `turtle`, or any drawing in a window.
+- Buttons and image pickers.
+- The Workspace (multi-page websites).
+- Accounts, a server, or saving anywhere but the student's own browser and
+  files.
+- Working on one notebook with someone else at the same time.
