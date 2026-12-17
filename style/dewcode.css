@@ -287,8 +287,42 @@ button, .button { white-space: nowrap; }
 .output .note { color: var(--pencil); font-size: 0.85rem; font-family: var(--font-body); }
 .output .input-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
 .output .input-row input { font: inherit; font-family: var(--font-code); padding: 0.3em 0.5em; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
-.output .controls { display: grid; grid-template-columns: max-content 1fr max-content; gap: 0.3rem 0.8rem; align-items: center; margin-bottom: 0.5rem; font-size: 0.85rem; }
-.output .controls input[type="range"] { accent-color: var(--accent); }
+
+/* interact(): one row per control, name | control | value, ruled off from what
+   the function shows below. The value is in the code face so its width holds
+   still while a slider moves. */
+.output .widget { margin: 0.2rem 0 0.4rem; }
+.output .widget-controls {
+  display: grid; grid-template-columns: max-content minmax(8rem, 22rem) max-content;
+  gap: 0.35rem 0.8rem; align-items: center; justify-content: start;
+  padding: 0.5rem 0.75rem; border: 1px solid var(--rule); border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0; background: var(--paper-sunk); font-size: 0.9rem;
+}
+.output .widget .control { display: contents; }
+/* Each part keeps its column, so a row with no value (a dropdown, a text box)
+   does not pull the next row's name into the value column. */
+.output .widget .control > label { grid-column: 1; }
+.output .widget .control > input, .output .widget .control > select { grid-column: 2; }
+.output .widget .control > output { grid-column: 3; }
+.output .widget .control label { color: var(--ink); font-family: var(--font-code); font-size: var(--code-size); }
+.output .widget .control output { font-family: var(--font-code); font-size: var(--code-size); color: var(--pencil); min-width: 4ch; }
+.output .widget .control.check { display: flex; grid-column: 1 / -1; align-items: center; gap: 0.45rem; }
+.output .widget .control > button { grid-column: 1 / -1; justify-self: start; }
+.output .widget input[type="range"], .output .widget input[type="checkbox"] { accent-color: var(--accent); width: 100%; margin: 0; }
+.output .widget input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
+.output .widget select, .output .widget input[type="text"] {
+  font: inherit; font-family: var(--font-code); font-size: var(--code-size); color: var(--ink);
+  background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.2em 0.4em; min-width: 0;
+}
+.output .widget-output { padding-top: 0.45rem; }
+.output .widget-output:empty { display: none; }
+.output .widget[aria-busy="true"] .widget-output { opacity: 0.6; transition: opacity 0.2s 0.25s; }
+.output .widget.stale .widget-controls { border-left-color: var(--rule-strong); }
+.output .widget.stale .widget-controls > * { opacity: 0.65; }
+.output .widget-note { margin: 0.25rem 0 0; }
+@media (max-width: 34rem) {
+  .output .widget-controls { grid-template-columns: max-content 1fr max-content; }
+}
 
 .run-meta { font-size: 0.72rem; color: var(--pencil); padding: 0.15rem 0.1rem 0; }
 
@@ -402,7 +436,7 @@ dialog h2 { margin-bottom: 0.75rem; }
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .toolbar, .sidebar, .seam, .cell-tools, .site-footer, .read-only-note { display: none !important; }
+  .masthead, .toolbar, .sidebar, .seam, .cell-tools, .site-footer, .read-only-note, .widget-note { display: none !important; }
   .notebook::before { display: none; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }

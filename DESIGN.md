@@ -61,7 +61,7 @@ connection.
 | Starting point | A new page and a new, smaller engine, with dewlab's tested parts as the reference | dewlab's engine (about 1,600 lines) carries seams for its tutorials that dewcode doesn't need; dewcode's worker does the same jobs in under 200 |
 | Cell kinds | Python, Text, SQL, JavaScript, Web | All five are kept |
 | Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
-| Widgets | Slider, dropdown and text box, through Jupyter's `interact()` | These work in the browser; buttons and image pickers do not |
+| Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
 | Help | A runnable Help notebook | Principle 4 |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, a read-only `.html` copy | All four |
@@ -227,6 +227,11 @@ says so.
 | An error shows only the student's own lines, with a plain hint | `test_an_error_shows_only_the_students_lines_and_a_hint` |
 | input() waits for an answer typed under the cell | `test_input_waits_for_an_answer_typed_under_the_cell` |
 | Stop interrupts a running cell and keeps earlier names | `test_stop_interrupts_a_long_cell_and_keeps_python_names` |
+| interact() makes a slider, dropdown, text box or tick box for each argument; changing one runs the function again and its new output replaces the old | `test_each_control_runs_the_function_again_and_replaces_what_it_showed` |
+| A plot under the controls redraws in place; an error in the function shows under the controls and the cell is not run again | `test_a_plot_redraws_in_place_and_an_error_stays_under_the_controls` |
+| interact_manual waits for its Run button, which a screen reader names apart from the cell's own | `test_manual_controls_wait_for_their_button` |
+| After Restart or a reload the controls keep their last result, cannot be moved, and say to run the cell; a copy for Jupyter keeps the result | `test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls` |
+| Each kind of argument makes the control Jupyter makes, and a wrong one says what would work | `tests/test_widgets.py`, in plain Python |
 | A file a cell writes appears in the Files tab, and a .py file imports | `test_files_written_by_code_appear_in_the_sidebar_and_import` |
 
 ### SQL, Text, JavaScript and Web Cells
@@ -309,28 +314,56 @@ plain words.
 
 ### Widgets: interact()
 
-dewcode implements the part of Jupyter's `ipywidgets` that the browser can
-support: `interact`, used as a function or a decorator.
+dewcode implements the part of Jupyter's `ipywidgets` that a page without a
+Jupyter server can offer: `interact` and `interact_manual`, used as a function
+or a decorator, `interactive`, and `fixed`.
 
 ```python
 from ipywidgets import interact
 
-@interact(size=(1, 10), colour=["red", "blue"], label="Hello")
-def draw(size, colour, label):
+@interact(size=(1, 10), colour=["red", "blue"], label="Hello", grid=True)
+def draw(size, colour, label, grid):
     ...
 ```
 
 | Argument | Control |
 |---|---|
-| `(low, high)` or `(low, high, step)`, whole numbers | Slider of whole numbers |
-| The same with any decimal | Slider of decimals |
-| A list or tuple of choices | Dropdown |
+| `(low, high)` or `(low, high, step)`, whole numbers | Slider of whole numbers, starting in the middle |
+| The same with any decimal | Slider of decimals; the step is 0.1, or finer for a range under 1 |
+| A lone number | Slider around it, as Jupyter makes one |
+| A list or tuple of choices, a dict, or `(label, value)` pairs | Dropdown |
 | A string | Text box |
+| `True` or `False` | Tick box |
+| `fixed(value)` | No control: the value is passed as it is |
+| `IntSlider`, `FloatSlider`, `Dropdown`, `Text`, `Checkbox` | That control, with the settings given |
 
-Changing a control runs the function again with the new values, and its output
-replaces the previous output. `interact` with any other argument raises an
-error that names what is supported. Buttons and image pickers are not offered:
-they need Python on the page's own thread, which would lose Stop.
+A default in the function's own arguments sets where its control starts, and
+an argument with a default and no control given gets a control made from the
+default, both as in Jupyter. Changing a control runs the function again with
+the new values, and its output replaces the previous output; a slider dragged
+quickly is gathered into one more run at the end rather than one run per step.
+An error in the function shows under the controls and leaves the cell alone.
+
+`interact_manual`, or `interact.options(manual=True)`, adds a button that runs
+the function only when pressed. Its words are `Run` unless `manual_name` says
+otherwise; a screen reader hears "Run" and the function's name, apart from the
+cell's own Run button.
+
+How it works: the controls are drawn by the page from a description that
+`python/dewcode_widgets.py` sends. When one changes, the page sends the new
+values to Python's worker as a small job of its own, queued behind any cell
+that is running, and Stop interrupts it as it interrupts a cell. After Restart,
+or when the notebook is opened again, Python no longer has the function: the
+controls keep their last values and result, are greyed out, and say to run the
+cell. A copy for Jupyter keeps a line naming the function and its values, then
+its last result, since Jupyter cannot draw the controls from a file.
+
+Not offered: widgets made and laid out by hand (`widgets.Button`, `VBox`,
+`.observe()`, `display(IntSlider())`) and image pickers. These need Jupyter's
+widget machinery, which keeps a copy of every widget on both sides; importing
+one raises an error that names what dewcode has instead. A button with
+`on_click` would be possible in the same way as `interact_manual`'s, and is
+left for when a teacher asks.
 
 ### What Is Not Available
 
@@ -487,7 +520,7 @@ is short, with cells to run and change:
 3. The last line shows itself; `display()`.
 4. Text cells.
 5. Libraries: what is ready, what loads on import, installing with micropip.
-6. Plots.
+6. Plots, and sliders that redraw them: `interact()`.
 7. SQL: a table, a query, reading `db` from Python.
 8. Files: writing and reading one, importing your own module.
 9. `input()`.
@@ -496,7 +529,7 @@ is short, with cells to run and change:
 12. What is different here: turtle, the web, threads, plots as pictures, Stop.
 13. Keys.
 
-Sliders (`interact()`) and maths in text cells join it when they are built.
+Maths in text cells joins it when it is built.
 
 A check runs every Help cell in the browser on every change to dewcode and
 fails if any cell errors where it should not.
@@ -559,6 +592,7 @@ app/
   ui.js                   elements, icons, menus, notices
 engine/worker.js          Python, in a Web Worker
 python/dewcode_runtime.py what Python cells run inside: display, errors, SQL, variables
+python/dewcode_widgets.py interact(): the controls' rules, testable without a browser
 style/                    the stylesheet, its fonts and the site icon
 notebooks/help.ipynb      the Help notebook
 starters/                 the examples, and index.json listing them
@@ -637,21 +671,21 @@ The first version, December 2026. Built and tested:
 - the sidebar: Files (list, upload, download, delete), Variables, Settings;
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
-- a sidebar whose width can be dragged or set from the keyboard.
+- a sidebar whose width can be dragged or set from the keyboard;
+- `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button.
 
 Not built yet, in the order they are planned:
 
-1. `interact()` sliders, dropdowns and text boxes.
-2. The read-only `.html` copy in Keep a copy.
-3. Tabs for several open notebooks.
-4. File view (the notebook as one Python file).
-5. A real folder on the computer, and OPFS; files are in IndexedDB for now.
-6. The installable app and the offline zip.
-7. Maths in text cells (KaTeX), and pictures pasted into text cells.
-8. Lexend and OpenDyslexic among the fonts.
-9. Examples four to eight: sliders, files and modules, sympy, a game loop.
-10. Notices for a changed module, and for a private window.
-11. An automated accessibility check (axe).
+1. The read-only `.html` copy in Keep a copy.
+2. Tabs for several open notebooks.
+3. File view (the notebook as one Python file).
+4. A real folder on the computer, and OPFS; files are in IndexedDB for now.
+5. The installable app and the offline zip.
+6. Maths in text cells (KaTeX), and pictures pasted into text cells.
+7. Lexend and OpenDyslexic among the fonts.
+8. Examples five to eight: sliders, files and modules, sympy, a game loop.
+9. Notices for a changed module, and for a private window.
+10. An automated accessibility check (axe).
 
 ## Risks and Open Questions
 
@@ -664,9 +698,10 @@ Not built yet, in the order they are planned:
 - **Share links.** Long notebooks make long links, and some apps cut them. The
   warning at 8,000 characters is a guess to check with real messages and
   learning platforms.
-- **`interact()`.** Only part of `ipywidgets` is offered. A notebook from Colab
-  that builds widgets by hand (`widgets.IntSlider(...)`) will fail with a clear
-  error. Whether that matters depends on what teachers bring.
+- **`interact()`.** Only part of `ipywidgets` is offered. `IntSlider(...)` and
+  its kin work as arguments to `interact`, but a notebook from Colab that lays
+  widgets out by hand (`VBox`, `Button`, `.observe()`) fails with an error that
+  says what to use instead. Whether that matters depends on what teachers bring.
 - **Storage.** IndexedDB in a private window may be cleared when the window
   closes. The page should notice a private window where it can and say so.
 - **Safari.** No real-folder support; OPFS writing from the page arrived late.
@@ -675,7 +710,7 @@ Not built yet, in the order they are planned:
 ## Not in the First Version
 
 - `turtle`, or any drawing in a window.
-- Buttons and image pickers.
+- Widgets laid out by hand, buttons with `on_click`, and image pickers.
 - The Workspace (multi-page websites).
 - Accounts, a server, or saving anywhere but the student's own browser and
   files.

@@ -24,6 +24,7 @@ import sys
 import traceback
 import types
 
+import dewcode_widgets as widgets
 from pyodide.code import eval_code_async
 
 _emit = None          # emit(kind, json_text), set by setup()
@@ -46,10 +47,16 @@ def setup(emit, read_input) -> None:
     builtins.display = display
     _install_ipython()
     _prepare_matplotlib()
+    widgets.setup(send=_send, display=display, report=_report, show_figures=_show_figures)
+    widgets.install()
 
 
 def _send(kind: str, payload: dict) -> None:
     if _emit is not None:
+        # Output made while an interact() function runs goes under its controls.
+        target = widgets.current_target()
+        if target is not None:
+            payload = {**payload, "widget": target}
         _emit(kind, json.dumps(payload))
 
 
@@ -95,7 +102,11 @@ def display(*objs, **_ignored) -> None:
     """Show each value below the cell, the way Jupyter's display() does."""
     _flush_stdout()
     for obj in objs:
-        _send("display", {"data": _bundle(obj)})
+        show = getattr(obj, "_dewcode_display_", None)
+        if show is not None and not isinstance(obj, type):
+            show()   # interact()'s controls draw themselves
+        else:
+            _send("display", {"data": _bundle(obj)})
 
 
 class HTML:
@@ -221,9 +232,20 @@ async def run_cell(code: str, filename: str) -> bool:
     _show_figures()
     if result is not None:
         user_ns["_"] = result
-        display(result)
+        # interact(f, ...) on the last line gives back f, which Jupyter shows as
+        # "<function f>" under the controls; that line says nothing to a student.
+        if not widgets.is_interact_result(result):
+            display(result)
     _flush_stdout()
     return True
+
+
+def call_widget(widget_id: int, values_json: str) -> bool:
+    """Run an interact() function again with its controls' new values."""
+    try:
+        return widgets.call(widget_id, values_json)
+    finally:
+        _flush_stdout()
 
 
 def run_sql(code: str, filename: str) -> bool:
@@ -384,12 +406,14 @@ def restart_state() -> None:
     user_ns.update({"__name__": "__main__", "__builtins__": builtins})
     db = sqlite3.connect(":memory:")
     user_ns["db"] = db
+    widgets.forget()
 
 
 __all__ = [
     "HTML",
     "Image",
     "Markdown",
+    "call_widget",
     "complete",
     "display",
     "hint_for",

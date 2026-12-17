@@ -4,7 +4,7 @@
  * message per cell to run. Python runs here, off the page's thread, so the page
  * stays responsive while a cell works and Stop can interrupt it.
  *
- * Messages in:  init, run, files, read, write, remove, complete
+ * Messages in:  init, run, widget, files, read, write, remove, complete
  * Messages out: status, stream, display, note, error, input, done, reply, fatal
  *
  * input() and Stop need memory shared with the page (SharedArrayBuffer), which
@@ -79,8 +79,10 @@ const handlers = {
     await syncFiles(true);
     FS.chdir("/files");
 
-    const source = await (await fetch(msg.runtimeURL)).text();
-    FS.writeFile("/home/pyodide/dewcode_runtime.py", source);
+    for (const url of msg.pythonURLs) {
+      const source = await (await fetch(url)).text();
+      FS.writeFile(`/home/pyodide/${url.slice(url.lastIndexOf("/") + 1)}`, source);
+    }
     pyodide.runPython("import sys; sys.path.insert(0, '/files'); sys.path.insert(0, '/home/pyodide')");
     runtime = pyodide.pyimport("dewcode_runtime");
     runtime.setup(emit, readInput);
@@ -103,6 +105,19 @@ const handlers = {
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
     else ok = await runtime.run_cell(msg.code, msg.filename);
+    await syncFiles(false);
+    const vars = JSON.parse(runtime.variables());
+    status("Python is ready", "ready");
+    post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars });
+    currentId = null;
+  },
+
+  // A control made by interact() changed: call its function again.
+  async widget(msg) {
+    currentId = msg.id;
+    const started = performance.now();
+    status("Running");
+    const ok = runtime.call_widget(msg.widget, JSON.stringify(msg.values));
     await syncFiles(false);
     const vars = JSON.parse(runtime.variables());
     status("Python is ready", "ready");
