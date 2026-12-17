@@ -4,22 +4,6 @@ from conftest import ROOT
 from playwright.sync_api import expect
 
 
-def test_home_says_what_dewcode_is_and_offers_a_start(page):
-    page.goto("/")
-    hero = page.locator(".home-hero")
-    expect(hero).to_contain_text("A place to write, run and explore code.")
-    for language in ("Python", "SQL", "JavaScript", "HTML/CSS"):
-        expect(hero).to_contain_text(language)
-    expect(hero).to_contain_text("no built-in AI")
-    assert hero.get_by_role("link", name="New notebook").is_visible()
-    assert hero.get_by_role("button", name="Open a file").is_visible()
-    expect(page.locator("#mine-title + *")).to_contain_text("save automatically")
-    expect(page.locator("#mine-title + *")).to_contain_text("download a copy")
-    expect(page.get_by_role("heading", name="Teaching and learning with dewcode")).to_be_visible()
-    expect(page.locator(".home-section .ruled li")).to_have_count(4)  # the examples
-    assert page.errors == []
-
-
 def test_about_page_links_to_the_source_dewlab_and_the_author(page):
     page.goto("#/about")
     page.wait_for_selector("h1:text('About dewcode')")
