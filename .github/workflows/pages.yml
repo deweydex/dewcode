@@ -19,11 +19,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # Two jobs, as GitHub's own examples do: the publish step looks up the
+  # uploaded site, and in the same job as the upload it can look before the
+  # upload is recorded and find nothing.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       # SHA-256 commit ids: actions/checkout can't fetch them (see ci.yml).
       - name: Check out
@@ -43,6 +43,13 @@ jobs:
         with:
           path: _site
 
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Publish
         id: deploy
         uses: actions/deploy-pages@v4
