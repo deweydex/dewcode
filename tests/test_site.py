@@ -1,7 +1,6 @@
 """The pages around the notebook: home, About, links, settings. No Python needed."""
 
 from conftest import ROOT
-from playwright.sync_api import expect
 
 
 def test_about_page_links_to_the_source_dewlab_and_the_author(page):
