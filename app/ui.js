@@ -35,6 +35,7 @@ const PATHS = {
   delete: "M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12",
   open: "M4 7h6l2 2h8v10H4z",
   new: "M12 5v14M5 12h14",
+  help: "M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4zM9 4v12a4 4 0 0 0 4 4",
 };
 
 export function icon(name) {

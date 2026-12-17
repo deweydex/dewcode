@@ -129,14 +129,13 @@ def test_stop_pressed_as_a_cell_starts_still_stops_it(page):
 
 
 @needs_python
-def test_files_written_by_code_appear_in_the_sidebar_and_import(page):
+def test_files_written_by_code_appear_in_the_column_and_import(page):
     new_notebook(page)
     cell = add_cell(page, "python", "with open('helper.py', 'w') as f:\n    f.write('def twice(n):\\n    return 2 * n\\n')\nimport helper\nhelper.twice(21)")
     run(page, cell)
     assert output(cell).strip() == "42"
+    page.wait_for_selector(".library .file-name:text('helper.py')")
     page.get_by_role("button", name="Sidebar").click()
-    page.get_by_role("tab", name="Files").click()
-    page.wait_for_selector(".file-list td:text('helper.py')")
     page.get_by_role("tab", name="Variables").click()
     page.wait_for_selector(".var-table td:text('helper')", state="detached")
 
@@ -189,7 +188,7 @@ def test_web_cells_render_their_page_in_a_sandboxed_frame(page):
     assert inner.locator("#t").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
 
 
-def test_work_saves_itself_and_is_listed_on_the_home_page(page):
+def test_work_saves_itself_and_is_listed_in_the_column(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Week one")
     add_cell(page, "text", "Some notes")
@@ -222,8 +221,7 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
             data = json.loads(path.read_text())
             assert [c["cell_type"] for c in data["cells"]] == ["code", "markdown", "markdown", "markdown", "markdown"]
             assert data["cells"][2]["metadata"]["dewcode"]["kind"] == "sql"
-        page.goto("/")
-        page.locator(".home-hero input[type=file]").set_input_files(str(path))
+        page.locator("#open-file").set_input_files(str(path))
         page.wait_for_selector(".cell")
         kinds = [c.get_attribute("data-kind") for c in page.locator(".cell").all()]
         assert kinds == ["python", "text", "sql", "javascript", "web"], suffix

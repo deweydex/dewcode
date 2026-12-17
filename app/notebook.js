@@ -1,4 +1,4 @@
-// The notebook page: the cells, the toolbar, the sidebar and the dialog for
+// The notebook page: the cells, its buttons in the bar, the sidebar and the dialog for
 // keeping a copy. main.js calls openNotebook() and later dispose().
 
 import { Engine } from "./engine.js";
@@ -6,11 +6,11 @@ import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
-import { saveNotebook, newCell } from "./store.js";
+import { saveNotebook, newCell, deleteNotebook } from "./store.js";
 import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
-import { headingsIn } from "./rail.js";
+import { headingsIn } from "./library.js";
 
 export const KINDS = {
   python: { label: "Python", a: "a", runs: true },
@@ -24,9 +24,11 @@ export const KINDS = {
 const SHARE_WARN_LENGTH = 8000;
 
 // mode: "own" (saved as it changes), "help" or "shared" (changes are not kept).
-// rail: the column of open notebooks (rail.js), which this fills with headings.
-// onName: told when the notebook is renamed.
-export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, rail = null, onName = () => {} }) {
+// masthead, mastheadEnd: the bar's middle, for the name and the notebook's
+// buttons, and its right end, for the sidebar button.
+// library: the column on the left (library.js), which this fills with headings
+// and lends Python to, so the files it adds go where Python sees them.
+export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "own", onCopy, library = null }) {
   const nb = notebook;
   const views = new Map();          // cell id -> { root, editors, output, ... }
   let current = null;
@@ -42,7 +44,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
   // ------------------------------------------------------------ the engine
 
   const engine = new Engine({
-    onStatus: (text, state) => { statusText.textContent = text; statusDot.dataset.state = state; },
+    onStatus: (text, state) => { statusText.textContent = text; statusDot.dataset.state = state; statusBox.dataset.tip = text; },
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
     onRestart: () => forgetWidgets(),
   });
@@ -54,36 +56,44 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
   const fitName = () => { nameInput.style.width = `${Math.max(8, nameInput.value.length + 2)}ch`; };
   fitName();
   nameInput.addEventListener("input", fitName);
-  nameInput.addEventListener("input", () => { nb.name = nameInput.value.trim() || "Untitled notebook"; document.title = `${nb.name} · dewcode`; rail?.setName(nb.name); onName(nb.name); scheduleSave(); });
+  nameInput.addEventListener("input", () => { nb.name = nameInput.value.trim() || "Untitled notebook"; document.title = `${nb.name} · dewcode`; library?.setName(nb.name); scheduleSave(); });
   nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") nameInput.blur(); });
   const savedNote = el("span", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? "Saved in this browser" : "");
-  masthead.replaceChildren(nameInput, savedNote);
   document.title = `${nb.name} · dewcode`;
 
-  // ------------------------------------------------------------ toolbar
+  // ------------------------------------------------------------ the notebook's buttons, in the bar
 
   const statusDot = el("span", { class: "status-dot", "data-state": "busy" });
   const statusText = el("span", {}, "Starting Python…");
+  // On a narrower window only the dot shows; its words are its tooltip, and a screen reader hears them.
+  const statusBox = el("span", { class: "status", role: "status", "data-tip": "Starting Python…" }, statusDot, statusText);
   const runAllButton = el("button", { type: "button", "data-tip": "Run every cell, top to bottom", onclick: () => runAll() }, icon("run-all"), "Run all");
   const stopButton = el("button", { type: "button", disabled: "", "data-tip": "Stop the code that is running", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
   const restartButton = el("button", { type: "button", "data-tip": "Start Python again, forgetting every name", onclick: () => restart() }, icon("restart"), "Restart");
   const keepButton = el("button", { type: "button", onclick: () => openKeepDialog() }, icon("keep"), "Keep a copy");
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
-  // The sidebar button sits at the right end, beside where the sidebar opens.
+  // The sidebar button sits at the right end of the bar, above where the sidebar opens.
   const sidebarButton = el("button", { type: "button", class: "quiet sidebar-button", "aria-expanded": "false", "aria-controls": "sidebar", onclick: () => toggleSidebar() }, icon("sidebar"), "Sidebar");
-  const toolbar = el("div", { class: "toolbar" },
-    el("div", { class: "inner" }, runAllButton, stopButton, restartButton, keepButton, moreButton,
-      el("span", { class: "status", role: "status" }, statusDot, statusText), sidebarButton));
+  masthead.replaceChildren(
+    el("span", { class: "nb-title" }, nameInput, savedNote),
+    el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, restartButton, keepButton, moreButton),
+    statusBox);
+  mastheadEnd.replaceChildren(sidebarButton);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
-  const area = el("div", { class: "notebook-area" }, toolbar, cellsRoot);
+  const area = el("div", { class: "notebook-area" }, cellsRoot);
   const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
   const handle = sidebarHandle(sidebar);
   const workbench = el("div", { class: "workbench" }, area, handle, sidebar, announcer);
   main.replaceChildren(workbench);
-  if (rail) { rail.put(workbench, toolbar); rail.setName(nb.name); rail.onHeading = (i) => goToHeading(i); }
+  if (library) {
+    library.setName(nb.name);
+    library.onHeading = (i) => goToHeading(i);
+    library.onDelete = (id) => { if (id === nb.id) { deleted = true; clearTimeout(saveTimer); } };
+    library.usePython(engine);
+  }
 
   if (mode !== "own") {
     const words = mode === "help"
@@ -95,8 +105,11 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
 
   // ------------------------------------------------------------ saving
 
+  let unsaved = false;   // a change made since the last save
+  let deleted = false;   // deleted from the column while open: never save it again
   function scheduleSave() {
-    if (mode !== "own") return;
+    if (mode !== "own" || deleted) return;
+    unsaved = true;
     clearTimeout(saveTimer);
     savedNote.textContent = "Saving…";
     saveTimer = setTimeout(save, 500);
@@ -104,7 +117,8 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
 
   async function save() {
     clearTimeout(saveTimer);
-    if (mode !== "own") return;
+    if (mode !== "own" || deleted) return;
+    unsaved = false;
     try {
       nb.updated = await saveNotebook(nb);
       savedNote.textContent = "Saved in this browser";
@@ -340,11 +354,11 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
   let outline = [];                 // { cell, n (which heading in the cell), level, text }
   let outlineTimer = null;
   function scheduleOutline() {
-    if (!rail) return;
+    if (!library) return;
     clearTimeout(outlineTimer);
     outlineTimer = setTimeout(() => {
       outline = nb.cells.filter((c) => c.kind === "text").flatMap((cell) => headingsIn(cell.source).map((h, n) => ({ cell, n, ...h })));
-      rail.setHeadings(outline.map(({ level, text }) => ({ level, text })));
+      library.setHeadings(outline.map(({ level, text }) => ({ level, text })));
       markReading();
     }, 250);
   }
@@ -366,20 +380,20 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
     setCurrent(h.cell);
     const view = views.get(h.cell.id);
     (view.root.classList.contains("rendered") ? view.prose : view.editors[0])?.focus({ preventScroll: true });
-    rail.mark(i);
+    library.mark(i);
   }
 
-  // The heading being read: the last one above a line a little under the toolbar.
+  // The heading being read: the last one above a line a little under the bar.
   let readingFrame = 0;
   function markReading() {
-    if (!rail || !outline.length) { rail?.mark(-1); return; }
-    const line = toolbar.getBoundingClientRect().bottom + 48;
+    if (!library || !outline.length) { library?.mark(-1); return; }
+    const line = document.querySelector(".masthead").getBoundingClientRect().bottom + 48;
     let at = -1;
     outline.forEach((h, i) => { const place = headingPlace(h); if (place && place.getBoundingClientRect().top <= line) at = i; });
-    rail.mark(at);
+    library.mark(at);
   }
   const onScroll = () => { cancelAnimationFrame(readingFrame); readingFrame = requestAnimationFrame(markReading); };
-  if (rail) window.addEventListener("scroll", onScroll, { passive: true });
+  if (library) window.addEventListener("scroll", onScroll, { passive: true });
 
   function addCell(kind, index, source = "", extra = {}) {
     const cell = newCell(kind, source, kind === "web" ? { css: "", ...extra } : extra);
@@ -809,7 +823,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
     cell.ran = true;
     cell.stale = false;
     showCount(cell);
-    if (activeTab === "files") renderSidebar();
+    library?.refreshFiles();  // the cell may have written or deleted one
     scheduleSave();
     return ok;
   }
@@ -827,7 +841,7 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
   function runAll() { return runRange(0, nb.cells.length - 1); }
 
   async function restart() {
-    statusText.textContent = "Starting Python again…";
+    statusText.textContent = statusBox.dataset.tip = "Starting Python again…";
     runCounter = 0;
     for (const cell of nb.cells) { if (cell.count) { cell.stale = true; showCount(cell); } }
     await engine.restart();
@@ -835,8 +849,9 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
 
   // ------------------------------------------------------------ sidebar
 
-  let activeTab = "files";
-  const TABS = [["files", "Files"], ["variables", "Variables"], ["reference", "Reference"], ["settings", "Settings"]];
+  // Files are in the column on the left, with the notebooks.
+  let activeTab = "variables";
+  const TABS = [["variables", "Variables"], ["reference", "Reference"], ["settings", "Settings"]];
   // The Reference is built once and kept, so its search and scroll survive
   // switching tabs. It opens on the language of the cell being worked on,
   // until the reader chooses one.
@@ -862,34 +877,9 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
     tabs.append(el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => toggleSidebar(false) }, icon("close")));
     const panel = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${activeTab}` });
     sidebar.replaceChildren(tabs, panel);
-    if (activeTab === "files") renderFiles(panel);
-    else if (activeTab === "variables") renderVariables(panel);
+    if (activeTab === "variables") renderVariables(panel);
     else if (activeTab === "reference") renderReference(panel);
     else renderSettings(panel);
-  }
-
-  async function renderFiles(panel) {
-    const upload = el("input", { type: "file", multiple: "", hidden: "" });
-    upload.addEventListener("change", async () => {
-      for (const file of upload.files) await engine.writeFile(file.name, await file.arrayBuffer());
-      renderSidebar();
-    });
-    panel.append(
-      el("p", { class: "panel-note" }, "The files your code can open, kept in this browser. Python's folder is /files."),
-      el("div", { class: "panel-actions" }, el("button", { type: "button", onclick: () => upload.click() }, icon("upload"), "Upload"), upload));
-    const list = el("table", { class: "file-list" });
-    panel.append(list);
-    let files;
-    try { files = await engine.listFiles(); } catch { list.replaceWith(el("p", { class: "panel-note" }, "Python is starting…")); return; }
-    if (!files.length) { list.replaceWith(el("p", { class: "panel-note" }, "No files yet. Upload one, or write one from a cell: open('notes.txt', 'w').")); return; }
-    for (const f of files) {
-      list.append(el("tr", {},
-        el("td", {}, f.path),
-        el("td", { class: "type" }, formatSize(f.size)),
-        el("td", {},
-          el("button", { type: "button", class: "quiet", "aria-label": `Download ${f.path}`, onclick: async () => download(new Blob([await engine.readFile(f.path)]), f.path.split("/").pop()) }, icon("download")),
-          el("button", { type: "button", class: "quiet", "aria-label": `Delete ${f.path}`, onclick: async () => { if (confirm(`Delete ${f.path}?`)) { await engine.removeFile(f.path); renderSidebar(); } } }, icon("delete")))));
-    }
   }
 
   function renderVariables(panel) {
@@ -990,7 +980,8 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
 
   layout();
   if (nb.cells.length) setCurrent(nb.cells[0]);
-  window.addEventListener("beforeunload", save);
+  const saveIfChanged = () => { if (unsaved) save(); };
+  window.addEventListener("beforeunload", saveIfChanged);
 
   return {
     notebook: nb,
@@ -1001,13 +992,24 @@ export function openNotebook({ main, masthead, notebook, mode = "own", onCopy, r
       // A dialog or menu left open would sit over the next page and block it.
       for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
       document.querySelector(".menu")?.remove();
-      save();
+      // A new notebook left as it was made, empty and unnamed, isn't kept:
+      // otherwise every New notebook or first visit would leave one behind.
+      // Otherwise it is saved only if something changed, so that looking at a
+      // notebook doesn't make it the newest.
+      if (mode === "own" && !deleted && !nb.cells.length && nb.name === "Untitled notebook") {
+        clearTimeout(saveTimer);
+        deleteNotebook(nb.id).then(() => library?.refreshList(), () => {});
+      } else if (unsaved) {
+        save();
+      }
       offSettings();
       window.removeEventListener("message", onFrameMessage);
-      window.removeEventListener("beforeunload", save);
+      window.removeEventListener("beforeunload", saveIfChanged);
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
-      rail?.dispose();
+      library?.usePython(null);
+      if (library) { library.onHeading = null; library.onDelete = null; }
+      mastheadEnd.replaceChildren();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());
       engine.terminate();
     },
@@ -1119,7 +1121,6 @@ export function settingsPanel(rerender) {
 }
 
 function formatMs(ms) { return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`; }
-function formatSize(n) { return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`; }
 
 // The frame JavaScript cells run in. It has no access to the page: it is
 // sandboxed without allow-same-origin, so it cannot read dewcode's storage.

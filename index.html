@@ -53,77 +53,108 @@
 <body>
 <a class="visually-hidden" href="#main">Skip to the page</a>
 <header class="masthead">
-  <a class="wordmark" href="#/" aria-label="dewcode, your notebooks">dewcode<svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></a>
+  <button type="button" class="quiet library-toggle" aria-controls="library" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+  <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="About dewcode" data-tip="About dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
   <span id="masthead-slot" class="masthead-slot"></span>
-  <nav aria-label="dewcode">
-    <a href="#/">Notebooks</a>
-    <a href="#/help">Help</a>
-    <a href="#/reference">Reference</a>
-    <a href="#/about">About</a>
-  </nav>
+  <span id="masthead-end" class="masthead-end"></span>
 </header>
-<main id="main" tabindex="-1"></main>
-<footer class="site-footer">
-  <div class="inner">
-    <a href="#/about">About dewcode</a>
-    <a data-link="source">Source code on GitHub</a>
-    <a data-link="newIssue">Report a problem</a>
-    <a data-link="dewlab">dewlab tutorials</a>
-    <span class="licence">Free software under the Mozilla Public License 2.0</span>
+<div class="shell">
+  <nav id="library" class="library"></nav>
+  <div class="stage">
+    <section id="intro" class="intro" hidden></section>
+    <main id="main" tabindex="-1"></main>
   </div>
-</footer>
+</div>
 
-<template id="about-template">
-  <h1>About dewcode</h1>
-  <p>Hi, I'm <a data-link="author">Joshua Aaron</a>. I teach programming and data, and I made dewcode as a free place to write code, run it and keep notes and results beside it: for teaching, learning and exploring.</p>
+<template id="intro-template">
+  <div class="intro-inner">
+    <h1 class="intro-title" id="intro-title" tabindex="-1">dewcode</h1>
+    <p class="lede">A place to write, run and explore code.</p>
 
-  <h2>What you can do</h2>
-  <ul>
-    <li>Run Python 3.13, with numpy, pandas and matplotlib ready to use.</li>
-    <li>Write SQL, JavaScript, and HTML and CSS beside your Python.</li>
-    <li>Look things up in the Reference, with examples to try.</li>
-    <li>Share a notebook as a link or a file, through Moodle, Teams or email.</li>
-    <li>Download your work as a notebook, a Python file or a PDF.</li>
-    <li>Open and save Jupyter notebooks, so your work moves to Jupyter, Colab or VS Code.</li>
-    <li>Change the font, text size, spacing, contrast and colours to suit you.</li>
-  </ul>
+    <div class="intro-columns">
+      <section aria-labelledby="intro-about">
+        <h2 id="intro-about">About</h2>
+        <ul>
+          <li>Python, SQL, JavaScript and HTML/CSS, with your notes and results beside the code.</li>
+          <li>Free, with nothing to install, no accounts and no AI built in.</li>
+          <li>Your work stays in this browser until you download or share it.</li>
+        </ul>
+        <p class="byline">Made by <a data-link="author">Joshua Aaron</a> for teaching, learning and exploring.</p>
+      </section>
+      <section aria-labelledby="intro-how">
+        <h2 id="intro-how">How notebooks work</h2>
+        <figure class="intro-cell">
+          <span class="intro-cell-kind">Python <span class="intro-cell-count">[1]</span></span>
+          <code class="intro-cell-code">print("Hello!")</code>
+          <samp class="intro-cell-output">Hello!</samp>
+        </figure>
+        <p>A notebook is a page of cells. Write code in one and press <kbd>Shift+Enter</kbd>: what it gives appears under it. Text cells hold your notes.</p>
+      </section>
+    </div>
 
-  <h2>Your work stays with you</h2>
-  <ul>
-    <li>No accounts, no analytics, no cookies, and no AI assistant built in.</li>
-    <li>Your notebooks stay in this browser until you download or share them.</li>
-    <li>Clearing the browser's data clears them too, so download anything you want to keep.</li>
-  </ul>
+    <div class="intro-actions">
+      <a class="button primary" href="#/new">New notebook</a>
+      <button type="button" class="intro-open-file">Open a file</button>
+      <button type="button" class="install-button" hidden>Install dewcode</button>
+    </div>
 
-  <h2>Without the internet</h2>
-  <ul>
-    <li>Install dewcode as an app, or keep using it here.</li>
-    <li>Open a notebook once while you're online, and Python works offline after that.</li>
-  </ul>
-  <div id="offline-slot"></div>
+    <section class="intro-section" aria-labelledby="intro-examples-title">
+      <h2 id="intro-examples-title">Start from an example</h2>
+      <p class="hint">Each opens as your own copy, ready to change.</p>
+      <ul class="ruled intro-examples"></ul>
+    </section>
 
-  <h2>Tell me what you think</h2>
-  <p>If something breaks or confuses you, I'd love to hear about it.</p>
-  <ul class="links">
-    <li><a data-link="newIssue">Report a problem or suggest a change</a><span>On GitHub, with a free account.</span></li>
-    <li><a data-link="source">The source code</a><span>dewcode is free software.</span></li>
-    <li><a data-link="contributing">How to contribute</a><span>Run it yourself and send a change.</span></li>
-  </ul>
+    <details class="intro-more">
+      <summary><h2>More about dewcode</h2></summary>
+      <div class="prose">
+        <h3>What you can do</h3>
+        <ul>
+          <li>Run Python 3.13, with numpy, pandas and matplotlib ready to use.</li>
+          <li>Look things up in the Reference, in the sidebar, with examples to try.</li>
+          <li>Share a notebook as a link or a file, through Moodle, Teams or email.</li>
+          <li>Download your work as a notebook, a Python file or a PDF.</li>
+          <li>Open and save Jupyter notebooks, so your work moves to Jupyter, Colab or VS Code.</li>
+          <li>Change the font, text size, spacing, contrast and colours to suit you.</li>
+        </ul>
 
-  <h2>Elsewhere</h2>
-  <ul class="links">
-    <li><a data-link="dewlab">dewlab</a><span>My Python and data tutorials for the classroom.</span></li>
-    <li><a data-link="author">My website</a><span data-host="author"></span></li>
-    <li><a data-link="github">My GitHub</a><span data-host="github"></span></li>
-  </ul>
+        <h3>Your work stays with you</h3>
+        <ul>
+          <li>No accounts, no analytics, no cookies, and no AI assistant built in.</li>
+          <li>Clearing the browser's data clears your notebooks too, so download anything you want to keep.</li>
+        </ul>
 
-  <h2>Licence and thanks</h2>
-  <ul>
-    <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
-    <li>The Help notebook, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
-    <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
-    <li>Set in Atkinson Hyperlegible, designed by the Braille Institute for readers with low vision.</li>
-  </ul>
+        <h3>Without the internet</h3>
+        <ul>
+          <li>Install dewcode as an app, or keep using it here.</li>
+          <li>Open a notebook once while you're online, and Python works offline after that.</li>
+        </ul>
+        <div class="offline-slot"></div>
+
+        <h3>Tell me what you think</h3>
+        <p>If something breaks or confuses you, I'd love to hear about it.</p>
+        <ul class="links">
+          <li><a data-link="newIssue">Report a problem or suggest a change</a><span>On GitHub, with a free account.</span></li>
+          <li><a data-link="source">The source code</a><span>dewcode is free software.</span></li>
+          <li><a data-link="contributing">How to contribute</a><span>Run it yourself and send a change.</span></li>
+        </ul>
+
+        <h3>Elsewhere</h3>
+        <ul class="links">
+          <li><a data-link="dewlab">dewlab</a><span>My Python and data tutorials for the classroom.</span></li>
+          <li><a data-link="author">My website</a><span data-host="author"></span></li>
+          <li><a data-link="github">My GitHub</a><span data-host="github"></span></li>
+        </ul>
+
+        <h3>Licence and thanks</h3>
+        <ul>
+          <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
+          <li>The Help notebook, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
+          <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
+          <li>Set in Atkinson Hyperlegible, designed by the Braille Institute for readers with low vision.</li>
+        </ul>
+      </div>
+    </details>
+  </div>
 </template>
 </body>
 </html>
