@@ -26,6 +26,12 @@ Then open http://localhost:8000. The first visit reloads itself once: a small
 service worker (`coi-serviceworker.js`) adds the headers that let Python pause
 for `input()` and be stopped mid-cell.
 
+## Publishing
+
+Every push to `main` publishes the site to GitHub Pages through
+`.github/workflows/pages.yml`, which sends only the files the site serves. In
+the repository's settings, Pages must publish from **GitHub Actions**.
+
 ## Licence
 
 dewcode's code is under the [Mozilla Public License 2.0](LICENSE). The Help
