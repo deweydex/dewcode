@@ -63,15 +63,28 @@ function outputsFromIpynb(outputs = []) {
   return out;
 }
 
+// Hidden code and output, in the metadata JupyterLab reads for the same thing.
+function hiddenMeta(cell) {
+  const jupyter = {};
+  if (cell.hideCode) jupyter.source_hidden = true;
+  if (cell.hideOutput) jupyter.outputs_hidden = true;
+  return Object.keys(jupyter).length ? { jupyter } : {};
+}
+
+function hiddenFrom(c) {
+  const j = c.metadata?.jupyter || {};
+  return { ...(j.source_hidden ? { hideCode: true } : {}), ...(j.outputs_hidden ? { hideOutput: true } : {}) };
+}
+
 export function toIpynb(notebook) {
   const cells = notebook.cells.map((cell) => {
     if (cell.kind === "python") {
-      return { cell_type: "code", execution_count: cell.count ?? null, metadata: {}, source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
+      return { cell_type: "code", execution_count: cell.count ?? null, metadata: hiddenMeta(cell), source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
     }
     if (cell.kind === "text") return { cell_type: "markdown", metadata: {}, source: lines(cell.source) };
     const meta = { kind: cell.kind };
     if (cell.kind === "web") meta.css = cell.css || "";
-    return { cell_type: "markdown", metadata: { [META_KEY]: meta }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
+    return { cell_type: "markdown", metadata: { [META_KEY]: meta, ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
   });
   return {
     nbformat: 4, nbformat_minor: 5,
@@ -92,12 +105,12 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
     const source = joinSource(c.source);
     const meta = c.metadata?.[META_KEY];
     if (meta?.kind && FENCE_LANG[meta.kind]) {
-      return newCell(meta.kind, unfence(source), meta.kind === "web" ? { css: meta.css || "" } : {});
+      return newCell(meta.kind, unfence(source), { ...(meta.kind === "web" ? { css: meta.css || "" } : {}), ...hiddenFrom(c) });
     }
     if (c.cell_type === "markdown" || c.cell_type === "raw") return newCell("text", source);
     if (/^\s*%%(?!sql)/.test(source) || /^\s*!/m.test(source)) notes.push("A cell uses a Jupyter command (% or !) that doesn't run here.");
-    if (/^\s*%%sql\b/.test(source)) return newCell("sql", source.replace(/^\s*%%sql[^\n]*\n?/, ""));
-    return newCell("python", source, { outputs: outputsFromIpynb(c.outputs), count: c.execution_count ?? null });
+    if (/^\s*%%sql\b/.test(source)) return newCell("sql", source.replace(/^\s*%%sql[^\n]*\n?/, ""), hiddenFrom(c));
+    return newCell("python", source, { outputs: outputsFromIpynb(c.outputs), count: c.execution_count ?? null, ...hiddenFrom(c) });
   });
   const name = data.metadata?.[META_KEY]?.name || fallbackName;
   const notebook = blankNotebook(name, cells);
