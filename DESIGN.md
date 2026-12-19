@@ -890,15 +890,18 @@ The first version, December 2026. Built and tested:
   import, name completion;
 - saving in the browser, the column, Make a copy, Delete;
 - Keep a copy: .ipynb, .py, a share link, print or PDF; Open a file;
-- the sidebar: Files (list, upload, download, delete), Variables, Reference,
-  Settings;
+- the panel on the right: Variables, Reference and Settings, each opened from
+  its own button in the bar;
+- files in the column: list, add, download, delete;
 - the Reference: notes for four languages with examples to insert or copy, a
   colour picker, and a page of its own;
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
 - a sidebar whose width can be dragged or set from the keyboard;
-- the column of open notebooks with each one's headings, About over the page,
-  and dewcode's own tooltips;
+- the column of notebooks with the open one's headings, the Tour and Give
+  feedback at its foot, and dewcode's own tooltips;
+- the page set in characters: 80 columns of code, about 70 of prose, Run under
+  the code;
 - cells moved by a grip, their kind changed from the margin, and their code or
   output hidden; Restart and run all, Clear all outputs and a Keys list;
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
@@ -908,15 +911,14 @@ The first version, December 2026. Built and tested:
 Not built yet, in the order they are planned:
 
 1. The read-only `.html` copy in Keep a copy.
-2. Tabs for several open notebooks.
-3. File view (the notebook as one Python file).
-4. A real folder on the computer, and OPFS; files are in IndexedDB for now.
-5. The offline zip.
-6. Maths in text cells (KaTeX), and pictures pasted into text cells.
-7. Lexend and OpenDyslexic among the fonts.
-8. Examples five to eight: sliders, files and modules, sympy, a game loop.
-9. Notices for a changed module, and for a private window.
-10. An automated accessibility check (axe).
+2. File view (the notebook as one Python file).
+3. A real folder on the computer, and OPFS; files are in IndexedDB for now.
+4. The offline zip.
+5. Maths in text cells (KaTeX), and pictures pasted into text cells.
+6. Lexend and OpenDyslexic among the fonts.
+7. Examples five to eight: sliders, files and modules, sympy, a game loop.
+8. Notices for a changed module, and for a private window.
+9. An automated accessibility check (axe).
 
 ## Risks and Open Questions
 

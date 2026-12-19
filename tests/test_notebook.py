@@ -146,7 +146,7 @@ def test_variables_tab_lists_the_students_names(page):
     page.get_by_role("button", name="Variables", exact=True).click()
     rows = page.locator(".var-table tr").all_inner_texts()
     joined = "\n".join(rows)
-    assert "scores" in joined and "3 rows, 1 columns" in joined
+    assert "scores" in joined and "3 rows, 1 column:" in joined
     assert "count" in joined
     assert "pd" not in [r.split("\n")[0] for r in rows]  # modules are left out
 
