@@ -135,8 +135,7 @@ def test_files_written_by_code_appear_in_the_column_and_import(page):
     run(page, cell)
     assert output(cell).strip() == "42"
     page.wait_for_selector(".library .file-name:text('helper.py')")
-    page.get_by_role("button", name="Sidebar").click()
-    page.get_by_role("tab", name="Variables").click()
+    page.get_by_role("button", name="Variables", exact=True).click()
     page.wait_for_selector(".var-table td:text('helper')", state="detached")
 
 
@@ -144,8 +143,7 @@ def test_files_written_by_code_appear_in_the_column_and_import(page):
 def test_variables_tab_lists_the_students_names(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ncount = 3"))
-    page.get_by_role("button", name="Sidebar").click()
-    page.get_by_role("tab", name="Variables").click()
+    page.get_by_role("button", name="Variables", exact=True).click()
     rows = page.locator(".var-table tr").all_inner_texts()
     joined = "\n".join(rows)
     assert "scores" in joined and "3 rows, 1 columns" in joined
@@ -270,7 +268,7 @@ def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
 def test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard(page):
     page.set_viewport_size({"width": 1400, "height": 900})
     new_notebook(page)
-    page.get_by_role("button", name="Sidebar").click()
+    page.get_by_role("button", name="Reference", exact=True).click()
     sidebar = page.locator("#sidebar")
     start = sidebar.bounding_box()["width"]
     handle = page.get_by_role("separator", name="Sidebar width")
@@ -286,14 +284,13 @@ def test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard(page):
     assert sidebar.bounding_box()["width"] < wider
     page.reload()
     page.wait_for_selector(".cell, .empty-notebook")
-    page.get_by_role("button", name="Sidebar").click()
+    page.get_by_role("button", name="Reference", exact=True).click()
     assert abs(page.locator("#sidebar").bounding_box()["width"] - (wider - 16)) < 12
 
 
 def test_settings_change_the_theme_and_accent_from_the_sidebar(page):
     new_notebook(page)
-    page.get_by_role("button", name="Sidebar").click()
-    page.get_by_role("tab", name="Settings").click()
+    page.get_by_role("button", name="Settings", exact=True).click()
     page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()
     page.get_by_role("button", name="Heather").click()
     assert page.locator("html").get_attribute("data-theme") == "dark"

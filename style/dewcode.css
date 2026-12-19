@@ -174,6 +174,12 @@ button, .button { white-space: nowrap; }
 .masthead-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
 .masthead-end { display: flex; align-items: center; gap: 0.4rem; }
 .masthead-end:empty { display: none; }
+/* Variables, Reference and Settings: each opens its part of the panel on the right. */
+.panel-button { display: inline-flex; align-items: center; gap: 0.35em; color: var(--pencil); }
+.panel-button .icon { width: 1.15rem; height: 1.15rem; }
+.panel-button.wordless { padding: 0.4em; }
+.panel-button[aria-expanded="true"] { color: var(--ink); background: var(--accent-wash); border-color: transparent; }
+.bar-rule { width: 1px; align-self: stretch; background: var(--rule); margin: 0.25rem 0.1rem; }
 .nb-title { display: inline-flex; align-items: baseline; gap: 0.5rem; min-width: 0; padding-right: 0.9rem; border-right: 1px solid var(--rule); }
 .bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .masthead .status { margin-left: auto; font-size: 0.8rem; color: var(--pencil); display: inline-flex; gap: 0.4em; align-items: center; white-space: nowrap; }
@@ -565,7 +571,9 @@ main:focus { outline: none; }
 
 /* ---------- The sidebar's edge, for changing its width ---------- */
 
-:root { --sidebar-width: 352px; }
+/* In text units, so the panel's lines keep their length as the text grows;
+   a width the reader drags to is kept in pixels. */
+:root { --sidebar-width: 20rem; }
 .sidebar { width: var(--sidebar-width); max-width: 60vw; }
 .sidebar-handle {
   flex: none; width: 9px; margin-right: -9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
@@ -679,9 +687,35 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .shell { flex: 1; display: flex; min-height: 0; align-items: flex-start; }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-self: stretch; }
 .library {
-  flex: none; width: 15rem; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
-  border-right: 1px solid var(--rule); padding: 0 0.55rem 2rem 0.65rem; font-size: 0.88rem; background: var(--paper);
+  flex: none; width: 14rem; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
+  border-right: 1px solid var(--rule); padding: 0 0.55rem 0 0.65rem; font-size: 0.88rem; background: var(--paper);
+  display: flex; flex-direction: column;
 }
+.library[hidden] { display: none; }
+/* The Tour and Give feedback, the two ways out of the notebook, at the foot. */
+.library-foot {
+  margin-top: auto; position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule);
+  display: flex; flex-direction: column; padding: 0.4rem 0 0.6rem;
+}
+.library-foot-row {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; border-radius: var(--radius);
+  color: var(--ink); text-decoration: none; font: inherit; border: 0; background: transparent; text-align: left; width: 100%;
+}
+.library-foot-row:hover { background: var(--paper-sunk); }
+.library-foot-row .icon { width: 1.05rem; height: 1.05rem; color: var(--pencil); flex: none; }
+.library-foot-row[aria-current="page"], .library-foot-row[aria-expanded="true"] { background: var(--accent-wash); font-weight: 700; }
+
+.feedback {
+  position: fixed; z-index: 60; width: min(21rem, calc(100vw - 1rem)); background: var(--paper); color: var(--ink);
+  border: 1px solid var(--rule-strong); border-radius: 10px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.14);
+  padding: 0.85rem 1rem 1rem; font-size: 0.92rem;
+}
+.feedback h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.feedback ul { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+.feedback li { padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
+.feedback li a { font-weight: 700; }
+.feedback li span { display: block; color: var(--pencil); font-size: 0.82rem; }
+.feedback p { color: var(--pencil); font-size: 0.8rem; margin: 0; }
 /* The Notebooks and Files rows are as tall as the sidebar's tabs, so the two line up. */
 .library-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; }
 .library-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }

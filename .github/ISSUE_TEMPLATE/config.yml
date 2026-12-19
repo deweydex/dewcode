@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: I have a question
+    url: https://github.com/deweydex/dewcode/discussions/new?category=q-a
+    about: Ask it in the discussions, where others can answer too.

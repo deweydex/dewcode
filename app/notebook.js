@@ -23,7 +23,7 @@ export const KINDS = {
 
 const SHARE_WARN_LENGTH = 8000;
 
-// mode: "own" (saved as it changes), "help" or "shared" (changes are not kept).
+// mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
 // masthead, mastheadEnd: the bar's middle, for the name and the notebook's
 // buttons, and its right end, for the sidebar button.
 // library: the column on the left (library.js), which this fills with headings
@@ -72,13 +72,19 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const restartButton = el("button", { type: "button", "data-tip": "Start Python again, forgetting every name", onclick: () => restart() }, icon("restart"), "Restart");
   const keepButton = el("button", { type: "button", onclick: () => openKeepDialog() }, icon("keep"), "Keep a copy");
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
-  // The sidebar button sits at the right end of the bar, above where the sidebar opens.
-  const sidebarButton = el("button", { type: "button", class: "quiet sidebar-button", "aria-expanded": "false", "aria-controls": "sidebar", onclick: () => toggleSidebar() }, icon("sidebar"), "Sidebar");
+  // What opens the panel on the right sits at the right of the bar, above it:
+  // a button for each of its parts, named for what it shows. The one whose
+  // part is open stays pressed; pressing it again shuts the panel.
+  const panelButton = (id, label, iconName, wordless) => el("button", {
+    type: "button", class: wordless ? "quiet panel-button wordless" : "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar",
+    "data-panel": id, "data-tip": wordless ? label : undefined, "aria-label": wordless ? label : undefined, onclick: () => togglePanel(id),
+  }, icon(iconName), wordless ? null : label);
+  const panelButtons = [panelButton("variables", "Variables", "variables"), panelButton("reference", "Reference", "book"), panelButton("settings", "Settings", "settings", true)];
   masthead.replaceChildren(
     el("span", { class: "nb-title" }, nameInput, savedNote),
     el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, restartButton, keepButton, moreButton),
     statusBox);
-  mastheadEnd.replaceChildren(sidebarButton);
+  mastheadEnd.replaceChildren(panelButtons[0], panelButtons[1], el("span", { class: "bar-rule", "aria-hidden": "true" }), panelButtons[2]);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
@@ -96,8 +102,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   if (mode !== "own") {
-    const words = mode === "help"
-      ? "This is the Help notebook. Run and change anything; changes here aren't kept."
+    const words = mode === "tour"
+      ? "This is the Tour of how dewcode works. Run and change anything; changes here aren't kept."
       : "Someone shared this notebook with you. Run and change anything; changes aren't kept until you make your own copy.";
     cellsRoot.append(el("div", { class: "read-only-note" }, el("span", {}, words),
       el("button", { type: "button", class: "primary", onclick: () => onCopy?.(nb) }, "Make my own copy")));
@@ -578,6 +584,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       }]);
     }
     items.push(null, ["Keys", () => openKeysDialog()]);
+    if (library?.isFolded()) items.push(["Tour", () => { location.hash = "#/tour"; }], ["Give feedback", () => library.giveFeedback(anchor)]);
     menu(anchor, items);
   }
 
@@ -870,8 +877,18 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const open = force ?? sidebar.hidden;
     sidebar.hidden = !open;
     handle.hidden = !open;
-    sidebarButton.setAttribute("aria-expanded", String(open));
+    showPressed();
     if (open) renderSidebar();
+  }
+
+  function togglePanel(id) {
+    if (!sidebar.hidden && activeTab === id) { toggleSidebar(false); return; }
+    activeTab = id;
+    toggleSidebar(true);
+  }
+
+  function showPressed() {
+    for (const b of panelButtons) b.setAttribute("aria-expanded", String(!sidebar.hidden && b.dataset.panel === activeTab));
   }
 
   function renderSidebar() {
@@ -879,7 +896,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const tabs = el("div", { role: "tablist", "aria-label": "Sidebar" });
     for (const [id, label] of TABS) {
       tabs.append(el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === activeTab), "aria-controls": "sidebar-panel",
-        onclick: () => { activeTab = id; renderSidebar(); } }, label));
+        onclick: () => { activeTab = id; showPressed(); renderSidebar(); } }, label));
     }
     tabs.append(el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => toggleSidebar(false) }, icon("close")));
     const panel = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${activeTab}` });
@@ -1032,7 +1049,7 @@ function sidebarHandle(sidebar) {
   const handle = el("div", { class: "sidebar-handle", role: "separator", tabindex: "0", hidden: "",
     "aria-orientation": "vertical", "aria-controls": "sidebar", "aria-label": "Sidebar width",
     "data-tip": "Drag to change the sidebar's width" });
-  const current = () => Math.round(sidebar.getBoundingClientRect().width) || loadSettings().sidebarWidth;
+  const current = () => Math.round(sidebar.getBoundingClientRect().width) || loadSettings().sidebarWidth || 320;
   const setWidth = (px, keep = true) => {
     const width = Math.min(sidebarMax(), Math.max(SIDEBAR_MIN, Math.round(px)));
     document.documentElement.style.setProperty("--sidebar-width", `${width}px`);
@@ -1067,7 +1084,11 @@ function sidebarHandle(sidebar) {
     else return;
     e.preventDefault();
   });
-  handle.addEventListener("dblclick", () => setWidth(352));
+  // A double-click lets the dragged width go, back to the default in text units.
+  handle.addEventListener("dblclick", () => {
+    updateSettings({ sidebarWidth: null });
+    handle.setAttribute("aria-valuenow", String(current()));
+  });
   return handle;
 }
 

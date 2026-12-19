@@ -104,8 +104,9 @@ def test_the_python_examples_run(page):
 
 def open_reference(page):
     if not page.locator(".sidebar").is_visible():
-        page.locator(".sidebar-button").click()
-    page.get_by_role("tab", name="Reference").click()
+        page.get_by_role("button", name="Reference", exact=True).click()
+    else:
+        page.get_by_role("tab", name="Reference").click()
     page.wait_for_selector(".ref-section")
 
 

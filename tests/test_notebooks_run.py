@@ -1,4 +1,4 @@
-"""Principle 4: the documentation runs. Every cell of the Help notebook and of
+"""Principle 4: the documentation runs. Every cell of the Tour and of
 each example runs without an error it didn't mean to show."""
 
 import json
@@ -37,9 +37,9 @@ def run_everything(page):
 
 
 @needs_python
-def test_every_help_cell_runs(page):
+def test_every_tour_cell_runs(page):
     page.set_default_timeout(PYTHON_START)
-    page.goto("#/help")
+    page.goto("#/tour")
     page.wait_for_selector(".read-only-note")
     assert run_everything(page) == []
     assert page.errors == []

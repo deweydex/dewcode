@@ -1,0 +1,22 @@
+name: The page is wrong, or I could not follow it
+description: Something in the Tour, an example, the Reference or the page itself is wrong or unclear.
+title: "Page: "
+labels: ["page"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      placeholder: The Tour, the section on plots
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong, or where did you lose the thread?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?

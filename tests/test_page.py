@@ -13,28 +13,32 @@ def names(page):
     return column(page).locator(".library-list a")
 
 
-def test_the_plain_address_opens_the_newest_notebook_or_a_new_one(page):
+def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
-    expect(page.locator(".empty-notebook")).to_be_visible()  # a first visit: a new notebook
+    expect(page.locator(".nb-name")).to_have_value("Tour")  # a first visit: the Tour
+    expect(column(page).get_by_role("link", name="Tour").last).to_have_attribute("aria-current", "page")
+    page.goto("#/reference")
+    page.goto("")
+    expect(page.locator(".empty-notebook")).to_be_visible()  # then, with none yet, a new notebook
     page.locator(".nb-name").fill("Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
-    page.goto("#/help")
+    page.goto("#/help")  # the Tour's old address
+    expect(page.locator(".nb-name")).to_have_value("Tour")
     page.goto("")
     expect(page.locator(".nb-name")).to_have_value("Mine")
     assert page.errors == []
 
 
-def test_every_notebook_is_in_the_column_with_help_last(page):
+def test_every_notebook_is_in_the_column_and_the_tour_at_its_foot(page):
     new_notebook(page)
     page.locator(".nb-name").fill("First")
     first = page.evaluate("location.hash")
     new_notebook(page)
     page.locator(".nb-name").fill("Second")
-    # Newest first; the two were saved a moment apart, so only Help's place is certain.
-    expect(names(page)).to_have_count(3)
-    expect(names(page).last).to_have_text("Help")
-    assert sorted(names(page).all_inner_texts()[:2]) == ["First", "Second"]
+    # Newest first; the two were saved a moment apart, so their order is not certain.
+    expect(names(page)).to_have_count(2)
+    assert sorted(names(page).all_inner_texts()) == ["First", "Second"]
     expect(column(page).locator("[aria-current=page]")).to_have_text("Second")
 
     column(page).get_by_role("link", name="First").click()
@@ -48,7 +52,15 @@ def test_every_notebook_is_in_the_column_with_help_last(page):
     page.once("dialog", lambda d: d.accept())
     page.get_by_role("menuitem", name="Delete").click()
     expect(page.locator(".nb-name")).to_have_value("Second")
-    expect(names(page)).to_have_text(["Second", "Help"])
+    expect(names(page)).to_have_text(["Second"])
+
+    # The Tour opens from the column's foot, which marks it, and heads the list
+    # while it is on show, so its headings unfold.
+    column(page).locator(".library-foot").get_by_role("link", name="Tour").click()
+    expect(page.locator(".nb-name")).to_have_value("Tour")
+    expect(column(page).locator(".library-foot [aria-current=page]")).to_have_text("Tour")
+    expect(names(page).first).to_have_text("Tour")
+    expect(column(page).locator(".rail-outline li").first).to_be_visible()
     assert page.errors == []
 
 
@@ -56,10 +68,10 @@ def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Named")
     new_notebook(page)
-    expect(names(page)).to_have_count(3)
+    expect(names(page)).to_have_count(2)
     expect(column(page).locator("[aria-current=page]")).to_have_text("Untitled notebook")
     column(page).get_by_role("link", name="Named").click()
-    expect(names(page)).to_have_text(["Named", "Help"])
+    expect(names(page)).to_have_text(["Named"])
     assert page.errors == []
 
 
@@ -124,8 +136,10 @@ def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebo
     page.goto("")
     intro = page.locator("#intro")
     mark = page.get_by_role("button", name="About dewcode")
-    expect(intro).to_be_visible()  # open by itself on a first visit
+    expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
     expect(mark).to_have_attribute("aria-expanded", "true")
+    page.goto("#/new")
+    page.wait_for_selector(".empty-notebook")
     add_cell(page, "python", "x = 1")
     here = page.evaluate("location.hash")
 
@@ -218,4 +232,25 @@ def test_the_page_is_set_in_characters(page):
         assert 79.5 < m["columns"] < 84, (size, m)    # at least 80 characters of code
         assert 64 < m["prose"] < 76, (size, m)         # about 70 of writing
         assert m["runUnder"], (size, m)
+    assert page.errors == []
+
+
+def test_give_feedback_offers_three_doors_and_closes_with_escape(page):
+    new_notebook(page)
+    button = column(page).get_by_role("button", name="Give feedback")
+    button.click()
+    box = page.get_by_role("dialog", name="Give feedback")
+    expect(box.get_by_role("link")).to_have_count(3)
+    for link in box.get_by_role("link").all():
+        assert link.get_attribute("href").startswith("https://github.com/")
+        assert link.get_attribute("target") == "_blank"
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    expect(button).to_be_focused()
+
+    # With the column folded, the notebook's ⋯ menu offers the Tour and Give feedback.
+    page.get_by_role("button", name="Hide your notebooks and files").click()
+    page.get_by_role("button", name="More for this notebook").click()
+    page.get_by_role("menuitem", name="Give feedback").click()
+    expect(box).to_be_visible()
     assert page.errors == []

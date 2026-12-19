@@ -2,11 +2,12 @@
 // start page: the notebook is the page, and what dewcode is folds open at its
 // top from the mark in the bar (intro.js).
 //
-//   #/              the newest notebook, or a new one on a first visit
+//   #/              the newest notebook; on a first visit, the Tour
 //   #/new           a new notebook
 //   #/n/<id>        one of the student's notebooks
 //   #/start/<file>  a copy of an example, then that copy
-//   #/help          the Help notebook (changes not kept)
+//   #/tour          the Tour, a notebook of how dewcode works (changes not kept);
+//                   #/help, its old address, goes there
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
 //   #/about         the newest notebook, with the whole About open above it
@@ -87,10 +88,15 @@ function renderReference() {
     referenceView({ language: "python" })));
 }
 
-// The newest notebook in this browser, or a new one when there is none.
-async function newest() {
+// The newest notebook in this browser. On a first visit, with none yet and the
+// Tour never opened, the Tour; after that, a new notebook when there is none.
+const TOURED = "dewcode:toured";
+async function newest({ tour = false } = {}) {
   const list = await listNotebooks().catch(() => []);
   if (list.length) return `#/n/${list[0].id}`;
+  let toured = true;
+  try { toured = !!localStorage.getItem(TOURED); } catch { /* a browser that keeps nothing: no Tour by itself */ }
+  if (tour && !toured) return "#/tour";
   const nb = blankNotebook();
   await saveNotebook(nb).catch(() => {});
   return `#/n/${nb.id}`;
@@ -109,8 +115,9 @@ async function route() {
   // Several addresses wait on storage, then move on to a notebook's own
   // address; if the reader has gone somewhere else meanwhile, their choice stands.
   const here = location.hash;
-  const toNewest = async () => { const to = await newest(); if (location.hash === here) location.replace(to); };
-  if (head === "") { await toNewest(); return; }
+  const toNewest = async (how) => { const to = await newest(how); if (location.hash === here) location.replace(to); };
+  if (head === "") { await toNewest({ tour: true }); return; }
+  if (head === "help") { location.replace("#/tour"); return; }
   if (head === "about") {
     intro.openAll();
     await toNewest();
@@ -139,10 +146,11 @@ async function route() {
   if (head === "n") {
     nb = await getNotebook(arg).catch(() => null);
     if (!nb) { showNotFound("There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
-  } else if (head === "help") {
-    nb = await fetchNotebook("notebooks/help.ipynb");
-    nb.name = "Help";
-    mode = "help";
+  } else if (head === "tour") {
+    nb = await fetchNotebook("notebooks/tour.ipynb");
+    nb.name = "Tour";
+    mode = "tour";
+    try { localStorage.setItem(TOURED, "1"); } catch { /* shown again next time */ }
   } else if (head === "share") {
     try { nb = await fromShareCode(arg); } catch { showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
     mode = "shared";

@@ -20,7 +20,7 @@ export const DEFAULTS = {
   lineNumbers: false,
   activeLine: true,
   runTimes: true,
-  sidebarWidth: 352,      // px; dragged by the sidebar's edge
+  sidebarWidth: null,     // px, once dragged by the sidebar's edge; until then 20rem (style/dewcode.css)
 };
 
 // The accent colours, with the light value each swatch is drawn in.
@@ -79,7 +79,8 @@ export function applySettings(s, root = document.documentElement) {
   root.style.setProperty("--text-size", `${s.textSize}px`);
   root.style.setProperty("--code-scale", String(s.codeScale));
   root.style.setProperty("--columns", String(s.columns));
-  root.style.setProperty("--sidebar-width", `${s.sidebarWidth}px`);
+  if (s.sidebarWidth) root.style.setProperty("--sidebar-width", `${s.sidebarWidth}px`);
+  else root.style.removeProperty("--sidebar-width");
 }
 
 export function updateSettings(change) {
