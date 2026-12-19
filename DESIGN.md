@@ -53,6 +53,9 @@ connection.
    a feature changes, a cell fails, and the help cannot quietly go out of date.
 5. **Nothing leaves the student's browser** unless they send it, by
    downloading a file or copying a link.
+6. **A range, not a switch.** Where a setting is a matter of taste or of
+   eyesight, it offers a spectrum of choices rather than one or two, so a
+   reader who needs more contrast, or less colour, finds a step that fits.
 
 ## Decisions
 
@@ -75,12 +78,12 @@ connection.
 | Editing a text cell | Only from its Edit button, which reads Display while open | Clicking the words selects them, so a teacher can point at a line and a student can copy it, without the words turning into Markdown |
 | Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
 | Starters | A gallery of six to eight notebooks | Something to begin from besides an empty page |
-| Look | A school copybook: cool white page, blue-black ink, a red margin line | Students know a copybook; the margin gives each cell a place for its kind and run number |
+| Look | A school copybook without the margin: cool white page, blue-black ink, a rust drop for the mark, each cell naming its kind at its top right in a colour of its own | The margin was a copybook's place for the question number; on a screen it was a column of empty paper beside every cell, and the kind and run number sit better on the cell itself |
 | Type | Literata for the page, Atkinson Hyperlegible Mono for code, both kept in the site | A serif drawn for long reading on screens; code keeps the Braille Institute's mono, where confusing l, I and 1 or O and 0 costs most. Atkinson Hyperlegible Next stays one choice away in Settings |
 | Themes | Light, dark, or follow the computer | Both are designed, not one derived from the other |
 | Accent colour | Six to choose from, each tuned for light and dark | A reader can make the page theirs; every choice still passes contrast checks |
 | Sidebar width | Dragged by its edge, or set from the keyboard, and remembered | Readers who enlarge the text or widen the lines need room to rebalance |
-| Moving a cell | A grip in the margin, dragged, or moved with the arrow keys once focused; Move up and Move down stay in the cell's menu | One step per two clicks was slow for a long move; Alt+arrows already move a line inside the editor, so the keys belong to the grip |
+| Moving a cell | A grip to the left of the cell, dragged, or moved with the arrow keys once focused; Move up and Move down stay in the cell's menu | One step per two clicks was slow for a long move; Alt+arrows already move a line inside the editor, so the keys belong to the grip |
 | Phones | A note that dewcode works best on a bigger screen, until a phone layout is designed | A notebook needs room; a cramped page with no word of why is worse than a plain note |
 | First version | Everything above, released together | One launch to colleagues |
 
@@ -104,11 +107,15 @@ and beside the column of notebooks and files.
 
 ### The Bar
 
-One row across the top, on every page: the column's button (fold it away, or
-open it over the page on a narrow window); the mark, which folds what dewcode is
-open and shut; the notebook's name (click to rename) and whether it is saved;
-Run all, Stop, Restart, Keep a copy and the notebook's ⋯ menu; Python's status;
-and, at the right end above where it opens, what opens the panel on the right:
+One row across the top, on every page. At its left, the **corner**: the
+column's button (fold it away, or open it over the page on a narrow window) and
+the mark, the word dewcode with its drop, which folds what dewcode is open and
+shut. The corner keeps its size and place whether the column is open or
+folded; on a wide window it is as wide as the column, so the column hangs from
+it. Then Run all, which becomes **Stop** while anything runs and Run all again
+after; Restart; and the notebook's ⋯ menu, which begins with Keep a copy. Then
+Python's status; and, at the right end above where it opens, what opens the
+panel on the right:
 **Variables** and **Reference**, each an icon and its word, then a rule and
 **Settings** as a gear. Each opens the panel on its part; the one whose part is
 open stays pressed, and pressing it again shuts the panel. The gear sits with
@@ -116,11 +123,15 @@ them because Settings opens in the same place. Variables and Reference keep
 their words, since a student should not have to hover to tell them apart; it
 costs about 200 pixels of bar over a single button.
 
+The notebook's name is not in the bar. It is the page's title, at the top above
+the cells, renamed by clicking it (read-only in the Tour), with "Saved in this
+browser" under it. The bar keeps to what acts on the notebook, and the name is
+shown once on the page and once in the column, not twice across the top.
+
 On a wide window the bar stays one line, so a change in Python's status never
-pushes the page down. Below about 1440 pixels the mark shows without the word
-dewcode; below about 1280, Python's status is its coloured dot, with its words
-as a tooltip and for screen readers; below about 1150, "Saved in this browser"
-is left for screen readers. Under 1024 the bar may wrap.
+pushes the page down. Below about 1280 pixels Python's status is its coloured
+dot, with its words as a tooltip and for screen readers. Under 1024 the bar may
+wrap.
 
 ### What dewcode Is, Under the Mark
 
@@ -135,8 +146,8 @@ the notebook is what shows. In it:
    code; free, nothing to install, no accounts, no AI built in; your work stays
    in this browser. Then who made it: Joshua Aaron, for teaching, learning and
    exploring.
-3. **How notebooks work**: a cell drawn small (its kind in the margin, the code,
-   what it printed) and two sentences.
+3. **How notebooks work**: a cell drawn small (the code with its kind at the
+   top right, Run and its number, what it printed) and two sentences.
 4. **New notebook**, **Open a file**, and **Install dewcode** when the browser
    offers it.
 5. **Start from an example**, one line each, with what it teaches.
@@ -166,8 +177,9 @@ Left of the page, on every page:
   this browser, newest first, and a shared notebook or the Tour while it is
   open, at the top. Each of your own has a ⋯ menu: Make a copy, Download .ipynb, Delete
   (asking first; deleting the one on show goes to the newest left). The one on
-  show unfolds to its headings (`#` to `###` in its text cells, not inside
-  code), which hang off a short margin line like the cells'. Choosing a heading
+  show has a download arrow, **Keep a copy**, and unfolds to its headings (`#`
+  to `###` in its text cells, not inside code), which hang off a short rust
+  line. Choosing a heading
   scrolls to it, and the heading being read is marked as the page scrolls, with
   the same accent bar as the current cell.
 - **Files**, with a + to add some: the files a cell can open by name (Python's
@@ -202,9 +214,9 @@ Python, started when it opens.
 
 Under the bar, the cells. Between any two cells, and before the first, a faint
 line offers the five kinds of cell. It shows fully on hover, focus or tap. The ⋯
-menu in the bar holds the rest of the notebook: Restart and run all, Clear all
-outputs (with Undo), Show all hidden code and output when some is hidden, and
-Keys. Cells / File, to switch view, joins the bar when File view is built.
+menu in the bar holds the rest of the notebook: Keep a copy, Restart and run
+all, Clear all outputs (with Undo), Show all hidden code and output when some
+is hidden, and Keys. Cells / File, to switch view, joins the bar when File view is built.
 
 An empty notebook shows a button for each kind of cell and one sentence: your
 work saves itself in this browser.
@@ -242,30 +254,46 @@ so a wider sidebar takes empty space before it squeezes the cells. It has three 
   list shows its length.
 - **Reference:** short notes on each language, with examples; see
   [The Reference](#the-reference).
-- **Settings:** appearance, editor, Python (restart, run times shown or not),
-  and which kinds of cell the seam offers.
+- **Settings:** the page, the editor, and cells: the borders round code, the
+  colours for each kind of cell, what shows beside Run, and whether a Web
+  cell's parts are tabs or side by side.
 
 ## Cells
 
-A cell's margin holds a grip, its kind and the order it ran in. The **grip** (six
-dots, shown on hover, on the current cell and on focus) moves the cell: drag
-it, and a line shows where the cell will land; the page scrolls near the top
-and bottom of the window, and Escape cancels. Focused, the grip moves the cell
-with the up and down arrows, and a screen reader hears its new place. The
-**kind** is a button: it offers the other four kinds, and a cell keeps its
-words when it changes, losing only its output, with Undo.
+A cell has no margin of its own: a little room to its left holds the **grip**
+(six dots, shown on hover, on the current cell and on focus) and, on the cell
+being worked on, a bar in its kind's colour. The grip moves the cell: drag it,
+and a line shows where the cell will land; the page scrolls near the top and
+bottom of the window, and Escape cancels. Focused, the grip moves the cell with
+the up and down arrows, and a screen reader hears its new place.
 
-Under the code of a Python, SQL, JavaScript or Web cell, at its left edge,
-is its **Run** button, always there: after typing, the hand is already at the
-left, and the far right of a wide cell is a long way to travel. It is outlined,
-and filled on the current cell; beside it, on the current cell or under the
-pointer, Shift+Enter is shown as the key that does the same. How long the cell
-took sits at the right of the same line. Over the cell's top right is a ⋯ menu: Run this and all above, Run this and all below, Clear
-output, Hide code or Show code, Hide output or Show output, Duplicate, Move up,
-Move down and Delete. Hidden code or output leaves a one-line stub ("Show code
-(12 lines)", "Show output") that shows it again; it is kept with the notebook,
-and in a `.ipynb` copy as JupyterLab's own `source_hidden` and `outputs_hidden`.
-If the code has changed since it ran, the margin's count is struck through.
+At the cell's top right, inside it, is its **corner**: the cell's kind and ⋯.
+The kind is named in its own colour (below), a lighter tint on other cells and
+full strength on the current one; a reader can keep it to the current cell
+alone. Code that reaches the corner fades under it. The kind is a button: it
+offers the other four kinds, and a cell keeps its words when it changes, losing
+only its output, with Undo. The wide margin it replaces came from the paper
+copybook, where the margin held the question number; on a screen it was a
+column of empty paper beside every cell.
+
+Under the code of a Python, SQL, JavaScript or Web cell, at its left edge, is
+its **Run** button, always there: after typing, the hand is already at the
+left, and the far right of a wide cell is a long way to travel. On other cells
+it is a hollow triangle in a lighter blue, without the word (a setting shows
+the word); on the current cell it is the filled **Run**, with a **▾** beside it
+for Run this and all above and Run this and all below. Beside Run, the row says
+what state the cell is in, always in words as well as colour: its number in the
+order cells ran, like [3], and how long it took (and when, if chosen);
+**Changed since it ran**, with a rust dot, when the code has changed since, so
+the output may not match it; **Failed**, with a red dot; or **Not run yet**.
+Shift+Enter is shown beside it on a current cell that has not run. **Clear**,
+at the far end, takes the output away. Each of these can be turned off in
+Settings. The ⋯ holds what is done to a cell now and then: Hide code or Show
+code, Hide output or Show output, Copy the code, Add a cell below, Duplicate,
+Move up, Move down and Delete, and for a Web cell its page's choices. Hidden
+code or output leaves a one-line stub ("Show code (12 lines)", "Show output")
+that shows it again; it is kept with the notebook, and in a `.ipynb` copy as
+JupyterLab's own `source_hidden` and `outputs_hidden`.
 
 | Kind | What it does |
 |---|---|
@@ -273,7 +301,7 @@ If the code has changed since it ran, the margin's count is struck through.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **Web** | Editors for HTML and CSS side by side, and a third for JavaScript, full width below them, behind a **+ JavaScript** button until it is wanted, so a first page is HTML and CSS alone. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript box's own first line), show under the frame. The cell's ⋯ menu downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side** shows all three at once, and is remembered as a setting. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -296,13 +324,17 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | Shift+Enter runs a cell and moves to the next, making one at the end, but never after an empty cell | `test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_empty_one` |
-| The margin shows the cell's kind and the order it ran in, struck through once the cell is edited | `test_python_cells_share_names…` (order) |
+| Each cell names its kind at its top right; Run's row shows the order it ran in, and says Changed since it ran, Failed or Not run yet in words | `test_python_cells_share_names…` (order), `test_runs_row_says_whether_a_cell_ran_changed_or_failed` |
+| Run all becomes Stop while anything runs, and the keyboard stays on it | `test_run_all_becomes_stop_while_a_cell_runs_and_comes_back_after` |
+| The ▾ beside Run runs the cells above or below; Clear takes the output away | `test_the_arrow_beside_run_runs_the_cells_above`, `test_runs_row_says_whether_a_cell_ran_changed_or_failed` |
+| A cell's ⋯ copies its code and adds a cell below | `test_a_cells_menu_adds_a_cell_below_and_copies_the_code` |
 | A cell can be moved, duplicated and deleted, and a deletion can be undone | `test_cells_can_be_moved_duplicated_deleted_and_brought_back` |
 | A cell moves by dragging its grip, with a line where it will land, and by the arrows on the focused grip; Escape cancels a drag | `test_a_cell_moves_by_dragging_its_grip_and_by_arrow_keys_on_it` |
-| A cell's kind changes from its margin, keeping its words and dropping its output, with Undo | `test_a_cells_kind_changes_from_its_margin_and_keeps_its_words` |
+| A cell's kind changes from its name at its top right, keeping its words and dropping its output, with Undo | `test_a_cells_kind_changes_from_its_margin_and_keeps_its_words` |
 | Hidden code and output leave a stub, and stay hidden after a reload and in a `.ipynb` copy | `test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy` |
 | A cell's tools appear on hover and focus, and can be reached by keyboard | Not yet tested |
-| How long a cell took shows under it, unless turned off in Settings | Not yet tested |
+| How long a cell took shows beside Run, unless turned off in Settings | Not yet tested |
+| Settings set the borders, the kind colours and what shows beside Run, kept for the next visit and applied before the page draws | `test_cells_settings_set_borders_colours_and_whats_beside_run` |
 
 ### Python Cells
 
@@ -331,6 +363,8 @@ says so.
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
 | Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
 | A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
+| A Web cell's parts are tabs with line counts, or side by side | `test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side` |
+| A Web cell's page opens full size in a tab of its own with no way back to dewcode's window, and becomes a notebook of its own | `test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project` |
 | A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
 
@@ -546,7 +580,7 @@ the student believe their work is safe.
 
 ### Keep a Copy
 
-One dialog, from Keep a copy in the bar, with:
+One dialog, from the download arrow on the notebook's row in the column, or Keep a copy in the bar's ⋯, with:
 
 | Way | What it gives |
 |---|---|
@@ -633,7 +667,15 @@ In the sidebar's Settings tab, in three groups:
 - **Editor:** code size, as a share of the text size (0.7 to 1.1, shown in
   pixels); spacing (compact, cozy, relaxed); cursor (thin, medium,
   thick); line numbers; highlight the current line.
-- **Python:** show how long each cell took. And one button to reset everything.
+- **Cells:** borders round code (none, faint, the default, clear, strong,
+  highest contrast); colours for the kinds of cell (one for each, the
+  default; a colour-blind-safe set; one colour; none); the kind named on every
+  cell or only the current one; the word Run on every cell; beside Run, the
+  run number, how long it took and the time it ran, each on or off; a Web
+  cell's parts as tabs or side by side. And one button to reset everything.
+
+Where a setting is a matter of taste or of eyesight, it offers a range rather
+than one or two choices: five strengths of border, not "borders on or off".
 
 dewlab's "cell buttons as icons, words or both" is left out: dewcode's cell
 buttons always carry words beside their icons, which settles the question.
@@ -643,11 +685,12 @@ white flash.
 
 ### Look
 
-The page is a school copybook. A cool white page, blue-black ink, faint blue
-rules, and a red margin line down the left of every notebook. The margin is the
-one strong mark: it holds each cell's kind and the number of its run, the way a
-copybook margin holds the question number. The cell being worked on gets a
-short bar of the accent colour on the margin line. Everything else is quiet: no
+The page is a school copybook without the margin. A cool white page,
+blue-black ink, faint blue rules, and code in tinted blocks with a faint
+border. Each cell names its kind at its top right in that kind's colour, and the
+cell being worked on gets a bar of the same colour down its left. Rust is kept
+for dewcode's drop and for "Changed since it ran"; errors have a red of their
+own, so a warning and a mistake never look alike. Everything else is quiet: no
 shadows, no cards, a hairline under the bar.
 
 | Name | Light | Dark | Used for |
@@ -658,8 +701,22 @@ shadows, no cards, a hairline under the bar.
 | Pencil | `#5d6579` | `#a4adc2` | Second-rank text |
 | Rule | `#d3ddec` | `#2c3750` | Lines and borders |
 | Accent | `#2747b5` | `#93a9ff` | The main action, links, the current cell |
-| Margin | `#d2414b` | `#ee7a82` | The margin line, and errors |
-| Mark | `#d4692a` | `#d4692a` | The dewcode drop |
+| Error | `#d2414b` | `#ee7a82` | Errors and Failed |
+| Mark | `#c96d2c` | `#e08a4c` | The dewcode drop: burnt orange rust |
+| Mark, as text | `#a5531c` | `#f0a36c` | "Changed since it ran" |
+
+Each kind of cell has a colour, chosen to sit with navy and rust, to differ
+from the others at a glance, and to read as text on the page (4.5:1). The kind
+is always named too, so colour is never the only sign. The colour-blind-safe
+set follows Okabe and Ito's palette, darkened to read as text.
+
+| Kind | Light | Dark | Colour-blind safe, light | dark |
+|---|---|---|---|---|
+| Python | `#2f55c8` | `#8fa8ff` | `#0072b2` | `#56b4e9` |
+| Text | `#6a7184` | `#a4adc2` | `#6a7184` | `#a4adc2` |
+| SQL | `#17786a` | `#6fd0bd` | `#00785a` | `#3cc6a0` |
+| JavaScript | `#9a6a06` | `#e0b75a` | `#a65400` | `#f0a64a` |
+| Web | `#8b3f96` | `#d49ae0` | `#a8467a` | `#e19ac2` |
 
 The type is Literata for the page and Atkinson Hyperlegible Mono for code,
 both kept in the site rather than fetched, so every computer shows the same
@@ -681,14 +738,14 @@ for each theme, chosen so text in the accent and text on it pass WCAG AA:
 | Rust | `#a24a14` | `#f3a56e` |
 | Slate | `#44546f` | `#b6c2d9` |
 
-The margin line stays red whichever accent is chosen: it is dewcode's mark.
+The drop stays rust whichever accent is chosen: it is dewcode's mark.
 
 **The logo** is a rust drop with a pair of curly braces cut out of it, on a
 navy square (`#1b2a4a`) for the app icon and favicon: dewnote's navy and rust,
 so the two read as one family. On the page the drop stands beside the word
 dewcode, rust in both themes and whatever the accent; in the bar it is
-too small to carry the braces, so it is a plain drop there, and below the
-widest windows it stands without the word. The maskable icon
+too small to carry the braces, so it is a plain drop there, and the word
+stays beside it at every width. The maskable icon
 keeps the drop inside the middle 72%, so Android's masks never cut it.
 
 ### The Measure
@@ -720,9 +777,9 @@ Each section
 is short, with cells to run and change:
 
 1. Your first cell: write, run, change, run again.
-2. Adding and arranging cells: the row of + buttons, the kind in the margin,
+2. Adding and arranging cells: the row of + buttons, the kind at the top right,
    the grip, the cell's ⋯.
-3. Cells share names; the margin's run numbers; Restart and Run all.
+3. Cells share names; Run's row, its numbers and Changed since it ran; Restart, and Run all that becomes Stop.
 4. The last line shows itself; `display()`.
 5. Text cells, and headings as the outline in the column.
 6. Libraries: what is ready, what loads on import, installing with micropip.
@@ -944,7 +1001,7 @@ The first version, December 2026. Built and tested:
   feedback at its foot, and dewcode's own tooltips;
 - the page set in characters: 80 columns of code, about 70 of prose, Run under
   the code;
-- cells moved by a grip, their kind changed from the margin, and their code or
+- cells moved by a grip, their kind changed from its name at their top right, and their code or
   output hidden; Restart and run all, Clear all outputs and a Keys list;
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
 - the installable app: one service worker for isolation and keeping dewcode,

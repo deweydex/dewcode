@@ -18,6 +18,12 @@
     for (const [k, d] of [["theme", "auto"], ["accent", "ink"], ["font", "serif"], ["contrast", "normal"], ["spacing", "cozy"], ["cursor", "thin"]]) {
       if (s[k] && s[k] !== d) r.setAttribute("data-" + k, s[k]);
     }
+    for (const [k, a, d] of [["borders", "borders", "faint"], ["kindColours", "kinds", "standard"], ["webView", "web-view", "tabs"]]) {
+      if (s[k] && s[k] !== d) r.setAttribute("data-" + a, s[k]);
+    }
+    if (s.runWord) r.setAttribute("data-run-word", "on");
+    if (s.cornerLabels === false) r.setAttribute("data-corner-labels", "current");
+    if (s.runNumber === false) r.setAttribute("data-run-number", "off");
     if (s.textSize) r.style.setProperty("--text-size", s.textSize + "px");
     if (s.codeScale) r.style.setProperty("--code-scale", String(s.codeScale));
     if (s.columns) r.style.setProperty("--columns", String(s.columns));
@@ -56,8 +62,10 @@
 <body>
 <a class="visually-hidden" href="#main">Skip to the page</a>
 <header class="masthead">
-  <button type="button" class="quiet library-toggle" aria-controls="library" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-  <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="About dewcode" data-tip="About dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
+  <span class="masthead-corner">
+    <button type="button" class="quiet library-toggle" aria-controls="library" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="About dewcode" data-tip="About dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
+  </span>
   <span id="masthead-slot" class="masthead-slot"></span>
   <span id="masthead-end" class="masthead-end"></span>
 </header>
@@ -87,8 +95,8 @@
       <section aria-labelledby="intro-how">
         <h2 id="intro-how">How notebooks work</h2>
         <figure class="intro-cell">
-          <span class="intro-cell-kind">Python <span class="intro-cell-count">[1]</span></span>
-          <code class="intro-cell-code">print("Hello!")</code>
+          <code class="intro-cell-code">print("Hello!")<span class="intro-cell-kind">Python</span></code>
+          <span class="intro-cell-run"><span class="intro-cell-button" aria-hidden="true">&#9654; Run</span> <span class="intro-cell-count">[1]</span></span>
           <samp class="intro-cell-output">Hello!</samp>
         </figure>
         <p>A notebook is a page of cells. Write code in one and press <kbd>Shift+Enter</kbd>: what it gives appears under it. Text cells hold your notes.</p>

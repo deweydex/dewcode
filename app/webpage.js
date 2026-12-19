@@ -22,9 +22,9 @@ function assemble(html, head, foot, title) {
   return `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">${titled}\n${head}\n</head>\n<body>\n${html}\n${foot}\n</body>\n</html>\n`;
 }
 
-// The page's name: its first heading, or the name given.
+// The page's name: its <title>, else its first heading, else the name given.
 export function pageTitle(cell, fallback) {
-  const m = (cell.source || "").match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i);
+  const m = (cell.source || "").match(/<title[^>]*>([\s\S]*?)<\/title>/i) || (cell.source || "").match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i);
   const text = m ? m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() : "";
   return text || fallback;
 }
