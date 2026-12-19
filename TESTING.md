@@ -43,7 +43,7 @@ In order of what a failure would cost:
    the student's own lines. Where the rule lives in Python or JavaScript that
    doesn't need the page, it is tested there, as `tests/test_widgets.py` tests
    `interact()`'s rules: faster, and a failure points at the fault.
-3. **The documentation runs.** Every cell of Help and the examples, and
+3. **The documentation runs.** Every cell of the Tour and the examples, and
    every example in the Reference. This checks content, but content that must
    be true.
 4. **Properties the design commits to.** Every accent passes contrast in
@@ -91,7 +91,7 @@ Three tiers, each a folder or a marker, so the fast ones can run all the time:
 |---|---|---|
 | Without a browser | Python rules (widgets, the runtime's helpers), the format conversions, colour maths, the Reference's shape and its SQL and JavaScript examples, the config and offline-list rules | Seconds |
 | A browser, no Python | The page: cells, saving and copies, the column, the Reference tab, settings, offline pages | About 40 s |
-| A browser with Python | Python, SQL and `interact()` cells, and Help and the examples running end to end | Most of the suite's time |
+| A browser with Python | Python, SQL and `interact()` cells, and the Tour and the examples running end to end | Most of the suite's time |
 
 CI runs all three. Locally, the first two run before every commit, the third
 before a pull request. Making the third faster without changing how dewcode
@@ -118,14 +118,14 @@ this document would do with each:
 
 | Test | Pins | Proposal |
 |---|---|---|
-| `test_the_sidebar_button_is_last_in_the_bar_above_the_sidebar` | A button's position | Drop |
+| `test_the_sidebar_button_is_last_in_the_bar_above_the_sidebar` | A button's position | Gone: the panel buttons replaced the sidebar button, and the test went with it |
 | `test_about_links_to_the_source_dewlab_and_the_author` | Link texts | Replace: every link in About gets its address from `config.js` |
 | `test_theme_and_accent_apply_before_the_page_draws` | Hex values | Compare against the light theme's values instead |
 | `test_light_theme_is_light_even_on_a_dark_computer` | Hex values | As above |
 | `test_unknown_addresses_say_so` | A sentence | Check the page shows and nothing errors |
 | `test_an_error_shows_only_the_students_lines_and_a_hint` | The hint's words | Check a hint appears and names `radius` |
 | `test_sql_cells_share_one_database_with_python` | The hint's words | Check a hint appears and names the table |
-| `test_variables_tab_lists_the_students_names` | "3 rows, 1 columns" | Check the shape is shown; fix "1 columns" to "1 column" |
+| `test_variables_tab_lists_the_students_names` | "3 rows, 1 columns" | Done: the tab now says "1 column", and the test checks the singular |
 | `test_insert_puts_an_example_in_the_current_cell_or_a_new_one` | Reference titles and an example's text | Use whichever entry comes first, and its own code |
 | `test_the_colour_picker_gives_each_form_and_the_nearest_name` | Advice wording | Keep the conversions; move them to the no-browser tier |
 | The two offline tests and the install test | Whole status sentences, "Add to Dock" | Check the kept state, not its wording |
