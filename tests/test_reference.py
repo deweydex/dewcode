@@ -54,7 +54,10 @@ def test_every_entry_has_one_example_or_a_tool_in_a_known_language(name):
     for section in sections:
         assert section["entries"], f"{name}: {section['title']} has no entries"
         for entry in section["entries"]:
-            assert len(entry["examples"]) + (entry["tool"] is not None) == 1, f"{name}: {entry['title']}"
+            langs = [x["lang"] for x in entry["examples"]]
+            # One example, or in HTML & CSS a page's HTML and the JavaScript that drives it.
+            pair = name == "web.md" and langs == ["html", "javascript"]
+            assert pair or len(langs) + (entry["tool"] is not None) == 1, f"{name}: {entry['title']}"
             for x in entry["examples"]:
                 assert x["lang"] in LANGS, f"{name}: {entry['title']} is in {x['lang']}"
                 assert set(x["flags"]) <= {"norun"}
@@ -145,14 +148,14 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     expect(editor).to_contain_text('x = 1name = "Aoife"print("Hello", name)', use_inner_text=False)
     assert page.locator(".cell").count() == 1
 
-    # A CSS example while a Python cell is current makes an HTML/CSS cell below.
+    # A CSS example while a Python cell is current makes a Web cell below.
     page.locator(".ref-languages button", has_text="HTML & CSS").click()
     open_section(page, "Colours and text")
     page.locator(".ref-section[open] .ref-entry").first.get_by_role("button", name="Insert this example").click()
     expect(page.locator(".cell")).to_have_count(2)
     web = page.locator(".cell").nth(1)
     assert web.get_attribute("data-kind") == "web"
-    expect(web.locator(".cell-kind")).to_have_text("HTML/CSS")
+    expect(web.locator(".cell-kind")).to_have_text("Web")
     css = web.locator(".cm-content").nth(1)
     expect(css).not_to_be_empty()
 

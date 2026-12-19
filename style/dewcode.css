@@ -354,9 +354,17 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
    pictures and code run the full width of the cell. */
 .cell-prose p, .cell-prose li, .cell-prose blockquote, .cell-prose dd { max-width: var(--prose); }
 
-/* HTML/CSS cells: two editors side by side, the page below. */
+/* Web cells: HTML and CSS side by side, JavaScript below them, the page under all three. */
 .web-editors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
 .web-editors .label { font-size: 0.7rem; color: var(--pencil); padding: 0.15rem 0.4rem 0; }
+.web-js { grid-column: 1 / -1; }
+.web-add-js {
+  display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: var(--pencil);
+  background: none; border: 1px dashed var(--rule-strong); border-radius: var(--radius); padding: 0.2rem 0.6rem;
+}
+.web-add-js:hover, .web-add-js:focus-visible { color: var(--ink); border-color: var(--accent); }
+.web-add-js svg { width: 0.9rem; height: 0.9rem; }
+.web-frame + .stream, .web-frame + .error { margin-top: 0.4rem; }
 @media (max-width: 44rem) { .web-editors { grid-template-columns: 1fr; } }
 .web-frame { width: 100%; min-height: 8rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
 
@@ -716,6 +724,12 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .feedback li a { font-weight: 700; }
 .feedback li span { display: block; color: var(--pencil); font-size: 0.82rem; }
 .feedback p { color: var(--pencil); font-size: 0.8rem; margin: 0; }
+.feedback p.install-steps { color: var(--ink); font-size: 0.92rem; margin-bottom: 0.5rem; }
+.feedback .dialog-actions { margin-top: 0.75rem; }
+.feedback .dialog-actions .icon { width: 1rem; height: 1rem; }
+/* Once, after the first save: low on the left, near Install at the column's foot. */
+.install-notice { left: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); }
+.install-notice p { font-size: 0.86rem; color: var(--ink); }
 /* The Notebooks and Files rows are as tall as the sidebar's tabs, so the two line up. */
 .library-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; }
 .library-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }

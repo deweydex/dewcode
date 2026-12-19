@@ -127,10 +127,17 @@ def test_python_runs_offline_once_a_notebook_has_opened(pages):
     expect(pages.locator(".offline-state")).to_have_text("Ready offline: dewcode and Python are kept in this browser.")
 
 
-def test_install_appears_only_when_the_browser_offers_it(page):
+def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(page):
     page.goto("")
-    button = page.get_by_role("button", name="Install dewcode")
-    expect(button).to_be_hidden()
+    row = page.locator(".library-foot").get_by_role("button", name="Install dewcode")
+    bar = page.get_by_role("button", name="Install", exact=True)
+    expect(bar).to_be_hidden()
+    # With no offer from the browser, the row says how to install in this one.
+    row.click()
+    steps = page.get_by_role("dialog", name="Install dewcode")
+    expect(steps.locator(".install-steps")).not_to_be_empty()
+    page.keyboard.press("Escape")
+    expect(steps).to_have_count(0)
     # Chrome and Edge announce the offer with beforeinstallprompt; stand in for it.
     page.evaluate("""() => {
       const offer = new Event("beforeinstallprompt", { cancelable: true });
@@ -138,11 +145,24 @@ def test_install_appears_only_when_the_browser_offers_it(page):
       offer.userChoice = Promise.resolve({ outcome: "accepted" });
       window.dispatchEvent(offer);
     }""")
-    expect(button).to_be_visible()
-    button.click()
+    expect(bar).to_be_visible()
+    bar.click()
     page.wait_for_function("window.prompted === true")
-    expect(button).to_be_hidden()  # an offer is good for one prompt
+    expect(bar).to_be_hidden()  # an offer is good for one prompt
 
     page.goto("#/about")
-    expect(page.get_by_role("button", name="Install dewcode")).to_have_count(0)
-    expect(page.locator(".offline-slot")).to_contain_text("Add to Dock")
+    expect(page.locator("#intro .install-button")).to_be_hidden()
+    expect(page.locator(".offline-slot")).to_contain_text("To install")
+
+
+def test_a_first_save_offers_install_once(page):
+    new_notebook(page)
+    page.evaluate("localStorage.removeItem('dewcode:install-asked')")
+    add_cell(page, "text", "Some notes")
+    notice = page.get_by_role("dialog", name="Your notebooks live in this browser")
+    expect(notice).to_be_visible()
+    notice.get_by_role("button", name="Not now").click()
+    expect(notice).to_have_count(0)
+    add_cell(page, "text", "More notes")
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    expect(notice).to_have_count(0)

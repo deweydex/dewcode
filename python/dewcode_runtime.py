@@ -387,19 +387,23 @@ def variables() -> str:
     return json.dumps(rows)
 
 
+def _count(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def _summary(value) -> str:
     kind = type(value).__name__
     try:
         if kind == "DataFrame":
             r, c = value.shape
-            return f"{r} rows, {c} columns: " + ", ".join(map(str, list(value.columns)[:6]))
+            return f"{_count(r, 'row')}, {_count(c, 'column')}: " + ", ".join(map(str, list(value.columns)[:6]))
         if kind == "Series":
-            return f"{len(value)} values"
+            return _count(len(value), "value")
         if kind == "ndarray":
             return f"shape {value.shape}, {value.dtype}"
         if isinstance(value, (list, tuple, set, frozenset, dict)):
             text = repr(value)
-            return f"{len(value)} items: " + (text if len(text) <= 60 else text[:57] + "…")
+            return f"{_count(len(value), 'item')}: " + (text if len(text) <= 60 else text[:57] + "…")
         if callable(value):
             return "function" if isinstance(value, types.FunctionType) else kind
         text = repr(value)

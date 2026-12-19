@@ -10,6 +10,7 @@
 import { el, icon } from "./ui.js";
 import { LINKS } from "./config.js";
 import { installOffer, install, onOfflineChange, offlineSummary, installed } from "./offline.js";
+import { howToInstall } from "./install.js";
 
 const KEY = "dewcode:intro";
 
@@ -45,7 +46,7 @@ export function introView({ root, toggle, starters }) {
     slot.replaceChildren(el("p", { class: "offline-state" }, offlineSummary()),
       installed() ? el("p", {}, "You're using dewcode as an installed app.")
         : offer ? el("p", {}, "Install dewcode with the button above, and it opens in a window of its own.")
-        : el("p", {}, "To install: in Chrome or Edge, the install button in the address bar. In Safari on a Mac, File, then Add to Dock. On an iPad, Share, then Add to Home Screen. Firefox can't install apps, but still keeps dewcode for offline use."));
+        : el("p", {}, howToInstall().can ? `To install: ${howToInstall().steps}` : howToInstall().steps));
   }
   onOfflineChange(showOffline);
   showOffline();

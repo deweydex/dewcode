@@ -38,10 +38,16 @@ def run_everything(page):
 
 @needs_python
 def test_every_tour_cell_runs(page):
+    """The cell tagged raises-exception (Jupyter's own tag) shows an error on
+    purpose, and is the last code cell, so Run all reaches the rest first."""
+    tour = json.loads((ROOT / "notebooks" / "tour.ipynb").read_text())
+    meant = ["".join(c["source"])[:60] for c in tour["cells"] if "raises-exception" in c["metadata"].get("tags", [])]
+    assert len(meant) == 1
     page.set_default_timeout(PYTHON_START)
     page.goto("#/tour")
     page.wait_for_selector(".read-only-note")
-    assert run_everything(page) == []
+    failures = run_everything(page)
+    assert len(failures) == 1 and failures[0].startswith(repr(meant[0])), failures
     assert page.errors == []
 
 

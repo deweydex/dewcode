@@ -12,6 +12,7 @@
 // button at the left of the bar. On a narrower one it is folded until that
 // button opens it over the page.
 
+import { installRow } from "./install.js";
 import { el, icon, menu, download, toast, when } from "./ui.js";
 import { listNotebooks, getNotebook, saveNotebook, deleteNotebook, newId } from "./store.js";
 import { toIpynb } from "./formats.js";
@@ -43,7 +44,7 @@ export function libraryView({ root, toggle, openFile }) {
     el("div", { class: "library-head files-head" }, el("h2", { id: "files-title" }, "Files"), addFile, upload),
     el("p", { class: "library-note" }, "What your code can open, by name."),
     fileList,
-    el("div", { class: "library-foot" }, tourLink, feedbackButton));
+    el("div", { class: "library-foot" }, installRow(), tourLink, feedbackButton));
   root.setAttribute("aria-label", "Notebooks and files");
 
   let route = "";

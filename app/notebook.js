@@ -5,20 +5,25 @@ import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown } from "./markdown.js";
+import { toHtml } from "./snapshot.js";
+import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
+import { zip } from "./zip.js";
 import { sanitize } from "./sanitize.js";
 import { saveNotebook, newCell, deleteNotebook } from "./store.js";
 import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
+import { installBarButton, offerInstallOnce } from "./install.js";
 
 export const KINDS = {
   python: { label: "Python", a: "a", runs: true },
   text: { label: "Text", a: "a", runs: false },
   sql: { label: "SQL", a: "an", runs: true },
   javascript: { label: "JavaScript", a: "a", runs: true },
-  // Stored as "web" so saved notebooks keep working; shown as what goes in it.
-  web: { label: "HTML/CSS", a: "an", runs: true },
+  // A web page, from HTML, CSS and JavaScript. Shown as HTML/CSS while it had
+  // two parts; with JavaScript as the third it is a Web cell again.
+  web: { label: "Web", a: "a", runs: true },
 };
 
 const SHARE_WARN_LENGTH = 8000;
@@ -84,7 +89,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     el("span", { class: "nb-title" }, nameInput, savedNote),
     el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, restartButton, keepButton, moreButton),
     statusBox);
-  mastheadEnd.replaceChildren(panelButtons[0], panelButtons[1], el("span", { class: "bar-rule", "aria-hidden": "true" }), panelButtons[2]);
+  mastheadEnd.replaceChildren(installBarButton(), panelButtons[0], panelButtons[1], el("span", { class: "bar-rule", "aria-hidden": "true" }), panelButtons[2]);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
@@ -128,6 +133,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     try {
       nb.updated = await saveNotebook(nb);
       savedNote.textContent = "Saved in this browser";
+      offerInstallOnce();
     } catch (err) {
       savedNote.textContent = "Not saved";
       toast(`This browser refused to save the notebook (${err.message}). Download a copy with Keep a copy.`, { timeout: 0 });
@@ -152,8 +158,18 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       else if (data.kind === "result") w_out({ type: "display", data: { "text/plain": data.text } });
       else if (data.kind === "error") w_out({ type: "error", ename: "Error", text: data.text, hint: "" });
     }
-    for (const frame of webFrames.values()) {
-      if (e.source === frame.contentWindow && data.dcweb === 1) frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
+    if (data.dcweb !== 1) return;
+    for (const [id, frame] of webFrames) {
+      if (e.source !== frame.contentWindow) continue;
+      if (data.kind === "size") frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
+      // What the page prints, and its errors, show under it, as a
+      // JavaScript cell's do. They belong to this run of the page only.
+      else if (data.kind === "log" || data.kind === "error") {
+        const output = views.get(id)?.output;
+        if (!output) continue;
+        if (data.kind === "log") appendOutput(output, { type: "stream", name: data.name, text: data.text });
+        else appendOutput(output, { type: "error", ename: "Error", text: data.text, hint: "" });
+      }
     }
   }
   const w_out = (o) => jsWaiting?.output(o);
@@ -169,9 +185,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   function renderWeb(cell, view) {
-    const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "HTML/CSS cell page" });
-    frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source}`
-      + "<script>new ResizeObserver(()=>parent.postMessage({dcweb:1,h:document.documentElement.scrollHeight},'*')).observe(document.documentElement)<\/script></body></html>";
+    const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "Web cell page" });
+    frame.srcdoc = framePage(cell);
     view.output.replaceChildren(frame);
     webFrames.set(cell.id, frame);
   }
@@ -231,11 +246,25 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (cell.kind === "web") {
       const htmlHost = el("div", { class: "cell-editor" });
       const cssHost = el("div", { class: "cell-editor" });
+      const jsPart = el("div", { class: "web-js" });
       body.append(el("div", { class: "web-editors" },
         el("div", {}, el("div", { class: "label" }, "HTML"), htmlHost),
-        el("div", {}, el("div", { class: "label" }, "CSS"), cssHost)));
+        el("div", {}, el("div", { class: "label" }, "CSS"), cssHost),
+        jsPart));
       view.editors.push(createEditor({ parent: htmlHost, doc: cell.source, language: "html", keys, onFocus, hint: "HTML: what's on the page", onChange: (t) => { cell.source = t; edited(cell); } }));
       view.editors.push(createEditor({ parent: cssHost, doc: cell.css || "", language: "css", keys, onFocus, hint: "CSS: how it looks", onChange: (t) => { cell.css = t; edited(cell); } }));
+      // The JavaScript part waits behind a button until it's wanted, so a
+      // first page is HTML and CSS only. Once it holds code it stays open.
+      const openJs = (focus) => {
+        const jsHost = el("div", { class: "cell-editor" });
+        jsPart.replaceChildren(el("div", { class: "label" }, "JavaScript"), jsHost);
+        const editor = createEditor({ parent: jsHost, doc: cell.js || "", language: "javascript", keys, onFocus, hint: "JavaScript: what the page does", onChange: (t) => { cell.js = t; edited(cell); } });
+        view.editors.push(editor);
+        if (focus) editor.focus();
+      };
+      view.openJs = () => { if (!jsPart.querySelector(".cell-editor")) openJs(false); return view.editors[2]; };
+      if (cell.js?.trim()) openJs(false);
+      else jsPart.append(el("button", { type: "button", class: "web-add-js", onclick: () => openJs(true) }, icon("new"), "JavaScript"));
     } else {
       const host = el("div", { class: "cell-editor" });
       body.append(host);
@@ -409,7 +438,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   if (library) window.addEventListener("scroll", onScroll, { passive: true });
 
   function addCell(kind, index, source = "", extra = {}) {
-    const cell = newCell(kind, source, kind === "web" ? { css: "", ...extra } : extra);
+    const cell = newCell(kind, source, kind === "web" ? { css: "", js: "", ...extra } : extra);
     nb.cells.splice(index, 0, cell);
     layout();
     scheduleSave();
@@ -507,7 +536,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   // A cell keeps its words when its kind changes; its output belonged to the
-  // old kind, so it goes. An HTML/CSS cell's CSS is kept in case it changes back.
+  // old kind, so it goes. A Web cell's CSS and JavaScript are kept in case it changes back.
   function changeKind(cell, kind) {
     const before = cell.kind;
     if (kind === before) return;
@@ -600,12 +629,27 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       items.push([cell.hideOutput ? "Show output" : "Hide output", () => setHidden(cell, "hideOutput", !cell.hideOutput)]);
       items.push(null);
     }
-    items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css } : {}))]);
+    if (cell.kind === "web") {
+      items.push(["Download the page as one file (.html)", () => downloadPage(cell, "one")]);
+      items.push(["Download the page as three files (.zip)", () => downloadPage(cell, "three")]);
+      items.push(null);
+    }
+    items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : {}))]);
     items.push(["Move up", () => moveCell(cell, -1), i === 0]);
     items.push(["Move down", () => moveCell(cell, 1), i === nb.cells.length - 1]);
     items.push(null);
     items.push(["Delete", () => removeCell(cell), false, "danger"]);
     menu(anchor, items);
+  }
+
+  // A Web cell's page as files that open in any browser and can go
+  // on a website: one index.html with everything inside, or index.html,
+  // style.css and script.js together in a .zip.
+  function downloadPage(cell, form) {
+    const base = `${slug(nb.name) || "notebook"}-page-${cellNumber(cell)}`;
+    const title = pageTitle(cell, nb.name);
+    if (form === "one") download(new Blob([onePage(cell, title)], { type: "text/html" }), `${base}.html`);
+    else download(zip(threeFiles(cell, title)), `${base}.zip`);
   }
 
   // ------------------------------------------------------------ output
@@ -925,11 +969,19 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   // An example from the Reference goes into the cell being worked on when it
-  // is the right kind (CSS into an HTML/CSS cell's CSS box), or else into a new
+  // is the right kind (CSS into a Web cell's CSS box), or else into a new
   // cell below it. Returns what happened, for a screen reader.
   function insertExample({ code, lang, block }) {
     const kind = KIND_FOR[lang];
     if (!kind) return "";
+    // A JavaScript example goes into the JavaScript box of the Web cell
+    // being worked on, where it can reach that cell's page.
+    if (lang === "javascript" && current?.kind === "web" && views.get(current.id)) {
+      const cell = current;
+      if (cell.hideCode) setHidden(cell, "hideCode", false);
+      insertAtCursor(views.get(cell.id).openJs(), code, { block });
+      return "Put in this Web cell's JavaScript.";
+    }
     if (current && current.kind === kind && views.get(current.id)) {
       const cell = current;
       if (cell.hideCode) setHidden(cell, "hideCode", false);
@@ -962,13 +1014,18 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
         el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([JSON.stringify(toIpynb(nb), null, 1)], { type: "application/x-ipynb+json" }), `${base}.ipynb`) }, icon("download"), ".ipynb"),
           el("span", {}, "A Jupyter notebook, with outputs. Opens in Jupyter, Colab and VS Code.")),
         el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([toPy(nb)], { type: "text/x-python" }), `${base}.py`) }, icon("download"), ".py"),
-          el("span", {}, "One Python file. Text, SQL, JavaScript and HTML/CSS cells become comments.")),
+          el("span", {}, "One Python file. Text, SQL, JavaScript and Web cells become comments.")),
         el("li", {}, el("button", { type: "button", onclick: async () => {
           const code = await toShareCode(nb);
           const url = `${location.origin}${location.pathname}#/share/${code}`;
           try { await navigator.clipboard.writeText(url); linkNote.textContent = "Link copied."; } catch { linkNote.textContent = url; }
           if (url.length > SHARE_WARN_LENGTH) linkNote.textContent += ` It is ${url.length.toLocaleString()} characters long; some apps cut links this long, so send the .ipynb instead.`;
         } }, icon("link"), "Copy a link"), linkNote),
+        el("li", {}, el("button", { type: "button", onclick: async () => {
+          const openUrl = `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}`;
+          download(new Blob([toHtml(nb, { openUrl })], { type: "text/html" }), `${base}.html`);
+        } }, icon("download"), ".html"),
+          el("span", {}, "One web page of the notebook as it is, outputs and all. Opens in any browser, even offline; its link opens it here to run.")),
         el("li", {}, el("button", { type: "button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, icon("print"), "Print or PDF"),
           el("span", {}, "The browser's print dialog. Choose Save as PDF for a file."))),
       el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));

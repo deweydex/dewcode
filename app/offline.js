@@ -40,6 +40,15 @@ export async function install() {
   return choice?.outcome === "accepted";
 }
 
+// Notebooks live in the browser's storage, which a browser may clear when
+// the disk runs short (and Safari, for a site used only in a tab, after
+// seven days away). An installed dewcode asks to keep it; Chrome and Edge
+// say yes without asking the reader. In a tab it doesn't ask, because
+// Firefox would put the question to the reader before they've done anything.
+function keepStorage() {
+  navigator.storage?.persist?.().catch(() => {});
+}
+
 let asked = null;
 export function keepForOffline({ python = false } = {}) {
   const sw = navigator.serviceWorker;
@@ -70,7 +79,8 @@ export function startOffline() {
     offer = event;
     changed();
   });
-  window.addEventListener("appinstalled", () => { offer = null; changed(); });
+  window.addEventListener("appinstalled", () => { offer = null; keepStorage(); changed(); });
+  if (installed()) keepStorage();
   if (document.readyState === "complete") keepForOffline();
   else window.addEventListener("load", () => keepForOffline(), { once: true });
 }

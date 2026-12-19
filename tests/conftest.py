@@ -92,6 +92,9 @@ def browser():
 def page(browser, site_url):
     context = browser.new_context(base_url=site_url, accept_downloads=True)
     context.grant_permissions(["clipboard-read", "clipboard-write"])
+    # The one-time offer to install, after a first save, would sit over the
+    # column's foot in every test; the test of it clears this.
+    context.add_init_script("try { localStorage.setItem('dewcode:install-asked', 'tests'); } catch (e) {}")
     pg = context.new_page()
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))

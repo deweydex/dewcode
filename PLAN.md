@@ -12,7 +12,7 @@ is ticked when it is built and tested, not when it is started.
 - [x] Insert goes into the current cell when it is the right kind, or into a new cell below
 - [x] A colour picker: hex, rgb(), hsl() and the nearest colour name, with how readable text is on it
 - [x] The Reference on a page of its own (`#/reference`), linked from the top of every page
-- [x] "Web" cells are called HTML/CSS wherever a student sees them (still stored as `web`)
+- [x] "Web" cells were called HTML/CSS wherever a student sees them (still stored as `web`); with a JavaScript part they are Web again
 - [x] Text cells open only from their Edit button, which reads Display while open; clicking the words selects them
 - [x] Tests: the notes' examples run, the tab, Insert, the colour picker, the page, text cells
 - [x] Look at it in light and dark, at laptop and desktop widths

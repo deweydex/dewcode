@@ -1,6 +1,6 @@
 # HTML & CSS
 
-An HTML/CSS cell has two boxes. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. Press **Insert** and each example goes into the right box.
+A Web cell has two boxes, and a third when you want it. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. **JavaScript**, under **+ JavaScript**, says what the page does. Press **Insert** and each example goes into the right box.
 
 ## Colour
 
@@ -78,15 +78,15 @@ CSS takes a colour as a name like `teal`, a hex code like `#2a7f62`, or `rgb(42,
 ```
 
 ### A button that does something
-A `<script>` in the HTML box can make the page respond. This one changes the text when the button is pressed.
+The cell's JavaScript box makes the page respond. Put the HTML in the HTML box and the JavaScript in the JavaScript box; pressing the button changes the text. What `console.log()` prints shows under the page.
 ```html
 <button id="go">Press me</button>
 <p id="message">Waiting…</p>
-<script>
-  document.getElementById("go").addEventListener("click", () => {
-    document.getElementById("message").textContent = "Pressed!";
-  });
-</script>
+```
+```javascript
+document.getElementById("go").addEventListener("click", () => {
+  document.getElementById("message").textContent = "Pressed!";
+});
 ```
 
 ## Choosing what to style
