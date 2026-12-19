@@ -191,7 +191,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const output = el("div", { class: "output", "aria-live": "polite" });
     const meta = el("div", { class: "run-meta" });
     const tools = el("div", { class: "cell-tools" });
-    if (kind.runs) tools.append(el("button", { type: "button", class: "run-button", "data-tip": "Run this cell", "data-key": "Shift+Enter", onclick: () => runCell(cell) }, icon("run"), "Run"));
+    // Run sits under the code, at its left edge, where the hand already is
+    // after typing; the far right of a wide cell is a long way to travel.
+    const foot = kind.runs
+      ? el("div", { class: "cell-foot" },
+          el("button", { type: "button", class: "run-button", "data-tip": "Run this cell", "data-key": "Shift+Enter", onclick: () => runCell(cell) }, icon("run"), "Run"),
+          el("span", { class: "run-hint", "aria-hidden": "true" }, el("kbd", {}, "Shift+Enter"), " runs it and moves on"),
+          meta)
+      : null;
     // A text cell changes only from its Edit button, so its words can be
     // selected and copied like any page's. While it is being edited the
     // button reads Display, and shows the words written out again.
@@ -239,7 +246,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === view.prose) { e.preventDefault(); editText(cell); } });
       body.append(view.prose);
     }
-    body.append(output, outputStub, meta);
+    body.append(...(foot ? [foot] : [meta]), output, outputStub);
     root.addEventListener("focusin", () => setCurrent(cell));
     views.set(cell.id, view);
     applyHidden(cell);
@@ -1089,8 +1096,19 @@ export function settingsPanel(rerender) {
   const select = (key, options, label) => {
     const sel = el("select", { "aria-label": label });
     for (const [value, text] of options) sel.append(el("option", { value, ...(s[key] === value ? { selected: "" } : {}) }, text));
-    sel.addEventListener("change", () => updateSettings({ [key]: sel.value }));
+    sel.addEventListener("change", () => updateSettings({ [key]: typeof s[key] === "number" ? Number(sel.value) : sel.value }));
     return el("div", { class: "setting" }, el("span", {}, label), sel);
+  };
+  // Code is set at a share of the text size, so it grows with it. The
+  // control moves the share, and shows what it comes to in pixels.
+  const codeScale = () => {
+    const input = el("input", { type: "range", min: 0.7, max: 1.1, step: 0.05, value: s.codeScale, "aria-label": "Code size, beside the text" });
+    const out = el("output", {});
+    const show = () => { out.textContent = `${Math.round(loadSettings().textSize * Number(input.value))}px`; };
+    input.addEventListener("input", () => { updateSettings({ codeScale: Number(input.value) }); show(); });
+    wrap.addEventListener("input", (e) => { if (e.target.getAttribute("aria-label") === "Text size") show(); });
+    show();
+    return el("div", { class: "setting" }, el("span", {}, "Code size ", out), input);
   };
   const swatches = () => {
     const group = el("div", { class: "swatches", role: "group", "aria-label": "Accent colour" });
@@ -1107,9 +1125,10 @@ export function settingsPanel(rerender) {
     select("font", [["serif", "Literata, a serif (default)"], ["atkinson", "Atkinson Hyperlegible"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
     segmented("contrast", [["normal", "Normal"], ["high", "High"]], "Contrast"),
     range("textSize", 16, 24, 1, "Text size", "px"),
-    range("width", 34, 60, 1, "Line width", "rem"),
+    select("columns", [[60, "60 characters"], [72, "72 characters"], [80, "80 characters (default)"], [88, "88 characters"], [100, "100 characters"]], "Line length"),
+    el("p", { class: "setting-note" }, "The longest line of code before it wraps. Paragraphs of writing stop at about seven eighths of it."),
     el("h3", {}, "Editor"),
-    range("codeSize", 12, 22, 1, "Code size", "px"),
+    codeScale(),
     segmented("spacing", [["compact", "Compact"], ["cozy", "Cozy"], ["relaxed", "Relaxed"]], "Spacing"),
     segmented("cursor", [["thin", "Thin"], ["medium", "Medium"], ["thick", "Thick"]], "Cursor"),
     toggle("lineNumbers", "Line numbers"),

@@ -11,14 +11,16 @@
   // Apply the reader's settings before the page draws (app/settings.js keeps them).
   try {
     const s = JSON.parse(localStorage.getItem("dewcode:settings") || "{}");
-    if (s.version !== 2 && s.font === "atkinson") delete s.font;  // the old default, not a choice
+    const v = s.version || 1;  // older settings, brought forward as app/settings.js's migrate() does
+    if (v < 2 && s.font === "atkinson") delete s.font;
+    if (v < 3 && s.codeSize) s.codeScale = Math.min(1.1, Math.max(0.7, Math.round(s.codeSize / (s.textSize || 18) * 20) / 20));
     const r = document.documentElement;
     for (const [k, d] of [["theme", "auto"], ["accent", "ink"], ["font", "serif"], ["contrast", "normal"], ["spacing", "cozy"], ["cursor", "thin"]]) {
       if (s[k] && s[k] !== d) r.setAttribute("data-" + k, s[k]);
     }
     if (s.textSize) r.style.setProperty("--text-size", s.textSize + "px");
-    if (s.codeSize) r.style.setProperty("--code-size", s.codeSize + "px");
-    if (s.width) r.style.setProperty("--measure", s.width + "rem");
+    if (s.codeScale) r.style.setProperty("--code-scale", String(s.codeScale));
+    if (s.columns) r.style.setProperty("--columns", String(s.columns));
     if (s.sidebarWidth) r.style.setProperty("--sidebar-width", s.sidebarWidth + "px");
   } catch (e) { /* no settings kept: the defaults apply */ }
 </script>

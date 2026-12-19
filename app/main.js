@@ -106,17 +106,21 @@ async function route() {
   const arg = rest.join("/");
   window.scrollTo(0, 0);
 
-  if (head === "") { location.replace(await newest()); return; }
+  // Several addresses wait on storage, then move on to a notebook's own
+  // address; if the reader has gone somewhere else meanwhile, their choice stands.
+  const here = location.hash;
+  const toNewest = async () => { const to = await newest(); if (location.hash === here) location.replace(to); };
+  if (head === "") { await toNewest(); return; }
   if (head === "about") {
     intro.openAll();
-    location.replace(await newest());
+    await toNewest();
     return;
   }
   if (head === "reference") { renderReference(); return; }
   if (head === "new") {
     const nb = blankNotebook();
     await saveNotebook(nb).catch(() => {});
-    location.replace(`#/n/${nb.id}`);
+    if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
   }
   if (head === "start") {
@@ -125,12 +129,11 @@ async function route() {
     const nb = await fetchNotebook(`starters/${entry.file}`);
     nb.name = entry.title;
     await saveNotebook(nb);
-    location.replace(`#/n/${nb.id}`);
+    if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
   }
   document.body.classList.add("on-notebook");
   keepForOffline({ python: true });
-  const here = location.hash;
   let nb = null;
   let mode = "own";
   if (head === "n") {

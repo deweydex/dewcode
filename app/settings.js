@@ -13,8 +13,8 @@ export const DEFAULTS = {
   font: "serif",          // serif (Literata) | atkinson | system | mono
   contrast: "normal",     // normal | high
   textSize: 18,           // px, 16-24
-  width: 46,              // rem, 34-60
-  codeSize: 15,           // px, 12-22
+  columns: 80,            // a line of code, in characters; prose follows at seven eighths
+  codeScale: 0.85,        // code size as a share of the text size, 0.7-1.1
   spacing: "cozy",        // compact | cozy | relaxed
   cursor: "thin",         // thin | medium | thick
   lineNumbers: false,
@@ -32,16 +32,29 @@ export const ACCENTS = [
 const listeners = new Set();
 
 // Only what differs from the defaults is kept, marked with this version, so a
-// changed default reaches everyone who didn't choose otherwise. Before version
-// 2 every setting was kept, so a kept "atkinson" was the old default, not a
-// choice: it is let go. (index.html does the same before the page draws.)
-const VERSION = 2;
+// changed default reaches everyone who didn't choose otherwise. Older kept
+// settings are brought forward (index.html does the same before the page draws):
+// - Before version 2 every setting was kept, so a kept "atkinson" was the old
+//   default, not a choice: it is let go.
+// - Before version 3 the code size was in pixels and the line width in rem.
+//   The code size becomes its share of the text size, so it grows with the
+//   text; the line width is let go, as the line is now set in characters.
+const VERSION = 3;
 
-function kept() {
-  const s = JSON.parse(localStorage.getItem(KEY) || "{}");
-  if (s.version !== VERSION && s.font === "atkinson") delete s.font;
+export function migrate(s) {
+  const version = s.version || 1;
+  if (version < 2 && s.font === "atkinson") delete s.font;
+  if (version < 3) {
+    if (s.codeSize) s.codeScale = Math.min(1.1, Math.max(0.7, Math.round(s.codeSize / (s.textSize || 18) * 20) / 20));
+    delete s.codeSize;
+    delete s.width;
+  }
   delete s.version;
   return s;
+}
+
+function kept() {
+  return migrate(JSON.parse(localStorage.getItem(KEY) || "{}"));
 }
 
 export function loadSettings() {
@@ -64,8 +77,8 @@ export function applySettings(s, root = document.documentElement) {
   set("spacing", s.spacing, "cozy");
   set("cursor", s.cursor, "thin");
   root.style.setProperty("--text-size", `${s.textSize}px`);
-  root.style.setProperty("--code-size", `${s.codeSize}px`);
-  root.style.setProperty("--measure", `${s.width}rem`);
+  root.style.setProperty("--code-scale", String(s.codeScale));
+  root.style.setProperty("--columns", String(s.columns));
   root.style.setProperty("--sidebar-width", `${s.sidebarWidth}px`);
 }
 

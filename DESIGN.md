@@ -216,8 +216,8 @@ One panel opens on the right, over the page on a narrow screen and beside it on
 a wide one. Its edge can be dragged to make it wider or narrower; with the edge
 focused, the arrow keys do the same (Shift for bigger steps), Home and End go to
 the narrowest and widest, and a double-click puts it back. The width is
-remembered. The cells keep their own line width (a Settings choice), so a wider
-sidebar takes empty space before it squeezes the cells. It has three tabs
+remembered. The cells keep their own measure (see [The Measure](#the-measure)),
+so a wider sidebar takes empty space before it squeezes the cells. It has three tabs
 (files are in the column on the left):
 
 - **Variables:** every name the student's code has made, with its type and a
@@ -238,14 +238,17 @@ with the up and down arrows, and a screen reader hears its new place. The
 **kind** is a button: it offers the other four kinds, and a cell keeps its
 words when it changes, losing only its output, with Undo.
 
-Over the cell's top right are its Run button (Python, SQL, JavaScript and HTML/CSS
-only) and a ⋯ menu: Run this and all above, Run this and all below, Clear
+Under the code of a Python, SQL, JavaScript or HTML/CSS cell, at its left edge,
+is its **Run** button, always there: after typing, the hand is already at the
+left, and the far right of a wide cell is a long way to travel. It is outlined,
+and filled on the current cell; beside it, on the current cell or under the
+pointer, Shift+Enter is shown as the key that does the same. How long the cell
+took sits at the right of the same line. Over the cell's top right is a ⋯ menu: Run this and all above, Run this and all below, Clear
 output, Hide code or Show code, Hide output or Show output, Duplicate, Move up,
 Move down and Delete. Hidden code or output leaves a one-line stub ("Show code
 (12 lines)", "Show output") that shows it again; it is kept with the notebook,
 and in a `.ipynb` copy as JupyterLab's own `source_hidden` and `outputs_hidden`.
-Under the cell is how long it took; if the code has changed since it ran, the
-margin's count is struck through.
+If the code has changed since it ran, the margin's count is struck through.
 
 | Kind | What it does |
 |---|---|
@@ -351,6 +354,7 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | The plain address opens the newest notebook, or a new one on a first visit | `test_the_plain_address_opens_the_newest_notebook_or_a_new_one` |
+| A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
 | Every notebook is in the column with Help last; the one on show is marked and follows a rename; deleting it goes to the newest left | `test_every_notebook_is_in_the_column_with_help_last` |
 | A new notebook left empty and unnamed is not kept | `test_a_new_notebook_left_empty_and_unnamed_is_not_kept` |
 | The notebook on show lists its headings, not those in code; choosing one goes there; the mark follows the reading and the list follows edits | `test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading` |
@@ -587,9 +591,10 @@ In the sidebar's Settings tab, in three groups:
 
 - **Page:** theme (follow the computer, light, dark); accent colour (six, see
   [Look](#look)); font (Literata, Atkinson Hyperlegible, this computer's, monospace; Lexend and
-  OpenDyslexic to come); high contrast; text size (16 to 24 px); line width
-  (34 to 60 rem).
-- **Editor:** code size; spacing (compact, cozy, relaxed); cursor (thin, medium,
+  OpenDyslexic to come); high contrast; text size (16 to 24 px); line length, of code
+  (60, 72, 80, 88 or 100 characters; see [The Measure](#the-measure)).
+- **Editor:** code size, as a share of the text size (0.7 to 1.1, shown in
+  pixels); spacing (compact, cozy, relaxed); cursor (thin, medium,
   thick); line numbers; highlight the current line.
 - **Python:** show how long each cell took. And one button to reset everything.
 
@@ -648,6 +653,24 @@ dewcode, rust in both themes and whatever the accent; in the bar it is
 too small to carry the braces, so it is a plain drop there, and below the
 widest windows it stands without the word. The maskable icon
 keeps the drop inside the middle 72%, so Android's masks never cut it.
+
+### The Measure
+
+The page is set in characters, not pixels, so it holds its shape whatever the
+text size. A cell is wide enough for 80 characters of code, the line most
+style guides keep to; paragraphs of writing stop at seven eighths of that,
+about 70 characters, the comfortable measure for reading. Headings, tables,
+pictures, code and output use the cell's full width. Code is set at 0.85 of the
+text size, so larger text gives the same lines, larger. Settings change the
+line length (the prose follows) and the share.
+
+Where the window is wider than the notebook needs, the spare width goes a third
+to the left and two thirds to the right, as a book's inner margin is the
+narrower: the cells stay near the column, and the right keeps room for the
+sidebar, which moves them less when it opens. Where the window is narrower, the
+cells squeeze and long lines wrap; nothing folds away by itself. On a 1366-pixel
+laptop at the usual text size, with the column and sidebar both open, a cell
+holds about 59 characters of code; at 22 px text, about 40.
 
 ## Help and Starters
 
