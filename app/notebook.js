@@ -1082,7 +1082,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function insertExample({ code, lang, block }) {
     const kind = KIND_FOR[lang];
     if (!kind) return "";
-    // A JavaScript example goes into the JavaScript box of the Web cell
+    // A JavaScript example goes into the JavaScript tab of the Web cell
     // being worked on, where it can reach that cell's page.
     if (lang === "javascript" && current?.kind === "web" && views.get(current.id)) {
       const cell = current;
