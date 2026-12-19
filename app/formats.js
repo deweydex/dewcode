@@ -33,14 +33,16 @@ function unfence(text) {
 export const INTERACT = "application/vnd.dewcode.interact+json";
 
 function outputsToIpynb(outputs = []) {
-  // Jupyter cannot draw interact()'s controls from a saved file, so they leave
-  // as the line naming the function and its values, then what it last showed.
+  // Jupyter cannot draw interact()'s controls, so it shows the line naming the
+  // function and its values, then what it last showed. The controls travel
+  // beside that line, in a kind of output Jupyter passes over, with a count
+  // of the outputs after it that are theirs, so dewcode draws them again.
   const flat = outputs.flatMap((o) => (o.type === "display" && o.data?.[INTERACT]
-    ? [{ type: "display", data: { "text/plain": o.data["text/plain"] || "interactive()" } }, ...(o.widgetOutputs || [])]
+    ? [{ type: "display", data: { "text/plain": o.data["text/plain"] || "interactive()", [INTERACT]: o.data[INTERACT] }, widgetCount: (o.widgetOutputs || []).length }, ...(o.widgetOutputs || [])]
     : [o]));
   return flat.map((o) => {
     if (o.type === "stream") return { output_type: "stream", name: o.name || "stdout", text: lines(o.text) };
-    if (o.type === "display") return { output_type: "display_data", data: o.data, metadata: {} };
+    if (o.type === "display") return { output_type: "display_data", data: o.data, metadata: o.widgetCount != null ? { [META_KEY]: { widgetOutputs: o.widgetCount } } : {} };
     if (o.type === "error") return { output_type: "error", ename: o.ename || "Error", evalue: o.evalue || "", traceback: [o.text] };
     return { output_type: "stream", name: "stdout", text: lines(o.text || "") };
   });
@@ -52,15 +54,27 @@ function outputsFromIpynb(outputs = []) {
     if (o.output_type === "stream") out.push({ type: "stream", name: o.name, text: joinSource(o.text) });
     else if (o.output_type === "display_data" || o.output_type === "execute_result") {
       const data = {};
-      for (const [mime, value] of Object.entries(o.data || {})) data[mime] = joinSource(value);
-      out.push({ type: "display", data });
+      // A JSON kind of output is kept as it is; the rest may come as lines.
+      for (const [mime, value] of Object.entries(o.data || {})) data[mime] = typeof value === "object" && !Array.isArray(value) ? value : joinSource(value);
+      out.push({ type: "display", data, ...(data[INTERACT] ? { widgetCount: o.metadata?.[META_KEY]?.widgetOutputs ?? 0 } : {}) });
     } else if (o.output_type === "error") {
       // Jupyter's tracebacks carry terminal colour codes; they mean nothing here.
       const text = (o.traceback || []).join("\n").replace(/\u001b\[[0-9;]*m/g, "");
       out.push({ type: "error", ename: o.ename, evalue: o.evalue, text, hint: "" });
     }
   }
-  return out;
+  // interact()'s controls take back the outputs that were theirs.
+  const gathered = [];
+  for (let i = 0; i < out.length; i++) {
+    const o = out[i];
+    if (o.widgetCount == null) { gathered.push(o); continue; }
+    const n = o.widgetCount;
+    delete o.widgetCount;
+    o.widgetOutputs = out.slice(i + 1, i + 1 + n);
+    gathered.push(o);
+    i += n;
+  }
+  return gathered;
 }
 
 // Hidden code and output, in the metadata JupyterLab reads for the same thing.

@@ -704,23 +704,39 @@ Each section
 is short, with cells to run and change:
 
 1. Your first cell: write, run, change, run again.
-2. Cells share names; the margin's run numbers; Restart and Run all.
-3. The last line shows itself; `display()`.
-4. Text cells.
-5. Libraries: what is ready, what loads on import, installing with micropip.
-6. Plots, and sliders that redraw them: `interact()`.
-7. SQL: a table, a query, reading `db` from Python.
-8. Files: writing and reading one, importing your own module.
-9. `input()`.
-10. JavaScript and HTML/CSS cells, and why `let` stays inside its cell.
-11. Keeping your work: the ways to keep a copy, and what clearing the browser does.
-12. What is different here: turtle, the web, threads, plots as pictures, Stop.
-13. Keys.
+2. Adding and arranging cells: the row of + buttons, the kind in the margin,
+   the grip, the cell's ⋯.
+3. Cells share names; the margin's run numbers; Restart and Run all.
+4. The last line shows itself; `display()`.
+5. Text cells, and headings as the outline in the column.
+6. Libraries: what is ready, what loads on import, installing with micropip.
+7. Plots, and sliders that redraw them: `interact()`. These two cells arrive
+   with their outputs, so the first look at the Tour shows what it makes; the
+   others are empty, because running them is the lesson.
+8. SQL: a table, a query, reading `db` from Python.
+9. Files: writing and reading one, importing your own module.
+10. `input()`.
+11. JavaScript and HTML/CSS cells: a JavaScript cell to try things, an
+    HTML/CSS cell whose JavaScript box makes its page respond, and downloading
+    a page.
+12. When something goes wrong: a cell with a misspelt name, to read Python's
+    message and dewcode's sentence under it. It is the last code cell, so Run
+    all reaches every other cell first; it carries Jupyter's
+    `raises-exception` tag, which the check below reads.
+13. The panels on the right: Variables, Reference, Settings.
+14. Make it yours: what Settings changes.
+15. Keeping your work: the ways to keep a copy, and what clearing the browser does.
+16. Install dewcode, and use it offline.
+17. Examples to start from.
+18. Questions, errors and ideas: Give feedback.
+19. What is different here: turtle, the web, threads, plots as pictures, Stop.
+20. Keys: the two that run a cell; the rest are under Keys in the ⋯ menu.
 
 Maths in text cells joins it when it is built.
 
 A check runs every Tour cell in the browser on every change to dewcode and
-fails if any cell errors where it should not.
+fails if any cell errors where it should not, or if the cell tagged
+`raises-exception` does not.
 
 ### Starters
 
@@ -731,7 +747,8 @@ Six to eight notebooks, under the mark. The first four are written:
    chart, a CSV file.
 3. **Ask a table questions with SQL**: SELECT, WHERE, ORDER BY and AVG on a
    table of Irish animated films, then into pandas.
-4. **A small web page**: an HTML/CSS cell, and a JavaScript cell beside it.
+4. **A small web page**: an HTML/CSS cell whose JavaScript box makes a button
+   work, and a JavaScript cell to try JavaScript on its own.
 
 To come: **Explore with a slider** (`interact()`), **Files and modules**,
 **Maths with sympy**, **Make a game loop**.

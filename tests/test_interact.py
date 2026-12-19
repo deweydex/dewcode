@@ -119,5 +119,11 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     path = tmp_path / "copy.ipynb"
     info.value.save_as(path)
     outputs = json.loads(path.read_text())["cells"][0]["outputs"]
-    assert outputs[0]["data"] == {"text/plain": "interactive(<lambda>: n=5)"}
+    assert outputs[0]["data"]["text/plain"] == "interactive(<lambda>: n=5)"
     assert outputs[1]["data"]["text/plain"] == "50"
+    # ...and the controls travel beside them, so the copy opens here with them.
+    page.locator("#open-file").set_input_files(str(path))
+    cell = page.locator(".cell").first
+    expect(cell.locator(".widget-output")).to_have_text("50")
+    expect(cell.get_by_label("n", exact=True)).to_be_disabled()
+    expect(cell.locator(".widget-note")).to_be_visible()
