@@ -118,6 +118,11 @@ export function libraryView({ root, toggle, openFile }) {
     const link = el("a", { href: to, "aria-current": here ? "page" : undefined, "data-tip": title }, tour ? icon("tour") : null, el("span", {}, shownName || "Untitled notebook"));
     if (note) link.append(el("span", { class: "library-sub" }, note));
     const line = el("div", { class: "library-row" }, link);
+    // The notebook on show keeps a copy from here: .ipynb, .py, a link, .html or print.
+    if (here) {
+      line.append(el("button", { type: "button", class: "quiet library-keep", "aria-label": "Keep a copy", "data-tip": "Keep a copy: download, link or print",
+        "aria-haspopup": "dialog", onclick: () => library.onKeep?.() }, icon("download")));
+    }
     if (item) {
       const more = el("button", { type: "button", class: "quiet library-more", "aria-label": `More for ${shownName}`, "aria-haspopup": "menu", "data-tip": "Copy, download or delete" }, icon("more"));
       more.addEventListener("click", () => menu(more, notebookItems(item), { align: "left" }));

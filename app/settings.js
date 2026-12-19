@@ -19,7 +19,14 @@ export const DEFAULTS = {
   cursor: "thin",         // thin | medium | thick
   lineNumbers: false,
   activeLine: true,
-  runTimes: true,
+  runTimes: true,        // beside Run: how long the cell took
+  runNumber: true,       // beside Run: the order it ran in, [3]
+  runWhen: false,        // beside Run: the time it ran
+  runWord: false,        // the word Run on every cell, not only the current one
+  cornerLabels: true,    // each cell's kind at its top right, not only the current cell's
+  borders: "faint",      // round code: none | faint | clear | strong | highest
+  kindColours: "standard", // standard | safe (colour-blind safe) | one | off
+  webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
   sidebarWidth: null,     // px, once dragged by the sidebar's edge; until then 20rem (style/dewcode.css)
 };
 
@@ -76,6 +83,12 @@ export function applySettings(s, root = document.documentElement) {
   set("contrast", s.contrast, "normal");
   set("spacing", s.spacing, "cozy");
   set("cursor", s.cursor, "thin");
+  set("borders", s.borders, "faint");
+  set("kinds", s.kindColours, "standard");
+  set("web-view", s.webView, "tabs");
+  set("run-word", s.runWord ? "on" : "off", "off");
+  set("corner-labels", s.cornerLabels ? "all" : "current", "all");
+  set("run-number", s.runNumber ? "on" : "off", "on");
   root.style.setProperty("--text-size", `${s.textSize}px`);
   root.style.setProperty("--code-scale", String(s.codeScale));
   root.style.setProperty("--columns", String(s.columns));

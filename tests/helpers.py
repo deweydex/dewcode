@@ -26,10 +26,12 @@ def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None 
     cell = page.locator(f".cell[data-id='{cell_id}']")
     editors = cell.locator(".cm-content")
     set_code(page, editors.nth(0), code)
+    # A Web cell shows one part at a time: open each part's tab first.
     if css is not None:
+        cell.get_by_role("tab", name="CSS").click()
         set_code(page, editors.nth(1), css)
     if js is not None:
-        cell.locator(".web-add-js").click()
+        cell.get_by_role("tab", name="JavaScript").click()
         set_code(page, editors.nth(2), js)
     return cell
 
