@@ -5,6 +5,7 @@ import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown } from "./markdown.js";
+import { toHtml } from "./snapshot.js";
 import { sanitize } from "./sanitize.js";
 import { saveNotebook, newCell, deleteNotebook } from "./store.js";
 import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
@@ -969,6 +970,11 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
           try { await navigator.clipboard.writeText(url); linkNote.textContent = "Link copied."; } catch { linkNote.textContent = url; }
           if (url.length > SHARE_WARN_LENGTH) linkNote.textContent += ` It is ${url.length.toLocaleString()} characters long; some apps cut links this long, so send the .ipynb instead.`;
         } }, icon("link"), "Copy a link"), linkNote),
+        el("li", {}, el("button", { type: "button", onclick: async () => {
+          const openUrl = `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}`;
+          download(new Blob([toHtml(nb, { openUrl })], { type: "text/html" }), `${base}.html`);
+        } }, icon("download"), ".html"),
+          el("span", {}, "One web page of the notebook as it is, outputs and all. Opens in any browser, even offline; its link opens it here to run.")),
         el("li", {}, el("button", { type: "button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, icon("print"), "Print or PDF"),
           el("span", {}, "The browser's print dialog. Choose Save as PDF for a file."))),
       el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));

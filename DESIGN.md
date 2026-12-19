@@ -65,7 +65,7 @@ connection.
 | Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
 | Help | A runnable notebook, the Tour | Principle 4 |
-| Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, a read-only `.html` copy | All four |
+| Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, an `.html` snapshot | Each has its reader: Jupyter, Python, another student, paper, a course page |
 | Several notebooks | Every notebook in a column on the left, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
 | Files | In the browser, plus a real folder in Chrome and Edge | As in dewlab's Notebook |
@@ -352,6 +352,7 @@ says so.
 | Work saves itself and is listed in the column | `test_work_saves_itself_and_is_listed_in_the_column` |
 | .ipynb and .py copies open again with every kind of cell | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
 | A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
+| The `.html` copy shows the notebook and its outputs, holds no script, and its link opens the notebook in dewcode | `test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back` |
 | Every cell of the Tour runs | `test_every_tour_cell_runs` |
 | Every cell of every example runs | `test_every_example_cell_runs` |
 | The sidebar's edge can be dragged and moved by keyboard, and its width is kept | `test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard` |
@@ -550,7 +551,7 @@ One dialog, from Keep a copy in the bar, with:
 | **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and HTML/CSS cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
 | **Share as a link** | The notebook packed into the address: compressed (deflate), then base64url, after `#/share/`. Opening the link shows the notebook read-only, with **Make my own copy**. Nothing is stored anywhere; the part after `#` is never sent to a server. Pictures and outputs are left out to keep links short, and a link over 8,000 characters warns that some apps will cut it. |
 | **Print or save as PDF** | The browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
-| **.html** | A single web page that runs the notebook when opened (it needs the internet the first time). Python and SQL run; JavaScript and HTML/CSS cells run in sandboxed frames as they do in dewcode. Read-only. |
+| **.html** | One web page of the notebook as it stands: text written out, code in colour, outputs, plots and errors, and each HTML/CSS cell's page in a frame. It holds no script and runs nothing, so it opens in any browser, offline, by email or on a course page, and can do no harm where it is opened. Hidden code or output stays hidden. An **Open in dewcode** link at the top carries the notebook as a share link, for a reader who wants to run it. A runnable page was considered and left: it would be a second, smaller dewcode inside every file, always behind the real one. |
 
 **Open a file** brings in `.ipynb` and `.py`. An `.ipynb` from elsewhere keeps
 its outputs until a cell is run. Anything dewcode cannot run (a `%%bash` cell,
@@ -809,6 +810,7 @@ app/
   engine.js               the page's side of Python
   editor.js               the cell editor
   formats.js              .ipynb, .py and share links
+  snapshot.js             the .html copy: the notebook as one page that runs nothing
   store.js                saving notebooks (IndexedDB)
   settings.js             the reader's settings
   markdown.js, sanitize.js  text cells, and cleaning HTML
@@ -889,7 +891,8 @@ The first version, December 2026. Built and tested:
   plots, input(), Stop that keeps names, errors with hints, libraries loaded on
   import, name completion;
 - saving in the browser, the column, Make a copy, Delete;
-- Keep a copy: .ipynb, .py, a share link, print or PDF; Open a file;
+- Keep a copy: .ipynb, .py, a share link, print or PDF, an .html snapshot;
+  Open a file;
 - the panel on the right: Variables, Reference and Settings, each opened from
   its own button in the bar;
 - files in the column: list, add, download, delete;
@@ -910,15 +913,14 @@ The first version, December 2026. Built and tested:
 
 Not built yet, in the order they are planned:
 
-1. The read-only `.html` copy in Keep a copy.
-2. File view (the notebook as one Python file).
-3. A real folder on the computer, and OPFS; files are in IndexedDB for now.
-4. The offline zip.
-5. Maths in text cells (KaTeX), and pictures pasted into text cells.
-6. Lexend and OpenDyslexic among the fonts.
-7. Examples five to eight: sliders, files and modules, sympy, a game loop.
-8. Notices for a changed module, and for a private window.
-9. An automated accessibility check (axe).
+1. File view (the notebook as one Python file).
+2. A real folder on the computer, and OPFS; files are in IndexedDB for now.
+3. The offline zip.
+4. Maths in text cells (KaTeX), and pictures pasted into text cells.
+5. Lexend and OpenDyslexic among the fonts.
+6. Examples five to eight: sliders, files and modules, sympy, a game loop.
+7. Notices for a changed module, and for a private window.
+8. An automated accessibility check (axe).
 
 ## Risks and Open Questions
 

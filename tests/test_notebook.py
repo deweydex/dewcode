@@ -228,6 +228,36 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
         assert web.nth(1).inner_text() == "p { color: red; }"
 
 
+def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_path):
+    new_notebook(page)
+    page.locator(".nb-name").fill("Snapshot")
+    add_cell(page, "text", "## Results\n\nWhat the cells gave.")
+    js = add_cell(page, "javascript", "var total = 2 + 3;\ntotal")
+    run(page, js)
+    add_cell(page, "web", "<p class='hi'>hello</p>", css=".hi { color: red; }")
+    page.get_by_role("button", name="Keep a copy").click()
+    with page.expect_download() as info:
+        page.locator("dialog button", has_text=".html").click()
+    path = tmp_path / "copy.html"
+    info.value.save_as(path)
+    assert info.value.suggested_filename == "snapshot.html"
+    text = path.read_text()
+    assert "<script" not in text.lower()  # nothing in it runs
+    assert "Content-Security-Policy" in text
+
+    page.goto(path.as_uri())
+    expect(page.get_by_role("heading", name="Snapshot")).to_be_visible()
+    expect(page.get_by_role("heading", name="Results")).to_be_visible()
+    expect(page.locator(".cell[data-kind=javascript] .output")).to_have_text("5")
+    expect(page.locator(".cell[data-kind=javascript] .tok-keyword").first).to_have_text("var")
+    assert page.locator(".cell[data-kind=web] iframe").get_attribute("sandbox") == ""
+    page.get_by_role("link", name="Open in dewcode to run it").click()
+    page.wait_for_selector(".cell")
+    expect(page.locator(".nb-name")).to_have_value("Snapshot")
+    expect(page.locator(".cell")).to_have_count(3)
+    assert page.errors == []
+
+
 def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Shared one")
