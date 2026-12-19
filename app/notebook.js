@@ -1104,7 +1104,7 @@ export function settingsPanel(rerender) {
     el("h3", {}, "Page"),
     segmented("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], "Theme"),
     swatches(),
-    select("font", [["atkinson", "Atkinson (default)"], ["serif", "Serif"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
+    select("font", [["serif", "Literata, a serif (default)"], ["atkinson", "Atkinson Hyperlegible"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
     segmented("contrast", [["normal", "Normal"], ["high", "High"]], "Contrast"),
     range("textSize", 16, 24, 1, "Text size", "px"),
     range("width", 34, 60, 1, "Line width", "rem"),

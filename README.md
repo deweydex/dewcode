@@ -42,4 +42,5 @@ notebook, the examples and the Reference (`notebooks/`, `starters/`,
 under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
 conditions. The bundled libraries keep their own licences: see
 [vendor/NOTICES.md](vendor/NOTICES.md) and
-[style/fonts/LICENSE-atkinson-hyperlegible.txt](style/fonts/LICENSE-atkinson-hyperlegible.txt).
+[style/fonts/LICENSE-atkinson-hyperlegible.txt](style/fonts/LICENSE-atkinson-hyperlegible.txt)
+and [style/fonts/LICENSE-literata.txt](style/fonts/LICENSE-literata.txt).

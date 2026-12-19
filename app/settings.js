@@ -10,7 +10,7 @@ const KEY = "dewcode:settings";
 export const DEFAULTS = {
   theme: "auto",          // auto | light | dark
   accent: "ink",          // ink | sea | moss | heather | rust | slate (style/dewcode.css)
-  font: "atkinson",       // atkinson | serif | system | mono
+  font: "serif",          // serif (Literata) | atkinson | system | mono
   contrast: "normal",     // normal | high
   textSize: 18,           // px, 16-24
   width: 46,              // rem, 34-60
@@ -31,9 +31,22 @@ export const ACCENTS = [
 
 const listeners = new Set();
 
+// Only what differs from the defaults is kept, marked with this version, so a
+// changed default reaches everyone who didn't choose otherwise. Before version
+// 2 every setting was kept, so a kept "atkinson" was the old default, not a
+// choice: it is let go. (index.html does the same before the page draws.)
+const VERSION = 2;
+
+function kept() {
+  const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+  if (s.version !== VERSION && s.font === "atkinson") delete s.font;
+  delete s.version;
+  return s;
+}
+
 export function loadSettings() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+    return { ...DEFAULTS, ...kept() };
   } catch {
     return { ...DEFAULTS };
   }
@@ -46,7 +59,7 @@ export function applySettings(s, root = document.documentElement) {
   };
   set("theme", s.theme, "auto");
   set("accent", s.accent, "ink");
-  set("font", s.font, "atkinson");
+  set("font", s.font, "serif");
   set("contrast", s.contrast, "normal");
   set("spacing", s.spacing, "cozy");
   set("cursor", s.cursor, "thin");
@@ -58,7 +71,8 @@ export function applySettings(s, root = document.documentElement) {
 
 export function updateSettings(change) {
   const next = { ...loadSettings(), ...change };
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private window: still applies */ }
+  const differs = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== DEFAULTS[k]));
+  try { localStorage.setItem(KEY, JSON.stringify({ ...differs, version: VERSION })); } catch { /* private window: still applies */ }
   applySettings(next);
   for (const fn of listeners) fn(next);
   return next;

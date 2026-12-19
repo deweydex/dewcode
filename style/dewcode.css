@@ -11,6 +11,10 @@
  * values (on <html>), never individual rules.
  */
 
+@font-face { font-family: "Literata"; src: url("fonts/literata-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Literata"; src: url("fonts/literata-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Literata"; src: url("fonts/literata-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Literata"; src: url("fonts/literata-latin-700-italic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
 @font-face { font-family: "Atkinson Next"; src: url("fonts/atkinson-hyperlegible-next-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Atkinson Next"; src: url("fonts/atkinson-hyperlegible-next-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "Atkinson Next"; src: url("fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
@@ -37,11 +41,11 @@
   --margin-wash: #fcecee;
   --good: #1f7a4d;
 
-  --font-body: "Atkinson Next", system-ui, sans-serif;
+  --font-body: "Literata", Georgia, serif;
   --font-code: "Atkinson Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
   --text-size: 18px;
   --code-size: 15px;
-  --line: 1.55;
+  --line: 1.65;              /* a serif wants a little more air */
   --measure: 46rem;          /* the width of a notebook's cells */
   --gutter: 5.25rem;         /* the margin, left of the red line */
   --radius: 6px;
@@ -88,9 +92,9 @@
 :root[data-spacing="relaxed"] { --code-line: 1.75; }
 :root[data-cursor="medium"] { --cursor-width: 3px; }
 :root[data-cursor="thick"] { --cursor-width: 5px; }
-:root[data-font="serif"] { --font-body: Georgia, "Iowan Old Style", "Palatino Linotype", serif; --line: 1.65; }
-:root[data-font="mono"] { --font-body: var(--font-code); }
-:root[data-font="system"] { --font-body: system-ui, sans-serif; }
+:root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; }
+:root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; }
+:root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; }
 
 /* ---------- Base ---------- */
 
