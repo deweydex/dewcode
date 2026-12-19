@@ -51,6 +51,65 @@ is ticked when it is built and tested, not when it is started.
 - [x] The column's rows, the sidebar's tabs and the bar line up
 - [x] An empty, unnamed new notebook isn't kept; looking at a notebook doesn't make it the newest
 
+## 3c. A quieter page (branch `claude/quieter-bar-…`)
+
+Decided December 2026 from the mockups of the bar, the margin, run state and
+the cell's corner. A working principle came out of it: **where a setting is a
+matter of taste or of eyesight, offer a spectrum, not one or two choices.**
+Touch screens are not a focus for this step.
+
+### The bar and the column
+
+- [ ] A steady corner: the column button, the word "dewcode" and the drop stay the same size and in the same place whether the column is open or folded; only the column's contents fold. "dewcode" no longer shrinks on narrower windows
+- [ ] The notebook's name becomes its title, at the top of the page above the cells, editable there (read-only in the Tour and shared notebooks); "Saved in this browser" sits under it. The name leaves the bar, so it is not shown twice
+- [ ] Run all turns into Stop while anything runs, and back; no Stop button the rest of the time
+- [ ] The bar: Run all (or Stop), Restart, ⋯, the Python status; at the right Install (while offered), Variables, Reference, Settings
+- [ ] Keep a copy leaves the bar: a download icon on the notebook's row in the column opens its choices (also in ⋯ in the bar)
+- [ ] Files keep their download link in the column (already there)
+- [ ] Reference gets the open-book icon
+- [ ] Once the rest is in: another look at making the bar more beautiful
+
+### Colour
+
+- [ ] Rust is burnt orange `#c96d2c` (the drop and every rust mark), with a dark-theme match
+- [ ] Errors keep a red of their own (`--error`, `--error-wash`), separate from rust
+- [ ] The red margin line goes (see Cells)
+
+### Cells
+
+- [ ] The wide margin left of the line goes; a little room to breathe remains. No vertical line
+- [ ] The kind label and ⋯ sit inside each cell, at its top right corner, on every cell: a light tint of the kind's colour on cells you are not in (a little darker than the mockup, so it can still be read), full strength in the cell you are in. Clicking the label still changes the kind
+- [ ] The corner fades when a line of code reaches it
+- [ ] A colour for each kind: Python `#2f55c8`, Text `#6a7184`, SQL `#17786a`, JavaScript `#9a6a06`, Web `#8b3f96`; the current cell's left edge in its kind's colour
+- [ ] Run in the cell you are in: the filled "▶ Run", with a ▾ beside it for Run this and all above / below
+- [ ] Run on other cells: a larger hollow triangle in a lighter blue, without the word (a setting shows the word)
+- [ ] Beside Run: the run number and how long it took; or "Changed since it ran" (rust dot), "Failed" (red dot), "Not run yet". This replaces the run thread: no state on the edge
+- [ ] "Clear" at the far end of the Run row when there is output; it leaves ⋯
+- [ ] ⋯ holds: Hide code, Hide output; for Web cells Open in a new tab, Make a project and the two downloads; Copy the code; Add a cell below; Duplicate; Move up, Move down; Delete
+- [ ] Borders off the frames: code boxes are tinted blocks; the kind label, ⋯ and other cells' Run lose their outlines
+
+### Settings: Cells (each a spectrum)
+
+- [ ] Borders round code: None, Faint (the default), Clear, Strong, High contrast
+- [ ] Kind colours: Standard, Colour-blind safe (Okabe and Ito, darkened to read as text: Python `#0072b2`, SQL `#00785a`, JavaScript `#a65400`, Web `#a8467a`), One colour, Off
+- [ ] Beside Run, show: the run number, how long it took, when it ran (each on or off)
+- [ ] Show the word Run on every cell; show the kind label on cells you are not in (each on or off)
+- [ ] Run state never rests on colour alone: always words beside Run as well
+
+### Web cells
+
+- [ ] Three tabs, HTML, CSS and JavaScript, each with its line count; a view choice of Tabs or Side by side
+- [ ] Open in a new tab: the page full size, in a sandboxed frame in a new window (never a same-origin blob: page, which could reach your notebooks)
+- [ ] Make a project: a new notebook named after the page's title, holding a copy of this cell
+- [ ] The two page downloads stay in ⋯
+
+### Afterwards
+
+- [ ] The Tour: the title, Keep a copy's new place, Run all and Stop, the Run row, the corner, Web tabs
+- [ ] DESIGN.md: the principle about spectrums, and every decision above
+- [ ] Tests follow the changes; the offline list rebuilt; the full run green
+- [ ] Look at it in light and dark, at laptop and desktop widths; pull request opened
+
 ## 4. Later, from DESIGN.md's list
 
 - [ ] Reference search: a heading that matches comes first (search "list", get Lists); look at better ways than folding sections
