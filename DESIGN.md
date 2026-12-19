@@ -28,7 +28,7 @@ connection.
 - [Saving, Keeping and Sharing](#saving-keeping-and-sharing)
 - [Working Offline](#working-offline)
 - [Appearance and Look](#appearance-and-look)
-- [Help and Starters](#help-and-starters)
+- [The Tour and Starters](#the-tour-and-starters)
 - [The Reference](#the-reference)
 - [Accessibility](#accessibility)
 - [Privacy](#privacy)
@@ -48,8 +48,8 @@ connection.
    notebook moves between them unchanged and a habit learned here is right
    elsewhere.
 3. **Nothing half-works.** A feature that cannot work in the browser is left
-   out and the Help notebook says so, rather than appearing and failing.
-4. **The documentation runs.** Help is a notebook whose examples are cells. If
+   out and the Tour says so, rather than appearing and failing.
+4. **The documentation runs.** The Tour is a notebook whose examples are cells. If
    a feature changes, a cell fails, and the help cannot quietly go out of date.
 5. **Nothing leaves the student's browser** unless they send it, by
    downloading a file or copying a link.
@@ -64,7 +64,7 @@ connection.
 | Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
 | Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
-| Help | A runnable Help notebook | Principle 4 |
+| Help | A runnable notebook, the Tour | Principle 4 |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, a read-only `.html` copy | All four |
 | Several notebooks | Every notebook in a column on the left, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
@@ -92,11 +92,11 @@ and beside the column of notebooks and files.
 
 | Address | Page | What it is for |
 |---|---|---|
-| `#/` | Your newest notebook | The one you last changed, or a new one on a first visit |
+| `#/` | Your newest notebook | The one you last changed; on a first visit, the Tour; after that, with none yet, a new one |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
 | `#/start/<file>` | (none) | Makes your own copy of an example and opens it |
-| `#/help` | Help | The Help notebook: run and change anything, nothing is kept |
+| `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
 | `#/about` | Your newest notebook, with all of About open above it | For a link that should show who made dewcode, and how to install and help |
@@ -108,7 +108,13 @@ One row across the top, on every page: the column's button (fold it away, or
 open it over the page on a narrow window); the mark, which folds what dewcode is
 open and shut; the notebook's name (click to rename) and whether it is saved;
 Run all, Stop, Restart, Keep a copy and the notebook's ⋯ menu; Python's status;
-and, at the right end above where it opens, the Sidebar button.
+and, at the right end above where it opens, what opens the panel on the right:
+**Variables** and **Reference**, each an icon and its word, then a rule and
+**Settings** as a gear. Each opens the panel on its part; the one whose part is
+open stays pressed, and pressing it again shuts the panel. The gear sits with
+them because Settings opens in the same place. Variables and Reference keep
+their words, since a student should not have to hover to tell them apart; it
+costs about 200 pixels of bar over a single button.
 
 On a wide window the bar stays one line, so a change in Python's status never
 pushes the page down. Below about 1440 pixels the mark shows without the word
@@ -157,8 +163,8 @@ only change, and a test checks that no other file names these addresses.
 Left of the page, on every page:
 
 - **Notebooks**, with a + for New notebook or Open a file. Every notebook in
-  this browser, newest first, then a shared notebook while it is open, then
-  Help. Each of your own has a ⋯ menu: Make a copy, Download .ipynb, Delete
+  this browser, newest first, and a shared notebook or the Tour while it is
+  open, at the top. Each of your own has a ⋯ menu: Make a copy, Download .ipynb, Delete
   (asking first; deleting the one on show goes to the newest left). The one on
   show unfolds to its headings (`#` to `###` in its text cells, not inside
   code), which hang off a short margin line like the cells'. Choosing a heading
@@ -169,9 +175,20 @@ Left of the page, on every page:
   browser's storage, so they show without Python running; while a notebook is
   open, adding and deleting go through its Python, so the two agree. A file a
   cell writes appears after the cell runs.
+- **At the foot**, kept in view as the column scrolls: the **Tour** (a question
+  mark), and **Give feedback** (a flag). These are the two ways out of the
+  notebook, to another notebook and to GitHub, and are used now and then, so
+  they are out of the way but labelled. Give feedback opens a small box beside
+  it with three doors: I have a question (GitHub Discussions), Something gives
+  an error and The page is wrong, or I could not follow it (each a short issue
+  form, in `.github/ISSUE_TEMPLATE`), and a line saying GitHub asks for
+  sign-in. While the column is folded, the notebook's ⋯ menu offers both.
 
-The Notebooks and Files rows are as tall as the sidebar's tabs, so the column,
-the sidebar and the bar line up. The fold is remembered. On a window narrower
+The column is 14rem wide and the panel on the right 20rem, in text units, so
+both keep their lines as the text grows; a width dragged to is kept in pixels,
+and a double-click on the panel's edge lets it go. The Notebooks and Files rows
+are as tall as the sidebar's tabs, so the column, the sidebar and the bar line
+up. The fold is remembered. On a window narrower
 than about 1024 pixels the column is folded until its button opens it over the
 page; Escape or choosing something closes it.
 
@@ -216,8 +233,8 @@ One panel opens on the right, over the page on a narrow screen and beside it on
 a wide one. Its edge can be dragged to make it wider or narrower; with the edge
 focused, the arrow keys do the same (Shift for bigger steps), Home and End go to
 the narrowest and widest, and a double-click puts it back. The width is
-remembered. The cells keep their own line width (a Settings choice), so a wider
-sidebar takes empty space before it squeezes the cells. It has three tabs
+remembered. The cells keep their own measure (see [The Measure](#the-measure)),
+so a wider sidebar takes empty space before it squeezes the cells. It has three tabs
 (files are in the column on the left):
 
 - **Variables:** every name the student's code has made, with its type and a
@@ -238,21 +255,24 @@ with the up and down arrows, and a screen reader hears its new place. The
 **kind** is a button: it offers the other four kinds, and a cell keeps its
 words when it changes, losing only its output, with Undo.
 
-Over the cell's top right are its Run button (Python, SQL, JavaScript and HTML/CSS
-only) and a ⋯ menu: Run this and all above, Run this and all below, Clear
+Under the code of a Python, SQL, JavaScript or HTML/CSS cell, at its left edge,
+is its **Run** button, always there: after typing, the hand is already at the
+left, and the far right of a wide cell is a long way to travel. It is outlined,
+and filled on the current cell; beside it, on the current cell or under the
+pointer, Shift+Enter is shown as the key that does the same. How long the cell
+took sits at the right of the same line. Over the cell's top right is a ⋯ menu: Run this and all above, Run this and all below, Clear
 output, Hide code or Show code, Hide output or Show output, Duplicate, Move up,
 Move down and Delete. Hidden code or output leaves a one-line stub ("Show code
 (12 lines)", "Show output") that shows it again; it is kept with the notebook,
 and in a `.ipynb` copy as JupyterLab's own `source_hidden` and `outputs_hidden`.
-Under the cell is how long it took; if the code has changed since it ran, the
-margin's count is struck through.
+If the code has changed since it ran, the margin's count is struck through.
 
 | Kind | What it does |
 |---|---|
 | **Python** | Runs in the shared Python session. Every Python cell sees the names earlier cells made. Output, plots and errors appear below it. |
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
-| **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Help notebook says so. |
+| **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
 | **HTML/CSS** | Two editors, HTML and CSS. **Render** shows the page in a sandboxed frame below. A script in the HTML runs inside that frame and cannot reach the notebook. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
@@ -332,10 +352,10 @@ says so.
 | Work saves itself and is listed in the column | `test_work_saves_itself_and_is_listed_in_the_column` |
 | .ipynb and .py copies open again with every kind of cell | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
 | A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
-| Every cell of the Help notebook runs | `test_every_help_cell_runs` |
+| Every cell of the Tour runs | `test_every_tour_cell_runs` |
 | Every cell of every example runs | `test_every_example_cell_runs` |
 | The sidebar's edge can be dragged and moved by keyboard, and its width is kept | `test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard` |
-| The Sidebar button is last in the bar, above where the sidebar opens | `test_the_sidebar_button_is_last_in_the_bar_above_the_sidebar` |
+| Variables, Reference and Settings each open their part of the panel, show which is open, and shut it | `test_each_panel_button_opens_its_part_and_shuts_it_again` |
 | Clear all outputs empties every cell and can be undone; Keys lists the keys | `test_the_notebook_menu_clears_every_output_and_can_bring_them_back` |
 | Restart and run all runs every cell in order from a fresh Python | `test_restart_and_run_all_runs_every_cell_from_a_fresh_start` |
 
@@ -350,8 +370,10 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| The plain address opens the newest notebook, or a new one on a first visit | `test_the_plain_address_opens_the_newest_notebook_or_a_new_one` |
-| Every notebook is in the column with Help last; the one on show is marked and follows a rename; deleting it goes to the newest left | `test_every_notebook_is_in_the_column_with_help_last` |
+| The plain address opens the Tour on a first visit, then the newest notebook or a new one; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
+| A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
+| Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the newest left; the Tour opens from the foot, which marks it, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
+| Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
 | A new notebook left empty and unnamed is not kept | `test_a_new_notebook_left_empty_and_unnamed_is_not_kept` |
 | The notebook on show lists its headings, not those in code; choosing one goes there; the mark follows the reading and the list follows edits | `test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading` |
 | The column folds away and stays folded; on a narrower window it opens over the page and Escape closes it | `test_the_column_folds_away_and_opens_over_a_narrow_window` |
@@ -363,7 +385,7 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, the Reference, Help and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
+| Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, the Reference, the Tour and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
 | Once a notebook has opened, Python runs with the server switched off | `test_python_runs_offline_once_a_notebook_has_opened` |
 | `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
 | The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
@@ -410,7 +432,7 @@ dewcode follows Jupyter:
   pictures.
 - A `FuncAnimation` left as the last line plays as a moving picture.
 - Figures are pictures (PNG). Zooming or panning with the mouse, and a figure
-  that redraws itself during a loop, do not work; the Help notebook shows how to
+  that redraws itself during a loop, do not work; the Tour shows how to
   draw several frames or use a slider instead.
 
 ### input()
@@ -475,7 +497,7 @@ left for when a teacher asks.
 
 ### What Is Not Available
 
-Each of these is in the Help notebook, with what to do instead:
+Each of these is in the Tour, with what to do instead:
 
 - `turtle` and `tkinter`: there is no window system in the browser.
 - Reading a web address works only where that site allows pages from other
@@ -587,9 +609,10 @@ In the sidebar's Settings tab, in three groups:
 
 - **Page:** theme (follow the computer, light, dark); accent colour (six, see
   [Look](#look)); font (Literata, Atkinson Hyperlegible, this computer's, monospace; Lexend and
-  OpenDyslexic to come); high contrast; text size (16 to 24 px); line width
-  (34 to 60 rem).
-- **Editor:** code size; spacing (compact, cozy, relaxed); cursor (thin, medium,
+  OpenDyslexic to come); high contrast; text size (16 to 24 px); line length, of code
+  (60, 72, 80, 88 or 100 characters; see [The Measure](#the-measure)).
+- **Editor:** code size, as a share of the text size (0.7 to 1.1, shown in
+  pixels); spacing (compact, cozy, relaxed); cursor (thin, medium,
   thick); line numbers; highlight the current line.
 - **Python:** show how long each cell took. And one button to reset everything.
 
@@ -649,11 +672,32 @@ too small to carry the braces, so it is a plain drop there, and below the
 widest windows it stands without the word. The maskable icon
 keeps the drop inside the middle 72%, so Android's masks never cut it.
 
-## Help and Starters
+### The Measure
 
-### The Help Notebook
+The page is set in characters, not pixels, so it holds its shape whatever the
+text size. A cell is wide enough for 80 characters of code, the line most
+style guides keep to; paragraphs of writing stop at seven eighths of that,
+about 70 characters, the comfortable measure for reading. Headings, tables,
+pictures, code and output use the cell's full width. Code is set at 0.85 of the
+text size, so larger text gives the same lines, larger. Settings change the
+line length (the prose follows) and the share.
 
-Opens from Help, last in the column of notebooks. Each section
+Where the window is wider than the notebook needs, the spare width goes a third
+to the left and two thirds to the right, as a book's inner margin is the
+narrower: the cells stay near the column, and the right keeps room for the
+sidebar, which moves them less when it opens. Where the window is narrower, the
+cells squeeze and long lines wrap; nothing folds away by itself. On a 1366-pixel
+laptop at the usual text size, with the column and sidebar both open, a cell
+holds about 59 characters of code; at 22 px text, about 40.
+
+## The Tour and Starters
+
+### The Tour
+
+A notebook of how dewcode works, opened from the foot of the column, and by
+itself on a first visit. It was called Help; Tour says that it is a walk
+through, read and run in order, not a page to turn to when something breaks.
+Each section
 is short, with cells to run and change:
 
 1. Your first cell: write, run, change, run again.
@@ -672,7 +716,7 @@ is short, with cells to run and change:
 
 Maths in text cells joins it when it is built.
 
-A check runs every Help cell in the browser on every change to dewcode and
+A check runs every Tour cell in the browser on every change to dewcode and
 fails if any cell errors where it should not.
 
 ### Starters
@@ -724,7 +768,7 @@ The notes are Markdown files in `reference/`, one per language, so a teacher can
 change them without touching code: `##` for a section, `###` for an entry, one
 fenced example per entry (`norun` after the language for one the tests should
 not run, such as `input()`), and `::colour-picker` for the picker. They are
-teaching material, under the same licence as the Help notebook.
+teaching material, under the same licence as the Tour.
 
 ## Accessibility
 
@@ -758,7 +802,7 @@ app/
   main.js                 start-up and the address
   config.js               every outside address, the Pyodide release, the preloaded packages
   intro.js                what dewcode is: the band the mark folds open and shut
-  library.js              the column: every notebook, Help, and the files
+  library.js              the column: every notebook, the files, the Tour and Give feedback
   files.js                the files, read from the browser storage Python keeps them in
   notebook.js             a notebook: cells, its buttons in the bar, sidebar, keeping a copy
   tips.js                 dewcode's own tooltips
@@ -773,7 +817,7 @@ engine/worker.js          Python, in a Web Worker
 python/dewcode_runtime.py what Python cells run inside: display, errors, SQL, variables
 python/dewcode_widgets.py interact(): the controls' rules, testable without a browser
 style/                    the stylesheet, its fonts and the site icon
-notebooks/help.ipynb      the Help notebook
+notebooks/tour.ipynb      the Tour
 starters/                 the examples, and index.json listing them
 vendor-src/               CodeMirror and marked, bundled with esbuild into vendor/
 tools/fetch_pyodide.py    a trimmed Pyodide for the tests
@@ -803,15 +847,14 @@ classes have used:
 |---|---|
 | Python unit tests (pytest) | Display, `interact`, SQL, error hints and formats, without a browser |
 | Browser tests (Playwright) | Every feature in this document, in Chromium, from a student's side |
-| Help and starters | Every cell in them runs as it says |
+| The Tour and starters | Every cell in them runs as it says |
 | Round trips | A notebook with every kind of cell survives `.ipynb`, `.py`, a link and `.html` |
 | Offline | The installed app opens and runs a cell with the network off |
 | Accessibility | axe finds nothing on a notebook page, band open and folded, in each theme |
 | Lint | ruff for Python, and a JavaScript check |
 
 CI runs all of them on every pull request. The site is published to GitHub
-Pages at dewcode.ie from `main`. The code is licensed MPL-2.0; the Help
-notebook and starters CC BY-NC-SA 4.0, with their code cells MIT-0, as in
+Pages at dewcode.ie from `main`. The code is licensed MPL-2.0; the Tour and starters CC BY-NC-SA 4.0, with their code cells MIT-0, as in
 dewlab.
 
 ## Order of Work
@@ -830,7 +873,7 @@ merged with its tests before the next begins:
 9. `.ipynb` and `.py`, then the link, print and `.html`.
 10. `interact()`.
 11. The installable app and the zip.
-12. The Help notebook and the starters.
+12. The Tour and the starters.
 13. Accessibility pass; the About page; dewcode.ie.
 
 Colleagues can be shown each step on a preview address while it is built,
@@ -840,7 +883,7 @@ before the launch.
 
 The first version, December 2026. Built and tested:
 
-- the band under the mark, Help, the examples, the not-here page;
+- the band under the mark, the Tour, the examples, the not-here page;
 - all five kinds of cell, with Run, Run all, Stop, Restart;
 - Python: shared names, the last line shown, live print(), display(), tables,
   plots, input(), Stop that keeps names, errors with hints, libraries loaded on

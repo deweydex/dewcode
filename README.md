@@ -35,8 +35,8 @@ the repository's settings, Pages must publish from **GitHub Actions**.
 
 ## Licence
 
-dewcode's code is under the [Mozilla Public License 2.0](LICENSE). The Help
-notebook, the examples and the Reference (`notebooks/`, `starters/`,
+dewcode's code is under the [Mozilla Public License 2.0](LICENSE). The Tour,
+the examples and the Reference (`notebooks/`, `starters/`,
 `reference/`) are under
 [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their cells
 under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without

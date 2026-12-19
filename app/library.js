@@ -1,6 +1,7 @@
 // The column on the left, on every page: the student's notebooks, newest
-// first, then Help, then their files. The notebook being shown unfolds to its
-// headings, and the heading being read is marked.
+// first, then their files, and at its foot the Tour and Give feedback, the two
+// ways out of the notebook. The notebook being shown unfolds to its headings,
+// and the heading being read is marked.
 //
 // main.js makes it once and tells it which page is showing. notebook.js fills
 // in the headings, marks the one being read, is told when one is chosen, and
@@ -16,6 +17,7 @@ import { listNotebooks, getNotebook, saveNotebook, deleteNotebook, newId } from 
 import { toIpynb } from "./formats.js";
 import { storedFiles, readStored, writeStored, removeStored } from "./files.js";
 import { slug } from "./ui.js";
+import { LINKS } from "./config.js";
 
 const WIDE = "(min-width: 64rem)";
 const FOLDED = "dewcode:rail";
@@ -31,12 +33,17 @@ export function libraryView({ root, toggle, openFile }) {
     "aria-haspopup": "menu", onclick: () => menu(addNotebook, [["New notebook", () => { location.hash = "#/new"; }], ["Open a file…", () => opener.click()]]) }, icon("new"));
   const addFile = el("button", { type: "button", class: "quiet library-add", "aria-label": "Add files", "data-tip": "Add files your code can open", onclick: () => upload.click() }, icon("new"));
 
+  const tourLink = el("a", { href: "#/tour", class: "library-foot-row", "data-tip": "How dewcode works, as a notebook to run" }, icon("tour"), el("span", {}, "Tour"));
+  const feedbackButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "dialog", "aria-expanded": "false",
+    onclick: () => feedback(feedbackButton) }, icon("flag"), el("span", {}, "Give feedback"));
+
   root.replaceChildren(
     el("div", { class: "library-head" }, el("h2", { id: "notebooks-title" }, "Notebooks"), addNotebook, opener),
     list,
     el("div", { class: "library-head files-head" }, el("h2", { id: "files-title" }, "Files"), addFile, upload),
     el("p", { class: "library-note" }, "What your code can open, by name."),
-    fileList);
+    fileList,
+    el("div", { class: "library-foot" }, tourLink, feedbackButton));
   root.setAttribute("aria-label", "Notebooks and files");
 
   let route = "";
@@ -99,14 +106,15 @@ export function libraryView({ root, toggle, openFile }) {
     } else {
       for (const item of mine) rows.push(row({ route: `#/n/${item.id}`, name: item.name, title: `${item.count} cell${item.count === 1 ? "" : "s"}, changed ${when(item.updated)}`, item }));
     }
-    rows.push(row({ route: "#/help", name: "Help", help: true }));
+    // The Tour, while it is on show, heads the list, so its headings unfold.
+    if (route === "#/tour") rows.unshift(row({ route, name: "Tour", tour: true }));
     list.replaceChildren(...rows);
   }
 
-  function row({ route: to, name: label, note, title, item, help }) {
+  function row({ route: to, name: label, note, title, item, tour }) {
     const here = to === route;
     const shownName = here && name ? name : label;
-    const link = el("a", { href: to, "aria-current": here ? "page" : undefined, "data-tip": title }, help ? icon("help") : null, el("span", {}, shownName || "Untitled notebook"));
+    const link = el("a", { href: to, "aria-current": here ? "page" : undefined, "data-tip": title }, tour ? icon("tour") : null, el("span", {}, shownName || "Untitled notebook"));
     if (note) link.append(el("span", { class: "library-sub" }, note));
     const line = el("div", { class: "library-row" }, link);
     if (item) {
@@ -176,6 +184,40 @@ export function libraryView({ root, toggle, openFile }) {
       } }, icon("delete")))));
   }
 
+  // ---------------------------------------------------------------- give feedback
+
+  // A small box beside what opened it, with three doors to GitHub. It holds a
+  // few lines and is read once, so it is not a panel.
+  let box = null;
+  function closeFeedback() {
+    if (!box) return;
+    box.remove();
+    box = null;
+    feedbackButton.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+  }
+  function outside(e) { if (box && !box.contains(e.target) && !e.target.closest(".library-foot-row")) closeFeedback(); }
+  function feedback(anchor) {
+    if (box) { const was = box.anchor; closeFeedback(); if (was === anchor) return; }
+    const door = (href, words, hint) => el("li", {}, el("a", { href, target: "_blank", rel: "noopener" }, words), el("span", {}, hint));
+    box = el("div", { class: "feedback", role: "dialog", "aria-labelledby": "feedback-title" },
+      el("h2", { id: "feedback-title" }, "Give feedback"),
+      el("ul", {},
+        door(LINKS.question, "I have a question", "Ask it in the discussions, where others can answer too."),
+        door(LINKS.reportError, "Something gives an error", "Tell us what you ran and what it said."),
+        door(LINKS.reportPage, "The page is wrong, or I could not follow it", "Say which part, and what you expected.")),
+      el("p", {}, "These open GitHub, which asks you to sign in."));
+    box.anchor = anchor;
+    const r = anchor.getBoundingClientRect();
+    if (anchor === feedbackButton) Object.assign(box.style, { left: `${r.right + 8}px`, bottom: `${Math.max(8, innerHeight - r.bottom)}px` });
+    else Object.assign(box.style, { right: `${Math.max(8, innerWidth - r.right)}px`, top: `${r.bottom + 6}px` });
+    box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFeedback(); anchor.focus(); } });
+    document.body.append(box);
+    if (anchor === feedbackButton) feedbackButton.setAttribute("aria-expanded", "true");
+    document.addEventListener("pointerdown", outside, true);
+    box.querySelector("a").focus();
+  }
+
   // ---------------------------------------------------------------- what the pages call
 
   const library = {
@@ -184,11 +226,16 @@ export function libraryView({ root, toggle, openFile }) {
     // A new page: which address it is, and for a shared notebook its name.
     show(to, { shared = null } = {}) {
       route = to; shown = shared; name = ""; headings = []; marked = -1;
+      closeFeedback();
+      if (to === "#/tour") tourLink.setAttribute("aria-current", "page"); else tourLink.removeAttribute("aria-current");
       library.onHeading = null;
       outline.replaceChildren();
       renderList();
       renderFiles();
     },
+    // The notebook's ⋯ menu offers the foot's two rows while the column is folded.
+    isFolded: () => root.hidden,
+    giveFeedback: (anchor) => feedback(anchor),
     setName(text) {
       name = text;
       const link = list.querySelector(".library-item.current a span");

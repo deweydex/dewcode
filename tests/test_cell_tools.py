@@ -121,9 +121,22 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
     page.get_by_role("dialog").get_by_role("button", name="Close").click()
 
 
-def test_the_sidebar_button_is_last_in_the_bar_above_the_sidebar(page):
+def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
-    expect(page.locator(".masthead button").last).to_have_text("Sidebar")
+    sidebar = page.locator("#sidebar")
+    for name in ("Variables", "Reference", "Settings"):
+        button = page.get_by_role("button", name=name, exact=True)
+        button.click()
+        expect(sidebar).to_be_visible()
+        expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
+        expect(button).to_have_attribute("aria-expanded", "true")
+    # The panel's own tabs move the pressed button with them.
+    page.get_by_role("tab", name="Variables").click()
+    expect(page.get_by_role("button", name="Variables", exact=True)).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_role("button", name="Settings", exact=True)).to_have_attribute("aria-expanded", "false")
+    page.get_by_role("button", name="Variables", exact=True).click()
+    expect(sidebar).to_be_hidden()
+    assert page.errors == []
 
 
 @needs_python

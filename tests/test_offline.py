@@ -62,7 +62,7 @@ def test_the_offline_list_is_up_to_date():
     assert kept == offline_files.text(), "run: python tools/offline_files.py"
     files = json.loads(kept)
     for needed in ("index.html", "manifest.webmanifest", "app/main.js", "engine/worker.js",
-                   "python/dewcode_runtime.py", "notebooks/help.ipynb", "reference/python.md", "vendor/editor.js"):
+                   "python/dewcode_runtime.py", "notebooks/tour.ipynb", "reference/python.md", "vendor/editor.js"):
         assert needed in files
 
 
@@ -101,7 +101,7 @@ def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
     pages.reload()
     expect(pages.locator(".ref-section").first).to_be_visible()
     assert pages.evaluate("crossOriginIsolated")
-    pages.goto("#/help")
+    pages.goto("#/tour")
     expect(pages.locator(".cell").first).to_be_visible()
     pages.goto("#/about")
     expect(pages.locator(".offline-state")).to_have_text(

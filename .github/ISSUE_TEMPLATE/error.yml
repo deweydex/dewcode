@@ -1,0 +1,28 @@
+name: Something gives an error
+description: Code that should run doesn't, or dewcode itself goes wrong.
+title: "Error: "
+labels: ["error"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you. A few lines are enough; leave out anything you'd rather not share.
+  - type: textarea
+    id: ran
+    attributes:
+      label: What did you run, or do?
+      description: Paste the cell's code, or say what you clicked.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What did it say?
+      description: The error, or what happened instead of what you expected.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Which browser, on what computer?
+      placeholder: Chrome on a school Chromebook

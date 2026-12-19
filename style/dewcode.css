@@ -44,15 +44,32 @@
   --font-body: "Literata", Georgia, serif;
   --font-code: "Atkinson Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
   --text-size: 18px;
-  --code-size: 15px;
+  /* The page is set in characters. A line of code holds --columns of them
+     (80 unless a reader chooses otherwise); a paragraph of prose holds seven
+     eighths as many, about 70, the comfortable measure for reading. Code is
+     set at a share of the text size, so enlarging the text gives the same
+     lines, larger. */
+  --columns: 80;
+  --code-scale: 0.85;
+  --code-size: calc(var(--text-size) * var(--code-scale));
+  --mono-advance: 0.632;     /* Atkinson Hyperlegible Mono: one column, in em */
+  --prose-char: 0.45em;      /* Literata: an average character of English */
+  --prose: calc(var(--columns) * 0.875 * var(--prose-char));
   --line: 1.65;              /* a serif wants a little more air */
-  --measure: 46rem;          /* the width of a notebook's cells */
+  /* The width of a notebook's cells: the columns of code, plus the editor's
+     padding (0.75rem a side) and border. */
+  --measure: calc(var(--columns) * var(--mono-advance) * var(--code-size) + 1.5rem + 4px);
   --gutter: 5.25rem;         /* the margin, left of the red line */
   --radius: 6px;
   --space: 1rem;
   --cursor-width: 2px;
   --code-line: 1.5;
   color-scheme: light;
+}
+/* Some browsers place letters on whole pixels, so a column of code is its
+   width rounded up; the measure allows for that, so 80 characters still fit. */
+@supports (width: round(up, 1.5px, 1px)) {
+  :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px); }
 }
 
 :root[data-theme="dark"] {
@@ -92,9 +109,9 @@
 :root[data-spacing="relaxed"] { --code-line: 1.75; }
 :root[data-cursor="medium"] { --cursor-width: 3px; }
 :root[data-cursor="thick"] { --cursor-width: 5px; }
-:root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; }
-:root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; }
-:root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; }
+:root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; --prose-char: 0.4em; }
+:root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; --prose-char: 0.632em; }
+:root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; --prose-char: 0.44em; }
 
 /* ---------- Base ---------- */
 
@@ -157,6 +174,12 @@ button, .button { white-space: nowrap; }
 .masthead-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
 .masthead-end { display: flex; align-items: center; gap: 0.4rem; }
 .masthead-end:empty { display: none; }
+/* Variables, Reference and Settings: each opens its part of the panel on the right. */
+.panel-button { display: inline-flex; align-items: center; gap: 0.35em; color: var(--pencil); }
+.panel-button .icon { width: 1.15rem; height: 1.15rem; }
+.panel-button.wordless { padding: 0.4em; }
+.panel-button[aria-expanded="true"] { color: var(--ink); background: var(--accent-wash); border-color: transparent; }
+.bar-rule { width: 1px; align-self: stretch; background: var(--rule); margin: 0.25rem 0.1rem; }
 .nb-title { display: inline-flex; align-items: baseline; gap: 0.5rem; min-width: 0; padding-right: 0.9rem; border-right: 1px solid var(--rule); }
 .bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .masthead .status { margin-left: auto; font-size: 0.8rem; color: var(--pencil); display: inline-flex; gap: 0.4em; align-items: center; white-space: nowrap; }
@@ -224,7 +247,10 @@ button, .button { white-space: nowrap; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 .notebook {
-  max-width: calc(var(--measure) + var(--gutter) + 2.5rem); margin: 0 auto; padding: 1.5rem 1.25rem 40vh;
+  /* Spare width goes a third to the left and two thirds to the right, as a
+     book's inner margin, by the binding (here the column), is the narrower. */
+  --page: calc(var(--measure) + var(--gutter) + 2.5rem);
+  max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.5rem 1.25rem 40vh;
   position: relative; min-height: calc(100vh - var(--bar));
 }
 /* The margin line, the length of the page, in the same place as every cell's margin. */
@@ -263,7 +289,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .seam.drop::before { border-top: 3px solid var(--accent) !important; border-radius: 2px; }
 
 /* Hidden code or output leaves a one-line stub that shows it again. */
-.cell.code-hidden .cell-editor, .cell.code-hidden .web-editors, .cell.output-hidden .output, .cell.output-hidden .run-meta { display: none; }
+.cell.code-hidden .cell-editor, .cell.code-hidden .web-editors, .cell.output-hidden .output, .cell.output-hidden .run-meta { visibility: hidden; }
 .hidden-stub {
   display: block; width: 100%; text-align: left; font-size: 0.8rem; color: var(--pencil);
   background: none; border: 1px dashed var(--rule-strong); border-radius: var(--radius); padding: 0.35rem 0.7rem; margin: 0.2rem 0;
@@ -286,7 +312,21 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-head .cell-tools { position: absolute; right: 0.25rem; top: 0.3rem; display: flex; gap: 0.15rem; opacity: 0; transition: opacity 120ms; }
 .cell:hover .cell-tools, .cell.current .cell-tools, .cell-tools:focus-within { opacity: 1; }
 .cell-tools button { padding: 0.25em 0.4em; background: var(--paper); font-size: 0.75rem; }
-.run-button { color: var(--accent); }
+
+/* Under each cell that runs: Run, always there, filled on the current cell;
+   the key that does the same shows on the current cell or under the pointer. */
+.cell-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.35rem 0 0.1rem; font-size: 0.8rem; color: var(--pencil); min-height: 1.9rem; }
+.run-button {
+  display: inline-flex; align-items: center; gap: 0.35em; font: inherit; font-weight: 700;
+  color: var(--accent); background: transparent; border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.2em 0.75em;
+}
+.run-button:hover { background: var(--paper-sunk); }
+.cell.current .run-button { color: var(--accent-ink); background: var(--accent); }
+.run-hint { opacity: 0; transition: opacity 120ms; }
+.cell.current .run-hint, .cell:hover .run-hint { opacity: 1; }
+.run-hint kbd { font-family: var(--font-code); font-size: 0.75rem; border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 0.3em; }
+.cell-foot .run-meta { margin-left: auto; padding: 0; }
+.cell.code-hidden .cell-foot { display: none; }
 
 .cell-editor {
   background: var(--paper-sunk); border: 1px solid var(--rule); border-radius: var(--radius); min-height: 2.6rem;
@@ -310,6 +350,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-prose th, .cell-prose td, .output th, .output td { border-bottom: 1px solid var(--rule); padding: 0.25rem 0.7rem 0.25rem 0; text-align: left; }
 .cell-prose blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
 .cell-prose img { max-width: 100%; }
+/* Prose keeps to its own measure, about 70 characters; headings, tables,
+   pictures and code run the full width of the cell. */
+.cell-prose p, .cell-prose li, .cell-prose blockquote, .cell-prose dd { max-width: var(--prose); }
 
 /* HTML/CSS cells: two editors side by side, the page below. */
 .web-editors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
@@ -429,6 +472,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .sidebar h3:first-child { margin-top: 0; }
 .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
 .setting select, .setting input[type="range"] { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.2em 0.3em; accent-color: var(--accent); }
+.setting-note { font-size: 0.78rem; color: var(--pencil); margin: 0.3rem 0 0.2rem; }
 .segmented { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; }
 .segmented button { border: none; border-radius: 0; padding: 0.3em 0.6em; font-size: 0.8rem; }
 .segmented button + button { border-left: 1px solid var(--rule-strong); }
@@ -483,7 +527,7 @@ dialog h2 { margin-bottom: 0.75rem; }
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .library, .intro, .sidebar, .seam, .cell-tools, .read-only-note, .widget-note, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .masthead, .library, .intro, .sidebar, .seam, .cell-tools, .cell-foot, .read-only-note, .widget-note, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook::before { display: none; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
@@ -527,7 +571,9 @@ main:focus { outline: none; }
 
 /* ---------- The sidebar's edge, for changing its width ---------- */
 
-:root { --sidebar-width: 352px; }
+/* In text units, so the panel's lines keep their length as the text grows;
+   a width the reader drags to is kept in pixels. */
+:root { --sidebar-width: 20rem; }
 .sidebar { width: var(--sidebar-width); max-width: 60vw; }
 .sidebar-handle {
   flex: none; width: 9px; margin-right: -9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
@@ -641,9 +687,35 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .shell { flex: 1; display: flex; min-height: 0; align-items: flex-start; }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-self: stretch; }
 .library {
-  flex: none; width: 15rem; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
-  border-right: 1px solid var(--rule); padding: 0 0.55rem 2rem 0.65rem; font-size: 0.88rem; background: var(--paper);
+  flex: none; width: 14rem; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
+  border-right: 1px solid var(--rule); padding: 0 0.55rem 0 0.65rem; font-size: 0.88rem; background: var(--paper);
+  display: flex; flex-direction: column;
 }
+.library[hidden] { display: none; }
+/* The Tour and Give feedback, the two ways out of the notebook, at the foot. */
+.library-foot {
+  margin-top: auto; position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule);
+  display: flex; flex-direction: column; padding: 0.4rem 0 0.6rem;
+}
+.library-foot-row {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; border-radius: var(--radius);
+  color: var(--ink); text-decoration: none; font: inherit; border: 0; background: transparent; text-align: left; width: 100%;
+}
+.library-foot-row:hover { background: var(--paper-sunk); }
+.library-foot-row .icon { width: 1.05rem; height: 1.05rem; color: var(--pencil); flex: none; }
+.library-foot-row[aria-current="page"], .library-foot-row[aria-expanded="true"] { background: var(--accent-wash); font-weight: 700; }
+
+.feedback {
+  position: fixed; z-index: 60; width: min(21rem, calc(100vw - 1rem)); background: var(--paper); color: var(--ink);
+  border: 1px solid var(--rule-strong); border-radius: 10px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.14);
+  padding: 0.85rem 1rem 1rem; font-size: 0.92rem;
+}
+.feedback h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.feedback ul { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+.feedback li { padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
+.feedback li a { font-weight: 700; }
+.feedback li span { display: block; color: var(--pencil); font-size: 0.82rem; }
+.feedback p { color: var(--pencil); font-size: 0.8rem; margin: 0; }
 /* The Notebooks and Files rows are as tall as the sidebar's tabs, so the two line up. */
 .library-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; }
 .library-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }
@@ -704,7 +776,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 /* ---------- What dewcode is: a band under the bar, opened from the mark ---------- */
 
 .intro { position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
-.intro-inner { max-width: calc(var(--measure) + var(--gutter) + 2.5rem); margin: 0 auto; padding: 2rem 1.25rem 2.25rem calc(var(--gutter) + 1.25rem); }
+.intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 2rem 1.25rem 2.25rem calc(var(--gutter) + 1.25rem); }
 .intro-fold { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.4em; }
 .intro-title { display: inline-flex; align-items: flex-start; font-size: clamp(2.6rem, 6vw, 3.8rem); letter-spacing: -0.03em; font-weight: 700; }
 .intro-title:focus { outline: none; }
