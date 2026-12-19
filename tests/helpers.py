@@ -14,7 +14,7 @@ def new_notebook(page):
         page.get_by_role("button", name="About dewcode").click()
 
 
-def add_cell(page, kind: str, code: str, css: str | None = None):
+def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None = None):
     """Add a cell of this kind at the end, type code into it, and return it."""
     label = {"python": "+ Python", "text": "+ Text", "sql": "+ SQL", "javascript": "+ JavaScript", "web": "+ HTML/CSS"}[kind]
     page.wait_for_selector(".empty-notebook, .seam.always .add")  # the notebook has drawn
@@ -28,6 +28,9 @@ def add_cell(page, kind: str, code: str, css: str | None = None):
     set_code(page, editors.nth(0), code)
     if css is not None:
         set_code(page, editors.nth(1), css)
+    if js is not None:
+        cell.locator(".web-add-js").click()
+        set_code(page, editors.nth(2), js)
     return cell
 
 

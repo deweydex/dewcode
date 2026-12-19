@@ -9,7 +9,9 @@
 //   ## A section
 //   ### An entry
 //   What it does, in a sentence or two of Markdown.
-//   ```python            one example per entry; "norun" after the language
+//   ```python            one example per entry (in HTML & CSS, an html example
+//                        may be followed by the javascript that drives it);
+//                        "norun" after the language
 //   print("hello")       marks one the tests should not run (input(), say)
 //   ```
 //   ::colour-picker      a tool in place of an example
@@ -151,7 +153,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     text.innerHTML = renderMarkdown(words(entry.text));
     const article = el("article", { class: "ref-entry" }, el("h4", {}, entry.title), text);
     article.dataset.find = [entry.title, entry.text, ...entry.examples.map((x) => x.code)].join("\n").toLowerCase();
-    for (const example of entry.examples) article.append(exampleView(example));
+    for (const example of entry.examples) article.append(exampleView(example, refId));
     if (entry.tool === "colour-picker") {
       const lang = refId === "web" ? "css" : refId;
       const quote = lang === "python" || lang === "javascript";
@@ -164,7 +166,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     return article;
   }
 
-  function exampleView(example) {
+  function exampleView(example, refId) {
     const code = el("code", {});
     highlightInto(code, example.code, example.lang);
     const kindLabel = { python: "Python", sql: "SQL", javascript: "JavaScript", html: "HTML", css: "CSS" }[example.lang] || example.lang;
@@ -175,7 +177,9 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     const tools = el("div", { class: "ref-tools" }, el("span", { class: "ref-lang" }, kindLabel));
     if (insert) {
       tools.append(el("button", { type: "button", class: "quiet small", "aria-label": "Insert this example",
-        "data-tip": KIND_FOR[example.lang] ? `Put it in your ${example.lang === "css" || example.lang === "html" ? "HTML/CSS" : kindLabel} cell` : "",
+        "data-tip": !KIND_FOR[example.lang] ? ""
+          : refId === "web" && example.lang === "javascript" ? "Put it in your HTML/CSS cell's JavaScript"
+          : `Put it in your ${example.lang === "css" || example.lang === "html" ? "HTML/CSS" : kindLabel} cell`,
         onclick: () => tell(insert({ code: example.code, lang: example.lang, block: true })) }, "Insert"));
     }
     tools.append(copy);

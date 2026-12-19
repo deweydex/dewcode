@@ -105,11 +105,13 @@ function cellNode(cell) {
   } else if (cell.kind === "web") {
     body.append(make("div", { class: "label" }, "HTML"), code(cell.source, "html"));
     if (cell.css?.trim()) body.append(make("div", { class: "label" }, "CSS"), code(cell.css, "css"));
+    if (cell.js?.trim()) body.append(make("div", { class: "label" }, "JavaScript"), code(cell.js, "javascript"));
   } else {
     body.append(code(cell.source, cell.kind));
   }
   if (cell.kind === "web" && !cell.hideOutput) {
-    // The page the cell makes, drawn as it would be, with no script to run.
+    // The page the cell makes, drawn as it would be, with no script to run:
+    // the frame's empty sandbox and the copy's policy both stop it.
     const frame = make("iframe", { sandbox: "", title: "The page this HTML/CSS cell makes", loading: "lazy" });
     frame.setAttribute("srcdoc", `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source || ""}</body></html>`);
     body.append(make("div", { class: "output" }, frame));

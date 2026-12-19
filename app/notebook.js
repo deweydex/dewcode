@@ -6,6 +6,8 @@ import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown } from "./markdown.js";
 import { toHtml } from "./snapshot.js";
+import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
+import { zip } from "./zip.js";
 import { sanitize } from "./sanitize.js";
 import { saveNotebook, newCell, deleteNotebook } from "./store.js";
 import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
@@ -153,8 +155,18 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       else if (data.kind === "result") w_out({ type: "display", data: { "text/plain": data.text } });
       else if (data.kind === "error") w_out({ type: "error", ename: "Error", text: data.text, hint: "" });
     }
-    for (const frame of webFrames.values()) {
-      if (e.source === frame.contentWindow && data.dcweb === 1) frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
+    if (data.dcweb !== 1) return;
+    for (const [id, frame] of webFrames) {
+      if (e.source !== frame.contentWindow) continue;
+      if (data.kind === "size") frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
+      // What the page prints, and its errors, show under it, as a
+      // JavaScript cell's do. They belong to this run of the page only.
+      else if (data.kind === "log" || data.kind === "error") {
+        const output = views.get(id)?.output;
+        if (!output) continue;
+        if (data.kind === "log") appendOutput(output, { type: "stream", name: data.name, text: data.text });
+        else appendOutput(output, { type: "error", ename: "Error", text: data.text, hint: "" });
+      }
     }
   }
   const w_out = (o) => jsWaiting?.output(o);
@@ -171,8 +183,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function renderWeb(cell, view) {
     const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "HTML/CSS cell page" });
-    frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source}`
-      + "<script>new ResizeObserver(()=>parent.postMessage({dcweb:1,h:document.documentElement.scrollHeight},'*')).observe(document.documentElement)<\/script></body></html>";
+    frame.srcdoc = framePage(cell);
     view.output.replaceChildren(frame);
     webFrames.set(cell.id, frame);
   }
@@ -232,11 +243,25 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (cell.kind === "web") {
       const htmlHost = el("div", { class: "cell-editor" });
       const cssHost = el("div", { class: "cell-editor" });
+      const jsPart = el("div", { class: "web-js" });
       body.append(el("div", { class: "web-editors" },
         el("div", {}, el("div", { class: "label" }, "HTML"), htmlHost),
-        el("div", {}, el("div", { class: "label" }, "CSS"), cssHost)));
+        el("div", {}, el("div", { class: "label" }, "CSS"), cssHost),
+        jsPart));
       view.editors.push(createEditor({ parent: htmlHost, doc: cell.source, language: "html", keys, onFocus, hint: "HTML: what's on the page", onChange: (t) => { cell.source = t; edited(cell); } }));
       view.editors.push(createEditor({ parent: cssHost, doc: cell.css || "", language: "css", keys, onFocus, hint: "CSS: how it looks", onChange: (t) => { cell.css = t; edited(cell); } }));
+      // The JavaScript part waits behind a button until it's wanted, so a
+      // first page is HTML and CSS only. Once it holds code it stays open.
+      const openJs = (focus) => {
+        const jsHost = el("div", { class: "cell-editor" });
+        jsPart.replaceChildren(el("div", { class: "label" }, "JavaScript"), jsHost);
+        const editor = createEditor({ parent: jsHost, doc: cell.js || "", language: "javascript", keys, onFocus, hint: "JavaScript: what the page does", onChange: (t) => { cell.js = t; edited(cell); } });
+        view.editors.push(editor);
+        if (focus) editor.focus();
+      };
+      view.openJs = () => { if (!jsPart.querySelector(".cell-editor")) openJs(false); return view.editors[2]; };
+      if (cell.js?.trim()) openJs(false);
+      else jsPart.append(el("button", { type: "button", class: "web-add-js", onclick: () => openJs(true) }, icon("new"), "JavaScript"));
     } else {
       const host = el("div", { class: "cell-editor" });
       body.append(host);
@@ -410,7 +435,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   if (library) window.addEventListener("scroll", onScroll, { passive: true });
 
   function addCell(kind, index, source = "", extra = {}) {
-    const cell = newCell(kind, source, kind === "web" ? { css: "", ...extra } : extra);
+    const cell = newCell(kind, source, kind === "web" ? { css: "", js: "", ...extra } : extra);
     nb.cells.splice(index, 0, cell);
     layout();
     scheduleSave();
@@ -601,12 +626,27 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       items.push([cell.hideOutput ? "Show output" : "Hide output", () => setHidden(cell, "hideOutput", !cell.hideOutput)]);
       items.push(null);
     }
-    items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css } : {}))]);
+    if (cell.kind === "web") {
+      items.push(["Download the page as one file (.html)", () => downloadPage(cell, "one")]);
+      items.push(["Download the page as three files (.zip)", () => downloadPage(cell, "three")]);
+      items.push(null);
+    }
+    items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : {}))]);
     items.push(["Move up", () => moveCell(cell, -1), i === 0]);
     items.push(["Move down", () => moveCell(cell, 1), i === nb.cells.length - 1]);
     items.push(null);
     items.push(["Delete", () => removeCell(cell), false, "danger"]);
     menu(anchor, items);
+  }
+
+  // An HTML/CSS cell's page as files that open in any browser and can go
+  // on a website: one index.html with everything inside, or index.html,
+  // style.css and script.js together in a .zip.
+  function downloadPage(cell, form) {
+    const base = `${slug(nb.name) || "notebook"}-page-${cellNumber(cell)}`;
+    const title = pageTitle(cell, nb.name);
+    if (form === "one") download(new Blob([onePage(cell, title)], { type: "text/html" }), `${base}.html`);
+    else download(zip(threeFiles(cell, title)), `${base}.zip`);
   }
 
   // ------------------------------------------------------------ output
@@ -931,6 +971,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function insertExample({ code, lang, block }) {
     const kind = KIND_FOR[lang];
     if (!kind) return "";
+    // A JavaScript example goes into the JavaScript box of the HTML/CSS cell
+    // being worked on, where it can reach that cell's page.
+    if (lang === "javascript" && current?.kind === "web" && views.get(current.id)) {
+      const cell = current;
+      if (cell.hideCode) setHidden(cell, "hideCode", false);
+      insertAtCursor(views.get(cell.id).openJs(), code, { block });
+      return "Put in this HTML/CSS cell's JavaScript.";
+    }
     if (current && current.kind === kind && views.get(current.id)) {
       const cell = current;
       if (cell.hideCode) setHidden(cell, "hideCode", false);

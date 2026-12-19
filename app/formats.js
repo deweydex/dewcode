@@ -83,7 +83,7 @@ export function toIpynb(notebook) {
     }
     if (cell.kind === "text") return { cell_type: "markdown", metadata: {}, source: lines(cell.source) };
     const meta = { kind: cell.kind };
-    if (cell.kind === "web") meta.css = cell.css || "";
+    if (cell.kind === "web") { meta.css = cell.css || ""; if (cell.js) meta.js = cell.js; }
     return { cell_type: "markdown", metadata: { [META_KEY]: meta, ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
   });
   return {
@@ -105,7 +105,7 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
     const source = joinSource(c.source);
     const meta = c.metadata?.[META_KEY];
     if (meta?.kind && FENCE_LANG[meta.kind]) {
-      return newCell(meta.kind, unfence(source), { ...(meta.kind === "web" ? { css: meta.css || "" } : {}), ...hiddenFrom(c) });
+      return newCell(meta.kind, unfence(source), { ...(meta.kind === "web" ? { css: meta.css || "", js: meta.js || "" } : {}), ...hiddenFrom(c) });
     }
     if (c.cell_type === "markdown" || c.cell_type === "raw") return newCell("text", source);
     if (/^\s*%%(?!sql)/.test(source) || /^\s*!/m.test(source)) notes.push("A cell uses a Jupyter command (% or !) that doesn't run here.");
@@ -125,6 +125,7 @@ export function toPy(notebook) {
     else {
       out.push(`# %% [${cell.kind}]`, ...cell.source.split("\n").map((l) => (l ? `# ${l}` : "#")));
       if (cell.kind === "web" && cell.css) out.push("# %% [css]", ...cell.css.split("\n").map((l) => (l ? `# ${l}` : "#")));
+      if (cell.kind === "web" && cell.js) out.push("# %% [js]", ...cell.js.split("\n").map((l) => (l ? `# ${l}` : "#")));
       out.push("");
     }
   }
@@ -144,8 +145,8 @@ export function fromPy(text, fallbackName = "Imported notebook") {
   const flush = () => {
     if (kind === null && !buffer.join("").trim()) { buffer = []; return; }
     const body = buffer.join("\n").replace(/^\n+|\n+$/g, "");
-    if (kind === "css" && cells.length && cells[cells.length - 1].kind === "web") {
-      cells[cells.length - 1].css = buffer.map(uncomment).join("\n").replace(/^\n+|\n+$/g, "");
+    if ((kind === "css" || kind === "js") && cells.length && cells[cells.length - 1].kind === "web") {
+      cells[cells.length - 1][kind] = buffer.map(uncomment).join("\n").replace(/^\n+|\n+$/g, "");
     } else if (kind === "markdown" || kind === "sql" || kind === "javascript" || kind === "web") {
       const source = buffer.map(uncomment).join("\n").replace(/^\n+|\n+$/g, "");
       cells.push(newCell(kind === "markdown" ? "text" : kind, source));
@@ -182,7 +183,7 @@ async function pipe(bytes, stream) {
 }
 
 export async function toShareCode(notebook) {
-  const slim = { n: notebook.name, c: notebook.cells.map((c) => (c.kind === "web" ? [c.kind, c.source, c.css || ""] : [c.kind, c.source])) };
+  const slim = { n: notebook.name, c: notebook.cells.map((c) => (c.kind === "web" ? (c.js ? [c.kind, c.source, c.css || "", c.js] : [c.kind, c.source, c.css || ""]) : [c.kind, c.source])) };
   const packed = await pipe(new TextEncoder().encode(JSON.stringify(slim)), new CompressionStream("deflate-raw"));
   return toBase64Url(packed);
 }
@@ -190,6 +191,6 @@ export async function toShareCode(notebook) {
 export async function fromShareCode(code) {
   const bytes = await pipe(fromBase64Url(code), new DecompressionStream("deflate-raw"));
   const slim = JSON.parse(new TextDecoder().decode(bytes));
-  const cells = slim.c.map(([kind, source, css]) => newCell(kind, source, kind === "web" ? { css } : {}));
+  const cells = slim.c.map(([kind, source, css, js]) => newCell(kind, source, kind === "web" ? { css, js: js || "" } : {}));
   return blankNotebook(slim.n || "Shared notebook", cells);
 }

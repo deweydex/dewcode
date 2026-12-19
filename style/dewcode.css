@@ -357,6 +357,14 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* HTML/CSS cells: two editors side by side, the page below. */
 .web-editors { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
 .web-editors .label { font-size: 0.7rem; color: var(--pencil); padding: 0.15rem 0.4rem 0; }
+.web-js { grid-column: 1 / -1; }
+.web-add-js {
+  display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: var(--pencil);
+  background: none; border: 1px dashed var(--rule-strong); border-radius: var(--radius); padding: 0.2rem 0.6rem;
+}
+.web-add-js:hover, .web-add-js:focus-visible { color: var(--ink); border-color: var(--accent); }
+.web-add-js svg { width: 0.9rem; height: 0.9rem; }
+.web-frame + .stream, .web-frame + .error { margin-top: 0.4rem; }
 @media (max-width: 44rem) { .web-editors { grid-template-columns: 1fr; } }
 .web-frame { width: 100%; min-height: 8rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
 

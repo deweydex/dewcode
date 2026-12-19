@@ -1,6 +1,7 @@
 """The notebook: every kind of cell, saving, keeping a copy, the sidebar."""
 
 import json
+import zipfile
 
 from conftest import needs_python
 from helpers import PYTHON_START, add_cell, new_notebook, output, run
@@ -186,6 +187,47 @@ def test_web_cells_render_their_page_in_a_sandboxed_frame(page):
     assert inner.locator("#t").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
 
 
+def test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below(page):
+    new_notebook(page)
+    js = "document.querySelector('h1').textContent = 'Changed';\nconsole.log('ready', 3);\nnoSuchThing();"
+    cell = add_cell(page, "web", "<h1>Hi</h1>", js=js)
+    run(page, cell, timeout=10000)
+    inner = cell.locator("iframe.web-frame").content_frame
+    expect(inner.locator("h1")).to_have_text("Changed")
+    expect(cell.locator(".output .stream")).to_have_text("ready 3")
+    expect(cell.locator(".output .error")).to_contain_text("noSuchThing")
+    expect(cell.locator(".output .error")).to_contain_text("line 3")
+    assert all("noSuchThing" in e for e in page.errors)  # the page's own error, and nothing of dewcode's
+
+
+def test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser(page, tmp_path):
+    new_notebook(page)
+    page.locator(".nb-name").fill("My site")
+    cell = add_cell(page, "web", "<h1>Hello</h1>\n<p id='p'></p>", css="h1 { color: rgb(1, 2, 3); }",
+                    js="document.getElementById('p').textContent = 'From the script';")
+    for form, suffix in (("one file", ".html"), ("three files", ".zip")):
+        cell.get_by_role("button", name="More for this cell").click()
+        with page.expect_download() as info:
+            page.get_by_role("menuitem", name=f"Download the page as {form}").click()
+        assert info.value.suggested_filename == f"my-site-page-1{suffix}"
+        path = tmp_path / f"page{suffix}"
+        info.value.save_as(path)
+        if suffix == ".zip":
+            folder = tmp_path / "site"
+            with zipfile.ZipFile(path) as z:
+                assert z.testzip() is None
+                assert sorted(z.namelist()) == ["index.html", "script.js", "style.css"]
+                z.extractall(folder)
+            path = folder / "index.html"
+        page.goto(path.as_uri())
+        expect(page).to_have_title("Hello")
+        expect(page.locator("#p")).to_have_text("From the script")
+        assert page.locator("h1").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
+        page.go_back()
+        page.wait_for_selector(".cell")
+        cell = page.locator(".cell").first
+
+
 def test_work_saves_itself_and_is_listed_in_the_column(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Week one")
@@ -206,7 +248,7 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
     add_cell(page, "text", "## A heading")
     add_cell(page, "sql", "SELECT 1;")
     add_cell(page, "javascript", "1 + 1")
-    add_cell(page, "web", "<p>hi</p>", css="p { color: red; }")
+    add_cell(page, "web", "<p>hi</p>", css="p { color: red; }", js="console.log('hi')")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     for suffix in (".ipynb", ".py"):
         page.get_by_role("button", name="Keep a copy").click()
@@ -226,6 +268,7 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
         assert page.locator(".nb-name").input_value() == "Round trip"
         web = page.locator(".cell[data-kind=web] .cm-content")
         assert web.nth(1).inner_text() == "p { color: red; }"
+        assert web.nth(2).inner_text() == "console.log('hi')"
 
 
 def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_path):

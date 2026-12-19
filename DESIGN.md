@@ -273,7 +273,7 @@ If the code has changed since it ran, the margin's count is struck through.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **HTML/CSS** | Two editors, HTML and CSS. **Render** shows the page in a sandboxed frame below. A script in the HTML runs inside that frame and cannot reach the notebook. |
+| **HTML/CSS** | Editors for HTML and CSS side by side, and a third for JavaScript, full width below them, behind a **+ JavaScript** button until it is wanted, so a first page is HTML and CSS alone. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript box's own first line), show under the frame. The cell's ⋯ menu downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -330,6 +330,8 @@ says so.
 | Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
 | HTML/CSS cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
+| An HTML/CSS cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
+| A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
 
 ### The Reference
@@ -547,8 +549,8 @@ One dialog, from Keep a copy in the bar, with:
 
 | Way | What it gives |
 |---|---|
-| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and HTML/CSS cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode`, so other tools show them as text and dewcode restores them. Outputs are kept. |
-| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and HTML/CSS cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
+| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and HTML/CSS cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode` (and an HTML/CSS cell's CSS and JavaScript beside it), so other tools show them as text and dewcode restores them. Outputs are kept. |
+| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and HTML/CSS cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, an HTML/CSS cell's CSS and JavaScript under `# %% [css]` and `# %% [js]` after it, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
 | **Share as a link** | The notebook packed into the address: compressed (deflate), then base64url, after `#/share/`. Opening the link shows the notebook read-only, with **Make my own copy**. Nothing is stored anywhere; the part after `#` is never sent to a server. Pictures and outputs are left out to keep links short, and a link over 8,000 characters warns that some apps will cut it. |
 | **Print or save as PDF** | The browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
 | **.html** | One web page of the notebook as it stands: text written out, code in colour, outputs, plots and errors, and each HTML/CSS cell's page in a frame. It holds no script and runs nothing, so it opens in any browser, offline, by email or on a course page, and can do no harm where it is opened. Hidden code or output stays hidden. An **Open in dewcode** link at the top carries the notebook as a share link, for a reader who wants to run it. A runnable page was considered and left: it would be a second, smaller dewcode inside every file, always behind the real one. |
@@ -755,7 +757,8 @@ an example as it will look once it is theirs.
   opens the sections that match.
 - **Insert** puts the example into the current cell when it is the right kind,
   on lines of its own below the cursor's line, and moves the cursor there. A
-  CSS example goes into an HTML/CSS cell's CSS box. When the current cell is
+  CSS example goes into an HTML/CSS cell's CSS box, and a JavaScript example,
+  when the current cell is an HTML/CSS cell, into its JavaScript box. When the current cell is
   another kind, the example goes into a new cell below it. The page of its own
   has no Insert, and leaves out the sentences that mention it.
 - **Copy** puts the example on the clipboard.
@@ -811,6 +814,8 @@ app/
   editor.js               the cell editor
   formats.js              .ipynb, .py and share links
   snapshot.js             the .html copy: the notebook as one page that runs nothing
+  webpage.js              an HTML/CSS cell's page: in its frame, as one file, as three
+  zip.js                  a .zip of a few text files, stored, no library
   store.js                saving notebooks (IndexedDB)
   settings.js             the reader's settings
   markdown.js, sanitize.js  text cells, and cleaning HTML

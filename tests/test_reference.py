@@ -54,7 +54,10 @@ def test_every_entry_has_one_example_or_a_tool_in_a_known_language(name):
     for section in sections:
         assert section["entries"], f"{name}: {section['title']} has no entries"
         for entry in section["entries"]:
-            assert len(entry["examples"]) + (entry["tool"] is not None) == 1, f"{name}: {entry['title']}"
+            langs = [x["lang"] for x in entry["examples"]]
+            # One example, or in HTML & CSS a page's HTML and the JavaScript that drives it.
+            pair = name == "web.md" and langs == ["html", "javascript"]
+            assert pair or len(langs) + (entry["tool"] is not None) == 1, f"{name}: {entry['title']}"
             for x in entry["examples"]:
                 assert x["lang"] in LANGS, f"{name}: {entry['title']} is in {x['lang']}"
                 assert set(x["flags"]) <= {"norun"}
