@@ -5,7 +5,7 @@
 // it opens on also holds every other notebook in this browser. So nothing that
 // can run is let through: no script, no frames, no event attributes, no
 // javascript: addresses. Styles are kept, because pandas' styled tables need
-// them. Code that should run belongs in a JavaScript or HTML/CSS cell, whose frame is
+// them. Code that should run belongs in a JavaScript or Web cell, whose frame is
 // sandboxed away from the page.
 
 const DROP = new Set(["SCRIPT", "IFRAME", "FRAME", "OBJECT", "EMBED", "LINK", "META", "BASE", "FORM", "TEMPLATE", "NOSCRIPT"]);

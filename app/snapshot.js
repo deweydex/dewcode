@@ -11,7 +11,7 @@ import { highlightInto } from "./editor.js";
 import { INTERACT } from "./formats.js";
 import { APP_NAME } from "./config.js";
 
-const KIND_LABEL = { python: "Python", text: "Text", sql: "SQL", javascript: "JavaScript", web: "HTML/CSS" };
+const KIND_LABEL = { python: "Python", text: "Text", sql: "SQL", javascript: "JavaScript", web: "Web" };
 
 // What the page may load: pictures already inside it, and pictures a text
 // cell links to on the web. No script, no fonts or styles from elsewhere.
@@ -112,7 +112,7 @@ function cellNode(cell) {
   if (cell.kind === "web" && !cell.hideOutput) {
     // The page the cell makes, drawn as it would be, with no script to run:
     // the frame's empty sandbox and the copy's policy both stop it.
-    const frame = make("iframe", { sandbox: "", title: "The page this HTML/CSS cell makes", loading: "lazy" });
+    const frame = make("iframe", { sandbox: "", title: "The page this Web cell makes", loading: "lazy" });
     frame.setAttribute("srcdoc", `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source || ""}</body></html>`);
     body.append(make("div", { class: "output" }, frame));
   } else if (cell.kind !== "text") {
@@ -132,7 +132,7 @@ export function toHtml(nb, { openUrl = null, when = new Date() } = {}) {
       openUrl ? make("a", { class: "open", href: openUrl }, `Open in ${APP_NAME} to run it`) : null,
       make("p", {}, `Kept from ${APP_NAME} on ${day}. This page shows the notebook as it was; nothing in it runs.`)),
     ...nb.cells.map(cellNode),
-    make("footer", {}, `Made with ${APP_NAME}, a notebook for Python, SQL, JavaScript and HTML/CSS that runs in the browser.`));
+    make("footer", {}, `Made with ${APP_NAME}, a notebook for Python, SQL, JavaScript, HTML and CSS that runs in the browser.`));
   const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   return `<!doctype html>
 <html lang="en">

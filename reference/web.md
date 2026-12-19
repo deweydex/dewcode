@@ -1,6 +1,6 @@
 # HTML & CSS
 
-An HTML/CSS cell has two boxes, and a third when you want it. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. **JavaScript**, under **+ JavaScript**, says what the page does. Press **Insert** and each example goes into the right box.
+A Web cell has two boxes, and a third when you want it. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. **JavaScript**, under **+ JavaScript**, says what the page does. Press **Insert** and each example goes into the right box.
 
 ## Colour
 

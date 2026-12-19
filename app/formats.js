@@ -1,7 +1,7 @@
 // Notebooks in and out of dewcode: Jupyter's .ipynb, and one .py file.
 //
 // Python and Text cells are Jupyter's own code and markdown cells. SQL,
-// JavaScript and HTML/CSS cells have no Jupyter equivalent, so they travel as
+// JavaScript and Web cells have no Jupyter equivalent, so they travel as
 // markdown cells holding a fenced code block, with the kind in the cell's
 // metadata under "dewcode". Jupyter and Colab show them as readable text;
 // dewcode turns them back into cells.

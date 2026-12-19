@@ -7,7 +7,7 @@ Nothing to install, no account, and your work stays on your own computer.
 dewcode is made for students meeting programming and data for the first time,
 and for their teachers. Python runs in the browser through
 [Pyodide](https://pyodide.org), with numpy, pandas and matplotlib ready, and
-SQL, JavaScript and HTML/CSS cells beside it. Notebooks open and save as Jupyter
+SQL, JavaScript and Web cells beside it. Notebooks open and save as Jupyter
 `.ipynb` files, so work moves to Jupyter, Colab or VS Code and back.
 
 - **Use it:** https://deweydex.github.io/dewcode/ (dewcode.ie soon)

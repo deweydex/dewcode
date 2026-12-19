@@ -1,6 +1,6 @@
 # JavaScript
 
-JavaScript is the language web pages run. In dewcode a JavaScript cell shows what `console.log()` prints and the value of its last line. Names made with `var` carry on to the next JavaScript cell; names made with `let` and `const` stay inside their own cell. A JavaScript cell has no page to change: to make a page respond, use the **JavaScript** box of an HTML/CSS cell.
+JavaScript is the language web pages run. In dewcode a JavaScript cell shows what `console.log()` prints and the value of its last line. Names made with `var` carry on to the next JavaScript cell; names made with `let` and `const` stay inside their own cell. A JavaScript cell has no page to change: to make a page respond, use the **JavaScript** box of a Web cell.
 
 ## Showing things
 

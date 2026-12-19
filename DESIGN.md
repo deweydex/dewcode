@@ -60,7 +60,7 @@ connection.
 |---|---|---|
 | Relation to dewlab | Standalone; an About-page link only | dewcode is offered to anyone, and doubled work is accepted for now |
 | Starting point | A new page and a new, smaller engine, with dewlab's tested parts as the reference | dewlab's engine (about 1,600 lines) carries seams for its tutorials that dewcode doesn't need; dewcode's worker does the same jobs in under 200 |
-| Cell kinds | Python, Text, SQL, JavaScript, HTML/CSS | All five are kept |
+| Cell kinds | Python, Text, SQL, JavaScript, Web | All five are kept. The Web cell was shown as HTML/CSS while it had those two parts; with JavaScript as its third, Web names it again |
 | Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
 | Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
@@ -255,7 +255,7 @@ with the up and down arrows, and a screen reader hears its new place. The
 **kind** is a button: it offers the other four kinds, and a cell keeps its
 words when it changes, losing only its output, with Undo.
 
-Under the code of a Python, SQL, JavaScript or HTML/CSS cell, at its left edge,
+Under the code of a Python, SQL, JavaScript or Web cell, at its left edge,
 is its **Run** button, always there: after typing, the hand is already at the
 left, and the far right of a wide cell is a long way to travel. It is outlined,
 and filled on the current cell; beside it, on the current cell or under the
@@ -273,7 +273,7 @@ If the code has changed since it ran, the margin's count is struck through.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **HTML/CSS** | Editors for HTML and CSS side by side, and a third for JavaScript, full width below them, behind a **+ JavaScript** button until it is wanted, so a first page is HTML and CSS alone. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript box's own first line), show under the frame. The cell's ⋯ menu downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Editors for HTML and CSS side by side, and a third for JavaScript, full width below them, behind a **+ JavaScript** button until it is wanted, so a first page is HTML and CSS alone. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript box's own first line), show under the frame. The cell's ⋯ menu downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -322,15 +322,15 @@ says so.
 | Each kind of argument makes the control Jupyter makes, and a wrong one says what would work | `tests/test_widgets.py`, in plain Python |
 | A file a cell writes appears in the column, and a .py file imports | `test_files_written_by_code_appear_in_the_column_and_import` |
 
-### SQL, Text, JavaScript and HTML/CSS Cells
+### SQL, Text, JavaScript and Web Cells
 
 | Criterion | Checked by |
 |---|---|
 | SQL cells share one database with Python's `db`; a missing table gets a hint | `test_sql_cells_share_one_database_with_python` |
 | Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
-| HTML/CSS cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
-| An HTML/CSS cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
+| Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
+| A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
 | A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
 
@@ -392,7 +392,8 @@ says so.
 | Once a notebook has opened, Python runs with the server switched off | `test_python_runs_offline_once_a_notebook_has_opened` |
 | `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
 | The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
-| Install appears only when the browser offers it, and an offer prompts once | `test_install_appears_only_when_the_browser_offers_it` |
+| Install is at the column's foot always, and in the bar while the browser offers it; without an offer it shows this browser's steps; an offer prompts once | `test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it` |
+| A first save offers Install once, and Not now puts it away for good | `test_a_first_save_offers_install_once` |
 | Only `app/config.js` names addresses outside dewcode | `test_every_address_outside_dewcode_is_named_in_config_only` |
 | Theme and accent apply before the page draws | `test_theme_and_accent_apply_before_the_page_draws` |
 | Light means light even on a computer set to dark | `test_light_theme_is_light_even_on_a_dark_computer` |
@@ -549,11 +550,11 @@ One dialog, from Keep a copy in the bar, with:
 
 | Way | What it gives |
 |---|---|
-| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and HTML/CSS cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode` (and an HTML/CSS cell's CSS and JavaScript beside it), so other tools show them as text and dewcode restores them. Outputs are kept. |
-| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and HTML/CSS cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, an HTML/CSS cell's CSS and JavaScript under `# %% [css]` and `# %% [js]` after it, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
+| **.ipynb** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and Web cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode` (and a Web cell's CSS and JavaScript beside it), so other tools show them as text and dewcode restores them. Outputs are kept. |
+| **.py** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and Web cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, a Web cell's CSS and JavaScript under `# %% [css]` and `# %% [js]` after it, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. |
 | **Share as a link** | The notebook packed into the address: compressed (deflate), then base64url, after `#/share/`. Opening the link shows the notebook read-only, with **Make my own copy**. Nothing is stored anywhere; the part after `#` is never sent to a server. Pictures and outputs are left out to keep links short, and a link over 8,000 characters warns that some apps will cut it. |
 | **Print or save as PDF** | The browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
-| **.html** | One web page of the notebook as it stands: text written out, code in colour, outputs, plots and errors, and each HTML/CSS cell's page in a frame. It holds no script and runs nothing, so it opens in any browser, offline, by email or on a course page, and can do no harm where it is opened. Hidden code or output stays hidden. An **Open in dewcode** link at the top carries the notebook as a share link, for a reader who wants to run it. A runnable page was considered and left: it would be a second, smaller dewcode inside every file, always behind the real one. |
+| **.html** | One web page of the notebook as it stands: text written out, code in colour, outputs, plots and errors, and each Web cell's page in a frame. It holds no script and runs nothing, so it opens in any browser, offline, by email or on a course page, and can do no harm where it is opened. Hidden code or output stays hidden. An **Open in dewcode** link at the top carries the notebook as a share link, for a reader who wants to run it. A runnable page was considered and left: it would be a second, smaller dewcode inside every file, always behind the real one. |
 
 **Open a file** brings in `.ipynb` and `.py`. An `.ipynb` from elsewhere keeps
 its outputs until a cell is run. Anything dewcode cannot run (a `%%bash` cell,
@@ -596,7 +597,22 @@ download.
 icons (one drawn for Android's masks) and own window. Where the browser offers
 to install (Chrome, Edge), the band under the mark shows **Install dewcode**. Its More fold says
 where things stand in this browser (kept, Python kept, or not yet) and how to
-install in Safari and on an iPad.
+install in this one.
+
+Installing is offered in three more places, because notebooks live in the
+browser's storage and an installed dewcode keeps them better: it asks the
+browser to keep its storage (which Chrome and Edge grant an installed app
+without asking), and Safari, which clears a site's storage after seven days
+away, exempts apps on the Dock or Home Screen.
+
+- **Install dewcode** at the foot of the column, above the Tour, until it is
+  installed. Where the browser makes no offer (Safari, or Chrome before it has
+  decided), it opens the steps for this browser. In Firefox, which can't
+  install, it is not shown.
+- **Install** in the bar, beside Variables, only while the browser offers it.
+- **Once**, after a student's first notebook saves, a notice low on the left:
+  their notebooks live in this browser, and what installing does about it,
+  with **Install dewcode** and **Not now**. It is never shown again.
 
 ### The Zip
 
@@ -716,8 +732,8 @@ is short, with cells to run and change:
 8. SQL: a table, a query, reading `db` from Python.
 9. Files: writing and reading one, importing your own module.
 10. `input()`.
-11. JavaScript and HTML/CSS cells: a JavaScript cell to try things, an
-    HTML/CSS cell whose JavaScript box makes its page respond, and downloading
+11. JavaScript and Web cells: a JavaScript cell to try things, a
+    Web cell whose JavaScript box makes its page respond, and downloading
     a page.
 12. When something goes wrong: a cell with a misspelt name, to read Python's
     message and dewcode's sentence under it. It is the last code cell, so Run
@@ -747,7 +763,7 @@ Six to eight notebooks, under the mark. The first four are written:
    chart, a CSV file.
 3. **Ask a table questions with SQL**: SELECT, WHERE, ORDER BY and AVG on a
    table of Irish animated films, then into pandas.
-4. **A small web page**: an HTML/CSS cell whose JavaScript box makes a button
+4. **A small web page**: a Web cell whose JavaScript box makes a button
    work, and a JavaScript cell to try JavaScript on its own.
 
 To come: **Explore with a slider** (`interact()`), **Files and modules**,
@@ -774,8 +790,8 @@ an example as it will look once it is theirs.
   opens the sections that match.
 - **Insert** puts the example into the current cell when it is the right kind,
   on lines of its own below the cursor's line, and moves the cursor there. A
-  CSS example goes into an HTML/CSS cell's CSS box, and a JavaScript example,
-  when the current cell is an HTML/CSS cell, into its JavaScript box. When the current cell is
+  CSS example goes into a Web cell's CSS box, and a JavaScript example,
+  when the current cell is a Web cell, into its JavaScript box. When the current cell is
   another kind, the example goes into a new cell below it. The page of its own
   has no Insert, and leaves out the sentences that mention it.
 - **Copy** puts the example on the clipboard.
@@ -831,7 +847,8 @@ app/
   editor.js               the cell editor
   formats.js              .ipynb, .py and share links
   snapshot.js             the .html copy: the notebook as one page that runs nothing
-  webpage.js              an HTML/CSS cell's page: in its frame, as one file, as three
+  webpage.js              a Web cell's page: in its frame, as one file, as three
+  install.js              Install: the column's row, the bar's button, the one notice
   zip.js                  a .zip of a few text files, stored, no library
   store.js                saving notebooks (IndexedDB)
   settings.js             the reader's settings
@@ -861,7 +878,7 @@ classes have used:
 |---|---|---|
 | The worker | `assets/pyodide-worker.js`, `input-wait.js` | One file; input() and Stop share one pair of buffers |
 | Output and errors | `assets/dewlab_tools.py` | Jupyter's display() in place of dewlab's show(); hints rewritten |
-| .ipynb and .py | `compose/notebook.js` | The same fenced-markdown scheme for SQL, JavaScript and HTML/CSS cells, under a `dewcode` key |
+| .ipynb and .py | `compose/notebook.js` | The same fenced-markdown scheme for SQL, JavaScript and Web cells, under a `dewcode` key |
 | JavaScript cells | `compose/js-cell-engine.js` | One sandboxed frame per notebook |
 | The editor | dewlab's CodeMirror bundle | dewcode's own colours, read from the stylesheet |
 
@@ -890,7 +907,7 @@ merged with its tests before the next begins:
 2. The look: two mockups, one chosen, the stylesheet.
 3. The engine, carried across; a Python cell that runs, stops and restarts.
 4. Saving, the column and the address.
-5. Text cells, then SQL, JavaScript and HTML/CSS cells.
+5. Text cells, then SQL, JavaScript and Web cells.
 6. Display, matplotlib, `input()`, errors.
 7. Files, in all three places.
 8. The sidebar: Files, Variables, Settings, with every appearance setting.

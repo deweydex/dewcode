@@ -1,4 +1,4 @@
-// The page an HTML/CSS cell makes, from its three parts: HTML, CSS and
+// The page a Web cell makes, from its three parts: HTML, CSS and
 // JavaScript. The same page is drawn under the cell, downloaded as one
 // index.html or as three files, and shown in the .html copy.
 

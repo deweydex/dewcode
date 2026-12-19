@@ -178,8 +178,8 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     if (insert) {
       tools.append(el("button", { type: "button", class: "quiet small", "aria-label": "Insert this example",
         "data-tip": !KIND_FOR[example.lang] ? ""
-          : refId === "web" && example.lang === "javascript" ? "Put it in your HTML/CSS cell's JavaScript"
-          : `Put it in your ${example.lang === "css" || example.lang === "html" ? "HTML/CSS" : kindLabel} cell`,
+          : refId === "web" && example.lang === "javascript" ? "Put it in your Web cell's JavaScript"
+          : `Put it in your ${example.lang === "css" || example.lang === "html" ? "Web" : kindLabel} cell`,
         onclick: () => tell(insert({ code: example.code, lang: example.lang, block: true })) }, "Insert"));
     }
     tools.append(copy);
