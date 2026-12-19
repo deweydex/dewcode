@@ -66,6 +66,11 @@
   --code-line: 1.5;
   color-scheme: light;
 }
+/* Some browsers place letters on whole pixels, so a column of code is its
+   width rounded up; the measure allows for that, so 80 characters still fit. */
+@supports (width: round(up, 1.5px, 1px)) {
+  :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px); }
+}
 
 :root[data-theme="dark"] {
   /* Dark: the same copybook at night, not a black screen. */
