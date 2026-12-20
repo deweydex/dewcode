@@ -84,6 +84,20 @@ def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     assert page.errors == []
 
 
+def test_a_change_made_just_before_leaving_is_kept(page):
+    new_notebook(page)
+    here = page.evaluate("location.hash")
+    # Its first save, and well inside the moment a save waits for.
+    page.locator(".nb-name").fill("Kept on leaving")
+    page.reload()
+    expect(page.locator(".nb-name")).to_have_value("Kept on leaving")
+    assert page.evaluate("location.hash") == here
+    page.locator(".nb-name").fill("Kept again")
+    page.reload()
+    expect(page.locator(".nb-name")).to_have_value("Kept again")
+    assert page.errors == []
+
+
 def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(page):
     new_notebook(page)
     for n in range(1, 4):
@@ -97,7 +111,13 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
     expect(target).to_be_in_viewport()
     expect(column(page).locator("[aria-current=location]")).to_have_text("Part 3")
 
-    # Scrolling by other means moves the mark to the heading being read.
+    # Scrolling by other means moves the mark to the heading being read, once
+    # the smooth scroll to Part 3 has finished.
+    page.wait_for_function("""() => new Promise((done) => {
+        let last = -1, still = 0;
+        const look = () => { if (scrollY === last) { if (++still > 5) return done(true); } else { still = 0; last = scrollY; } requestAnimationFrame(look); };
+        look();
+    })""")
     page.locator(".cell-prose h2", has_text="Step 1a").evaluate("h => h.scrollIntoView({ block: 'start' })")
     expect(column(page).locator("[aria-current=location]")).to_have_text("Step 1a")
 

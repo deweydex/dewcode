@@ -3,7 +3,7 @@
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder,
   EditorState, Compartment, Prec, defaultKeymap, history, historyKeymap, indentWithTab,
-  indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle, indentUnit,
+  indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle, indentUnit, syntaxTree,
   closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, searchKeymap, highlightSelectionMatches,
   tags, highlightCode, python, sql, SQLite, javascript, html, css, markdown,
 } from "../vendor/editor.js";
@@ -49,7 +49,10 @@ onSettings((s) => {
 // language: one of LANGUAGES. keys: { run, runAndNext, escape } handlers.
 // complete: async (code, line, column) => [{label, type}] for Python, or null.
 // onLayout: called when the text, the cursor's line or the editor's size changes.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete }) {
+// paths: { choices(typed) => [{label, kind}], dropped(id) => path or null }, so
+// that a string offers the files reachable from the notebook's folder, and a
+// row dragged in from the column types its path.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete, paths }) {
   const s = loadSettings();
   const runKeys = Prec.highest(keymap.of([
     { key: "Shift-Enter", run: () => { keys.runAndNext?.(); return true; } },
@@ -80,27 +83,74 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     }),
   ];
   if (hint) extensions.push(placeholder(hint));
+  const sources = [];
+  if (paths) {
+    sources.push((context) => {
+      const node = stringAt(context.state, context.pos);
+      if (!node) return null;
+      const before = context.state.sliceDoc(node.from, context.pos);
+      const typed = before.replace(/^[rbuf]*("""|'''|["'`])/i, "");
+      if (typed === before && language !== "html") return null;
+      if (/[\n"'`]/.test(typed) || (!typed && !context.explicit)) return null;
+      const options = paths.choices(typed);
+      if (!options.length) return null;
+      const from = context.pos - (typed.length - typed.lastIndexOf("/") - 1);
+      return { from, filter: false, options: options.map((o) => ({ label: o.label, type: PATH_TYPES[o.kind], detail: o.kind === "up" ? "the folder above" : undefined })) };
+    });
+  }
   if (complete) {
-    extensions.push(autocompletion({
-      override: [async (context) => {
-        const word = context.matchBefore(/[\w.]*/);
-        if (!word || (word.from === word.to && !context.explicit)) return null;
-        const text = context.state.doc.toString();
-        const line = context.state.doc.lineAt(context.pos);
-        let options = [];
-        try { options = await complete(text, line.number, context.pos - line.from); } catch { return null; }
-        const dot = word.text.lastIndexOf(".");
-        return { from: dot >= 0 ? word.from + dot + 1 : word.from, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: /^\w*$/ };
-      }],
+    sources.push(async (context) => {
+      if (paths && stringAt(context.state, context.pos)) return null;
+      const word = context.matchBefore(/[\w.]*/);
+      if (!word || (word.from === word.to && !context.explicit)) return null;
+      const text = context.state.doc.toString();
+      const line = context.state.doc.lineAt(context.pos);
+      let options = [];
+      try { options = await complete(text, line.number, context.pos - line.from); } catch { return null; }
+      const dot = word.text.lastIndexOf(".");
+      return { from: dot >= 0 ? word.from + dot + 1 : word.from, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: /^\w*$/ };
+    });
+  }
+  extensions.push(autocompletion({ override: sources }));
+  if (paths) {
+    extensions.push(EditorView.domEventHandlers({
+      dragover(e) {
+        if (!e.dataTransfer.types.includes(ITEM)) return false;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        return true;
+      },
+      drop(e, view) {
+        if (!e.dataTransfer.types.includes(ITEM)) return false;
+        e.preventDefault();
+        const path = paths.dropped(e.dataTransfer.getData(ITEM));
+        if (!path) return true;
+        const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }) ?? view.state.selection.main.head;
+        // In Python or JavaScript a path is a string, so it comes in quotes,
+        // unless it was dropped into one; in HTML and CSS it goes in bare.
+        const quote = (language === "python" || language === "javascript") && !stringAt(view.state, pos) ? '"' : "";
+        const text = quote + path + quote;
+        view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length }, userEvent: "input.drop" });
+        view.focus();
+        return true;
+      },
     }));
-  } else {
-    extensions.push(autocompletion({ override: [] }));
   }
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
   editors.add(view);
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;
+}
+
+const ITEM = "application/x-dewcode-item";
+const PATH_TYPES = { folder: "namespace", notebook: "text", file: "text", up: "keyword" };
+// The string the position is in, in any of the cells' languages, or null.
+function stringAt(state, pos) {
+  for (let node = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (/^(String|FormatString|TemplateString|AttributeValue)$/.test(node.name)) return pos > node.from ? node : null;
+  }
+  return null;
 }
 
 // Code to read, not edit (the Reference's examples), coloured exactly as a

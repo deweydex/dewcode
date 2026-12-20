@@ -241,6 +241,8 @@ button, .button { white-space: nowrap; }
 .nb-name:focus:not([readonly]) { border-color: var(--accent); outline: none; }
 .nb-name[readonly] { cursor: default; }
 .saved-note { font-size: 0.8rem; color: var(--pencil); margin: 0.1rem 0 0; }
+.nb-where { margin: 0 0 0.15rem; font-size: 0.8rem; color: var(--pencil); }
+.nb-where code { font-family: var(--font-code); }
 .name-note { color: var(--error); font-size: 0.85rem; margin: 0.1rem 0 0.3rem; }
 .name-note[hidden] { display: none; }
 
@@ -463,6 +465,13 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   padding: 0.5rem 0.75rem; border-radius: 0 var(--radius) var(--radius) 0;
 }
 .output .error .hint { font-family: var(--font-body); margin-top: 0.45rem; font-size: 0.9rem; }
+/* Under a missing file: where Python looked, and where the file is. */
+.output .error .missing { font-family: var(--font-body); margin-top: 0.55rem; padding-top: 0.5rem; border-top: 1px solid color-mix(in srgb, var(--error) 25%, transparent); font-size: 0.9rem; }
+.output .error .missing code { font-family: var(--font-code); font-size: 0.92em; overflow-wrap: anywhere; }
+.output .error .missing ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.output .error .missing li + li { margin-top: 0.2rem; }
+.output .error .missing-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.45rem; }
+.output .error .missing button { font-size: 0.85rem; padding: 0.2em 0.6em; border: 1px solid var(--rule-strong); }
 .output img { max-width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; }
 .output .note { color: var(--pencil); font-size: 0.85rem; font-family: var(--font-body); }
 .output .input-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
@@ -595,6 +604,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .menu button { border: none; justify-content: flex-start; width: 100%; padding: 0.45em 0.7em; }
 .menu button:hover, .menu button:focus-visible { background: var(--accent-wash); }
 .menu hr { border: none; border-top: 1px solid var(--rule); margin: 0.2rem 0; }
+/* A menu item with a second line: Copy path shows the path it copies. */
+.menu .menu-two { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; min-width: 0; max-width: 22rem; text-align: left; }
+.menu .menu-path { font-family: var(--font-code); font-size: 0.8em; color: var(--pencil); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 dialog {
   border: 1px solid var(--rule-strong); border-radius: 10px; padding: 1.25rem 1.4rem; max-width: min(34rem, 92vw);
@@ -841,6 +853,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 /* The My work row is as tall as the sidebar's tabs, so the two line up. */
 .library-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }
 .library-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }
+.library-head .work-root { font-family: var(--font-code); font-weight: 400; margin-left: 0.3em; }
 .library-add { padding: 0.3em; }
 .library-add .icon { width: 1rem; height: 1rem; }
 .library-sub { color: var(--pencil); font-size: 0.75rem; white-space: nowrap; }

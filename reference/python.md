@@ -349,6 +349,50 @@ with open("notes.txt") as f:
         print(line.strip())
 ```
 
+## Paths
+
+### Where code runs
+Code runs in its notebook's folder, which the line above the notebook's title shows. A file name on its own, like `marks.csv`, means a file in that folder.
+```python
+import os
+print(os.getcwd())
+print(os.listdir())
+```
+
+### A folder inside
+`data/marks.csv` means the folder `data`, beside the notebook, then `marks.csv` in it. A `/` goes between each folder and the next.
+```python
+import os
+os.makedirs("data", exist_ok=True)
+with open("data/marks.csv", "w") as f:
+    f.write("name,mark\nAoife,71\n")
+print(open("data/marks.csv").read())
+```
+
+### The folder above
+`..` means the folder that holds this one, so `../marks.csv` is a file in the folder above the notebook's. `../../` climbs two.
+```python
+import os
+here = os.getcwd()
+print("This folder:", here)
+print("The one above:", os.path.dirname(here))
+```
+
+### A full path
+A path starting `/work/` begins at the top of My work, whichever folder the code runs in. It works in dewcode, but not once the folder is downloaded and opened somewhere else. A path from the notebook's folder, like `data/marks.csv`, works in both places.
+```python
+import os
+print(os.path.abspath("data/marks.csv"))
+```
+
+### Finding a path without typing it
+In the column, right-click a file and choose **Copy path**, or drag the file into a cell. Inside quotes, start typing and choose from the folders and files that are there. To list them in code, use `pathlib`.
+```python
+from pathlib import Path
+for p in sorted(Path(".").iterdir()):
+    print(p.name + ("/" if p.is_dir() else ""))
+```
+
 ## Tables with pandas
 
 ### Making a table

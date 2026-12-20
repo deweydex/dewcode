@@ -5,7 +5,7 @@ export { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLi
 export { EditorState, Compartment, Prec } from "@codemirror/state";
 export { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 export { indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle,
-         indentUnit } from "@codemirror/language";
+         indentUnit, syntaxTree } from "@codemirror/language";
 export { closeBrackets, closeBracketsKeymap, autocompletion,
          completionKeymap } from "@codemirror/autocomplete";
 export { searchKeymap, highlightSelectionMatches } from "@codemirror/search";

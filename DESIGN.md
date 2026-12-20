@@ -72,6 +72,7 @@ connection.
 | Several notebooks | One tree of folders, notebooks and files in a column on the left, My work, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other; a course's weeks and their data sit together, as they will on a computer later |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
 | Files | In the same tree as the notebooks, which Python sees as `/work`; code runs in its notebook's folder | One place for everything, and paths that mean what they will mean in Jupyter or on a computer. A real folder on the computer (Chrome and Edge) is a later option |
+| Paths | Taught by the interface: wherever the page shows a place it shows the path code would use, relative to the notebook first | A tree a student only clicks through teaches nothing about paths, and then `FileNotFoundError` arrives without warning. Relative paths work in Python, a web page, Jupyter and on a website alike |
 | Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
 | Layout | One bar; My work on the left; a sidebar on the right with Variables, Reference, Settings | The things you choose between on the left, the things you consult on the right |
 | Reference | Short notes per language in the sidebar, with examples to insert; a colour picker | A first course looks up the same few things again and again; beside the cell, the answer is one click from where it is used |
@@ -195,8 +196,10 @@ folders first, then notebooks, then files, each by name.
 - **Recent**, above the tree: the three notebooks opened last, each with the
   folder it is in. Hidden while there are three notebooks or fewer, when the
   tree shows them all anyway.
-- **Each row's ⋯**, and the same menu on a right-click or the menu key. A
-  folder: New notebook here, New folder here, Add files here…, Rename, Move
+- **Each row's ⋯**, and the same menu on a right-click or the menu key. Every
+  row's menu starts with **Copy path from** the notebook on show (relative,
+  `../Week 2/marks.csv`) and **Copy full path** (`/work/Week 2/marks.csv`),
+  each showing the path it copies. Then a folder: New notebook here, New folder here, Add files here…, Rename, Move
   to…, Delete. A notebook: Rename, Make a copy, Move to…, Download .ipynb,
   Delete. A file: Download, Rename, Move to…, Delete.
 - **The notebook on show** is marked, has a download arrow, **Keep a copy**,
@@ -258,6 +261,32 @@ so New notebook and first visits don't fill the column. Looking at a notebook
 doesn't save it; only a change does. The plain address opens the notebook
 opened or changed last. Switching notebooks stops the Python of the one left:
 each notebook has its own Python, started when it opens.
+
+### Paths, Taught by the Interface
+
+Where the page shows a place, it shows the path code would use to reach it,
+written as code writes it. The relative path, from the folder the notebook's
+code runs in, comes first, since it works in Python, a web page, Jupyter and on
+a website alike; the full path is there for whoever asks. The Tour and a shared
+notebook run at `/work`, so their paths are from My work.
+
+1. **Copy path**, in every row's menu, as above.
+2. **The path in sight**: the line above a notebook's title is the folder its
+   code runs in, `/work/Week 3/`, and follows a move. My work's heading has
+   `/work` beside it. A file's name shows both of its paths under the mouse.
+3. **Drag into code**: a row dragged from the column into a Python or
+   JavaScript cell types its path, in quotes (bare when dropped inside a
+   string); into a Web cell, bare.
+4. **Errors that teach**: under a `FileNotFoundError`, Python's message
+   unchanged, then where the notebook looked, and where in My work something of
+   that name is, with its path from here: Copy that path, and Move it here when
+   the folder looked in exists. A name found nowhere says so, and how to add it.
+5. **Completion inside quotes**: typing in a string in a Python, JavaScript or
+   Web cell offers the folders and files that exist from here, folders ending in
+   `/` so choosing one goes on into it, and `../` to climb. Python's own
+   completion keeps to code outside strings. Ctrl+Space asks with nothing typed.
+6. **Taught once, on purpose**: a Tour step, Where your files are, and a Paths
+   section in the Python Reference.
 
 ## The Notebook Page
 
@@ -466,6 +495,7 @@ says so.
 | Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from the foot, which marks it, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
 | Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
 | A new notebook left empty and unnamed is not kept | `test_a_new_notebook_left_empty_and_unnamed_is_not_kept` |
+| A change made just before leaving the page is kept, a new notebook's first included | `test_a_change_made_just_before_leaving_is_kept` |
 | The notebook on show lists its headings, not those in code; choosing one goes there; the mark follows the reading and the list follows edits | `test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading` |
 | The column folds away and stays folded; on a narrower window it opens over the page and Escape closes it | `test_the_column_folds_away_and_opens_over_a_narrow_window` |
 | Files added in the column are kept, and deleted, without Python | `test_files_added_in_the_column_are_kept_without_python` |
@@ -477,6 +507,10 @@ says so.
 | Adding a file with a name already there asks; a .ipynb added is a notebook | `test_adding_a_file_with_a_name_already_there_asks` |
 | Moving a file that code names warns first | `test_moving_a_file_that_code_names_warns_first` |
 | The column's edge drags and moves by keyboard, and its width is kept | `test_the_column_is_as_wide_as_it_is_dragged_and_stays_so` |
+| The line above the title shows where code runs and follows a move; Copy path shows and copies the path from the notebook, and the full path | `test_the_page_shows_where_code_runs_and_the_menu_copies_paths` |
+| A row dragged into a Python cell types its path in quotes; into HTML, bare | `test_a_row_dragged_into_code_types_its_path` |
+| A string offers the folders and files reachable from the notebook; outside strings, Python's names only | `test_a_string_offers_the_files_reachable_from_here` |
+| A missing file says where Python looked and where the file is, and can move it there; a name found nowhere says so | `test_a_missing_file_says_where_python_looked_and_where_the_file_is` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
@@ -616,7 +650,9 @@ Each of these is in the Tour, with what to do instead:
 A traceback shows the student's own lines only, never dewcode's. Common errors
 get one plain-English sentence beneath them (a `NameError` for a name defined in
 a cell not yet run; an `IndentationError`; a SQL `no such table`). These hints
-are carried across from dewlab's tools, where they are tested.
+are carried across from dewlab's tools, where they are tested. A
+`FileNotFoundError` gets the account of where Python looked, from the page
+(see Paths, Taught by the Interface).
 
 ## Files
 
@@ -661,7 +697,10 @@ localStorage, whose five-megabyte limit a notebook with pictures can reach).
 The tree is two stores: `items`, one small record per folder, notebook or file
 (its name, its folder, its dates, and when it went to Recently deleted), and
 `contents`, a notebook's cells or a file's bytes. The column reads only items.
-A change to the tree is written in one transaction, all or nothing. If
+A change to the tree is written in one transaction, all or nothing. Leaving
+the page (a reload, a closed tab) writes what is unsaved, or still on its way,
+at once, without waiting its turn behind other work, since the page may be gone
+before a queue drains. If
 saving fails, a notice says so and offers a download, and the page does not let
 the student believe their work is safe.
 
