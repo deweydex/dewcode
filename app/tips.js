@@ -1,6 +1,8 @@
 // dewcode's own tooltips, in place of the browser's. Any element with
 // data-tip shows it after a short pause under the mouse, and at once when the
 // keyboard reaches it; data-key adds the key that does the same thing.
+// A button with data-word-tip shows its own word as its tip, but only while
+// that word is hidden, as it is on a narrow window.
 // Escape, a click, scrolling or moving away hides it.
 //
 // The tip is a popover, so it shows above an open dialog too.
@@ -16,13 +18,13 @@ export function startTips() {
   tip = el("div", { class: "tip", id: "dewcode-tip", role: "tooltip", popover: "manual" });
   document.body.append(tip);
   document.addEventListener("pointerover", (e) => {
-    const target = e.target.closest?.("[data-tip]");
+    const target = e.target.closest?.("[data-tip], [data-word-tip]");
     if (target === owner) return;
     hide();
     if (target && e.pointerType === "mouse") timer = setTimeout(() => show(target), PAUSE);
   });
   document.addEventListener("focusin", (e) => {
-    const target = e.target.closest?.("[data-tip]");
+    const target = e.target.closest?.("[data-tip], [data-word-tip]");
     hide();
     if (target && target === e.target && target.matches(":focus-visible")) show(target);
   });
@@ -33,10 +35,16 @@ export function startTips() {
   document.documentElement.addEventListener("pointerleave", hide);
 }
 
+function wordTip(target) {
+  const word = target.querySelector(".bar-word");
+  return word && word.getBoundingClientRect().width < 2 ? word.textContent : "";
+}
+
 function show(target) {
-  if (!target.isConnected || !target.dataset.tip) return;
+  const text = target.dataset.tip || wordTip(target);
+  if (!target.isConnected || !text) return;
   owner = target;
-  tip.replaceChildren(target.dataset.tip, target.dataset.key ? el("kbd", {}, target.dataset.key) : "");
+  tip.replaceChildren(text, target.dataset.key ? el("kbd", {}, target.dataset.key) : "");
   try { tip.showPopover(); } catch { return; }
   target.setAttribute("aria-describedby", tip.id);
   // Below the element, centred on it, or above when there is no room below.

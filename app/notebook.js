@@ -75,19 +75,20 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // Run all becomes Stop while anything runs, and Run all again after.
   const runAllButton = el("button", { type: "button", class: "run-all", "data-tip": "Run every cell, top to bottom", onclick: () => runAll() }, icon("run-all"), "Run all");
   const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
-  const restartButton = el("button", { type: "button", "data-tip": "Start Python again, forgetting every name", onclick: () => restart() }, icon("restart"), "Restart");
+  const restartButton = el("button", { type: "button", class: "restart", "data-tip": "Start Python again, forgetting every name", onclick: () => restart() }, icon("restart"), el("span", { class: "bar-word" }, "Restart"));
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
   // What opens the panel on the right sits at the right of the bar, above it:
   // a button for each of its parts, named for what it shows. The one whose
   // part is open stays pressed; pressing it again shuts the panel.
   const panelButton = (id, label, iconName, wordless) => el("button", {
     type: "button", class: wordless ? "quiet panel-button wordless" : "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar",
-    "data-panel": id, "data-tip": wordless ? label : undefined, "aria-label": wordless ? label : undefined, onclick: () => togglePanel(id),
-  }, icon(iconName), wordless ? null : label);
+    "data-panel": id, "data-tip": wordless ? label : undefined, "aria-label": wordless ? label : undefined, "data-word-tip": wordless ? undefined : "", onclick: () => togglePanel(id),
+  }, icon(iconName), wordless ? null : el("span", { class: "bar-word" }, label));
   const panelButtons = [panelButton("variables", "Variables", "variables"), panelButton("reference", "Reference", "book"), panelButton("settings", "Settings", "settings", true)];
-  masthead.replaceChildren(
-    el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, restartButton, moreButton),
-    statusBox);
+  // Run all, Restart, ⋯ and how Python is: one group, which on a wide
+  // window starts where the notebook's title starts (alignBar, below).
+  const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, restartButton, moreButton);
+  masthead.replaceChildren(barTools, statusBox);
   mastheadEnd.replaceChildren(installBarButton(), panelButtons[0], panelButtons[1], el("span", { class: "bar-rule", "aria-hidden": "true" }), panelButtons[2]);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
@@ -243,7 +244,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
     const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
     body.append(codeStub);
-    const view = { root, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
+    const view = { root, corner, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
 
     const keys = {
       run: () => runCell(cell),
@@ -259,7 +260,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       body.append(host);
       const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
       const language = cell.kind === "text" ? "text" : cell.kind;
-      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, hint: hints[cell.kind], onChange: (t) => { cell.source = t; edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, hint: hints[cell.kind], onLayout: () => scheduleCorner(cell), onChange: (t) => { cell.source = t; edited(cell); } }));
     }
     if (cell.kind === "text") {
       // Clicking the words makes the cell the current one, and nothing more.
@@ -298,6 +299,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       active = i;
       tabButtons.forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
       [...panes.children].forEach((p, j) => p.classList.toggle("active", j === i));
+      scheduleCorner(cell);
       if (focus) view.editors[i]?.focus();
       return view.editors[i];
     };
@@ -318,15 +320,69 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       tabs.append(tab);
       const host = el("div", { class: "cell-editor" });
       panes.append(el("div", { class: "web-pane", id: `pane-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, el("div", { class: "web-pane-label", "aria-hidden": "true" }, label), host));
-      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onLayout: () => scheduleCorner(cell), onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
     });
-    const split = el("button", { type: "button", class: "quiet web-view", onclick: () => updateSettings({ webView: loadSettings().webView === "split" ? "tabs" : "split" }) });
-    const label = () => { split.textContent = loadSettings().webView === "split" ? "Show as tabs" : "Side by side"; split.dataset.tip = loadSettings().webView === "split" ? "One part at a time, as tabs" : "All three parts at once"; };
+    // Tabs or side by side: a button in the corner, by the kind, as the
+    // choice is about the whole cell. Side by side, each part is named over
+    // its own box and the tabs go.
+    const split = el("button", { type: "button", class: "web-view", onclick: () => updateSettings({ webView: loadSettings().webView === "split" ? "tabs" : "split" }) });
+    const label = () => {
+      const isSplit = loadSettings().webView === "split";
+      const words = isSplit ? "Show as tabs" : "Side by side";
+      split.replaceChildren(icon(isSplit ? "tabs" : "split"));
+      split.setAttribute("aria-label", words);
+      split.dataset.tip = isSplit ? "Show as tabs, one part at a time" : "Side by side: all three parts at once";
+      scheduleCorner(cell);
+    };
     label();
     view.syncWebView = label;
-    body.append(el("div", { class: "web-editors" }, el("div", { class: "web-bar" }, tabs, split), panes));
+    view.corner.prepend(split);
+    body.append(el("div", { class: "web-editors" }, el("div", { class: "web-bar" }, tabs), panes));
     show(0);
     view.showPart = (i) => show(i);
+  }
+
+  // A cell's corner is clear until the code or words under it reach it;
+  // then it takes the colour behind it, so what runs under it fades out
+  // rather than showing through the kind's name. Measured, as only the text's
+  // own boxes say how far a line reaches.
+  const cornersDue = new Set();
+  let cornerFrame = 0;
+  function scheduleCorner(cell) {
+    cornersDue.add(cell.id);
+    if (!cornerFrame) cornerFrame = requestAnimationFrame(() => {
+      cornerFrame = 0;
+      for (const id of cornersDue) { const view = views.get(id); if (view) checkCorner(view); }
+      cornersDue.clear();
+    });
+  }
+  function checkCorner(view) {
+    const box = view.corner.getBoundingClientRect();
+    if (!box.width || !view.root.isConnected) return;
+    const range = document.createRange();
+    let reached = false;
+    let onActive = false;
+    let below = box.bottom;
+    for (const block of view.root.querySelectorAll(".cm-content, .cell-prose")) {
+      for (const line of block.children) {
+        const r = line.getBoundingClientRect();
+        if (r.top >= box.bottom) break;
+        if (r.bottom <= box.top || !r.width) continue;
+        range.selectNodeContents(line);
+        let here = false;
+        for (const t of range.getClientRects()) {
+          if (t.right > box.left && t.top < box.bottom && t.bottom > box.top) { here = true; below = Math.max(below, t.bottom); }
+        }
+        if (!here) continue;
+        reached = true;
+        if (line.classList.contains("cm-activeLine")) onActive = true;
+      }
+    }
+    view.corner.classList.toggle("reached", reached);
+    view.corner.classList.toggle("on-active", reached && onActive);
+    // The corner is shorter than a line of code: its cover reaches down to
+    // the foot of the lines it meets.
+    view.corner.style.setProperty("--cover", `${Math.ceil(below - box.bottom)}px`);
   }
 
   function edited(cell) {
@@ -369,6 +425,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     scheduleOutline();
     view.root.classList.add("rendered");
     view.textButton.textContent = "Edit";
+    scheduleCorner(cell);
   }
 
   function editText(cell) {
@@ -376,6 +433,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     view.root.classList.remove("rendered");
     view.textButton.textContent = "Display";
     view.editors[0].focus();
+    scheduleCorner(cell);
   }
 
   // Display from the button: write the words out and keep the keyboard on the
@@ -1109,7 +1167,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     panel.append(settingsPanel(() => renderSidebar()));
   }
 
-  const offSettings = onSettings(() => { for (const cell of nb.cells) { showCount(cell); views.get(cell.id)?.syncWebView?.(); } });
+  const offSettings = onSettings(() => { for (const cell of nb.cells) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
 
   // ------------------------------------------------------------ keep a copy
 
@@ -1173,12 +1231,36 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const saveIfChanged = () => { if (unsaved) save(); };
   window.addEventListener("beforeunload", saveIfChanged);
 
+  // On a wide window the bar's group starts where the title starts, so Run
+  // all sits over the notebook it runs. It follows the page as the column
+  // and the panel open and shut. Corners are measured again then too, as
+  // lines rewrap.
+  const wide = window.matchMedia("(min-width: 64rem)");
+  const alignBar = () => {
+    // The title's words, not its box, which reaches a little to their left.
+    const style = getComputedStyle(nameInput);
+    const edge = nameInput.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+    const shift = wide.matches && nameInput.isConnected ? edge - masthead.getBoundingClientRect().left : 0;
+    barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
+  };
+  const onResize = () => {
+    alignBar();
+    for (const cell of nb.cells) scheduleCorner(cell);
+  };
+  const resized = new ResizeObserver(() => requestAnimationFrame(onResize));
+  resized.observe(area);
+  wide.addEventListener("change", onResize);
+  document.fonts?.ready.then(() => { if (!disposed) onResize(); });
+
   return {
     notebook: nb,
     engine,
     dispose() {
       if (disposed) return;
       disposed = true;
+      resized.disconnect();
+      wide.removeEventListener("change", onResize);
+      barTools.style.marginLeft = "";
       // A dialog or menu left open would sit over the next page and block it.
       for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
       document.querySelector(".menu")?.remove();

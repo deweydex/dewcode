@@ -67,7 +67,7 @@ Touch screens are not a focus for this step.
 - [x] Keep a copy leaves the bar: a download icon on the notebook's row in the column opens its choices (also in ⋯ in the bar)
 - [x] Files keep their download link in the column (already there)
 - [x] Reference gets the open-book icon
-- [ ] Once the rest is in: another look at making the bar more beautiful (next)
+- [x] Once the rest is in: another look at making the bar more beautiful: one way of speaking (no boxes, Run all alone tinted), Python's status beside Run all and Restart, the group starting where the title starts, one line at every width but a phone's. With it, the corner clear until code reaches it, side by side in two columns on a laptop, and the Web cell's view as an icon in its corner
 
 ### Colour
 
