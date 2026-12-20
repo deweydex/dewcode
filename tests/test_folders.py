@@ -3,7 +3,7 @@ sees under /work. Moving, renaming and deleting there keeps work, and code
 runs in its notebook's folder."""
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, wait_for_notebook
+from helpers import add_cell, new_notebook, output, restart_python, run, wait_for_notebook
 from playwright.sync_api import expect
 
 
@@ -309,7 +309,7 @@ def test_what_code_writes_and_deletes_is_kept_and_imports_from_its_folder(page):
     open_row(page, "Recently deleted")
     expect(item(page, "Recently deleted").get_by_role("treeitem", name="helper.py")).to_be_visible()
     # Kept: after a restart, Python starts from what was kept.
-    page.get_by_role("button", name="Restart").click()
+    restart_python(page)
     check = add_cell(page, "python", "import os\nprint(open('out/result.txt').read(), os.path.exists('helper.py'))")
     run(page, check)
     assert "done False" in output(check)

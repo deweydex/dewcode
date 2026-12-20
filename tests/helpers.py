@@ -65,3 +65,14 @@ def run(page, cell, timeout: int = PYTHON_START):
 
 def output(cell) -> str:
     return cell.locator(".output").inner_text()
+
+
+def restart_python(page):
+    """Restart Python from its chip in the bar."""
+    page.locator(".python-chip").click()
+    page.get_by_role("menuitem", name="Restart Python").click()
+
+
+def open_settings(page):
+    """Settings, from the column's foot."""
+    page.locator(".library-foot").get_by_role("button", name="Settings").click()

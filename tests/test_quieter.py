@@ -1,8 +1,8 @@
-"""The quieter page: Run all that becomes Stop, Keep a copy from the column,
+"""The quieter page: Run all that becomes Stop, Download or share from the column,
 the notebook's name as its title, what Run's row says about a cell, the
 cell's ⋯ menu, a Web cell's tabs, and the Cells settings."""
 
-from helpers import add_cell, new_notebook, run
+from helpers import add_cell, new_notebook, open_settings, run
 from playwright.sync_api import expect
 
 SLOW = "new Promise((r) => setTimeout(() => r('done'), 1500))"
@@ -26,12 +26,12 @@ def test_keep_a_copy_opens_from_the_notebooks_row_and_from_the_bars_menu(page):
     page.locator(".nb-name").fill("Kept")
     row = page.get_by_role("tree", name="My work").locator("[aria-current=page]")
     expect(row).to_contain_text("Kept")   # the name is shown once in the column, once as the title
-    row.get_by_role("button", name="Keep a copy").click()
-    expect(page.get_by_role("dialog", name="Keep a copy")).to_be_visible()
+    row.get_by_role("button", name="Download or share").click()
+    expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
     page.get_by_role("button", name="Close").click()
     page.get_by_role("button", name="More for this notebook").click()
-    page.get_by_role("menuitem", name="Keep a copy…").click()
-    expect(page.get_by_role("dialog", name="Keep a copy")).to_be_visible()
+    page.get_by_role("menuitem", name="Download or share…").click()
+    expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
 
 
 def test_the_tours_title_cannot_be_renamed(page):
@@ -118,7 +118,7 @@ def test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project(page):
 def test_cells_settings_set_borders_colours_and_whats_beside_run(page):
     new_notebook(page)
     add_cell(page, "python", "x = 1")
-    page.get_by_role("button", name="Settings").click()
+    open_settings(page)
     page.get_by_label("Borders round code").select_option("highest")
     page.get_by_label("Kinds of cell").select_option("safe")
     page.get_by_label("The word Run on every cell, not only the one you're in").check()

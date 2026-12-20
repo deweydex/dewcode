@@ -1,4 +1,4 @@
-// The .html copy in Keep a copy: one web page of the notebook as it stands,
+// The .html copy in Download or share: one web page of the notebook as it stands,
 // its writing, its code in colour and its outputs, for handing in, emailing or
 // putting on a course page. It holds no script and runs nothing, so it opens
 // anywhere, offline, and can do no harm where it is opened. Its Open in

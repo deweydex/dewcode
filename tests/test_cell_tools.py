@@ -85,7 +85,7 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
     cell = page.locator(".cell").first
     expect(cell.get_by_role("button", name="Show code (2 lines)")).to_be_visible()
 
-    page.get_by_role("button", name="Keep a copy").click()
+    page.get_by_role("button", name="Download or share").click()
     with page.expect_download() as info:
         page.locator("dialog button", has_text=".ipynb").click()
     path = tmp_path / "hidden.ipynb"
@@ -115,7 +115,7 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
     page.locator(".toast button", has_text="Undo").click()
     expect(page.locator(".output:not(:empty)")).to_have_count(2)
 
-    page.get_by_role("button", name="More for this notebook").click()
+    page.locator(".library-foot").get_by_role("button", name="Help").click()
     page.get_by_role("menuitem", name="Keys").click()
     expect(page.get_by_role("dialog", name="Keys")).to_contain_text("Shift+Enter")
     page.get_by_role("dialog").get_by_role("button", name="Close").click()
@@ -125,7 +125,8 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
     sidebar = page.locator("#sidebar")
     for name in ("Variables", "Reference", "Settings"):
-        button = page.get_by_role("button", name=name, exact=True)
+        # Settings opens the same panel from the column's foot.
+        button = page.locator(".library-foot").get_by_role("button", name=name) if name == "Settings" else page.get_by_role("button", name=name, exact=True)
         button.click()
         expect(sidebar).to_be_visible()
         expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
@@ -133,7 +134,7 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     # The panel's own tabs move the pressed button with them.
     page.get_by_role("tab", name="Variables").click()
     expect(page.get_by_role("button", name="Variables", exact=True)).to_have_attribute("aria-expanded", "true")
-    expect(page.get_by_role("button", name="Settings", exact=True)).to_have_attribute("aria-expanded", "false")
+    expect(page.locator(".library-foot").get_by_role("button", name="Settings")).to_have_attribute("aria-expanded", "false")
     page.get_by_role("button", name="Variables", exact=True).click()
     expect(sidebar).to_be_hidden()
     assert page.errors == []
@@ -146,7 +147,7 @@ def test_restart_and_run_all_runs_every_cell_from_a_fresh_start(page):
     second = add_cell(page, "python", "x + 1")
     run(page, second)
     run(page, add_cell(page, "python", "x = 100"))
-    page.get_by_role("button", name="More for this notebook").click()
+    page.locator(".python-chip").click()
     page.get_by_role("menuitem", name="Restart and run all").click()
     expect(page.locator(".cell-count").last).to_have_text("[3]", timeout=180_000)
     expect(second.locator(".output")).to_have_text("2")      # x was 1 again, not 100

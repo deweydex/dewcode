@@ -4,7 +4,7 @@ import json
 import zipfile
 
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, output, run, wait_for_notebook
+from helpers import PYTHON_START, add_cell, new_notebook, open_settings, output, run, wait_for_notebook
 from playwright.sync_api import expect
 
 
@@ -240,7 +240,7 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
     add_cell(page, "web", "<p>hi</p>", css="p { color: red; }", js="console.log('hi')")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     for suffix in (".ipynb", ".py"):
-        page.get_by_role("button", name="Keep a copy").click()
+        page.get_by_role("button", name="Download or share").click()
         with page.expect_download() as info:
             page.locator("dialog button", has_text=suffix).click()
         path = tmp_path / f"copy{suffix}"
@@ -271,7 +271,7 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     js = add_cell(page, "javascript", "var total = 2 + 3;\ntotal")
     run(page, js)
     add_cell(page, "web", "<p class='hi'>hello</p>", css=".hi { color: red; }")
-    page.get_by_role("button", name="Keep a copy").click()
+    page.get_by_role("button", name="Download or share").click()
     with page.expect_download() as info:
         page.locator("dialog button", has_text=".html").click()
     path = tmp_path / "copy.html"
@@ -298,7 +298,7 @@ def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Shared one")
     add_cell(page, "python", "print('from a link')")
-    page.get_by_role("button", name="Keep a copy").click()
+    page.get_by_role("button", name="Download or share").click()
     page.locator("dialog button", has_text="Copy a link").click()
     page.wait_for_selector("dialog :text('Link copied.')")
     link = page.evaluate("navigator.clipboard.readText()")
@@ -356,7 +356,7 @@ def test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard(page):
 
 def test_settings_change_the_theme_and_accent_from_the_sidebar(page):
     new_notebook(page)
-    page.get_by_role("button", name="Settings", exact=True).click()
+    open_settings(page)
     page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()
     page.get_by_role("button", name="Heather").click()
     assert page.locator("html").get_attribute("data-theme") == "dark"
