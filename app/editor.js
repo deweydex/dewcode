@@ -48,7 +48,8 @@ onSettings((s) => {
 
 // language: one of LANGUAGES. keys: { run, runAndNext, escape } handlers.
 // complete: async (code, line, column) => [{label, type}] for Python, or null.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete }) {
+// onLayout: called when the text, the cursor's line or the editor's size changes.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete }) {
   const s = loadSettings();
   const runKeys = Prec.highest(keymap.of([
     { key: "Shift-Enter", run: () => { keys.runAndNext?.(); return true; } },
@@ -75,6 +76,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     EditorView.updateListener.of((update) => {
       if (update.docChanged) onChange?.(update.state.doc.toString());
       if (update.focusChanged && update.view.hasFocus) onFocus?.();
+      if (update.docChanged || update.selectionSet || update.geometryChanged) onLayout?.();
     }),
   ];
   if (hint) extensions.push(placeholder(hint));

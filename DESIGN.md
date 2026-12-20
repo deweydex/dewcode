@@ -113,9 +113,13 @@ the mark, the word dewcode with its drop, which folds what dewcode is open and
 shut. The corner keeps its size and place whether the column is open or
 folded; on a wide window it is as wide as the column, so the column hangs from
 it. Then Run all, which becomes **Stop** while anything runs and Run all again
-after; Restart; and the notebook's ⋯ menu, which begins with Keep a copy. Then
-Python's status; and, at the right end above where it opens, what opens the
-panel on the right:
+after; Restart; the notebook's ⋯ menu, which begins with Keep a copy; and
+Python's status, beside the two buttons that act on Python. On a wide window
+this group starts where the notebook's title starts, so Run all stands over
+the notebook it runs, and it follows the page as the column and the panel open
+and shut. Where the page starts further left than the corner's edge (the
+column folded on a laptop), the group keeps clear of the corner instead. At the
+right end, above where it opens, what opens the panel on the right:
 **Variables** and **Reference**, each an icon and its word, then a rule and
 **Settings** as a gear. Each opens the panel on its part; the one whose part is
 open stays pressed, and pressing it again shuts the panel. The gear sits with
@@ -128,10 +132,20 @@ the cells, renamed by clicking it (read-only in the Tour), with "Saved in this
 browser" under it. The bar keeps to what acts on the notebook, and the name is
 shown once on the page and once in the column, not twice across the top.
 
-On a wide window the bar stays one line, so a change in Python's status never
-pushes the page down. Below about 1280 pixels Python's status is its coloured
-dot, with its words as a tooltip and for screen readers. Under 1024 the bar may
-wrap.
+The bar speaks one way. No button in it has a box: each is a word or an icon
+on the page, with a faint wash under the pointer, and all are the same height.
+Run all alone is tinted, in the accent's wash and colour, as the one thing the
+bar is for; Stop, in its place while code runs, takes the error's wash and
+colour. An earlier bar boxed Run all and Restart and left the rest plain, so it
+spoke two ways at once, and Restart, which forgets every name, looked as
+inviting as Run all.
+
+The bar stays one line, so a change in Python's status never pushes the page
+down. Below about 1090 pixels Python's status is its coloured dot, with its
+words as a tooltip and for screen readers. Below about 830, Restart, Variables
+and Reference are their icons, and their words become their tooltips (and stay
+their names for a screen reader). On a phone the notebook's buttons take a
+second line of their own, under the corner and the panel's buttons.
 
 ### What dewcode Is, Under the Mark
 
@@ -270,7 +284,10 @@ the up and down arrows, and a screen reader hears its new place.
 At the cell's top right, inside it, is its **corner**: the cell's kind and ⋯.
 The kind is named in its own colour (below), a lighter tint on other cells and
 full strength on the current one; a reader can keep it to the current cell
-alone. Code that reaches the corner fades under it. The kind is a button: it
+alone. The corner is clear: the code's own tint shows through it. Only when a
+line of code or words reaches under it does it take the colour behind it, so
+what runs under it fades out rather than showing through the kind's name; on
+the cursor's line it takes that line's colour, so no band shows. The kind is a button: it
 offers the other four kinds, and a cell keeps its words when it changes, losing
 only its output, with Undo. The wide margin it replaces came from the paper
 copybook, where the margin held the question number; on a screen it was a
@@ -301,7 +318,7 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side** shows all three at once, and is remembered as a setting. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -417,6 +434,10 @@ says so.
 | Files added in the column are kept, and deleted, without Python | `test_files_added_in_the_column_are_kept_without_python` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
+| On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
+| Where the title starts further left, the bar's buttons keep clear of the corner | `test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corner` |
+| On a narrow window the bar keeps to one line, its icons named by their tooltips | `test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are` |
+| A cell's corner covers the code only where the code reaches it | `test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it` |
 
 ### Offline and Installing
 
