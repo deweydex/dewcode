@@ -230,6 +230,24 @@ def test_work_saves_itself_and_is_listed_in_the_column(page):
     assert "Some notes" in page.locator(".cell").first.inner_text()
 
 
+def test_an_edit_just_before_a_reload_is_kept(page):
+    # Before the usual save, leaving the page writes what is unsaved at once;
+    # a write the browser hadn't been told to commit was lost about one time
+    # in thirty, so this reloads many times.
+    new_notebook(page)
+    add_cell(page, "python", "x = 0")
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    code = page.locator(".cell .cm-content").first
+    for i in range(40):
+        code.click()
+        page.keyboard.press("End")
+        page.keyboard.type(str(i % 10))
+        wanted = code.inner_text()
+        page.reload()
+        expect(code).to_have_text(wanted)
+    assert page.errors == []
+
+
 def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
     new_notebook(page)
     page.locator(".nb-name").fill("Round trip")

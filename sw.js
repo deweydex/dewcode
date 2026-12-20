@@ -92,12 +92,22 @@ async function keepSite() {
   if (failed.length) throw new Error(`not kept: ${failed.join(", ")}`);
 }
 
+// GitHub Pages lets a browser keep each file for ten minutes (max-age=600),
+// and a plain fetch() takes that copy: for ten minutes after a release the
+// page could have the old files, or old and new mixed. "no-cache" asks the
+// server every time; a file that hasn't changed costs a short 304. A page
+// keeps "manual" redirects, as a navigation must.
+function fresh(request) {
+  if (request.mode === "navigate") return new Request(request.url, { cache: "no-cache", redirect: "manual", credentials: "same-origin" });
+  return new Request(request, { cache: "no-cache" });
+}
+
 async function fromSite(request, event) {
   const cache = await caches.open(SITE);
   const page = request.mode === "navigate";
   const kept = (await cache.match(request, { ignoreSearch: true }))
     || (page ? await cache.match(new URL("index.html", self.registration.scope).href) : undefined);
-  const network = fetch(request).then((response) => {
+  const network = fetch(fresh(request)).then((response) => {
     if (response.ok && response.type === "basic") {
       const key = page ? new URL("index.html", self.registration.scope).href : request.url.split("?")[0];
       event.waitUntil(cache.put(key, response.clone()));

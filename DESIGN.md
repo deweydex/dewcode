@@ -605,6 +605,7 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | Work saves itself and is listed in the column | `test_work_saves_itself_and_is_listed_in_the_column` |
+| An edit made just before a reload is kept, every time in forty | `test_an_edit_just_before_a_reload_is_kept` |
 | .ipynb and .py copies open again with every kind of cell | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
 | A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
 | The `.html` copy shows the notebook and its outputs, holds no script, and its link opens the notebook in dewcode | `test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back` |
@@ -677,6 +678,7 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, the Reference, the Tour and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
+| A release lands at the next load, though the server lets the browser keep files ten minutes | `test_a_new_release_is_served_at_once_though_the_browser_may_keep_files` |
 | Once a notebook has opened, Python runs with the server switched off | `test_python_runs_offline_once_a_notebook_has_opened` |
 | `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
 | The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
@@ -854,7 +856,9 @@ The tree is two stores: `items`, one small record per folder, notebook or file
 A change to the tree is written in one transaction, all or nothing. Leaving
 the page (a reload, a closed tab) writes what is unsaved, or still on its way,
 at once, without waiting its turn behind other work, since the page may be gone
-before a queue drains. If
+before a queue drains; and every write is committed as soon as it is queued,
+since a browser throws away a write it hadn't been told to commit when the
+page goes first. If
 saving fails, a notice says so and offers a download, and the page does not let
 the student believe their work is safe.
 
@@ -984,7 +988,11 @@ one:
 
 dewcode's own files are fetched fresh whenever the network answers, so a new
 release arrives at once with no "updated" note to read; the kept copy answers
-when the network fails, or takes more than four seconds. Python's files are
+when the network fails, or takes more than four seconds. Fresh means asked of
+the server each time (`no-cache`), since GitHub Pages lets a browser keep a
+file for ten minutes, and a release inside those ten minutes would otherwise
+arrive late, or half old and half new; a file that hasn't changed costs a
+short "not modified". Python's files are
 served from the kept copy first: their address names the Pyodide version, so
 they never change, and a new version's files replace the old ones.
 
