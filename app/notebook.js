@@ -171,6 +171,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   if (library) {
     library.setName(nb.name);
     library.onKeep = () => openKeepDialog();
+    library.notebookOnShow = () => (mode === "own" && !deleted ? nb : null);
     library.onHeading = (i) => goToHeading(i);
     library.onSettings = () => openPanel("settings");
   }
@@ -1472,7 +1473,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       clearTimeout(outlineTimer);
       offWork();
       work.usePython(null);
-      if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.settingsShown(false); }
+      if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.notebookOnShow = null; library.settingsShown(false); }
       unprovide();
       mastheadEnd.replaceChildren();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());

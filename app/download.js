@@ -8,20 +8,12 @@ import * as work from "./work.js";
 import { toPy, toShareCode, PACK_LIMIT } from "./formats.js";
 import { toHtml } from "./snapshot.js";
 import { loadSettings, updateSettings } from "./settings.js";
-import { el, icon, toast, download } from "./ui.js";
+import { el, icon, toast, download, ago } from "./ui.js";
 import { filesUsed, notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf, handInName } from "./handin.js";
 
 const SHARE_WARN_LENGTH = 8000;
 const LAST_KEY = "dewcode:downloaded";
 const lastDownloads = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || "{}"); } catch { return {}; } };
-
-function ago(time) {
-  if (!time) return "never";
-  const days = Math.floor((Date.now() - time) / 86400000);
-  if (days < 1) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
-}
 
 // As the column gives a file's size: 19 B, 4 KB, 1.2 MB.
 const size = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);

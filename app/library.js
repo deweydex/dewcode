@@ -19,12 +19,15 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
-import { el, icon, menu, download, toast, slug, openKeys } from "./ui.js";
+import { el, icon, menu, download, toast, slug, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { getContent, blankNotebook } from "./store.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import * as work from "./work.js";
 import { LINKS } from "./config.js";
+import { unzip } from "./zip.js";
+import { folderZip, handInName } from "./handin.js";
+import { loadSettings } from "./settings.js";
 
 const WIDE = "(min-width: 64rem)";
 const FOLDED = "dewcode:rail";
@@ -33,6 +36,13 @@ const WIDTH = "dewcode:library-width";
 const WIDTH_MIN = 192;
 const widthMax = () => Math.max(WIDTH_MIN, Math.round(window.innerWidth * 0.5));
 const KIND_WORD = { folder: "folder", notebook: "notebook", file: "file" };
+const ALL_KEY = "dewcode:downloaded-all";
+const DAY = 24 * 60 * 60 * 1000;
+// What a computer makes that is nobody's work: a Mac's __MACOSX and
+// .DS_Store, Windows' Thumbs.db, Jupyter's checkpoints, and hidden files and
+// folders generally. Left out of what is brought in.
+const JUNK = (part) => part.startsWith(".") || part === "__MACOSX" || /^(thumbs\.db|desktop\.ini)$/i.test(part);
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } };
@@ -40,7 +50,8 @@ const keep = (key, value) => { try { localStorage.setItem(key, value); } catch {
 export function libraryView({ root, toggle }) {
   const wide = matchMedia(WIDE);
   const upload = el("input", { type: "file", multiple: "", hidden: "", "aria-label": "Add files" });
-  const opener = el("input", { type: "file", id: "open-file", accept: ".ipynb,.py,application/x-ipynb+json,text/x-python", hidden: "", "aria-label": "Open a notebook file" });
+  const opener = el("input", { type: "file", id: "open-file", accept: ".ipynb,.py,.zip,application/x-ipynb+json,text/x-python,application/zip", hidden: "", "aria-label": "Open a notebook or .zip" });
+  const folderPicker = el("input", { type: "file", id: "add-folder", webkitdirectory: "", multiple: "", hidden: "", "aria-label": "Add a folder" });
   const addButton = el("button", { type: "button", class: "quiet library-add", "aria-label": "New notebook, folder or files", "data-tip": "New notebook, folder or files",
     "aria-haspopup": "menu", onclick: () => menu(addButton, menuFrom("add", addHandlers(here()))) }, icon("new"));
   // My work is /work to code: the two names side by side, once, where the tree starts.
@@ -50,7 +61,7 @@ export function libraryView({ root, toggle }) {
   const recentList = el("ul", { class: "recent-list", "aria-labelledby": "recent-title" });
   const recentBox = el("div", { class: "recent", hidden: "" }, recentTitle, recentList);
   const tree = el("ul", { class: "work-tree", role: "tree", "aria-labelledby": "work-title" });
-  const workHead = el("div", { class: "library-head" }, workTitle, addButton, upload, opener);
+  const workHead = el("div", { class: "library-head" }, workTitle, addButton, upload, opener, folderPicker);
 
   // Help is a small menu: the Tour, Keys and Find. Settings opens the panel on
   // the right at Settings, so a change shows on the notebook as it is made.
@@ -60,13 +71,20 @@ export function libraryView({ root, toggle }) {
     onclick: () => openSettings() }, icon("settings"), el("span", {}, wordOf("settings")));
   const feedbackButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "dialog", "aria-expanded": "false",
     onclick: () => feedback(feedbackButton) }, icon("flag"), el("span", {}, "Give feedback"));
+  // Download all: My work as one .zip, which brings it all back on another
+  // computer or a wiped browser. Under it, when that last happened; the line
+  // turns rust once there are changes a week old that it does not have. It
+  // never interrupts.
+  const allLine = el("span", { class: "library-foot-note", id: "download-all-when" });
+  const allButton = el("button", { type: "button", class: "quiet library-foot-row download-all", "aria-describedby": "download-all-when",
+    onclick: () => downloadAll() }, icon("download"), el("span", { class: "library-foot-two" }, el("span", {}, wordOf("download-all")), allLine));
 
   root.replaceChildren(
     shownTree,
     recentBox,
     workHead,
     tree,
-    el("div", { class: "library-foot" }, helpButton, settingsButton, installRow(), feedbackButton));
+    el("div", { class: "library-foot" }, allButton, helpButton, settingsButton, installRow(), feedbackButton));
   root.setAttribute("aria-label", "Notebooks and files");
 
   let route = "";
@@ -183,6 +201,7 @@ export function libraryView({ root, toggle }) {
     renderShown();
     renderRecent();
     renderTree();
+    showAllLine();
     if (refocus) focusRow(refocus);
     // The notebook on show went with something deleted, or from another tab.
     const id = currentId();
@@ -447,6 +466,9 @@ export function libraryView({ root, toggle }) {
       "new-notebook": { run: () => newNotebook(folder) },
       "new-folder": { run: () => newFolder(folder) },
       "add-files": { run: () => { uploadTo = folder; upload.click(); } },
+      // A folder or a .zip from the computer is a handout, a week of its own,
+      // so it goes at the top, not inside the folder of the notebook on show.
+      "add-folder": { run: () => { uploadTo = null; folderPicker.click(); } },
       "open-notebook": { run: () => { openTo = folder; opener.click(); } },
     };
   }
@@ -577,6 +599,11 @@ export function libraryView({ root, toggle }) {
     const file = opener.files[0];
     opener.value = "";
     if (!file) return;
+    if (/\.zip$/i.test(file.name)) {
+      openTo = undefined;
+      try { await bringIn(await unzip(file), { name: file.name.replace(/\.zip$/i, ""), folder: null }); } catch (err) { toast(`${file.name} couldn't be opened: ${err.message}.`, { timeout: 0 }); }
+      return;
+    }
     try {
       const text = await file.text();
       const base = file.name.replace(/\.(ipynb|py)$/i, "");
@@ -662,6 +689,175 @@ export function libraryView({ root, toggle }) {
   }
 
   async function unpackBeside(folder, files) { await addEntries(await besideAt(folder, files)); }
+
+  // ---------------------------------------------------------------- bringing work in, and keeping it all
+
+  folderPicker.addEventListener("change", async () => {
+    const files = [...folderPicker.files];
+    folderPicker.value = "";
+    if (!files.length) return;
+    try {
+      const entries = [];
+      for (const file of files) {
+        const path = file.webkitRelativePath || file.name;
+        // What the computer made for itself is counted but not read: a .git
+        // inside can be larger than the work.
+        entries.push(path.split("/").some(JUNK) ? { path } : { path, bytes: new Uint8Array(await file.arrayBuffer()) });
+      }
+      await bringIn(entries, { name: (files[0].webkitRelativePath || "Folder").split("/")[0], folder: uploadTo });
+    } catch (err) { toast(`That folder couldn't be added: ${err.message}.`, { timeout: 0 }); }
+  });
+
+  // Dropped on the column: a folder or a .zip comes in as a folder; anything
+  // else is added as files are.
+  async function dropIn(entries, files, folder) {
+    if (!entries.some(Boolean)) { await addFiles(files, folder); return; }
+    const loose = [];
+    try {
+      for (const [i, entry] of entries.entries()) {
+        if (entry?.isDirectory) await bringIn(await readTree(entry), { name: entry.name, folder });
+        else if (/\.zip$/i.test(files[i]?.name || entry?.name || "")) await bringIn(await unzip(files[i] || await fileOf(entry)), { name: (entry?.name || files[i].name).replace(/\.zip$/i, ""), folder });
+        else if (files[i]) loose.push(files[i]);
+      }
+    } catch (err) { toast(`That couldn't be added: ${err.message}.`, { timeout: 0 }); }
+    if (loose.length) await addFiles(loose, folder);
+  }
+
+  const fileOf = (entry) => new Promise((done, fail) => entry.file(done, fail));
+
+  // A folder dropped from the computer, everything inside it, empty folders
+  // too: [{ path, bytes } | { path, dir }]. What the computer makes for itself
+  // is named, to be counted, but not read.
+  async function readTree(dir, base = dir.name) {
+    const out = [{ path: `${base}/`, dir: true }];
+    const reader = dir.createReader();
+    for (;;) {
+      const batch = await new Promise((done, fail) => reader.readEntries(done, fail));
+      if (!batch.length) break;
+      for (const entry of batch) {
+        if (JUNK(entry.name)) { out.push({ path: `${base}/${entry.name}` }); continue; }
+        if (entry.isDirectory) out.push(...await readTree(entry, `${base}/${entry.name}`));
+        else out.push({ path: `${base}/${entry.name}`, bytes: new Uint8Array(await (await fileOf(entry)).arrayBuffer()) });
+      }
+    }
+    return out;
+  }
+
+  // A .zip or a folder from the computer, as a plain folder of the student's,
+  // inside `folder`: [{ path, bytes } | { path, dir }], paths with the folder's
+  // own name first. A .zip of loose files has none, so it is called `name`.
+  // A .zip from Download all, whose one folder is My work, brings what it
+  // holds back into the folder, not a My work inside it. A name already there
+  // is the same question as for files.
+  async function bringIn(entries, { name, folder }) {
+    let left = 0;
+    const clean = [];
+    for (const e of entries) {
+      const parts = e.path.split("/").filter((p) => p && p !== "." && p !== "..");
+      if (!parts.length) continue;
+      if (parts.some(JUNK)) { if (!e.dir) left++; continue; }
+      clean.push({ parts, bytes: e.bytes, dir: !!e.dir });
+    }
+    if (!clean.some((e) => !e.dir)) { toast(`${name} has no files in it to open.`); return; }
+    const firsts = new Set(clean.map((e) => e.parts[0]));
+    const oneFolder = firsts.size === 1 && clean.every((e) => e.dir || e.parts.length > 1);
+    let units;
+    if (oneFolder && firsts.has("My work")) {
+      const groups = new Map();
+      for (const e of clean) {
+        const rest = e.parts.slice(1);
+        if (!rest.length) continue;
+        if (!groups.has(rest[0])) groups.set(rest[0], []);
+        groups.get(rest[0]).push({ ...e, parts: rest });
+      }
+      units = [...groups].map(([unitName, list]) => ({ name: unitName, list }));
+    } else if (oneFolder) units = [{ name: [...firsts][0], list: clean }];
+    else units = [{ name, list: clean.map((e) => ({ ...e, parts: [name, ...e.parts] })) }];
+
+    let always = null;
+    let notebooks = 0;
+    let files = 0;
+    let first = null;
+    for (let i = 0; i < units.length; i++) {
+      const unit = units[i];
+      // A file on its own at the top of My work, from Download all.
+      if (unit.list.length === 1 && !unit.list[0].dir && unit.list[0].parts.length === 1) {
+        await addEntries([{ name: unit.name, bytes: unit.list[0].bytes, folder }]);
+        files++;
+        continue;
+      }
+      let top = unit.name;
+      const other = work.clash(top, "folder", folder);
+      if (other) {
+        const choice = always || await askSameName({ other, folder, verb: "add", rest: units.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
+        if (choice === "cancel") continue;
+        if (choice === "replace") await work.run(() => work.planDelete(other.id));
+        else top = work.freeName(top, "folder", folder);
+      }
+      // The folders first, so what they hold has somewhere to go.
+      const ids = new Map();
+      await work.run(() => {
+        const plans = [];
+        const folderFor = (parts) => {
+          const key = parts.join("/");
+          if (ids.has(key)) return ids.get(key);
+          const parent = parts.length === 1 ? folder : folderFor(parts.slice(0, -1));
+          const plan = work.planNewFolder(parent, parts.length === 1 ? top : parts[parts.length - 1]);
+          plans.push(plan);
+          ids.set(key, plan.item.id);
+          return plan.item.id;
+        };
+        folderFor([unit.name]);
+        for (const e of unit.list) folderFor(e.dir ? e.parts : e.parts.slice(0, -1));
+        return work.joinPlans(...plans);
+      });
+      await work.run(() => work.joinPlans(...unit.list.filter((e) => !e.dir).map((e) => {
+        const parent = ids.get(e.parts.slice(0, -1).join("/"));
+        const fileName = e.parts[e.parts.length - 1];
+        if (/\.ipynb$/i.test(fileName)) {
+          try {
+            const { notebook } = fromIpynb(new TextDecoder().decode(e.bytes), fileName.slice(0, -6));
+            notebooks++;
+            return work.planNewNotebook({ ...notebook, name: fileName.slice(0, -6), parent });
+          } catch { /* kept as a file */ }
+        }
+        files++;
+        return work.planNewFile(parent, fileName, e.bytes);
+      })));
+      first ??= ids.get(unit.name);
+      opened.add(ids.get(unit.name));
+    }
+    if (!notebooks && !files) return;
+    if (folder) opened.add(folder);
+    keep(OPENED, JSON.stringify([...opened]));
+    renderTree();
+    if (first && units.length === 1) focusRow(first);
+    const what = [notebooks && count(notebooks, "notebook"), files && count(files, "file")].filter(Boolean).join(" and ");
+    const where = units.length === 1 && first ? work.get(first)?.name : work.folderName(folder);
+    toast(`Opened ${where}: ${what}.${left ? ` Left out ${count(left, "hidden file")} the computer made for itself.` : ""}`);
+  }
+
+  // My work, all of it, as one .zip named for the day. The notebook on show
+  // goes as it is on the page.
+  async function downloadAll() {
+    if (!work.liveInside(null).length) { toast("My work is empty, so there is nothing to download yet."); return; }
+    try {
+      const blob = await folderZip(null, library.notebookOnShow?.() || null);
+      const file = handInName([loadSettings().yourName, "My work", new Date().toISOString().slice(0, 10)], ".zip");
+      download(blob, file);
+      keep(ALL_KEY, String(Date.now()));
+      showAllLine();
+      toast(`Downloaded ${file}. Open it in dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
+    } catch (err) { toast(`My work couldn't be downloaded: ${err.message}.`, { timeout: 0 }); }
+  }
+
+  function showAllLine() {
+    const last = Number(localStorage.getItem(ALL_KEY)) || 0;
+    const since = work.liveInside(null).map((i) => i.updated || 0).filter((t) => t > last);
+    const stale = since.length > 0 && Date.now() - Math.min(...since) > 7 * DAY;
+    allLine.textContent = !stale ? `Last downloaded: ${ago(last)}` : last ? `Last downloaded: ${ago(last)}, changed since` : "Never downloaded, after a week of work";
+    allButton.classList.toggle("stale", stale);
+  }
 
   async function downloadItem(id) {
     const item = work.get(id);
@@ -795,7 +991,8 @@ export function libraryView({ root, toggle }) {
       e.preventDefault();
       const id = e.dataTransfer.getData(DRAG) || dragged;
       if (id) moveTo(id, folder);
-      else if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files], folder);
+      // What was dropped is read now: the browser forgets it once the event ends.
+      else if (e.dataTransfer.files.length) dropIn([...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()), [...e.dataTransfer.files], folder);
     });
   }
 
@@ -1009,6 +1206,8 @@ export function libraryView({ root, toggle }) {
     chooseMove: (id) => chooseMove(id),
     remove: (id) => remove(id),
     onSettings: null,
+    // The notebook page lends the notebook as it is, for Download all.
+    notebookOnShow: null,
     settingsShown: (on) => settingsButton.setAttribute("aria-expanded", String(on)),
     // What a notebook's page should do once it is up: open Settings, or
     // Download or share… for that notebook.
@@ -1047,6 +1246,7 @@ export function libraryView({ root, toggle }) {
       ...helpHandlers(),
       settings: { run: () => openSettings() },
       feedback: { run: () => { unfold(); feedback(feedbackButton); } },
+      "download-all": { run: () => downloadAll() },
       about: { run: () => document.querySelector(".wordmark")?.click() },
     }),
     openMenu(name) {
@@ -1058,7 +1258,7 @@ export function libraryView({ root, toggle }) {
     control(name) {
       if (name === "about") return document.querySelector(".wordmark");
       unfold();
-      return { settings: settingsButton, feedback: feedbackButton }[name] || null;
+      return { settings: settingsButton, feedback: feedbackButton, "download-all": allButton }[name] || null;
     },
   });
   return library;

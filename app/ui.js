@@ -160,3 +160,13 @@ export function openKeys() {
   document.body.append(dialog);
   dialog.showModal();
 }
+
+// When something last happened, as a person says it: never, today,
+// yesterday, 9 days ago.
+export function ago(time) {
+  if (!time) return "never";
+  const days = Math.floor((Date.now() - time) / 86400000);
+  if (days < 1) return "today";
+  if (days === 1) return "yesterday";
+  return `${days} days ago`;
+}

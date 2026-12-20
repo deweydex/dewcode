@@ -207,9 +207,11 @@ Left of the page, on every page, one tree: **My work**, the folder Python
 calls `/work`. Folders, notebooks and files, at any depth; inside a folder,
 folders first, then notebooks, then files, each by name.
 
-- **The + at its head**: New notebook, New folder, Add files…, and Open a
-  notebook… (a `.ipynb` or `.py` file from the computer). What it makes goes
-  in the folder of the notebook on show, or at the top on any other page.
+- **The + at its head**: New notebook, New folder, Add files…, Add a
+  folder…, and Open a notebook or .zip… (a `.ipynb`, `.py` or `.zip` from the
+  computer; see [Bringing Work In](#bringing-work-in)). What it makes goes in
+  the folder of the notebook on show, or at the top on any other page; a
+  folder or a .zip from the computer, a handout as a rule, goes at the top.
 - **Recent**, above the tree: the three notebooks opened last, each with the
   folder it is in. Hidden while there are three notebooks or fewer, when the
   tree shows them all anyway.
@@ -230,8 +232,9 @@ folders first, then notebooks, then files, each by name.
 - **Recently deleted**, the tree's last row while it holds anything: what was
   deleted in the last 30 days, each with Put back and Delete now. A folder
   goes there whole and comes back whole.
-- **At the foot**, kept in view as the column scrolls, dewcode's own corner:
-  **Help** (a question mark), a small menu with the Tour, Keys and Find, and
+- **At the foot**, kept in view as the column scrolls, first **Download all**
+  (see [Download All](#download-all)), which is about the work, then dewcode's
+  own corner: **Help** (a question mark), a small menu with the Tour, Keys and Find, and
   marked while the Tour is on show; **Settings** (a gear), which opens the
   panel on the right at Settings, from a page with no notebook by opening the
   newest first; **Install dewcode**; and **Give feedback** (a flag). These are
@@ -254,6 +257,11 @@ How the tree behaves:
 - **A name already there**, when adding or moving, is a question: Replace it
   (the one there goes to Recently deleted), Keep both (this one gets a number:
   `data 2.csv`), or Cancel. Adding several, the answer can stand for the rest.
+  A number already on the end of a name counts on only where the name without
+  it is there too, so that it is a copy's number: a third *Lab* beside *Lab*
+  and *Lab 2* is *Lab 3*, but a second *Week 3* is *Week 3 2*, not *Week 4*,
+  and a second *Lab 1* is *Lab 1 2*, not *Lab 2*, which would read as the next
+  week's or the next lab.
 - **A path that would break**: before a rename or move, dewcode reads the code
   of every notebook for paths in quotes and the modules it imports. If one
   finds something now and would not after, a dialog names the notebook and the
@@ -648,6 +656,11 @@ says so.
 | A notebook with its files packed inside opens here with the files back at the paths its code uses | `test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here` |
 | A notebook that uses no files is offered alone first; a file name written by the student is used; the last form chosen is chosen first next time | `test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_kept` |
 | The whole folder goes as one .zip, pictures byte for byte | `test_the_whole_folder_goes_as_one_zip` |
+| A .zip opens as a plain folder, what the computer made for itself left out; opened again, it asks, and Keep both is Week 3 2 | `test_a_zip_opens_as_a_plain_folder_and_opening_it_again_asks` |
+| A .zip of loose files becomes a folder named for the .zip | `test_a_zip_of_loose_files_is_named_for_the_zip` |
+| Add a folder… copies a folder from the computer in, with what it holds | `test_a_folder_from_the_computer_is_copied_in_with_what_it_holds` |
+| Download all keeps My work as one .zip, empty folders included, and that .zip brings it all back | `test_download_all_keeps_my_work_and_brings_it_back` |
+| Download all's line turns rust a week after a change it doesn't hold, and never interrupts | `test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts` |
 | Ctrl K opens Find; a file shows its folder and Enter shows it in the column; a notebook opens; a line of a cell opens its notebook with the line chosen; Escape clears, then closes | `test_find_reaches_files_notebooks_and_lines_with_where_they_are` |
 | A slash in Find looks inside a folder, from the notebook's folder for `../`, a folder anywhere by its name, capitals aside; choosing a folder goes into it | `test_a_slash_looks_inside_a_folder_from_the_notebook_on_show` |
 | Find goes to a heading, opens a setting with its control focused, a Reference topic in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
@@ -885,15 +898,66 @@ thirty copies of *untitled.ipynb*. The name is asked in the window and kept
 in Settings (*Your name, for files you hand in*); the file name can be
 changed for one download. Characters no computer allows in a file name
 become hyphens. Under it, *Last downloaded*, kept per notebook in this
-browser, for the Download all that comes later.
+browser.
 
-**Zips** are written by `app/zip.js`, with no library: each file deflated by
-the browser's own `CompressionStream` where that makes it smaller, and stored
-as it is where it does not or where the browser has none.
+**Zips** are written and read by `app/zip.js`, with no library: each file
+deflated by the browser's own `CompressionStream` where that makes it smaller,
+and stored as it is where it does not or where the browser has none. Reading
+takes stored and deflated entries, which is what every computer's own *Compress*
+or *Send to zip* writes; a locked .zip, or one packed another way, is refused
+with a sentence that says which.
 
-**Open a file** brings in `.ipynb` and `.py`. An `.ipynb` from elsewhere keeps
-its outputs until a cell is run. Anything dewcode cannot run (a `%%bash` cell,
-say) arrives as a Python cell with a notice listing what will not work.
+### Bringing Work In
+
+A teacher hands out a folder: a notebook, a `data` folder, a helper module,
+usually as a `.zip` on the course site. It comes into dewcode as a plain folder
+of the student's own, the same as one they made, with nothing that remembers
+where it came from: no teacher's copy, no link back, no locked files. Starting
+over is opening the .zip again.
+
+- **Open a notebook or .zip…** in the +, the welcome page's **Open a file**,
+  or a .zip dragged onto the column. A .zip becomes a folder at the top of My
+  work, or inside the folder it was dropped on, and opens with its first level
+  showing. A .zip holding one folder becomes that folder (*Week 3.zip* holding
+  *Week 3/* is one *Week 3*, not *Week 3/Week 3*); a .zip of loose files
+  becomes a folder named for the .zip.
+- **Add a folder…** in the +, or a folder dragged onto the column, copies a
+  folder from the computer in, with everything it holds, the same way.
+- **Opened again**, a folder of that name already there is the usual question:
+  Replace it (the old one goes to Recently deleted, whole), Keep both
+  (*Week 3 2*), or Cancel.
+- **What the computer made for itself is left out**: names starting with a dot
+  (`.DS_Store`, `.git`, `.ipynb_checkpoints`), `__MACOSX`, `Thumbs.db` and
+  `desktop.ini`. The notice says how many: *Opened Week 3: 1 notebook and 2
+  files. Left out 3 hidden files the computer made for itself.*
+- Inside, an `.ipynb` is a notebook and anything else a file, kept byte for
+  byte. A `.py` stays a file, since a module beside a notebook is what it
+  usually is; **Open a notebook** opens one on its own as a notebook.
+
+**Open a notebook** brings in `.ipynb` and `.py` on their own. An `.ipynb` from
+elsewhere keeps its outputs until a cell is run. Anything dewcode cannot run (a
+`%%bash` cell, say) arrives as a Python cell with a notice listing what will
+not work.
+
+Reading a real folder on the computer in place, so that a change in dewcode is
+a change on the disk (Chrome and Edge only), comes later.
+
+### Download All
+
+At the column's foot, **Download all** gives one .zip of the whole of My work,
+named *Sam Okafor - My work - 2026-12-20.zip*: every folder, every notebook as
+an .ipynb beside its files, empty folders kept, the notebook on show as it is
+this moment. It is the answer to a lab computer that wipes the browser at
+logout, and to a browser cleared by accident. Opened in dewcode on any
+computer, that .zip brings all of My work back as it was, with no *My work*
+folder around it; each folder already there is asked about as above.
+
+Under it, a line says when: *Last downloaded: 9 days ago*. When something has
+changed since, and the oldest such change is more than a week old, the line
+turns rust and says so, *Last downloaded: 9 days ago, changed since*, or
+*Never downloaded, after a week of work*. It never interrupts: no notice, no
+dialog, nothing that stops the work. A student who downloads every Friday
+never sees it turn.
 
 ## Working Offline
 
@@ -1212,7 +1276,7 @@ app/
   snapshot.js             the .html copy: the notebook as one page that runs nothing
   webpage.js              a Web cell's page: in its frame, as one file, as three
   install.js              Install: the column's row, the bar's button, the one notice
-  zip.js                  a .zip of files, deflated by the browser, no library
+  zip.js                  writing and reading a .zip, deflated by the browser, no library
   store.js                the tree's records and contents (IndexedDB)
   settings.js             the reader's settings
   markdown.js, sanitize.js  text cells, and cleaning HTML
@@ -1297,6 +1361,9 @@ The first version, December 2026. Built and tested:
   its files packed inside, alone, the whole folder, an .html page, print or PDF,
   .py, a share link; the likeliest first, named for the teacher's pile; Open a
   file, which unpacks packed files;
+- bringing work in: a .zip or a folder from the computer as a plain folder of
+  the student's own; Download all, one .zip of My work that brings it back,
+  with a line that turns rust after a week of changes;
 - the panel on the right: Variables and Reference, each opened from its own
   button in the bar, and Settings, opened from the column's foot;
 - files in the column: list, add, download, delete;
