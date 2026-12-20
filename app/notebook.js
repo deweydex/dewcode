@@ -62,6 +62,17 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   });
   work.usePython(engine, own ? nb : null);
   let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
+  // The folder this notebook's code runs in (null for /work), and what to
+  // call the notebook when saying where it looked.
+  const folderHere = () => (own ? work.get(nb.id)?.parent ?? null : null);
+  const whoRuns = () => (own ? nb.name : "This notebook");
+  const runsAt = () => `${work.folderPath(folderHere())}/`;
+  // A string offers what is reachable from the folder; a row dragged in from
+  // the column types its path from there (app/editor.js).
+  const paths = {
+    choices: (typed) => work.pathChoices(typed, folderHere()),
+    dropped: (id) => (work.isLive(work.get(id)) ? work.relativePath(id, folderHere()) : null),
+  };
   engine.start().catch(() => {});
 
   // ------------------------------------------------------------ the title
@@ -91,13 +102,17 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
   });
   const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? "Saved in this browser" : "");
-  const titleBlock = el("header", { class: "nb-head" }, nameInput, nameNote, mode === "own" ? savedNote : null);
+  // Where the code runs, as a path, over the title: the folder code's own
+  // paths start from.
+  const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
+  const titleBlock = el("header", { class: "nb-head" }, whereLine, nameInput, nameNote, mode === "own" ? savedNote : null);
   // Renamed or deleted from the column, or from another tab.
   const offWork = work.onChange(() => {
     if (!own || deleted) return;
     const item = work.get(nb.id);
     if (!item) return;
     if (item.deleted) { deleted = true; clearTimeout(saveTimer); return; }
+    whereLine.firstChild.textContent = runsAt();
     if (item.name !== savedName) {
       savedName = nb.name = item.name;
       if (document.activeElement !== nameInput) nameInput.value = item.name;
@@ -157,6 +172,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // ------------------------------------------------------------ saving
 
   let unsaved = false;   // a change made since the last save
+  let saving = 0;        // saves on their way to the store, not yet written
   let deleted = false;   // deleted from the column while open: never save it again
   function scheduleSave() {
     ipynbChanged = true;
@@ -171,6 +187,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     clearTimeout(saveTimer);
     if (mode !== "own" || deleted) return;
     unsaved = false;
+    saving++;
     try {
       const name = nb.name;
       nb.updated = await work.saveNotebook(nb);
@@ -180,6 +197,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     } catch (err) {
       savedNote.textContent = "Not saved";
       toast(`This browser refused to save the notebook (${err.message}). Download a copy with Keep a copy.`, { timeout: 0 });
+    } finally {
+      saving--;
     }
   }
 
@@ -302,7 +321,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       body.append(host);
       const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
       const language = cell.kind === "text" ? "text" : cell.kind;
-      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, hint: hints[cell.kind], onLayout: () => scheduleCorner(cell), onChange: (t) => { cell.source = t; edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, paths: cell.kind === "python" || cell.kind === "javascript" ? paths : null, hint: hints[cell.kind], onLayout: () => scheduleCorner(cell), onChange: (t) => { cell.source = t; edited(cell); } }));
     }
     if (cell.kind === "text") {
       // Clicking the words makes the cell the current one, and nothing more.
@@ -362,7 +381,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       tabs.append(tab);
       const host = el("div", { class: "cell-editor" });
       panes.append(el("div", { class: "web-pane", id: `pane-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, el("div", { class: "web-pane-label", "aria-hidden": "true" }, label), host));
-      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onLayout: () => scheduleCorner(cell), onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, paths, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onLayout: () => scheduleCorner(cell), onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
     });
     // Tabs or side by side: a button in the corner, by the kind, as the
     // choice is about the whole cell. Side by side, each part is named over
@@ -874,10 +893,59 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (o.type === "error") {
       const box = el("div", { class: "error", role: "alert" }, el("pre", {}, o.text));
       if (o.hint) box.append(el("p", { class: "hint" }, o.hint));
+      const missing = missingFile(o);
+      if (missing) box.append(missing);
       container.append(box);
       return;
     }
     if (o.type === "display") container.append(renderDisplay(o.data || {}));
+  }
+
+  // Under a FileNotFoundError, the plain account: where Python looked, and
+  // where in My work something of that name is, with its path from here.
+  // Python's own message stays above it, as it is.
+  function missingFile(o) {
+    if (o.ename && o.ename !== "FileNotFoundError") return null;
+    const m = /No such file or directory: (['"])(.+?)\1/.exec(o.evalue || o.text || "");
+    if (!m) return null;
+    const wanted = m[2];
+    const cut = wanted.lastIndexOf("/") + 1;
+    const base = wanted.slice(cut);
+    if (!base) return null;
+    const folder = folderHere();
+    const looked = work.joinPath(work.folderPath(folder), wanted.slice(0, cut));
+    const into = work.folderAt(wanted.slice(0, cut), folder);
+    const found = work.named(base).filter((i) => i.kind !== "folder" && !(into !== undefined && i.parent === into && work.pyName(i) === base));
+    const box = el("div", { class: "missing" });
+    const code = (text) => el("code", {}, text);
+    const said = el("p", {}, `${whoRuns()} looked for `, code(base), " in ", code(looked));
+    box.append(said);
+    if (!found.length) {
+      said.append(`, and there is nothing called ${base} in My work. Add it with + at the top of the column, or drag it there from your computer.`);
+      return box;
+    }
+    const copy = (path) => el("button", { type: "button", class: "quiet", onclick: async (e) => {
+      try { await navigator.clipboard.writeText(path); e.currentTarget.textContent = "Copied"; } catch { e.currentTarget.textContent = "Select and copy"; }
+    } }, "Copy that path");
+    const pathFrom = (item) => [`From ${whoRuns()}, its path is `, code(`"${work.relativePath(item.id, folder)}"`), "."];
+    const capitals = (item) => (work.pyName(item) === base ? [] : [` Its name is `, code(work.pyName(item)), ": the capitals differ, and Python counts them."]);
+    if (found.length === 1) {
+      const item = found[0];
+      said.append(", but it is in ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item));
+      const actions = el("p", { class: "missing-actions" }, copy(work.relativePath(item.id, folder)));
+      // Moved to where the code looked, if that folder is there.
+      if (into !== undefined && library && own) {
+        actions.append(el("button", { type: "button", class: "quiet", onclick: async () => {
+          await library.move(item.id, into);
+          if (work.get(item.id)?.parent === into) box.replaceChildren(el("p", {}, `Moved ${work.pyName(work.get(item.id))} to `, code(`${work.folderPath(into)}/`), ". Run the cell again."));
+        } }, "Move it here"));
+      }
+      box.append(actions);
+      return box;
+    }
+    said.append(`. There are ${found.length} things called ${base} elsewhere in My work:`);
+    box.append(el("ul", {}, ...found.slice(0, 5).map((item) => el("li", {}, "In ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item), " ", copy(work.relativePath(item.id, folder))))));
+    return box;
   }
 
   function renderDisplay(data) {
@@ -1271,8 +1339,16 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   layout();
   if (nb.cells.length) setCurrent(nb.cells[0]);
-  const saveIfChanged = () => { if (unsaved) save(); };
+  // Leaving the page: what is unsaved is written at once, since a save that
+  // waits its turn may not start before the page has gone.
+  const saveIfChanged = () => {
+    if (!(unsaved || saving) || mode !== "own" || deleted) return;
+    unsaved = false;
+    clearTimeout(saveTimer);
+    work.saveAtOnce(nb).catch(() => {});
+  };
   window.addEventListener("beforeunload", saveIfChanged);
+  window.addEventListener("pagehide", saveIfChanged);
 
   // On a wide window the bar's group starts where the title starts, so Run
   // all sits over the notebook it runs. It follows the page as the column
@@ -1320,6 +1396,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       offSettings();
       window.removeEventListener("message", onFrameMessage);
       window.removeEventListener("beforeunload", saveIfChanged);
+      window.removeEventListener("pagehide", saveIfChanged);
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
       offWork();

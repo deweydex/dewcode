@@ -141,6 +141,68 @@ export function resolve(literal, folder, map = items) {
   return named ? item : null;
 }
 
+// The path code running in a folder would use to reach an item: relative,
+// as ../Week 2/marks.csv. Relative paths still work after a download, so
+// they are the ones offered first. A folder reaches itself as ".".
+export function relativePath(id, from, map = items) {
+  const chain = (start) => { const out = []; for (let at = start, n = 0; at && n < 200; at = map.get(at)?.parent ?? null, n++) out.unshift(at); return out; };
+  const a = chain(from);
+  const b = chain(id);
+  let same = 0;
+  while (same < a.length && same < b.length && a[same] === b[same]) same++;
+  return [...Array(a.length - same).fill(".."), ...b.slice(same).map((i) => pyName(map.get(i)))].join("/") || ".";
+}
+
+// A path written in code, joined to the folder it runs in and tidied:
+// /work/Week 3 and ../data/ give /work/data/. Paths that climb out of
+// /work stay as Python would see them.
+export function joinPath(base, literal) {
+  const parts = [];
+  for (const part of (literal.startsWith("/") ? literal : `${base}/${literal}`).split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") parts.pop(); else parts.push(part);
+  }
+  return `/${parts.join("/")}${literal.endsWith("/") || literal === "" ? "/" : ""}`;
+}
+
+// Everything in My work called this, capitals aside, nearest first.
+export function named(name, map = items) {
+  const wanted = name.toLocaleLowerCase();
+  return [...map.values()].filter((i) => isLive(i) && pyName(i).toLocaleLowerCase() === wanted)
+    .sort((x, y) => pathOf(x.id, map).split("/").length - pathOf(y.id, map).split("/").length);
+}
+
+// The folder a path names, from a folder: its id, null for /work, or
+// undefined when there is none.
+export function folderAt(literal, folder, map = items) {
+  let at;
+  let rest;
+  if (literal === ROOT || literal.startsWith(`${ROOT}/`)) { at = null; rest = literal.slice(ROOT.length); } else if (literal.startsWith("/")) return undefined;
+  else { at = folder; rest = literal; }
+  for (const part of rest.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") { if (at === null) return undefined; at = map.get(at)?.parent ?? null; continue; }
+    const next = childNamed(at, part, map);
+    if (!next || next.kind !== "folder") return undefined;
+    at = next.id;
+  }
+  return at;
+}
+
+// What a path typed so far could go on to, from a folder: the names in the
+// folder it has reached that start with what follows the last slash.
+// Folders end in a slash, so choosing one goes on into it.
+export function pathChoices(typed, folder, map = items) {
+  const cut = typed.lastIndexOf("/") + 1;
+  const at = folderAt(typed.slice(0, cut), folder, map);
+  if (at === undefined) return [];
+  const stem = typed.slice(cut).toLocaleLowerCase();
+  const out = childrenOf(at, map).map((i) => ({ label: i.kind === "folder" ? `${i.name}/` : pyName(i), kind: i.kind }))
+    .filter((c) => c.label.toLocaleLowerCase().startsWith(stem));
+  if (at !== null && "../".startsWith(stem) && !typed.slice(0, cut).replace(/\.\.\//g, "")) out.push({ label: "../", kind: "up" });
+  return out;
+}
+
 // ------------------------------------------------------------------ names
 
 const article = (item) => ({ folder: "a folder", notebook: "a notebook", file: "a file" })[item.kind];
@@ -352,6 +414,19 @@ export async function saveNotebook(notebook) {
     items = new Map(items).set(notebook.id, { ...items.get(notebook.id), updated: now });
   });
   return now;
+}
+
+// The page is going away (a reload, a closed tab): the notebook is written
+// now, in this task, without waiting for the queues, which the page may not
+// live to see drain. Python is going too, so it is told nothing.
+export function saveAtOnce(notebook) {
+  const item = items.get(notebook.id);
+  const now = Date.now();
+  const record = item
+    ? { ...item, updated: now, ...(item.name !== notebook.name && !nameProblem(notebook.name, { parent: item.parent, kind: "notebook", except: item.id }) ? { name: notebook.name } : {}) }
+    : planNewNotebook(notebook).item;
+  items = new Map(items).set(record.id, record);
+  return write({ items: [record], contents: [{ id: record.id, body: { cells: notebook.cells, format: 1 } }] });
 }
 
 // A notebook made and left empty: not kept, and not in Recently deleted.

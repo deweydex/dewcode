@@ -42,7 +42,8 @@ export function libraryView({ root, toggle }) {
   const opener = el("input", { type: "file", id: "open-file", accept: ".ipynb,.py,application/x-ipynb+json,text/x-python", hidden: "", "aria-label": "Open a notebook file" });
   const addButton = el("button", { type: "button", class: "quiet library-add", "aria-label": "New notebook, folder or files", "data-tip": "New notebook, folder or files",
     "aria-haspopup": "menu", onclick: () => menu(addButton, addItems(here())) }, icon("new"));
-  const workTitle = el("h2", { id: "work-title" }, "My work");
+  // My work is /work to code: the two names side by side, once, where the tree starts.
+  const workTitle = el("h2", { class: "work-title" }, el("span", { id: "work-title" }, "My work"), " ", el("code", { class: "work-root", "data-tip": "What code calls My work" }, "/work"));
   const shownTree = el("ul", { class: "work-tree shown-tree", role: "tree", "aria-label": "On show", hidden: "" });
   const recentTitle = el("h3", { id: "recent-title", class: "library-subhead" }, "Recent");
   const recentList = el("ul", { class: "recent-list", "aria-labelledby": "recent-title" });
@@ -80,6 +81,9 @@ export function libraryView({ root, toggle }) {
   const currentId = () => (route.startsWith("#/n/") ? route.slice(4) : null);
   // Where something new goes: the folder of the notebook on show, or the top.
   const here = () => { const item = work.get(currentId()); return item && work.isLive(item) ? item.parent : null; };
+  // Paths are given from the folder code runs in: the notebook on show's, or
+  // My work's for the Tour and a shared notebook, whose code runs there.
+  const runsIn = () => { const item = work.get(currentId()); return item && work.isLive(item) ? { folder: item.parent, name: name || item.name } : { folder: null, name: "My work" }; };
 
   // ---------------------------------------------------------------- folding the column
 
@@ -241,6 +245,13 @@ export function libraryView({ root, toggle }) {
     return more;
   }
 
+  // A file's name tells, under the mouse, both paths code could use for it.
+  function pathTip(span, id) {
+    const from = runsIn();
+    span.dataset.tip = `From ${from.name}: ${work.relativePath(id, from.folder)}. In full: ${work.pathOf(id)}`;
+    return span;
+  }
+
   function nameSpan(item, text) { return el("span", { class: "tree-name", id: `name-${item.id}` }, text); }
 
   function folderRow(item, level) {
@@ -288,7 +299,7 @@ export function libraryView({ root, toggle }) {
 
   function fileRow(item, level) {
     const line = el("div", { class: "tree-row", draggable: "true" },
-      el("span", { class: "twisty", "aria-hidden": "true" }), icon("file"), nameSpan(item, item.name),
+      el("span", { class: "twisty", "aria-hidden": "true" }), icon("file"), pathTip(nameSpan(item, item.name), item.id),
       el("span", { class: "library-sub file-size" }, formatSize(item.size || 0)), moreButton(item, item.name));
     return rowItem(item, level, "file", line, { "aria-labelledby": `name-${item.id}` });
   }
@@ -443,6 +454,7 @@ export function libraryView({ root, toggle }) {
       items = [["Put back", () => putBack(id)], null, ["Delete now", () => deleteNow(id), false, "danger"]];
     } else if (item.kind === "folder") {
       items = [
+        ...pathItems(id),
         ["New notebook here", () => newNotebook(id)],
         ["New folder here", () => newFolder(id)],
         ["Add files here…", () => { uploadTo = id; upload.click(); }],
@@ -454,6 +466,7 @@ export function libraryView({ root, toggle }) {
       ];
     } else if (item.kind === "notebook") {
       items = [
+        ...pathItems(id),
         ["Rename", () => startRename(id)],
         ["Make a copy", () => copyNotebook(id)],
         ["Move to…", () => chooseMove(id)],
@@ -463,6 +476,7 @@ export function libraryView({ root, toggle }) {
       ];
     } else {
       items = [
+        ...pathItems(id),
         ["Download", () => downloadItem(id)],
         ["Rename", () => startRename(id)],
         ["Move to…", () => chooseMove(id)],
@@ -471,6 +485,24 @@ export function libraryView({ root, toggle }) {
       ];
     }
     menu(anchor, items, { align: "left" });
+  }
+
+  // Copy path, from the folder code runs in and in full. Each item shows the
+  // path it copies, so the menu itself teaches what a path looks like.
+  function pathItems(id) {
+    const from = runsIn();
+    const relative = work.relativePath(id, from.folder);
+    const full = work.pathOf(id);
+    const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, words), el("code", { class: "menu-path" }, path));
+    return [
+      [line(`Copy path from ${from.name}`, relative), () => copyPath(relative)],
+      [line("Copy full path", full), () => copyPath(full)],
+      null,
+    ];
+  }
+
+  async function copyPath(path) {
+    try { await navigator.clipboard.writeText(path); toast(`Copied ${path}`); } catch { toast(`This browser wouldn't copy. The path is ${path}`, { timeout: 0 }); }
   }
 
   // ---------------------------------------------------------------- making things
@@ -667,7 +699,7 @@ export function libraryView({ root, toggle }) {
     if (!row || !["folder", "notebook", "file"].includes(row.dataset.kind)) return;
     dragged = row.dataset.id;
     e.dataTransfer.setData(DRAG, dragged);
-    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.effectAllowed = "copyMove";  // moved in the column, copied as a path into code
   });
   tree.addEventListener("dragend", () => { dragged = null; markDrop(undefined); });
   for (const zone of [tree, workHead]) {
@@ -862,6 +894,8 @@ export function libraryView({ root, toggle }) {
     },
     // Where a new notebook goes: beside the one on show.
     here,
+    // Move something, asking what the column's own moves ask.
+    move: (id, folder) => moveTo(id, folder),
     // The notebook's ⋯ menu offers the foot's two rows while the column is folded.
     isFolded: () => root.hidden,
     giveFeedback: (anchor) => feedback(anchor),
