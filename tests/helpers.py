@@ -6,12 +6,21 @@ PYTHON_START = 180_000  # ms: Pyodide and pandas take a while on a cold machine
 
 
 def new_notebook(page):
+    before = page.evaluate("location.hash")
     page.goto("#/new")
-    page.wait_for_selector(".empty-notebook")
+    # Wait for the new notebook's own address: the page before may have been
+    # an empty notebook too.
+    page.wait_for_function("h => location.hash.startsWith('#/n/') && location.hash !== h", arg=before)
+    wait_for_notebook(page)
     # A first visit opens what dewcode is above the notebook. Fold it, so the
     # cells start at the top of the page (the browser remembers it folded).
     if page.locator("#intro").is_visible():
         page.get_by_role("button", name="About dewcode").click()
+
+
+def wait_for_notebook(page):
+    """Until the notebook at the address is the one on the page."""
+    page.wait_for_function("() => { const id = location.hash.slice(4); return document.querySelector(`.workbench[data-notebook='${id}']`); }")
 
 
 def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None = None):

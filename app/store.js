@@ -1,13 +1,24 @@
-// Where notebooks are kept: IndexedDB, in this browser, one record each.
+// Where the student's work is kept: IndexedDB, in this browser.
 //
-// localStorage would be simpler but holds about five megabytes for the whole
-// site, and one notebook with a few plots can come near that. Settings are
+// One tree of folders, notebooks and files, the same tree Python sees under
+// /work (app/work.js). Two stores:
+//
+//   items     one record per folder, notebook or file:
+//             { id, parent, name, kind, created, updated, opened?, size?,
+//               deleted?, deletedRoot? }
+//             parent is a folder's id, or null for the top of the tree (My
+//             work). A notebook's name has no .ipynb; Python sees it with one.
+//             deleted is when it went to Recently deleted, and deletedRoot the
+//             item that was deleted with it, so a folder comes back whole.
+//   contents  { id, body }: a notebook's { cells, format }, a file's bytes.
+//
+// The column reads only items, so a long list stays quick. localStorage would
+// be simpler but holds about five megabytes for the whole site. Settings are
 // small and must be read before the page draws, so they stay in localStorage
 // (app/settings.js).
 
 const DB_NAME = "dewcode";
-const DB_VERSION = 1;
-const STORE = "notebooks";
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -17,23 +28,25 @@ function open() {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        const store = db.createObjectStore(STORE, { keyPath: "id" });
-        store.createIndex("updated", "updated");
-      }
+      // Before folders, notebooks were one store and files Python's own
+      // database. Nobody's work was kept in them before launch, so they go.
+      if (db.objectStoreNames.contains("notebooks")) db.deleteObjectStore("notebooks");
+      if (!db.objectStoreNames.contains("items")) db.createObjectStore("items", { keyPath: "id" }).createIndex("parent", "parent");
+      if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents", { keyPath: "id" });
+      try { indexedDB.deleteDatabase("/files"); } catch { /* nothing to remove */ }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onerror = () => { dbPromise = null; reject(request.error); };
   });
   return dbPromise;
 }
 
-function transact(mode, work) {
+function transact(stores, mode, work) {
   return open().then((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const result = work(tx.objectStore(STORE));
+    const tx = db.transaction(stores, mode);
+    const result = work(...[].concat(stores).map((s) => tx.objectStore(s)));
     // A read hands back its request; the answer is the request's result, which
-    // is undefined for a notebook that isn't there.
+    // is undefined for a record that isn't there.
     tx.oncomplete = () => resolve(result instanceof IDBRequest ? result.result : result);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error("Saving was stopped by the browser"));
@@ -45,30 +58,51 @@ export function newId() {
   return Array.from(bytes, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 10);
 }
 
-export async function listNotebooks() {
-  const all = await transact("readonly", (store) => store.getAll());
-  return all
-    .map(({ id, name, updated, cells }) => ({ id, name, updated, count: cells.length }))
-    .sort((a, b) => b.updated - a.updated);
+export function allItems() {
+  return transact("items", "readonly", (items) => items.getAll());
 }
 
-export function getNotebook(id) {
-  return transact("readonly", (store) => store.get(id));
+export function getItem(id) {
+  return transact("items", "readonly", (items) => items.get(id));
 }
 
-export function saveNotebook(notebook) {
-  const copy = structuredClone(notebook);
-  copy.updated = Date.now();
-  return transact("readwrite", (store) => store.put(copy)).then(() => copy.updated);
+export async function getContent(id) {
+  const record = await transact("contents", "readonly", (contents) => contents.get(id));
+  return record?.body;
 }
 
-export function deleteNotebook(id) {
-  return transact("readwrite", (store) => store.delete(id));
+// Several contents at once, as a Map from id to body.
+export async function getContents(ids) {
+  const out = new Map();
+  await transact("contents", "readonly", (contents) => {
+    for (const id of ids) {
+      const request = contents.get(id);
+      request.onsuccess = () => { if (request.result) out.set(id, request.result.body); };
+    }
+  });
+  return out;
 }
 
-export function blankNotebook(name = "Untitled notebook", cells = []) {
+// One change to the tree, all or nothing: items to put, contents to put, and
+// ids whose item and contents go for good.
+export function write({ items = [], contents = [], drop = [] }) {
+  return transact(["items", "contents"], "readwrite", (itemStore, contentStore) => {
+    for (const item of items) itemStore.put(item);
+    for (const c of contents) contentStore.put(c);
+    for (const id of drop) { itemStore.delete(id); contentStore.delete(id); }
+  });
+}
+
+// A notebook as the page uses it: its item's name and dates, with its cells.
+export async function getNotebook(id) {
+  const [item, body] = await Promise.all([getItem(id), getContent(id)]);
+  if (!item || item.kind !== "notebook" || item.deleted) return undefined;
+  return { id, parent: item.parent, name: item.name, created: item.created, updated: item.updated, cells: body?.cells || [], format: 1 };
+}
+
+export function blankNotebook(name = "Untitled notebook", cells = [], parent = null) {
   const now = Date.now();
-  return { id: newId(), name, created: now, updated: now, cells, format: 1 };
+  return { id: newId(), parent, name, created: now, updated: now, cells, format: 1 };
 }
 
 export function newCell(kind, source = "", extra = {}) {
