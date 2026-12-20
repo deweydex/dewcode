@@ -2,8 +2,8 @@
 sees under /work. Moving, renaming and deleting there keeps work, and code
 runs in its notebook's folder."""
 
-from helpers import add_cell, new_notebook, output, run, wait_for_notebook
 from conftest import needs_python
+from helpers import add_cell, new_notebook, output, run, wait_for_notebook
 from playwright.sync_api import expect
 
 
