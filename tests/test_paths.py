@@ -58,6 +58,14 @@ def test_a_row_dragged_into_code_types_its_path(page, tmp_path):
     assert page.errors == []
 
 
+def pick(page):
+    """Choose the highlighted completion. For 75 ms after the list opens or
+    changes, the editor takes Enter as a new line, not a choice, so a quick
+    student does not pick by accident; wait that out first."""
+    page.wait_for_timeout(150)
+    page.keyboard.press("Enter")
+
+
 def test_a_string_offers_the_files_reachable_from_here(page, tmp_path):
     lab_beside_week_2(page, tmp_path)
     cell = add_cell(page, "python", "")
@@ -65,10 +73,10 @@ def test_a_string_offers_the_files_reachable_from_here(page, tmp_path):
     page.keyboard.type('open("../W')
     options = page.locator(".cm-tooltip-autocomplete li")
     expect(options).to_have_text(["Week 2/", "Week 3/"])
-    page.keyboard.press("Enter")
+    pick(page)
     page.keyboard.type("m")
     expect(options).to_have_text(["marks.csv"])
-    page.keyboard.press("Enter")
+    pick(page)
     expect(cell.locator(".cm-content")).to_contain_text('open("../Week 2/marks.csv")')
     # Outside a string, names are Python's to offer, not the folder's.
     page.keyboard.press("End")
