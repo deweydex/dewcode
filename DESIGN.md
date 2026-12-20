@@ -247,6 +247,21 @@ How the tree behaves:
   deletes; typing the first letters of a name goes to it.
 - **What stays**: which folders are open, and the column's width.
 
+The column is 14rem wide and the panel on the right 20rem, in text units, so
+both keep their lines as the text grows. Each has an edge that drags, or moves
+by the arrow keys once focused; a width dragged to is kept in pixels, and a
+double-click on the edge lets it go. A deep tree is a reason to widen the
+column. The My work row is as tall as the sidebar's tabs, so the column, the
+sidebar and the bar line up. The fold is remembered. On a window narrower than
+about 1024 pixels the column is folded until its button opens it over the
+page; Escape or choosing something closes it.
+
+A new notebook left empty and with its first name isn't kept when you leave it,
+so New notebook and first visits don't fill the column. Looking at a notebook
+doesn't save it; only a change does. The plain address opens the notebook
+opened or changed last. Switching notebooks stops the Python of the one left:
+each notebook has its own Python, started when it opens.
+
 ### Paths, Taught by the Interface
 
 Where the page shows a place, it shows the path code would use to reach it,
@@ -272,21 +287,6 @@ notebook run at `/work`, so their paths are from My work.
    completion keeps to code outside strings. Ctrl+Space asks with nothing typed.
 6. **Taught once, on purpose**: a Tour step, Where your files are, and a Paths
    section in the Python Reference.
-
-The column is 14rem wide and the panel on the right 20rem, in text units, so
-both keep their lines as the text grows. Each has an edge that drags, or moves
-by the arrow keys once focused; a width dragged to is kept in pixels, and a
-double-click on the edge lets it go. A deep tree is a reason to widen the
-column. The My work row is as tall as the sidebar's tabs, so the column, the
-sidebar and the bar line up. The fold is remembered. On a window narrower than
-about 1024 pixels the column is folded until its button opens it over the
-page; Escape or choosing something closes it.
-
-A new notebook left empty and with its first name isn't kept when you leave it,
-so New notebook and first visits don't fill the column. Looking at a notebook
-doesn't save it; only a change does. The plain address opens the notebook
-opened or changed last. Switching notebooks stops the Python of the one left:
-each notebook has its own Python, started when it opens.
 
 ## The Notebook Page
 
