@@ -111,11 +111,66 @@ export function toIpynb(notebook) {
   };
 }
 
+// ------------------------------------------------------------------ files packed inside
+
+// An .ipynb has one place for other files: a text cell's attachments, meant
+// for a picture pasted into notes. dewcode packs the files a notebook uses
+// into a first text cell, which says what it holds, and puts them back
+// beside the notebook when it is opened here. Jupyter keeps them when it
+// saves, but never puts them in the folder.
+export const PACK_LIMIT = 10 * 1024 * 1024;
+const PICTURES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+// Pictures keep their kind, so Jupyter can show them; anything else goes as
+// bytes, since a text kind would be read as text rather than base64.
+const packKind = (name) => PICTURES[name.split(".").pop().toLowerCase()] || "application/octet-stream";
+
+function toBase64(bytes) {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+function fromBase64(text) {
+  const raw = atob(text.replace(/\s+/g, ""));
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+// files: [{ path, bytes }], each path relative to the notebook's folder.
+export function toPackedIpynb(notebook, files) {
+  const json = toIpynb(notebook);
+  const names = files.map((f) => `\`${f.path}\``).join(", ");
+  const one = files.length === 1;
+  const text = `**${one ? "One file" : `${files.length} files`} packed inside this notebook:** ${names}.\n\n`
+    + `Opened in dewcode, ${one ? "it is" : "they are"} put back beside the notebook. Jupyter and Colab keep packed files `
+    + `but cannot put them in the folder, so there the code needs ${one ? "it" : "them"} saved beside the notebook first.`;
+  const attachments = Object.fromEntries(files.map((f) => [f.path, { [packKind(f.path)]: toBase64(f.bytes) }]));
+  json.cells.unshift({ cell_type: "markdown", metadata: { [META_KEY]: { packed: true } }, attachments, source: lines(text) });
+  return json;
+}
+
+function unpack(cell) {
+  const files = [];
+  for (const [path, bundle] of Object.entries(cell.attachments || {})) {
+    const [kind, value] = Object.entries(bundle || {})[0] || [];
+    if (value == null) continue;
+    const binary = kind === "application/octet-stream" || (kind.startsWith("image/") && kind !== "image/svg+xml");
+    try { files.push({ path, bytes: binary ? fromBase64(joinSource(value)) : new TextEncoder().encode(joinSource(value)) }); } catch { /* left out */ }
+  }
+  return files;
+}
+
+// A notebook from an .ipynb. files: what was packed inside, to go beside it.
 export function fromIpynb(json, fallbackName = "Imported notebook") {
   const data = typeof json === "string" ? JSON.parse(json) : json;
   if (!data || !Array.isArray(data.cells)) throw new Error("This file isn't a Jupyter notebook: it has no list of cells.");
   const notes = [];
-  const cells = data.cells.map((c) => {
+  const files = [];
+  const cells = data.cells.filter((c) => {
+    if (!c.metadata?.[META_KEY]?.packed) return true;
+    files.push(...unpack(c));
+    return false;
+  }).map((c) => {
     const source = joinSource(c.source);
     const meta = c.metadata?.[META_KEY];
     if (meta?.kind && FENCE_LANG[meta.kind]) {
@@ -128,7 +183,7 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
   });
   const name = data.metadata?.[META_KEY]?.name || fallbackName;
   const notebook = blankNotebook(name, cells);
-  return { notebook, notes: [...new Set(notes)] };
+  return { notebook, notes: [...new Set(notes)], files };
 }
 
 export function toPy(notebook) {

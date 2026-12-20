@@ -443,6 +443,29 @@ export function markOpened(id) {
   });
 }
 
+// Everything live inside a folder (My work for null), at any depth, folders
+// before what they hold.
+export function liveInside(folder, map = items) {
+  const out = [];
+  const walk = (parent) => { for (const item of childrenOf(parent, map)) { out.push(item); if (item.kind === "folder") walk(item.id); } };
+  walk(folder);
+  return out;
+}
+
+// The bytes of notebooks and files, as a download carries them: a notebook
+// as its .ipynb. The notebook on show is given as it is on the page, which
+// may be ahead of what is saved.
+export async function bytesFor(ids, onShow = null) {
+  const bodies = await getContents(ids.filter((id) => id !== onShow?.id));
+  const out = new Map();
+  for (const id of ids) {
+    const item = items.get(id);
+    if (!item || item.kind === "folder") continue;
+    out.set(id, id === onShow?.id ? notebookBytes(onShow) : bytesOf(item, bodies.get(id)));
+  }
+  return out;
+}
+
 export function notebookBytes(notebook) { return bytesOf({ kind: "notebook", name: notebook.name }, { cells: notebook.cells }); }
 
 // ------------------------------------------------------------------ Python

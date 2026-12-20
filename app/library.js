@@ -580,10 +580,11 @@ export function libraryView({ root, toggle }) {
     try {
       const text = await file.text();
       const base = file.name.replace(/\.(ipynb|py)$/i, "");
-      const { notebook, notes } = /\.py$/i.test(file.name) ? fromPy(text, base) : fromIpynb(text, base);
+      const { notebook, notes, files = [] } = /\.py$/i.test(file.name) ? fromPy(text, base) : fromIpynb(text, base);
       notebook.parent = openTo === undefined ? here() : openTo;
       openTo = undefined;
       await work.saveNotebook(notebook);
+      if (files.length) await unpackBeside(work.get(notebook.id)?.parent ?? null, files);
       location.hash = `#/n/${notebook.id}`;
       if (notes.length) setTimeout(() => toast(notes.join(" "), { timeout: 10000 }), 300);
     } catch (err) {
@@ -591,26 +592,37 @@ export function libraryView({ root, toggle }) {
     }
   });
 
-  // Files into a folder. A .ipynb becomes a notebook; anything else, a .py
-  // included, stays a file that code can open or import. A name already
-  // there is a question: Replace it, Keep both, or Cancel.
+  // Files into a folder. A .ipynb becomes a notebook, and any files packed
+  // inside it go back beside it; anything else, a .py included, stays a file
+  // that code can open or import. A name already there is a question:
+  // Replace it, Keep both, or Cancel.
   async function addFiles(files, folder) {
+    const entries = [];
+    try {
+      for (const file of files) entries.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), folder });
+    } catch (err) { toast(`That file couldn't be added: ${err.message}`, { timeout: 0 }); return; }
+    await addEntries(entries);
+  }
+
+  // entries: [{ name, bytes, folder }].
+  async function addEntries(entries) {
     let always = null;
     let added = 0;
+    const folders = new Set();
     try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const bytes = new Uint8Array(await file.arrayBuffer());
+      for (let i = 0; i < entries.length; i++) {
+        const { bytes, folder } = entries[i];
         let kind = "file";
-        let fileName = file.name;
+        let fileName = entries[i].name;
         let notebook = null;
+        let packed = [];
         if (/\.ipynb$/i.test(fileName)) {
-          try { notebook = fromIpynb(new TextDecoder().decode(bytes), fileName.slice(0, -6)).notebook; kind = "notebook"; fileName = fileName.slice(0, -6); } catch { /* kept as a file */ }
+          try { ({ notebook, files: packed } = fromIpynb(new TextDecoder().decode(bytes), fileName.slice(0, -6))); kind = "notebook"; fileName = fileName.slice(0, -6); } catch { /* kept as a file */ }
         }
         const other = work.clash(fileName, kind, folder);
         let choice = "add";
         if (other) {
-          choice = always || await askSameName({ other, folder, verb: "add", rest: files.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
+          choice = always || await askSameName({ other, folder, verb: "add", rest: entries.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
           if (choice === "cancel") continue;
         }
         await work.run(() => {
@@ -619,11 +631,37 @@ export function libraryView({ root, toggle }) {
           return choice === "replace" ? work.joinPlans(work.planDelete(other.id), made) : made;
         });
         added++;
+        folders.add(folder);
+        if (packed?.length) entries.push(...await besideAt(folder, packed));
       }
     } catch (err) { toast(`That file couldn't be added: ${err.message}`, { timeout: 0 }); }
-    if (folder && added) { opened.add(folder); keep(OPENED, JSON.stringify([...opened])); renderTree(); }
-    if (added) toast(`Added ${added === 1 ? "1 file" : `${added} files`} to ${work.folderName(folder)}.`);
+    for (const folder of folders) if (folder) opened.add(folder);
+    if (added) { keep(OPENED, JSON.stringify([...opened])); renderTree(); }
+    const where = folders.size === 1 ? work.folderName([...folders][0]) : "My work";
+    if (added) toast(`Added ${added === 1 ? "1 file" : `${added} files`} to ${where}.`);
   }
+
+  // Files packed inside a notebook, as entries at the paths its code uses
+  // from its folder, making the folders on the way (../data/ gives a folder
+  // data beside the notebook's). A path that climbs above My work stops there.
+  async function besideAt(folder, files) {
+    const out = [];
+    for (const f of files) {
+      const parts = f.path.split("/").filter((p) => p && p !== ".");
+      const name = parts.pop();
+      if (!name) continue;
+      let at = folder;
+      for (const part of parts) {
+        if (part === "..") { at = at ? work.get(at)?.parent ?? null : null; continue; }
+        const found = work.childrenOf(at).find((i) => i.kind === "folder" && i.name === part);
+        at = found ? found.id : (await work.run(() => work.planNewFolder(at, part))).item.id;
+      }
+      out.push({ name, bytes: f.bytes, folder: at });
+    }
+    return out;
+  }
+
+  async function unpackBeside(folder, files) { await addEntries(await besideAt(folder, files)); }
 
   async function downloadItem(id) {
     const item = work.get(id);

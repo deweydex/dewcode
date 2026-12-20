@@ -4,7 +4,7 @@ the notebook's own menu, and the note on a small screen."""
 import json
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, run
+from helpers import add_cell, download_as, new_notebook, run
 from playwright.sync_api import expect
 
 
@@ -85,12 +85,8 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
     cell = page.locator(".cell").first
     expect(cell.get_by_role("button", name="Show code (2 lines)")).to_be_visible()
 
-    page.get_by_role("button", name="Download or share").click()
-    with page.expect_download() as info:
-        page.locator("dialog button", has_text=".ipynb").click()
     path = tmp_path / "hidden.ipynb"
-    info.value.save_as(path)
-    page.locator("dialog button", has_text="Close").click()
+    download_as(page, "alone (.ipynb)").save_as(path)
     meta = json.loads(path.read_text())["cells"][0]["metadata"]
     assert meta["jupyter"] == {"source_hidden": True, "outputs_hidden": True}
 

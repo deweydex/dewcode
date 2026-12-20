@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from playwright.sync_api import expect
+
 PYTHON_START = 180_000  # ms: Pyodide and pandas take a while on a cold machine
 
 
@@ -76,3 +78,19 @@ def restart_python(page):
 def open_settings(page):
     """Settings, from the column's foot."""
     page.locator(".library-foot").get_by_role("button", name="Settings").click()
+
+
+def download_as(page, form, file_name=None):
+    """Download the notebook on show in one of Download or share's forms:
+    form is part of the choice's name, such as "alone (.ipynb)". Returns the
+    download; the window closes behind it."""
+    dialog = page.get_by_role("dialog", name="Download or share")
+    if not dialog.is_visible():
+        page.get_by_role("button", name="Download or share").click()
+    dialog.get_by_role("radio", name=form).check()
+    if file_name is not None:
+        dialog.get_by_label("File name").fill(file_name)
+    with page.expect_download() as info:
+        dialog.get_by_role("button", name="Download", exact=True).click()
+    expect(dialog).to_be_hidden()
+    return info.value

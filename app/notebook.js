@@ -1,17 +1,17 @@
-// The notebook page: the cells, its buttons in the bar, the sidebar and the dialog for
-// keeping a copy. main.js calls openNotebook() and later dispose().
+// The notebook page: the cells, its buttons in the bar and the sidebar; Download
+// or share is download.js. main.js calls openNotebook() and later dispose().
 
 import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown } from "./markdown.js";
-import { toHtml } from "./snapshot.js";
 import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
 import { zip } from "./zip.js";
+import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
 import { newCell, newId, blankNotebook } from "./store.js";
 import * as work from "./work.js";
-import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
+import { INTERACT } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
@@ -27,8 +27,6 @@ export const KINDS = {
   // two parts; with JavaScript as the third it is a Web cell again.
   web: { label: "Web", a: "a", runs: true },
 };
-
-const SHARE_WARN_LENGTH = 8000;
 
 // mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
 // masthead, mastheadEnd: the bar's middle, for the name and the notebook's
@@ -919,11 +917,11 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // A Web cell's page as files that open in any browser and can go
   // on a website: one index.html with everything inside, or index.html,
   // style.css and script.js together in a .zip.
-  function downloadPage(cell, form) {
+  async function downloadPage(cell, form) {
     const base = `${slug(nb.name) || "notebook"}-page-${cellNumber(cell)}`;
     const title = pageTitle(cell, nb.name);
     if (form === "one") download(new Blob([onePage(cell, title)], { type: "text/html" }), `${base}.html`);
-    else download(zip(threeFiles(cell, title)), `${base}.zip`);
+    else download(await zip(threeFiles(cell, title)), `${base}.zip`);
   }
 
   // ------------------------------------------------------------ output
@@ -1340,37 +1338,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   const offSettings = onSettings(() => { for (const cell of nb.cells) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
 
-  // ------------------------------------------------------------ keep a copy
+  // ------------------------------------------------------------ download or share
 
-  async function openKeepDialog() {
-    const base = slug(nb.name) || "notebook";
-    const dialog = el("dialog", { "aria-labelledby": "keep-title" });
-    const linkNote = el("span", {}, "A link with the whole notebook inside it. Outputs are left out.");
-    dialog.append(
-      el("h2", { id: "keep-title" }, "Download or share"),
-      el("ul", { class: "keep-list" },
-        el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([JSON.stringify(toIpynb(nb), null, 1)], { type: "application/x-ipynb+json" }), `${base}.ipynb`) }, icon("download"), ".ipynb"),
-          el("span", {}, "A Jupyter notebook, with outputs. Opens in Jupyter, Colab and VS Code.")),
-        el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([toPy(nb)], { type: "text/x-python" }), `${base}.py`) }, icon("download"), ".py"),
-          el("span", {}, "One Python file. Text, SQL, JavaScript and Web cells become comments.")),
-        el("li", {}, el("button", { type: "button", onclick: async () => {
-          const code = await toShareCode(nb);
-          const url = `${location.origin}${location.pathname}#/share/${code}`;
-          try { await navigator.clipboard.writeText(url); linkNote.textContent = "Link copied."; } catch { linkNote.textContent = url; }
-          if (url.length > SHARE_WARN_LENGTH) linkNote.textContent += ` It is ${url.length.toLocaleString()} characters long; some apps cut links this long, so send the .ipynb instead.`;
-        } }, icon("link"), "Copy a link"), linkNote),
-        el("li", {}, el("button", { type: "button", onclick: async () => {
-          const openUrl = `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}`;
-          download(new Blob([toHtml(nb, { openUrl })], { type: "text/html" }), `${base}.html`);
-        } }, icon("download"), ".html"),
-          el("span", {}, "One web page of the notebook as it is, outputs and all. Opens in any browser, even offline; its link opens it here to run.")),
-        el("li", {}, el("button", { type: "button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, icon("print"), "Print or PDF"),
-          el("span", {}, "The browser's print dialog. Choose Save as PDF for a file."))),
-      el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));
-    dialog.addEventListener("close", () => dialog.remove());
-    document.body.append(dialog);
-    dialog.showModal();
-  }
+  function openKeepDialog() { return openDownloadDialog(nb, { own: mode === "own" && !deleted }); }
 
   // What Find and Show me reach on this page: the notebook's actions, and
   // the cell being worked on's.
@@ -1591,6 +1561,11 @@ export function settingsPanel(rerender) {
     sel.addEventListener("change", () => updateSettings({ [key]: typeof s[key] === "number" ? Number(sel.value) : sel.value }));
     return el("div", { class: "setting" }, el("span", {}, label), sel);
   };
+  const text = (key, label) => {
+    const input = el("input", { type: "text", value: s[key] || "", "aria-label": label, autocomplete: "name", spellcheck: "false" });
+    input.addEventListener("change", () => updateSettings({ [key]: input.value.trim() }));
+    return el("label", { class: "setting setting-text" }, el("span", {}, label), input);
+  };
   // Code is set at a share of the text size, so it grows with it. The
   // control moves the share, and shows what it comes to in pixels.
   const codeScale = () => {
@@ -1635,6 +1610,9 @@ export function settingsPanel(rerender) {
     toggle("runTimes", "Beside Run: how long it took"),
     toggle("runWhen", "Beside Run: the time it ran"),
     segmented("webView", [["tabs", "Tabs"], ["split", "Side by side"]], "A Web cell's parts"),
+    el("h3", {}, "Handing in"),
+    text("yourName", "Your name, for files you hand in"),
+    el("p", { class: "setting-note" }, "Put at the front of a download's name, so a teacher's pile reads Sam Okafor - Week 3 - Lab.zip."),
     el("div", { class: "panel-actions" }, el("button", { type: "button", onclick: () => { resetSettings(); rerender(); } }, "Reset all settings")));
   return wrap;
 }

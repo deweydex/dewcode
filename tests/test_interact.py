@@ -3,7 +3,7 @@
 import json
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, restart_python, run
+from helpers import add_cell, download_as, new_notebook, output, restart_python, run
 from playwright.sync_api import expect
 
 
@@ -113,11 +113,8 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     expect(cell.get_by_label("n", exact=True)).to_be_enabled(timeout=180_000)
 
     # Jupyter cannot draw the controls, so a copy keeps what they showed.
-    page.get_by_role("button", name="Download or share").click()
-    with page.expect_download() as info:
-        page.locator("dialog button", has_text=".ipynb").click()
     path = tmp_path / "copy.ipynb"
-    info.value.save_as(path)
+    download_as(page, "alone (.ipynb)").save_as(path)
     outputs = json.loads(path.read_text())["cells"][0]["outputs"]
     assert outputs[0]["data"]["text/plain"] == "interactive(<lambda>: n=5)"
     assert outputs[1]["data"]["text/plain"] == "50"
