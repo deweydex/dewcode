@@ -568,11 +568,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   let outline = [];                 // { cell, n (which heading in the cell), level, text }
   let outlineTimer = null;
+  const outlineNow = () => nb.cells.filter((c) => c.kind === "text").flatMap((cell) => headingsIn(cell.source).map((h, n) => ({ cell, n, ...h })));
   function scheduleOutline() {
     if (!library) return;
     clearTimeout(outlineTimer);
     outlineTimer = setTimeout(() => {
-      outline = nb.cells.filter((c) => c.kind === "text").flatMap((cell) => headingsIn(cell.source).map((h, n) => ({ cell, n, ...h })));
+      outline = outlineNow();
       library.setHeadings(outline.map(({ level, text }) => ({ level, text })));
       markReading();
     }, 250);
@@ -1371,9 +1372,46 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   wide.addEventListener("change", onResize);
   document.fonts?.ready.then(() => { if (!disposed) onResize(); });
 
+  // What Find asks of the page.
+  // A setting: the panel opens at Settings with that setting's control focused.
+  function openSetting(label) {
+    activeTab = "settings";
+    toggleSidebar(true);
+    const control = [...sidebar.querySelectorAll(".setting [aria-label]")].find((c) => c.getAttribute("aria-label") === label);
+    const target = control?.matches("input, select, button") ? control : control?.querySelector("button, input, select");
+    target?.scrollIntoView({ block: "nearest" });
+    target?.focus();
+  }
+  // A topic of the Reference: the panel opens at it, in its language.
+  function openReference(language, entry, section) {
+    activeTab = "reference";
+    referenceChosen = true;
+    toggleSidebar(true);
+    return reference.showEntry(language, entry, section);
+  }
+  // A heading, or a line of a cell: scrolled to, with the caret there.
+  function goTo({ heading, cell: id, line }) {
+    if (heading !== undefined) { outline = outlineNow(); goToHeading(heading); return; }
+    const cell = nb.cells.find((c) => c.id === id);
+    const view = cell && views.get(cell.id);
+    if (!view) return;
+    view.root.scrollIntoView({ block: "center" });
+    const editor = view.editors[0];
+    if (cell.kind === "text" && view.root.classList.contains("rendered")) { focusCell(cell); return; }
+    if (cell.hideCode || !editor) { focusCell(cell); return; }
+    setCurrent(cell);
+    const doc = editor.state.doc;
+    const at = doc.line(Math.min(Math.max(line + 1, 1), doc.lines));
+    editor.dispatch({ selection: { anchor: at.from, head: at.to }, scrollIntoView: true });
+    editor.focus();
+  }
+
   return {
     notebook: nb,
     engine,
+    openSetting,
+    openReference,
+    goTo,
     dispose() {
       if (disposed) return;
       disposed = true;
