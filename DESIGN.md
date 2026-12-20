@@ -67,7 +67,10 @@ connection.
 | Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
 | Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
-| Help | A runnable notebook, the Tour | Principle 4 |
+| Help | A runnable notebook, the Tour, opened from Help at the column's foot, a small menu with the Tour, Keys and Find | Principle 4; Help is where a student looks first for help, and the Tour is what it opens |
+| Where controls live | One home per owner, one word per action, one list of actions that the menus and Find are drawn from; Show me opens where an action lives | A student learns the page once. The list keeps a word from drifting between a menu, a tooltip and Find (A Place for Every Control) |
+| Python's state and restarts | One chip in the bar, ● Python ▾: its state in words while busy, Restart Python and Restart and run all in its menu | Restart sat beside Run all looking as inviting, and the status line was a third thing about Python; now Python's state and what acts on Python are one control |
+| Settings | At the column's foot, with Help, Install and Give feedback; it opens the panel on the right, so a change shows as it is made | Settings is about dewcode, not about this notebook; the bar keeps to the notebook at work. While the column is folded, the bar's ⋯ carries it |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, an `.html` snapshot | Each has its reader: Jupyter, Python, another student, paper, a course page |
 | Several notebooks | One tree of folders, notebooks and files in a column on the left, My work, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other; a course's weeks and their data sit together, as they will on a computer later |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
@@ -115,20 +118,32 @@ the mark, the word dewcode with its drop, which folds what dewcode is open and
 shut. The corner keeps its size and place whether the column is open or
 folded; on a wide window it is as wide as the column, so the column hangs from
 it. Then Run all, which becomes **Stop** while anything runs and Run all again
-after; Restart; the notebook's ⋯ menu, which begins with Keep a copy; and
-Python's status, beside the two buttons that act on Python. On a wide window
+after; **Python's chip**; and the notebook's ⋯ menu. On a wide window
 this group starts where the notebook's title starts, so Run all stands over
 the notebook it runs, and it follows the page as the column and the panel open
 and shut. Where the page starts further left than the corner's edge (the
 column folded on a laptop), the group keeps clear of the corner instead. At the
-right end, above where it opens, what opens the panel on the right:
-**Find**, a field with Ctrl K (⌘K on a Mac) at its right end, then
-**Variables** and **Reference**, each an icon and its word, then a rule and
-**Settings** as a gear. Each opens the panel on its part; the one whose part is
-open stays pressed, and pressing it again shuts the panel. The gear sits with
-them because Settings opens in the same place. Variables and Reference keep
-their words, since a student should not have to hover to tell them apart; it
-costs about 200 pixels of bar over a single button.
+right end: **Find**, a field with Ctrl K (⌘K on a Mac) at its right end, then,
+above where it opens, what opens the panel on the right: **Variables** and
+**Reference**, each an icon and its word. Each opens the panel on its part; the
+one whose part is open stays pressed, and pressing it again shuts the panel.
+Variables and Reference keep their words, since a student should not have to
+hover to tell them apart. Settings opens the same panel from the column's foot.
+
+**Python's chip** is one button for Python: a coloured dot, then "Python" when
+it is ready, or its state in words while it is busy ("Loading numpy…",
+"Running cell 3"), then ▾. Its menu begins with that state as a line of words,
+then **Restart Python** and **Restart and run all**. The state is announced from
+a line outside the button, so a screen reader hears each change without the
+button being renamed under its focus. Restart, which forgets every name, is one
+step further away than Run all, as it should be.
+
+The bar's **⋯** is the notebook's row menu from the column (Copy path, Copy
+full path, Rename, Duplicate, Move to…, Download or share…, Delete), with
+what acts on the whole notebook above it: Clear all outputs, and Show all
+hidden code and output when some is hidden. Rename there selects the title.
+While the column is folded, it also carries the column's foot: Settings, the
+Tour, Keys and Give feedback.
 
 The notebook's name is not in the bar. It is the page's title, at the top above
 the cells, renamed by clicking it (read-only in the Tour), with "Saved in this
@@ -140,13 +155,11 @@ on the page, with a faint wash under the pointer, and all are the same height.
 Run all alone is tinted, in the accent's wash and colour, as the one thing the
 bar is for; Stop, in its place while code runs, takes the error's wash and
 colour. An earlier bar boxed Run all and Restart and left the rest plain, so it
-spoke two ways at once, and Restart, which forgets every name, looked as
-inviting as Run all.
+spoke two ways at once.
 
-The bar stays one line, so a change in Python's status never pushes the page
-down. Below about 1090 pixels Python's status is its coloured dot, with its
-words as a tooltip and for screen readers. Below about 830, Restart, Variables
-and Reference are their icons, and their words become their tooltips (and stay
+The bar stays one line, so a change in Python's state never pushes the page
+down: the chip's words end in … where there is no room, and the whole state is
+its tooltip. Below about 830 pixels, Variables and Reference are their icons, and their words become their tooltips (and stay
 their names for a screen reader). Below about 1200, Find is its magnifier, and
 the field opens over the bar when it is pressed or Ctrl K is. On a phone the
 notebook's buttons take a second line of their own, under the corner and the
@@ -204,9 +217,10 @@ folders first, then notebooks, then files, each by name.
   row's menu starts with **Copy path from** the notebook on show (relative,
   `../Week 2/marks.csv`) and **Copy full path** (`/work/Week 2/marks.csv`),
   each showing the path it copies. Then a folder: New notebook here, New folder here, Add files here…, Rename, Move
-  to…, Delete. A notebook: Rename, Make a copy, Move to…, Download .ipynb,
-  Delete. A file: Download, Rename, Move to…, Delete.
-- **The notebook on show** is marked, has a download arrow, **Keep a copy**,
+  to…, Delete. A notebook: Rename, Duplicate, Move to…, Download or share…,
+  Delete (the bar's ⋯ shows the same). A file: Download, Rename, Move to…,
+  Delete. Rename shows F2 and Delete shows Del, the tree's keys.
+- **The notebook on show** is marked, has a download arrow, **Download or share**,
   and unfolds to its headings (`#` to `###` in its text cells, not inside
   code), which hang off a short rust line. Choosing a heading scrolls to it,
   and the heading being read is marked as the page scrolls, with the same
@@ -216,10 +230,13 @@ folders first, then notebooks, then files, each by name.
 - **Recently deleted**, the tree's last row while it holds anything: what was
   deleted in the last 30 days, each with Put back and Delete now. A folder
   goes there whole and comes back whole.
-- **At the foot**, kept in view as the column scrolls: the **Tour** (a question
-  mark), and **Give feedback** (a flag). These are the two ways out of the
-  notebook, to another notebook and to GitHub, and are used now and then, so
-  they are out of the way but labelled. Give feedback opens a small box beside
+- **At the foot**, kept in view as the column scrolls, dewcode's own corner:
+  **Help** (a question mark), a small menu with the Tour, Keys and Find, and
+  marked while the Tour is on show; **Settings** (a gear), which opens the
+  panel on the right at Settings, from a page with no notebook by opening the
+  newest first; **Install dewcode**; and **Give feedback** (a flag). These are
+  about dewcode, not the work, and used now and then, so they are out of the
+  way but labelled. Give feedback opens a small box beside
   it with three doors: I have a question (GitHub Discussions), Something gives
   an error and The page is wrong, or I could not follow it (each a short issue
   form, in `.github/ISSUE_TEMPLATE`), and a line saying GitHub asks for
@@ -305,8 +322,8 @@ It finds, in this order, each group with a few at most:
 
 1. **An answer**, to the few questions a student asks in words no control
    uses: how to save, where an account is, how to get something back, what a
-   path is. Each answer leads somewhere where it can (Keep a copy, Recently
-   deleted).
+   path is. Each answer leads somewhere where it can (Download or share,
+   Recently deleted).
 2. **Notebooks, folders and files**, each with its folder as a path (`Week 2/`),
    those beside the notebook on show first.
 3. **Headings** of every notebook, with the notebook they are in.
@@ -319,6 +336,20 @@ It finds, in this order, each group with a few at most:
    with the line chosen.
 8. **Recently deleted**, with where it was and when; choosing one puts it back.
 
+Between headings and settings, a ninth group, **Do**: the actions that apply
+now, from the list in A Place for Every Control, found by their word or by the
+words students use instead (*upload*, *restart kernel*, *dark*). Each says
+where it lives, and its key if it has one. Enter does it. Shift+Enter is
+**Show me**: Find closes, the column unfolds if it must, the menu the action is
+in opens, and focus lands on it with an outline that pulses three times (and
+does not pulse if motion is reduced), so the student finds it there next time.
+For a control in sight, such as Run all, focus goes to the control itself.
+With nothing typed, Find lists every action that applies, grouped by whose it
+is (This notebook, This cell, Python, My work, The panel, Help), with nothing
+chosen, so Enter in an empty field does nothing: Jupyter's menubar, shown only
+when asked for. The student's own things come before the actions, so a
+notebook called Start beats Restart Python.
+
 A slash makes it a path. `week 2/` lists what is in Week 2, capitals aside;
 `../` lists the folder above the one the notebook's code runs in; `/work/` is
 My work; letters after the last slash narrow the list. A folder chosen goes on
@@ -329,13 +360,69 @@ The notebook on show is searched as it is on the page, not as last saved.
 Settings, the Reference and the Tour are read once a page; notebooks each time
 the field opens.
 
+### A Place for Every Control
+
+The student this is for opens dewcode in week one, has never seen a notebook,
+and will do the same dozen things all term. So each kind of thing lives in one
+place, says what it does in one word, and can be found by typing what they want
+when they cannot see it. The rules:
+
+1. **One home per owner.** A control lives with what it acts on: the
+   student's notebooks and files in the column, the notebook at work and
+   Python in the bar, a cell on the cell, things to consult in the panel,
+   dewcode itself at the column's foot.
+2. **Every thing has one ⋯**, at its top right, and right-click opens the
+   same menu. What is done often is a visible button, never only in ⋯.
+3. **Every ⋯ reads in the same order**: show or hide; what is special to this
+   kind of thing; copy, rename, move; then a line, and Delete last.
+4. **One word per action, everywhere**, in a menu, a tooltip, a notice and
+   Find, from the table below.
+5. **An ellipsis promises a window.** Download or share… opens one;
+   Duplicate happens at once.
+6. **Keys are shown where they work**, beside a menu item, in a tooltip, in
+   Find; F2 and Del only in the column's menus, since they work in the tree.
+   No key is the only way to do anything.
+7. **Everything can be found by name** in Find.
+8. **Nothing is lost in one click**: deleting gives Undo, and Recently deleted
+   keeps it a month.
+9. **Controls appear when they apply** (Stop while code runs, Clear when there
+   is output), in a place that is kept, so nothing jumps.
+
+| Say | Not |
+|---|---|
+| Run, Run all, Stop | Execute, interrupt |
+| Restart Python | Restart, restart kernel |
+| Duplicate | Make a copy, Copy (for a whole thing) |
+| Download or share… | Keep a copy, Export, Save as |
+| Rename | |
+| Delete | Remove, Trash |
+| Hide code, Hide output | Collapse, fold |
+| Clear (a cell); Clear all outputs (the notebook) | Clear output |
+| Help (which opens the Tour) | |
+| Add files | Upload |
+
+The words students use instead, and Jupyter's and Colab's, are kept as each
+action's other words, so Find knows them without the page using them.
+
+**One list.** `app/actions.js` holds every action: its word, those other
+words, whose it is, where it lives (in sentences, for Find), its key, and its
+place: a control, or a menu and the section of it. A page provides handlers for
+the actions it can do now (the notebook page the bar's, Python's and the cell
+being worked on's; the column its + and its foot), and the menus are drawn from
+the list with those handlers, so a menu cannot use a word the list doesn't.
+Find reads the same list, and Show me uses each action's place.
+
 ## The Notebook Page
 
 Under the bar, the cells. Between any two cells, and before the first, a faint
 line offers the five kinds of cell. It shows fully on hover, focus or tap. The ⋯
-menu in the bar holds the rest of the notebook: Keep a copy, Restart and run
-all, Clear all outputs (with Undo), Show all hidden code and output when some
-is hidden, and Keys. Cells / File, to switch view, joins the bar when File view is built.
+menu in the bar holds the rest of the notebook, as The Bar says. Cells / File,
+to switch view, joins the bar when File view is built.
+
+Right-click on a cell's corner, its foot or its margin opens its ⋯, as it does
+on a row in the column; so do Shift+F10 and the menu key there. In code and in
+output the browser's own menu stays, for copy and paste. A cell's ⋯ keeps
+**Add a cell below…**, since the line between cells shows only on hover.
 
 An empty notebook shows a button for each kind of cell and one sentence: your
 work saves itself in this browser.
@@ -533,7 +620,7 @@ says so.
 |---|---|
 | The plain address opens the Tour on a first visit, then the newest notebook or a new one; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
 | A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
-| Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from the foot, which marks it, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
+| Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from Help at the foot, which marks Help, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
 | Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
 | A new notebook left empty and unnamed is not kept | `test_a_new_notebook_left_empty_and_unnamed_is_not_kept` |
 | A change made just before leaving the page is kept, a new notebook's first included | `test_a_change_made_just_before_leaving_is_kept` |
@@ -552,6 +639,11 @@ says so.
 | A row dragged into a Python cell types its path in quotes; into HTML, bare | `test_a_row_dragged_into_code_types_its_path` |
 | A string offers the folders and files reachable from the notebook; outside strings, Python's names only | `test_a_string_offers_the_files_reachable_from_here` |
 | A missing file says where Python looked and where the file is, and can move it there; a name found nowhere says so | `test_a_missing_file_says_where_python_looked_and_where_the_file_is` |
+| The bar holds Python's chip (its state, Restart Python, Restart and run all) and no gear; the column's foot holds Help (Tour, Keys, Find) and Settings, which opens the panel, from any page | `test_the_bar_holds_pythons_chip_and_the_foot_holds_help_and_settings` |
+| A notebook's row menu and the bar's ⋯ say the same words in the same order; Duplicate everywhere; a cell's ⋯ keeps Add a cell below… | `test_a_notebooks_row_and_the_bar_say_the_same_words` |
+| Right-click on a cell outside its code opens its ⋯; in code the browser's menu stays | `test_right_click_on_a_cell_opens_its_menu_but_code_keeps_the_browsers` |
+| Find lists every action grouped by owner with nothing typed; students' words find an action and say where it lives; Enter does it; Shift+Enter opens its menu with focus on it | `test_find_does_an_action_or_shows_where_it_lives` |
+| Download or share… from another notebook's row opens that notebook and its window | `test_download_or_share_from_another_notebooks_row_opens_it_there` |
 | Ctrl K opens Find; a file shows its folder and Enter shows it in the column; a notebook opens; a line of a cell opens its notebook with the line chosen; Escape clears, then closes | `test_find_reaches_files_notebooks_and_lines_with_where_they_are` |
 | A slash in Find looks inside a folder, from the notebook's folder for `../`, a folder anywhere by its name, capitals aside; choosing a folder goes into it | `test_a_slash_looks_inside_a_folder_from_the_notebook_on_show` |
 | Find goes to a heading, opens a setting with its control focused, a Reference topic in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
@@ -725,7 +817,7 @@ notebook run at `/work` itself.
   to date before each cell, so code that reads it sees the notebook as it is
   on the page. Writing to it gives a `PermissionError`; deleting it, it comes
   back.
-- **Restart** starts Python again from what the store holds, so nothing a
+- **Restart Python** starts Python again from what the store holds, so nothing a
   cell finished is lost.
 - **Another tab** hears of each change and redraws its column; its Python
   keeps its own copy, and the last to save a notebook wins.
@@ -749,9 +841,9 @@ before a queue drains. If
 saving fails, a notice says so and offers a download, and the page does not let
 the student believe their work is safe.
 
-### Keep a Copy
+### Download or Share
 
-One dialog, from the download arrow on the notebook's row in the column, or Keep a copy in the bar's ⋯, with:
+One window, from the download arrow on the notebook's row in the column, or Download or share… in the notebook's ⋯ (the bar's or its row's), with:
 
 | Way | What it gives |
 |---|---|
@@ -810,7 +902,7 @@ browser to keep its storage (which Chrome and Edge grant an installed app
 without asking), and Safari, which clears a site's storage after seven days
 away, exempts apps on the Dock or Home Screen.
 
-- **Install dewcode** at the foot of the column, above the Tour, until it is
+- **Install dewcode** at the foot of the column, below Help and Settings, until it is
   installed. Where the browser makes no offer (Safari, or Chrome before it has
   decided), it opens the steps for this browser. In Firefox, which can't
   install, it is not shown.
@@ -941,7 +1033,7 @@ holds about 59 characters of code; at 22 px text, about 40.
 
 ### The Tour
 
-A notebook of how dewcode works, opened from the foot of the column, and by
+A notebook of how dewcode works, opened from Help at the foot of the column, and by
 itself on a first visit. It was called Help; Tour says that it is a walk
 through, read and run in order, not a page to turn to when something breaks.
 Each section
@@ -950,31 +1042,33 @@ is short, with cells to run and change:
 1. Your first cell: write, run, change, run again.
 2. Adding and arranging cells: the row of + buttons, the kind at the top right,
    the grip, the cell's ⋯.
-3. Cells share names; Run's row, its numbers and Changed since it ran; Restart, and Run all that becomes Stop.
-4. The last line shows itself; `display()`.
-5. Text cells, and headings as the outline in the column.
-6. Libraries: what is ready, what loads on import, installing with micropip.
-7. Plots, and sliders that redraw them: `interact()`. These two cells arrive
+3. Finding anything: Find and Ctrl K, an action found by the student's own
+   words, Shift+Enter to be shown where it lives; Help at the column's foot.
+4. Cells share names; Run's row, its numbers and Changed since it ran; Restart Python in Python's chip, and Run all that becomes Stop.
+5. The last line shows itself; `display()`.
+6. Text cells, and headings as the outline in the column.
+7. Libraries: what is ready, what loads on import, installing with micropip.
+8. Plots, and sliders that redraw them: `interact()`. These two cells arrive
    with their outputs, so the first look at the Tour shows what it makes; the
    others are empty, because running them is the lesson.
-8. SQL: a table, a query, reading `db` from Python.
-9. Files: writing and reading one, importing your own module.
-10. `input()`.
-11. JavaScript and Web cells: a JavaScript cell to try things, a
+9. SQL: a table, a query, reading `db` from Python.
+10. Files: writing and reading one, importing your own module.
+11. `input()`.
+12. JavaScript and Web cells: a JavaScript cell to try things, a
     Web cell whose JavaScript box makes its page respond, and downloading
     a page.
-12. When something goes wrong: a cell with a misspelt name, to read Python's
+13. When something goes wrong: a cell with a misspelt name, to read Python's
     message and dewcode's sentence under it. It is the last code cell, so Run
     all reaches every other cell first; it carries Jupyter's
     `raises-exception` tag, which the check below reads.
-13. The panels on the right: Variables, Reference, Settings.
-14. Make it yours: what Settings changes.
-15. Keeping your work: the ways to keep a copy, and what clearing the browser does.
-16. Install dewcode, and use it offline.
-17. Examples to start from.
-18. Questions, errors and ideas: Give feedback.
-19. What is different here: turtle, the web, threads, plots as pictures, Stop.
-20. Keys: the two that run a cell; the rest are under Keys in the ⋯ menu.
+14. The panels on the right: Variables, Reference, Settings.
+15. Make it yours: what Settings changes.
+16. Keeping your work: Download or share, and what clearing the browser does.
+17. Install dewcode, and use it offline.
+18. Examples to start from.
+19. Questions, errors and ideas: Give feedback.
+20. What is different here: turtle, the web, threads, plots as pictures, Stop.
+21. Keys: the two that run a cell; the rest are under Keys in the ⋯ menu.
 
 Maths in text cells joins it when it is built.
 
@@ -1067,7 +1161,8 @@ app/
   main.js                 start-up and the address
   config.js               every outside address, the Pyodide release, the preloaded packages
   intro.js                what dewcode is: the band the mark folds open and shut
-  library.js              the column: My work as a tree, Recent, Recently deleted, the Tour and Give feedback
+  library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Settings, Install, Give feedback
+  actions.js              every action: its word, the words students use, whose it is, where it lives, its key; menus, Find and Show me draw from it
   work.js                 the tree: paths, names, changes, and keeping it and Python's /work in step
   notebook.js             a notebook: cells, its buttons in the bar, sidebar, keeping a copy
   tips.js                 dewcode's own tooltips
@@ -1153,27 +1248,28 @@ before the launch.
 The first version, December 2026. Built and tested:
 
 - the band under the mark, the Tour, the examples, the not-here page;
-- all five kinds of cell, with Run, Run all, Stop, Restart;
+- all five kinds of cell, with Run, Run all, Stop, and Python's chip with Restart Python;
 - Python: shared names, the last line shown, live print(), display(), tables,
   plots, input(), Stop that keeps names, errors with hints, libraries loaded on
   import, name completion;
-- saving in the browser, the column, Make a copy, Delete;
-- Keep a copy: .ipynb, .py, a share link, print or PDF, an .html snapshot;
+- saving in the browser, the column, Duplicate, Delete;
+- Download or share: .ipynb, .py, a share link, print or PDF, an .html snapshot;
   Open a file;
-- the panel on the right: Variables, Reference and Settings, each opened from
-  its own button in the bar;
+- the panel on the right: Variables and Reference, each opened from its own
+  button in the bar, and Settings, opened from the column's foot;
 - files in the column: list, add, download, delete;
 - the Reference: notes for four languages with examples to insert or copy, a
   colour picker, and a page of its own;
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
 - a sidebar whose width can be dragged or set from the keyboard;
-- the column of notebooks with the open one's headings, the Tour and Give
-  feedback at its foot, and dewcode's own tooltips;
+- the column of notebooks with the open one's headings, Help, Settings,
+  Install and Give feedback at its foot, and dewcode's own tooltips;
+- one list of actions, which the menus and Find are drawn from, and Show me;
 - the page set in characters: 80 columns of code, about 70 of prose, Run under
   the code;
 - cells moved by a grip, their kind changed from its name at their top right, and their code or
-  output hidden; Restart and run all, Clear all outputs and a Keys list;
+  output hidden; Restart and run all, Clear all outputs, and Keys under Help;
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
 - the installable app: one service worker for isolation and keeping dewcode,
   Python kept once a notebook opens, a manifest and icons, and Install.

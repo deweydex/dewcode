@@ -2,15 +2,16 @@
 // Mac). It finds the student's notebooks, folders and files, each with its
 // folder written as a path; the headings and lines of their notebooks;
 // settings; the Reference's topics; the Tour's sections; what is in Recently
-// deleted; and answers to the few questions that are not a control ("how do
-// I save?"). A slash makes it a path: week 2/ lists what is in Week 2, and
+// deleted; every action, from the list in actions.js; and answers to the few
+// questions that are not a control ("how do I save?"). With nothing typed it
+// lists every action, grouped by whose it is. A slash makes it a path: week 2/ lists what is in Week 2, and
 // ../ climbs from the open notebook's folder, so the box is a place to
 // practise paths with the tree answering.
 //
 // It is built to the combobox pattern: the field keeps focus while the arrow
 // keys move through the results, and each result is read with its folder.
-// Enter opens a result; Shift+Enter shows it in the column without opening
-// it; Escape closes.
+// Enter opens a result, or does an action; Shift+Enter shows it in the column
+// without opening it, or shows where an action lives (Show me); Escape closes.
 
 import { el, icon } from "./ui.js";
 import * as work from "./work.js";
@@ -19,20 +20,21 @@ import { headingsIn } from "./library.js";
 import { REFERENCES, loadReference } from "./reference.js";
 import { fromIpynb } from "./formats.js";
 import { settingsPanel } from "./notebook.js";
+import { OWNERS, available, perform, showMe, wordOf } from "./actions.js";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEY = MAC ? "⌘K" : "Ctrl K";
-const LIMIT = { answer: 1, notebook: 6, folder: 5, file: 6, heading: 6, setting: 4, reference: 5, tour: 4, cell: 8, deleted: 4 };
+const LIMIT = { answer: 1, action: 5, notebook: 6, folder: 5, file: 6, heading: 6, setting: 4, reference: 5, tour: 4, cell: 8, deleted: 4 };
 const GROUPS = [
-  ["answer", "Answer"], ["notebook", "Notebooks"], ["folder", "Folders"], ["file", "Files"], ["heading", "Headings"],
+  ["answer", "Answer"], ["notebook", "Notebooks"], ["folder", "Folders"], ["file", "Files"], ["heading", "Headings"], ["action", "Do"],
   ["setting", "Settings"], ["reference", "Reference"], ["tour", "In the Tour"], ["cell", "In cells"], ["deleted", "In Recently deleted"],
 ];
 
 // A handful of written answers, to the questions students ask in words a
 // control doesn't use. Each may lead somewhere.
 const ANSWERS = [
-  { words: "save saving saved export download submit handin pdf print", text: "Your work saves itself in this browser as you go. To keep a file of it, or send it, use Keep a copy.", go: "keep", act: "Keep a copy" },
-  { words: "account accounts login signin logon cloud computer laptop sync", text: "dewcode has no accounts: your work stays in this browser. To carry it to another computer, download it with Keep a copy.", go: "keep", act: "Keep a copy" },
+  { words: "save saving saved export download submit handin pdf print", text: "Your work saves itself in this browser as you go. To keep a file of it, or send it, use Download or share.", go: "download" },
+  { words: "account accounts login signin logon cloud computer laptop sync", text: "dewcode has no accounts: your work stays in this browser. To carry it to another computer, use Download or share.", go: "download" },
   { words: "undo undelete trash bin deleted restore recover lost", text: "What you delete waits in Recently deleted, at the bottom of the column, for 30 days, and can be put back.", go: "trash", act: "Show Recently deleted" },
   { words: "path paths filenotfounderror notfound", text: "Code runs in its notebook's folder, which the line above the title shows. Right-click a file in the column for Copy path.", go: null },
 ];
@@ -52,6 +54,7 @@ function score(text, words, whole) {
   }
   if (t === whole) total += 60;
   else if (t.startsWith(whole)) total += 25;
+  else if (words.length > 1 && t.includes(whole)) total += 15;   // the words together, as typed
   return total - Math.min(t.length, 80) / 20;
 }
 
@@ -165,7 +168,14 @@ export function findView({ library, current, go }) {
 
     for (const answer of ANSWERS) {
       const hit = words.some((w) => answer.words.split(" ").some((a) => a === w || (w.length > 3 && a.startsWith(w))));
-      if (hit) add("answer", { label: answer.text, go: answer.go, act: answer.act }, 50);
+      if (hit) add("answer", { label: answer.text, go: answer.go, act: answer.act || (answer.go && answer.go !== "trash" ? wordOf(answer.go) : null) }, 50);
+    }
+    // What can be done here now, by its word or by the words students use instead.
+    for (const a of available()) {
+      if (a.disabled) continue;
+      const byWord = score(a.word, words, whole);
+      const s = Math.max(byWord > 0 ? byWord + 10 : 0, score(`${a.word} ${a.also || ""}`, words, whole));
+      add("action", { label: a.word, detail: a.where, key: a.key, action: a.id }, s);
     }
     for (const item of work.all().values()) {
       if (!work.isLive(item)) continue;
@@ -218,12 +228,21 @@ export function findView({ library, current, go }) {
 
   // ---------------------------------------------------------------- showing
 
+  // With nothing typed: every action that applies, grouped by whose it is,
+  // Jupyter's menubar shown only when asked for.
+  function browse() {
+    const all = available().filter((a) => !a.disabled);
+    return OWNERS.flatMap(([owner, title]) => all.filter((a) => a.owner === owner)
+      .map((a) => ({ group: `do-${owner}`, title, label: a.word, detail: a.where, key: a.key, action: a.id })));
+  }
+
   function update() {
-    results = find(input.value);
-    active = results.findIndex((r) => r.group !== "none");
+    results = input.value.trim() ? find(input.value) : browse();
+    // Browsing, nothing is chosen until an arrow chooses it: Enter in an empty field does nothing.
+    active = input.value.trim() ? results.findIndex((r) => r.group !== "none") : -1;
     list.replaceChildren();
     if (!input.value.trim()) {
-      list.append(el("p", { class: "find-hint" }, "Type a name, a heading, a word from a cell, or a setting. A / looks inside a folder: week 2/ or ../"));
+      list.append(el("p", { class: "find-hint" }, "Type a name, a heading, a word from a cell, a setting, or what you want to do. A / looks inside a folder: week 2/ or ../"));
     } else if (!results.length) {
       list.append(el("p", { class: "find-hint" }, gathering ? "Looking…" : `Nothing matches ${input.value.trim()}. Try fewer letters.`));
     }
@@ -238,14 +257,16 @@ export function findView({ library, current, go }) {
         list.append(box);
       }
       if (r.group === "none") { box.append(el("p", { class: "find-hint" }, r.label)); return; }
-      const option = el("div", { role: "option", id: `find-${i}`, class: `find-option find-${r.group}`, "aria-selected": String(i === active) },
+      const option = el("div", { role: "option", id: `find-${i}`, class: `find-option find-${r.group}${r.action ? " find-action" : ""}`, "aria-selected": String(i === active) },
         el("span", { class: r.code ? "find-label find-code" : "find-label" }, r.label),
+        r.key ? el("kbd", { class: "find-keycap" }, r.key) : null,
         r.detail ? el("span", { class: "find-detail" }, r.detail) : null,
         r.act ? el("span", { class: "find-detail" }, r.act) : null);
       option.addEventListener("pointerdown", (e) => e.preventDefault());  // keep focus in the field
       option.addEventListener("click", (e) => choose(i, e.shiftKey));
       box.append(option);
     });
+    if (results.some((r) => r.action)) list.append(el("p", { class: "find-hint find-foot" }, "Enter does it. Shift+Enter shows where it lives, so you can find it there next time."));
     setActive(active);
     open(true);
     const count = results.filter((r) => r.group !== "none").length;
@@ -287,10 +308,11 @@ export function findView({ library, current, go }) {
     const r = results[i];
     if (!r || r.group === "none") return;
     close({ clear: true });
+    if (r.action) { if (inColumn) showMe(r.action); else perform(r.action); return; }
     if (inColumn) { showInColumn(r); return; }
     if (r.group === "answer") {
-      if (r.go === "keep") library.onKeep?.();
-      else if (r.go === "trash") library.reveal("trash");
+      if (r.go === "trash") library.reveal("trash");
+      else if (r.go) { if (inColumn) showMe(r.go); else perform(r.go); }
       return;
     }
     if (r.group === "deleted") { library.putBack(r.id); return; }

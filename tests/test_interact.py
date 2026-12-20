@@ -3,7 +3,7 @@
 import json
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run
+from helpers import add_cell, new_notebook, output, restart_python, run
 from playwright.sync_api import expect
 
 
@@ -99,7 +99,7 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     cell.get_by_label("n", exact=True).press("End")
     expect(cell.locator(".widget-output")).to_have_text("90")
 
-    page.get_by_role("button", name="Restart").click()
+    restart_python(page)
     expect(cell.locator(".widget-note")).to_be_visible()
     expect(cell.get_by_label("n", exact=True)).to_be_disabled()
 
@@ -113,7 +113,7 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     expect(cell.get_by_label("n", exact=True)).to_be_enabled(timeout=180_000)
 
     # Jupyter cannot draw the controls, so a copy keeps what they showed.
-    page.get_by_role("button", name="Keep a copy").click()
+    page.get_by_role("button", name="Download or share").click()
     with page.expect_download() as info:
         page.locator("dialog button", has_text=".ipynb").click()
     path = tmp_path / "copy.ipynb"

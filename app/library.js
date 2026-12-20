@@ -1,9 +1,9 @@
 // The column on the left, on every page: the student's work as one tree, My
 // work, which is the folder Python calls /work. Folders, notebooks and files,
 // at any depth; above them the notebooks opened last, and below them what was
-// deleted in the last 30 days. At its foot, the Tour and Give feedback, the
-// two ways out of the notebook. The notebook on show unfolds to its headings,
-// and the heading being read is marked.
+// deleted in the last 30 days. At its foot, dewcode's own corner: Help (the
+// Tour, Keys and Find), Settings, Install and Give feedback. The notebook on
+// show unfolds to its headings, and the heading being read is marked.
 //
 // main.js makes it once and tells it which page is showing. notebook.js fills
 // in the headings, marks the one being read, and is told when one is chosen.
@@ -19,7 +19,8 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
-import { el, icon, menu, download, toast, slug } from "./ui.js";
+import { el, icon, menu, download, toast, slug, openKeys } from "./ui.js";
+import { menuFrom, provide, wordOf } from "./actions.js";
 import { getContent, blankNotebook } from "./store.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import * as work from "./work.js";
@@ -41,7 +42,7 @@ export function libraryView({ root, toggle }) {
   const upload = el("input", { type: "file", multiple: "", hidden: "", "aria-label": "Add files" });
   const opener = el("input", { type: "file", id: "open-file", accept: ".ipynb,.py,application/x-ipynb+json,text/x-python", hidden: "", "aria-label": "Open a notebook file" });
   const addButton = el("button", { type: "button", class: "quiet library-add", "aria-label": "New notebook, folder or files", "data-tip": "New notebook, folder or files",
-    "aria-haspopup": "menu", onclick: () => menu(addButton, addItems(here())) }, icon("new"));
+    "aria-haspopup": "menu", onclick: () => menu(addButton, menuFrom("add", addHandlers(here()))) }, icon("new"));
   // My work is /work to code: the two names side by side, once, where the tree starts.
   const workTitle = el("h2", { class: "work-title" }, el("span", { id: "work-title" }, "My work"), " ", el("code", { class: "work-root", "data-tip": "What code calls My work" }, "/work"));
   const shownTree = el("ul", { class: "work-tree shown-tree", role: "tree", "aria-label": "On show", hidden: "" });
@@ -51,7 +52,12 @@ export function libraryView({ root, toggle }) {
   const tree = el("ul", { class: "work-tree", role: "tree", "aria-labelledby": "work-title" });
   const workHead = el("div", { class: "library-head" }, workTitle, addButton, upload, opener);
 
-  const tourLink = el("a", { href: "#/tour", class: "library-foot-row", "data-tip": "How dewcode works, as a notebook to run" }, icon("tour"), el("span", {}, "Tour"));
+  // Help is a small menu: the Tour, Keys and Find. Settings opens the panel on
+  // the right at Settings, so a change shows on the notebook as it is made.
+  const helpButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "menu",
+    onclick: () => menu(helpButton, menuFrom("help", helpHandlers()), { align: "left" }) }, icon("tour"), el("span", {}, "Help"));
+  const settingsButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-controls": "sidebar", "aria-expanded": "false",
+    onclick: () => openSettings() }, icon("settings"), el("span", {}, wordOf("settings")));
   const feedbackButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "dialog", "aria-expanded": "false",
     onclick: () => feedback(feedbackButton) }, icon("flag"), el("span", {}, "Give feedback"));
 
@@ -60,7 +66,7 @@ export function libraryView({ root, toggle }) {
     recentBox,
     workHead,
     tree,
-    el("div", { class: "library-foot" }, installRow(), tourLink, feedbackButton));
+    el("div", { class: "library-foot" }, helpButton, settingsButton, installRow(), feedbackButton));
   root.setAttribute("aria-label", "Notebooks and files");
 
   let route = "";
@@ -278,7 +284,7 @@ export function libraryView({ root, toggle }) {
     if (item.note) line.append(el("span", { class: "library-sub" }, item.note));
     // The notebook on show keeps a copy from here: .ipynb, .py, a link, .html or print.
     if (isCurrent) {
-      line.append(el("button", { type: "button", class: "quiet library-keep", tabindex: "-1", "aria-label": "Keep a copy", "data-tip": "Keep a copy: download, link or print",
+      line.append(el("button", { type: "button", class: "quiet library-keep", tabindex: "-1", "aria-label": "Download or share", "data-tip": "Download or share: a file, a link or print",
         "aria-haspopup": "dialog", onclick: (e) => { e.stopPropagation(); library.onKeep?.(); } }, icon("download")));
     }
     if (!item.href) line.append(moreButton(item, label));
@@ -436,14 +442,49 @@ export function libraryView({ root, toggle }) {
 
   // ---------------------------------------------------------------- menus
 
-  function addItems(folder) {
-    return [
-      ["New notebook", () => newNotebook(folder)],
-      ["New folder", () => newFolder(folder)],
-      ["Add files…", () => { uploadTo = folder; upload.click(); }],
-      null,
-      ["Open a notebook…", () => { openTo = folder; opener.click(); }],
-    ];
+  function addHandlers(folder) {
+    return {
+      "new-notebook": { run: () => newNotebook(folder) },
+      "new-folder": { run: () => newFolder(folder) },
+      "add-files": { run: () => { uploadTo = folder; upload.click(); } },
+      "open-notebook": { run: () => { openTo = folder; opener.click(); } },
+    };
+  }
+
+  function helpHandlers() {
+    return {
+      tour: { run: () => { location.hash = "#/tour"; } },
+      keys: { run: () => openKeys() },
+      find: { run: () => document.querySelector(".find")?.focusField?.() },
+    };
+  }
+
+  // Settings opens in a notebook's panel; from a page with none, the newest
+  // notebook opens first.
+  let pending = null;   // "settings" or a notebook's id to open Download or share… for, once its page is up
+  function openSettings() {
+    if (library.onSettings) library.onSettings();
+    else { pending = "settings"; location.hash = "#/"; }
+  }
+
+  // A notebook's row menu and the bar's ⋯ share these: the same words, in the same order.
+  function notebookHandlers(id) {
+    return {
+      ...pathHandlers(id),
+      rename: { run: () => startRename(id), key: "F2" },
+      duplicate: { run: () => copyNotebook(id) },
+      move: { run: () => chooseMove(id) },
+      download: { run: () => downloadOrShare(id) },
+      delete: { run: () => remove(id), key: "Del" },
+    };
+  }
+
+  // Download or share… is the notebook page's window; for another notebook,
+  // that notebook opens first.
+  function downloadOrShare(id) {
+    if (id === currentId() && library.onKeep) { library.onKeep(); return; }
+    pending = id;
+    location.hash = `#/n/${id}`;
   }
 
   function openMenu(id, anchor) {
@@ -459,29 +500,21 @@ export function libraryView({ root, toggle }) {
         ["New folder here", () => newFolder(id)],
         ["Add files here…", () => { uploadTo = id; upload.click(); }],
         null,
-        ["Rename", () => startRename(id)],
-        ["Move to…", () => chooseMove(id)],
+        { label: wordOf("rename"), run: () => startRename(id), key: "F2" },
+        { label: wordOf("move"), run: () => chooseMove(id) },
         null,
-        ["Delete", () => remove(id), false, "danger"],
+        { label: wordOf("delete"), run: () => remove(id), danger: true, key: "Del" },
       ];
     } else if (item.kind === "notebook") {
-      items = [
-        ...pathItems(id),
-        ["Rename", () => startRename(id)],
-        ["Make a copy", () => copyNotebook(id)],
-        ["Move to…", () => chooseMove(id)],
-        ["Download .ipynb", () => downloadItem(id)],
-        null,
-        ["Delete", () => remove(id), false, "danger"],
-      ];
+      items = menuFrom("notebook", notebookHandlers(id));
     } else {
       items = [
         ...pathItems(id),
         ["Download", () => downloadItem(id)],
-        ["Rename", () => startRename(id)],
-        ["Move to…", () => chooseMove(id)],
+        { label: wordOf("rename"), run: () => startRename(id), key: "F2" },
+        { label: wordOf("move"), run: () => chooseMove(id) },
         null,
-        ["Delete", () => remove(id), false, "danger"],
+        { label: wordOf("delete"), run: () => remove(id), danger: true, key: "Del" },
       ];
     }
     menu(anchor, items, { align: "left" });
@@ -489,16 +522,20 @@ export function libraryView({ root, toggle }) {
 
   // Copy path, from the folder code runs in and in full. Each item shows the
   // path it copies, so the menu itself teaches what a path looks like.
-  function pathItems(id) {
+  function pathHandlers(id) {
     const from = runsIn();
     const relative = work.relativePath(id, from.folder);
     const full = work.pathOf(id);
     const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, words), el("code", { class: "menu-path" }, path));
-    return [
-      [line(`Copy path from ${from.name}`, relative), () => copyPath(relative)],
-      [line("Copy full path", full), () => copyPath(full)],
-      null,
-    ];
+    return {
+      "copy-path": { run: () => copyPath(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
+      "copy-full-path": { run: () => copyPath(full), label: () => line("Copy full path", full) },
+    };
+  }
+
+  function pathItems(id) {
+    const h = pathHandlers(id);
+    return [{ label: h["copy-path"].label(), run: h["copy-path"].run }, { label: h["copy-full-path"].label(), run: h["copy-full-path"].run }, null];
   }
 
   async function copyPath(path) {
@@ -526,7 +563,7 @@ export function libraryView({ root, toggle }) {
     const body = await getContent(id);
     const nb = blankNotebook(`${item.name} copy`, structuredClone(body?.cells || []), item.parent);
     await work.saveNotebook(nb);
-    toast(`Made ${nb.name} beside it.`);
+    toast(`Duplicated ${item.name} as ${nb.name}.`);
     focusRow(nb.id);
   }
 
@@ -750,12 +787,15 @@ export function libraryView({ root, toggle }) {
       for (let at = work.get(item.parent); at; at = work.get(at.parent)) opened.add(at.id);
     }
     keep(OPENED, JSON.stringify([...opened]));
-    if (folded()) {
-      if (wide.matches) { try { localStorage.removeItem(FOLDED); } catch { /* kept for this page only */ } } else root.classList.add("open");
-      showFolded();
-    }
+    unfold();
     renderTree();
     focusRow(id);
+  }
+
+  function unfold() {
+    if (!folded()) return;
+    if (wide.matches) { try { localStorage.removeItem(FOLDED); } catch { /* kept for this page only */ } } else root.classList.add("open");
+    showFolded();
   }
 
   async function putBack(id) {
@@ -907,7 +947,7 @@ export function libraryView({ root, toggle }) {
       reveal = true;
       focusId = null;
       closeFeedback();
-      if (to === "#/tour") tourLink.setAttribute("aria-current", "page"); else tourLink.removeAttribute("aria-current");
+      if (to === "#/tour") helpButton.dataset.here = ""; else delete helpButton.dataset.here;
       library.onHeading = null;
       render();
     },
@@ -918,8 +958,27 @@ export function libraryView({ root, toggle }) {
     // From Find: show something in the column, or put it back from Recently deleted.
     reveal: (id) => showInColumn(id),
     putBack: (id) => putBack(id),
-    // The notebook's ⋯ menu offers the foot's two rows while the column is folded.
+    // The notebook's ⋯ menu carries the foot while the column is folded.
     isFolded: () => root.hidden,
+    footItems: (anchor) => [
+      { id: "settings", label: wordOf("settings"), run: () => openSettings() },
+      ...menuFrom("help", helpHandlers()).filter((i) => i?.id !== "find"),
+      { id: "feedback", label: wordOf("feedback"), run: () => feedback(anchor) },
+    ],
+    // The bar's ⋯ draws a notebook's row menu from these.
+    pathHandlers: (id) => pathHandlers(id),
+    duplicate: (id) => copyNotebook(id),
+    chooseMove: (id) => chooseMove(id),
+    remove: (id) => remove(id),
+    onSettings: null,
+    settingsShown: (on) => settingsButton.setAttribute("aria-expanded", String(on)),
+    // What a notebook's page should do once it is up: open Settings, or
+    // Download or share… for that notebook.
+    takePending(id) {
+      const was = pending;
+      if (was === "settings" || was === id) pending = null;
+      return was === "settings" ? "settings" : was === id ? "download" : null;
+    },
     giveFeedback: (anchor) => feedback(anchor),
     setName(text) {
       name = text;
@@ -942,6 +1001,28 @@ export function libraryView({ root, toggle }) {
       });
     },
   };
+
+  // What Find and Show me reach in the column: its + and Help, and its foot.
+  provide("column", {
+    handlers: () => ({
+      ...addHandlers(here()),
+      ...helpHandlers(),
+      settings: { run: () => openSettings() },
+      feedback: { run: () => { unfold(); feedback(feedbackButton); } },
+      about: { run: () => document.querySelector(".wordmark")?.click() },
+    }),
+    openMenu(name) {
+      unfold();
+      if (name === "add") { addButton.click(); return true; }
+      if (name === "help") { helpButton.click(); return true; }
+      return false;
+    },
+    control(name) {
+      if (name === "about") return document.querySelector(".wordmark");
+      unfold();
+      return { settings: settingsButton, feedback: feedbackButton }[name] || null;
+    },
+  });
   return library;
 }
 

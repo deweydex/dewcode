@@ -67,17 +67,22 @@ export function icon(name) {
   return svg;
 }
 
-// items: [label, action, disabled, class], or null for a rule. A menu opens
-// under its anchor, lined up with the anchor's right edge, or its left edge
-// with { align: "left" } for an anchor at the left of the page.
+// items: [label, action, disabled, class], or an item drawn from the action
+// list ({ id, label, run, disabled, danger, key }), or { note } for a line of
+// words that isn't a choice, or null for a rule. A menu opens under its
+// anchor, lined up with the anchor's right edge, or its left edge with
+// { align: "left" } for an anchor at the left of the page.
 export function menu(anchor, items, { align = "right" } = {}) {
   document.querySelector(".menu")?.remove();
   const box = el("div", { class: "menu", role: "menu" });
   for (const item of items) {
     if (!item) { box.append(el("hr")); continue; }
-    const [label, action, disabled, cls] = item;
-    box.append(el("button", { type: "button", role: "menuitem", class: cls, disabled: disabled || undefined,
-      onclick: () => { close(); action(); } }, label));
+    if (item.note !== undefined) { box.append(el("p", { class: "menu-note", role: "presentation" }, item.note)); continue; }
+    const { label, run, disabled, cls, key, id } = Array.isArray(item)
+      ? { label: item[0], run: item[1], disabled: item[2], cls: item[3] }
+      : { ...item, cls: item.danger ? "danger" : item.cls };
+    box.append(el("button", { type: "button", role: "menuitem", class: cls, disabled: disabled || undefined, "data-action": id,
+      onclick: () => { close(); run(); } }, label, key ? el("kbd", { class: "menu-key", "aria-hidden": "true" }, key) : null));
   }
   const rect = anchor.getBoundingClientRect();
   box.style.top = `${rect.bottom + window.scrollY + 4}px`;
@@ -128,4 +133,30 @@ export function when(timestamp) {
   if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
   const date = new Date(timestamp);
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+}
+
+// Keys, from Help: what the keyboard does in a notebook.
+export function openKeys() {
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd" : "Ctrl";
+  const rows = [
+    ["Shift+Enter", "Run the cell and move to the next one"],
+    [`${mod}+Enter`, "Run the cell and stay in it"],
+    ["Escape", "Finish editing a text cell"],
+    ["Tab", "Indent the line"],
+    ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
+    [`${mod}+F`, "Find and replace in the cell"],
+    [`${mod}+Z`, "Undo typing in a cell"],
+    ["\u2191 \u2193 on a cell's grip", "Move the cell up or down"],
+    [`${mod}+K`, "Find a notebook, a file, a setting or something to do"],
+    ["Shift+F10, or the menu key", "Open the ⋯ of the cell or row you are on"],
+  ];
+  const dialog = el("dialog", { "aria-labelledby": "keys-title" },
+    el("h2", { id: "keys-title" }, "Keys"),
+    el("table", { class: "keys-table" },
+      el("tbody", {}, ...rows.map(([keys, what]) => el("tr", {}, el("th", { scope: "row" }, el("kbd", {}, keys)), el("td", {}, what))))),
+    el("p", { class: "panel-note" }, "A cell's grip is the six dots to its left, shown when you point at the cell. Tab reaches it."),
+    el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }

@@ -16,6 +16,7 @@ import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton, offerInstallOnce } from "./install.js";
+import { menuFrom, provide, wordOf } from "./actions.js";
 
 export const KINDS = {
   python: { label: "Python", a: "a", runs: true },
@@ -54,7 +55,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // Tour and a shared notebook have no folder: their code runs at the top.
   const own = mode === "own";
   const engine = new Engine({
-    onStatus: (text, state) => { statusText.textContent = text; statusDot.dataset.state = state; statusBox.dataset.tip = text; },
+    onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
     onRestart: () => { forgetWidgets(); ipynbChanged = false; },
     files: () => work.pythonFiles(own ? nb.id : null),
@@ -124,14 +125,27 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // ------------------------------------------------------------ the notebook's buttons, in the bar
 
+  // Python's chip: how Python is, in words while it is busy and as "Python"
+  // once ready, and a menu with Restart Python and Restart and run all. The
+  // status is announced from a line outside the button, so a screen reader
+  // hears each change without the button being renamed under its focus.
   const statusDot = el("span", { class: "status-dot", "data-state": "busy" });
-  const statusText = el("span", {}, "Starting Python…");
-  // On a narrower window only the dot shows; its words are its tooltip, and a screen reader hears them.
-  const statusBox = el("span", { class: "status", role: "status", "data-tip": "Starting Python…" }, statusDot, statusText);
+  const chipWord = el("span", { class: "chip-word" }, "Starting Python…");
+  const statusLine = el("span", { class: "visually-hidden", role: "status" }, "Starting Python…");
+  let pythonStatus = "Starting Python…";
+  const pythonChip = el("button", { type: "button", class: "python-chip", "aria-haspopup": "menu", "aria-label": "Python: Starting Python…", "data-tip": "Starting Python…",
+    onclick: (e) => pythonMenu(e.currentTarget) }, statusDot, chipWord, el("span", { class: "chip-caret", "aria-hidden": "true" }, "\u25be"));
+  function showStatus(text, state) {
+    pythonStatus = text;
+    statusDot.dataset.state = state;
+    chipWord.textContent = state === "ready" ? "Python" : text;
+    pythonChip.dataset.tip = text;
+    pythonChip.setAttribute("aria-label", `Python: ${text}`);
+    statusLine.textContent = text;
+  }
   // Run all becomes Stop while anything runs, and Run all again after.
   const runAllButton = el("button", { type: "button", class: "run-all", "data-tip": "Run every cell, top to bottom", onclick: () => runAll() }, icon("run-all"), "Run all");
   const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
-  const restartButton = el("button", { type: "button", class: "restart", "data-tip": "Start Python again, forgetting every name", onclick: () => restart() }, icon("restart"), el("span", { class: "bar-word" }, "Restart"));
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
   // What opens the panel on the right sits at the right of the bar, above it:
   // a button for each of its parts, named for what it shows. The one whose
@@ -140,12 +154,13 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     type: "button", class: wordless ? "quiet panel-button wordless" : "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar",
     "data-panel": id, "data-tip": wordless ? label : undefined, "aria-label": wordless ? label : undefined, "data-word-tip": wordless ? undefined : "", onclick: () => togglePanel(id),
   }, icon(iconName), wordless ? null : el("span", { class: "bar-word" }, label));
-  const panelButtons = [panelButton("variables", "Variables", "variables"), panelButton("reference", "Reference", "book"), panelButton("settings", "Settings", "settings", true)];
-  // Run all, Restart, ⋯ and how Python is: one group, which on a wide
-  // window starts where the notebook's title starts (alignBar, below).
-  const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, restartButton, moreButton);
-  masthead.replaceChildren(barTools, statusBox);
-  mastheadEnd.replaceChildren(installBarButton(), panelButtons[0], panelButtons[1], el("span", { class: "bar-rule", "aria-hidden": "true" }), panelButtons[2]);
+  // Settings opens the panel too, from the column's foot (library.js).
+  const panelButtons = [panelButton("variables", wordOf("variables"), "variables"), panelButton("reference", wordOf("reference"), "book")];
+  // Run all, Python's chip and ⋯: one group, which on a wide window starts
+  // where the notebook's title starts (alignBar, below).
+  const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, pythonChip, moreButton);
+  masthead.replaceChildren(barTools, statusLine);
+  mastheadEnd.replaceChildren(installBarButton(), panelButtons[0], panelButtons[1]);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
@@ -159,6 +174,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     library.setName(nb.name);
     library.onKeep = () => openKeepDialog();
     library.onHeading = (i) => goToHeading(i);
+    library.onSettings = () => openPanel("settings");
   }
 
   if (mode !== "own") {
@@ -196,7 +212,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       offerInstallOnce();
     } catch (err) {
       savedNote.textContent = "Not saved";
-      toast(`This browser refused to save the notebook (${err.message}). Download a copy with Keep a copy.`, { timeout: 0 });
+      toast(`This browser refused to save the notebook (${err.message}). Download a copy with Download or share.`, { timeout: 0 });
     } finally {
       saving--;
     }
@@ -306,6 +322,21 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
     body.append(codeStub);
     const view = { root, corner, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
+    // Right-click on a cell's corner, foot or margin, or the menu key there,
+    // opens its ⋯. In code and output the browser's own menu stays, for copy
+    // and paste.
+    const ownMenu = (target) => !target.closest(".cm-editor, .output, .prose, input, textarea, select");
+    root.addEventListener("contextmenu", (e) => {
+      if (!ownMenu(e.target)) return;
+      e.preventDefault();
+      setCurrent(cell);
+      cellMenu(cell, corner.querySelector(".cell-more"));
+    });
+    root.addEventListener("keydown", (e) => {
+      if (!(e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) || !ownMenu(e.target)) return;
+      e.preventDefault();
+      cellMenu(cell, corner.querySelector(".cell-more"));
+    });
 
     const keys = {
       run: () => runCell(cell),
@@ -773,59 +804,81 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     await runAll();
   }
 
+  // What this notebook's page can do, for its menus, Find and Show me.
+  function notebookHandlers() {
+    const own = mode === "own" && library && work.get(nb.id);
+    const busy = !stopButton.hidden;
+    return {
+      "run-all": { run: () => runAll(), when: () => !busy },
+      "clear-all": { run: () => clearAllOutputs(), disabled: () => !nb.cells.some((c) => c.outputs?.length || c.count) },
+      "show-hidden": { run: () => showAllHidden(), when: () => nb.cells.some((c) => c.hideCode || c.hideOutput) },
+      "copy-path": own ? library.pathHandlers(nb.id)["copy-path"] : null,
+      "copy-full-path": own ? library.pathHandlers(nb.id)["copy-full-path"] : null,
+      rename: { run: () => { nameInput.focus(); nameInput.select(); }, when: () => mode !== "tour" },
+      duplicate: own ? { run: () => library.duplicate(nb.id) } : null,
+      move: own ? { run: () => library.chooseMove(nb.id) } : null,
+      download: { run: () => openKeepDialog() },
+      delete: own ? { run: () => library.remove(nb.id) } : null,
+      stop: { run: () => { stopAll = true; engine.stop(); }, when: () => busy },
+      restart: { run: () => restart() },
+      "restart-run-all": { run: () => restartAndRunAll() },
+      variables: { run: () => openPanel("variables") },
+      reference: { run: () => openPanel("reference") },
+    };
+  }
+
+  function showAllHidden() {
+    for (const c of nb.cells) { delete c.hideCode; delete c.hideOutput; applyHidden(c); }
+    scheduleSave();
+  }
+
+  // What can be done to a cell, for its ⋯, its ▾ and Find.
+  function cellHandlers(cell) {
+    const i = () => nb.cells.indexOf(cell);
+    const runs = () => !!KINDS[cell.kind].runs;
+    const web = () => cell.kind === "web";
+    const more = () => views.get(cell.id)?.corner.querySelector(".cell-more");
+    return {
+      "run-cell": { run: () => runCell(cell), when: runs },
+      "run-above": { run: () => runRange(0, i()), when: runs },
+      "run-below": { run: () => runRange(i(), nb.cells.length - 1), when: runs },
+      clear: { run: () => { clearCell(cell); scheduleSave(); }, when: () => runs() && !views.get(cell.id)?.clearButton.hidden },
+      "hide-code": { run: () => setHidden(cell, "hideCode", !cell.hideCode), when: runs, word: () => (cell.hideCode ? "Show code" : "Hide code") },
+      "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
+      "open-page": { run: () => openPage(cell), when: web },
+      "make-project": { run: () => makeProject(cell), when: web },
+      "download-html": { run: () => downloadPage(cell, "one"), when: web },
+      "download-zip": { run: () => downloadPage(cell, "three"), when: web },
+      "copy-code": { run: () => copyCode(cell) },
+      "add-below": { run: () => setTimeout(() => menu(more() || pythonChip, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
+      "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : {})) },
+      "move-up": { run: () => moveCell(cell, -1), disabled: () => i() === 0 },
+      "move-down": { run: () => moveCell(cell, 1), disabled: () => i() === nb.cells.length - 1 },
+      "delete-cell": { run: () => removeCell(cell) },
+    };
+  }
+
+  // The bar's ⋯: the notebook's row menu, with what acts on the whole
+  // notebook above it. With the column folded it also carries the column's
+  // foot: Settings, Help's Tour and Keys, and Give feedback.
   function notebookMenu(anchor) {
-    const anyOutput = nb.cells.some((c) => c.outputs?.length || c.count);
-    const anyHidden = nb.cells.some((c) => c.hideCode || c.hideOutput);
-    const items = [
-      ["Keep a copy…", () => openKeepDialog()],
-      null,
-      ["Restart and run all", () => restartAndRunAll()],
-      ["Clear all outputs", () => clearAllOutputs(), !anyOutput],
-    ];
-    if (anyHidden) {
-      items.push(null, ["Show all hidden code and output", () => {
-        for (const c of nb.cells) { delete c.hideCode; delete c.hideOutput; applyHidden(c); }
-        scheduleSave();
-      }]);
-    }
-    items.push(null, ["Keys", () => openKeysDialog()]);
-    if (library?.isFolded()) items.push(["Tour", () => { location.hash = "#/tour"; }], ["Give feedback", () => library.giveFeedback(anchor)]);
+    const items = menuFrom("notebook", notebookHandlers());
+    if (library?.isFolded()) items.push(null, ...library.footItems(anchor));
     menu(anchor, items);
+  }
+
+  function pythonMenu(anchor) {
+    menu(anchor, [{ note: pythonStatus }, ...menuFrom("python", notebookHandlers())]);
   }
 
   // Running this cell with the ones above or below it, from the ▾ beside Run.
   function runMenu(cell, anchor) {
-    const i = nb.cells.indexOf(cell);
-    menu(anchor, [
-      ["Run this and all above", () => runRange(0, i)],
-      ["Run this and all below", () => runRange(i, nb.cells.length - 1)],
-    ], { align: "left" });
+    menu(anchor, menuFrom("run", cellHandlers(cell)), { align: "left" });
   }
 
   // ⋯: what is done to a cell now and then. Running and clearing are by Run.
   function cellMenu(cell, anchor) {
-    const i = nb.cells.indexOf(cell);
-    const items = [];
-    if (KINDS[cell.kind].runs) {
-      items.push([cell.hideCode ? "Show code" : "Hide code", () => setHidden(cell, "hideCode", !cell.hideCode)]);
-      items.push([cell.hideOutput ? "Show output" : "Hide output", () => setHidden(cell, "hideOutput", !cell.hideOutput)]);
-      items.push(null);
-    }
-    if (cell.kind === "web") {
-      items.push(["Open the page in a new tab", () => openPage(cell)]);
-      items.push(["Make a project of it", () => makeProject(cell)]);
-      items.push(["Download the page as one file (.html)", () => downloadPage(cell, "one")]);
-      items.push(["Download the page as three files (.zip)", () => downloadPage(cell, "three")]);
-      items.push(null);
-    }
-    items.push(["Copy the code", () => copyCode(cell)]);
-    items.push(["Add a cell below…", () => setTimeout(() => menu(anchor, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i + 1))])), 0)]);
-    items.push(["Duplicate", () => focusCell(addCell(cell.kind, i + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : {}))]);
-    items.push(["Move up", () => moveCell(cell, -1), i === 0]);
-    items.push(["Move down", () => moveCell(cell, 1), i === nb.cells.length - 1]);
-    items.push(null);
-    items.push(["Delete", () => removeCell(cell), false, "danger"]);
-    menu(anchor, items);
+    menu(anchor, menuFrom("cell", cellHandlers(cell)));
   }
 
   async function copyCode(cell) {
@@ -1177,7 +1230,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function runAll() { return runRange(0, nb.cells.length - 1); }
 
   async function restart() {
-    statusText.textContent = statusBox.dataset.tip = "Starting Python again…";
+    showStatus("Starting Python again…", "busy");
     runCounter = 0;
     for (const cell of nb.cells) { if (cell.count) { cell.stale = true; showCount(cell); } }
     await engine.restart();
@@ -1211,6 +1264,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function showPressed() {
     for (const b of panelButtons) b.setAttribute("aria-expanded", String(!sidebar.hidden && b.dataset.panel === activeTab));
+    library?.settingsShown(!sidebar.hidden && activeTab === "settings");
+  }
+
+  function openPanel(id) {
+    activeTab = id;
+    toggleSidebar(true);
   }
 
   function renderSidebar() {
@@ -1288,7 +1347,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const dialog = el("dialog", { "aria-labelledby": "keep-title" });
     const linkNote = el("span", {}, "A link with the whole notebook inside it. Outputs are left out.");
     dialog.append(
-      el("h2", { id: "keep-title" }, "Keep a copy"),
+      el("h2", { id: "keep-title" }, "Download or share"),
       el("ul", { class: "keep-list" },
         el("li", {}, el("button", { type: "button", onclick: () => download(new Blob([JSON.stringify(toIpynb(nb), null, 1)], { type: "application/x-ipynb+json" }), `${base}.ipynb`) }, icon("download"), ".ipynb"),
           el("span", {}, "A Jupyter notebook, with outputs. Opens in Jupyter, Colab and VS Code.")),
@@ -1313,30 +1372,34 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     dialog.showModal();
   }
 
-  function openKeysDialog() {
-    const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd" : "Ctrl";
-    const rows = [
-      ["Shift+Enter", "Run the cell and move to the next one"],
-      [`${mod}+Enter`, "Run the cell and stay in it"],
-      ["Escape", "Finish editing a text cell"],
-      ["Tab", "Indent the line"],
-      ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
-      [`${mod}+F`, "Find and replace in the cell"],
-      [`${mod}+Z`, "Undo typing in a cell"],
-      ["\u2191 \u2193 on a cell's grip", "Move the cell up or down"],
-    ];
-    const dialog = el("dialog", { "aria-labelledby": "keys-title" },
-      el("h2", { id: "keys-title" }, "Keys"),
-      el("table", { class: "keys-table" },
-        el("tbody", {}, ...rows.map(([keys, what]) => el("tr", {}, el("th", { scope: "row" }, el("kbd", {}, keys)), el("td", {}, what))))),
-      el("p", { class: "panel-note" }, "A cell's grip is the six dots to its left, shown when you point at the cell. Tab reaches it."),
-      el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Close")));
-    dialog.addEventListener("close", () => dialog.remove());
-    document.body.append(dialog);
-    dialog.showModal();
-  }
+  // What Find and Show me reach on this page: the notebook's actions, and
+  // the cell being worked on's.
+  const unprovide = provide("page", {
+    handlers: () => ({ ...notebookHandlers(), ...(current ? cellHandlers(current) : {}) }),
+    openMenu(name) {
+      if (name === "notebook") { notebookMenu(moreButton); return true; }
+      if (name === "python") { pythonMenu(pythonChip); return true; }
+      const view = current && views.get(current.id);
+      if (!view) return false;
+      view.root.scrollIntoView({ block: "nearest" });
+      if (name === "cell") { cellMenu(current, view.corner.querySelector(".cell-more")); return true; }
+      const more = view.root.querySelector(".run-more");
+      if (name === "run" && more) { runMenu(current, more); return true; }
+      return false;
+    },
+    control(name) {
+      const view = current && views.get(current.id);
+      return { "run-all": runAllButton, stop: stopButton, variables: panelButtons[0], reference: panelButtons[1],
+        "run-cell": view?.root.querySelector(".run-button"), clear: view?.clearButton }[name] || null;
+    },
+  });
 
   // ------------------------------------------------------------ start
+
+  // Asked for from the column before this page was up.
+  const asked = library?.takePending?.(nb.id);
+  if (asked === "settings") setTimeout(() => openPanel("settings"), 0);
+  else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
 
   layout();
   if (nb.cells.length) setCurrent(nb.cells[0]);
@@ -1439,7 +1502,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       clearTimeout(outlineTimer);
       offWork();
       work.usePython(null);
-      if (library) { library.onHeading = null; library.onKeep = null; }
+      if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.settingsShown(false); }
+      unprovide();
       mastheadEnd.replaceChildren();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());
       engine.terminate();
