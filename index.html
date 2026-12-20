@@ -28,6 +28,10 @@
     if (s.codeScale) r.style.setProperty("--code-scale", String(s.codeScale));
     if (s.columns) r.style.setProperty("--columns", String(s.columns));
     if (s.sidebarWidth) r.style.setProperty("--sidebar-width", s.sidebarWidth + "px");
+    // The column's width, as app/library.js keeps it, so it does not jump
+    // once the column is built.
+    const column = Number(localStorage.getItem("dewcode:library-width"));
+    if (column) r.style.setProperty("--library-width", Math.min(Math.max(192, column), Math.round(innerWidth * 0.5)) + "px");
   } catch (e) { /* no settings kept: the defaults apply */ }
 </script>
 <link rel="manifest" href="manifest.webmanifest">
