@@ -24,7 +24,7 @@ def test_run_all_becomes_stop_while_a_cell_runs_and_comes_back_after(page):
 def test_keep_a_copy_opens_from_the_notebooks_row_and_from_the_bars_menu(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Kept")
-    row = page.locator(".library-item.current")
+    row = page.get_by_role("tree", name="My work").locator("[aria-current=page]")
     expect(row).to_contain_text("Kept")   # the name is shown once in the column, once as the title
     row.get_by_role("button", name="Keep a copy").click()
     expect(page.get_by_role("dialog", name="Keep a copy")).to_be_visible()

@@ -1,5 +1,6 @@
-"""The page around the notebook: the column of notebooks and files, what dewcode
-is folded under the mark, and dewcode's own tooltips. No Python needed."""
+"""The page around the notebook: the column (My work, the Tour, Give feedback),
+what dewcode is folded under the mark, and dewcode's own tooltips. No Python
+needed. Folders, moving and deleting are in test_folders.py."""
 
 from helpers import add_cell, new_notebook
 from playwright.sync_api import expect
@@ -9,8 +10,17 @@ def column(page):
     return page.get_by_role("navigation", name="Notebooks and files")
 
 
+def tree(page):
+    return page.get_by_role("tree", name="My work")
+
+
 def names(page):
-    return column(page).locator(".library-list a")
+    """The notebooks in My work, as the tree shows them."""
+    return tree(page).locator("[data-kind=notebook] > .tree-row .tree-name")
+
+
+def on_show(page):
+    return tree(page).locator("[aria-current=page] > .tree-row .tree-name")
 
 
 def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
@@ -39,28 +49,27 @@ def test_every_notebook_is_in_the_column_and_the_tour_at_its_foot(page):
     # Newest first; the two were saved a moment apart, so their order is not certain.
     expect(names(page)).to_have_count(2)
     assert sorted(names(page).all_inner_texts()) == ["First", "Second"]
-    expect(column(page).locator("[aria-current=page]")).to_have_text("Second")
+    expect(on_show(page)).to_have_text("Second")
 
-    column(page).get_by_role("link", name="First").click()
+    tree(page).get_by_role("link", name="First").click()
     expect(page.locator(".nb-name")).to_have_value("First")
     assert page.evaluate("location.hash") == first
     page.locator(".nb-name").fill("First, renamed")
-    expect(column(page).locator("[aria-current=page]")).to_have_text("First, renamed")
+    expect(on_show(page)).to_have_text("First, renamed")
 
     # Its menu deletes it, and the page moves to the newest one left.
     column(page).get_by_role("button", name="More for First, renamed").click()
-    page.once("dialog", lambda d: d.accept())
     page.get_by_role("menuitem", name="Delete").click()
     expect(page.locator(".nb-name")).to_have_value("Second")
     expect(names(page)).to_have_text(["Second"])
 
-    # The Tour opens from the column's foot, which marks it, and heads the list
-    # while it is on show, so its headings unfold.
+    # The Tour opens from the column's foot, which marks it, and heads the
+    # column while it is on show, so its headings unfold.
     column(page).locator(".library-foot").get_by_role("link", name="Tour").click()
     expect(page.locator(".nb-name")).to_have_value("Tour")
     expect(column(page).locator(".library-foot [aria-current=page]")).to_have_text("Tour")
-    expect(names(page).first).to_have_text("Tour")
-    expect(column(page).locator(".rail-outline li").first).to_be_visible()
+    expect(page.get_by_role("tree", name="On show").get_by_role("treeitem", name="Tour")).to_be_visible()
+    expect(column(page).locator(".rail-outline [role=treeitem]").first).to_be_visible()
     assert page.errors == []
 
 
@@ -69,8 +78,8 @@ def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     page.locator(".nb-name").fill("Named")
     new_notebook(page)
     expect(names(page)).to_have_count(2)
-    expect(column(page).locator("[aria-current=page]")).to_have_text("Untitled notebook")
-    column(page).get_by_role("link", name="Named").click()
+    expect(on_show(page)).to_have_text("Untitled notebook")
+    tree(page).get_by_role("link", name="Named").click()
     expect(names(page)).to_have_text(["Named"])
     assert page.errors == []
 
@@ -80,7 +89,7 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
     for n in range(1, 4):
         add_cell(page, "text", f"# Part {n}\n\nSome words.\n\n## Step {n}a\n\n```python\n# not a heading\n```")
         add_cell(page, "python", "\n" * 30)
-    headings = column(page).locator(".rail-outline button")
+    headings = column(page).locator(".rail-outline [role=treeitem]")
     expect(headings).to_have_text(["Part 1", "Step 1a", "Part 2", "Step 2a", "Part 3", "Step 3a"])
 
     headings.nth(4).click()
@@ -123,12 +132,13 @@ def test_files_added_in_the_column_are_kept_without_python(page):
     page.goto("#/reference")  # a page with no notebook, so no Python
     column(page).locator("input[type=file][multiple]").set_input_files(
         files=[{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"hello"}])
-    expect(column(page).locator(".file-name")).to_have_text(["notes.txt"])
+    files = tree(page).locator("[data-kind=file] > .tree-row .tree-name")
+    expect(files).to_have_text(["notes.txt"])
     page.reload()
-    expect(column(page).locator(".file-name")).to_have_text(["notes.txt"])
-    page.once("dialog", lambda d: d.accept())
-    column(page).get_by_role("button", name="Delete notes.txt").click()
-    expect(column(page).locator(".file-name")).to_have_count(0)
+    expect(files).to_have_text(["notes.txt"])
+    column(page).get_by_role("button", name="More for notes.txt").click()
+    page.get_by_role("menuitem", name="Delete").click()
+    expect(files).to_have_count(0)
     assert page.errors == []
 
 

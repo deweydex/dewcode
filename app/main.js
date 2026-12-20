@@ -17,8 +17,9 @@
 
 import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
-import { getNotebook, saveNotebook, blankNotebook, newId, listNotebooks } from "./store.js";
-import { fromIpynb, fromPy, fromShareCode } from "./formats.js";
+import { getNotebook, blankNotebook, newId } from "./store.js";
+import { saveNotebook, ready as workReady, notebooks, markOpened } from "./work.js";
+import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
 import { libraryView } from "./library.js";
@@ -46,22 +47,11 @@ async function fetchNotebook(path) {
   return fromIpynb(await response.text()).notebook;
 }
 
-async function openFile(file) {
-  try {
-    const text = await file.text();
-    const name = file.name.replace(/\.(ipynb|py)$/i, "");
-    const { notebook, notes } = file.name.toLowerCase().endsWith(".py") ? fromPy(text, name) : fromIpynb(text, name);
-    await saveNotebook(notebook);
-    location.hash = `#/n/${notebook.id}`;
-    if (notes.length) setTimeout(() => toast(notes.join(" "), { timeout: 10000 }), 300);
-  } catch (err) {
-    toast(`That file couldn't be opened: ${err.message}`, { timeout: 0 });
-  }
-}
-
+// The Tour, or a shared notebook, as one of the student's own, at the top of My work.
 async function makeOwnCopy(notebook) {
   const copy = structuredClone(notebook);
   copy.id = newId();
+  copy.parent = null;
   copy.created = copy.updated = Date.now();
   await saveNotebook(copy);
   location.hash = `#/n/${copy.id}`;
@@ -88,11 +78,13 @@ function renderReference() {
     referenceView({ language: "python" })));
 }
 
-// The newest notebook in this browser. On a first visit, with none yet and the
-// Tour never opened, the Tour; after that, a new notebook when there is none.
+// The notebook opened or changed last in this browser. On a first visit, with
+// none yet and the Tour never opened, the Tour; after that, a new notebook
+// when there is none.
 const TOURED = "dewcode:toured";
 async function newest({ tour = false } = {}) {
-  const list = await listNotebooks().catch(() => []);
+  await workReady().catch(() => {});
+  const list = notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
   if (list.length) return `#/n/${list[0].id}`;
   let toured = true;
   try { toured = !!localStorage.getItem(TOURED); } catch { /* a browser that keeps nothing: no Tour by itself */ }
@@ -105,7 +97,6 @@ async function newest({ tour = false } = {}) {
 async function route() {
   open?.dispose();
   open = null;
-  library.usePython(null);
   document.body.classList.remove("on-notebook");
   const hash = location.hash.replace(/^#\/?/, "");
   const [head, ...rest] = hash.split("/");
@@ -125,7 +116,8 @@ async function route() {
   }
   if (head === "reference") { renderReference(); return; }
   if (head === "new") {
-    const nb = blankNotebook();
+    await workReady().catch(() => {});
+    const nb = blankNotebook(undefined, [], library.here());
     await saveNotebook(nb).catch(() => {});
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
@@ -146,6 +138,7 @@ async function route() {
   if (head === "n") {
     nb = await getNotebook(arg).catch(() => null);
     if (!nb) { showNotFound("There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
+    markOpened(arg);
   } else if (head === "tour") {
     nb = await fetchNotebook("notebooks/tour.ipynb");
     nb.name = "Tour";
@@ -188,7 +181,7 @@ applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadStarters();
-library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), openFile });
+library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle") });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
 window.addEventListener("hashchange", route);
 route();

@@ -69,11 +69,11 @@ connection.
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
 | Help | A runnable notebook, the Tour | Principle 4 |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, an `.html` snapshot | Each has its reader: Jupyter, Python, another student, paper, a course page |
-| Several notebooks | Every notebook in a column on the left, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other |
+| Several notebooks | One tree of folders, notebooks and files in a column on the left, My work, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other; a course's weeks and their data sit together, as they will on a computer later |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
-| Files | In the browser, plus a real folder in Chrome and Edge | As in dewlab's Notebook |
+| Files | In the same tree as the notebooks, which Python sees as `/work`; code runs in its notebook's folder | One place for everything, and paths that mean what they will mean in Jupyter or on a computer. A real folder on the computer (Chrome and Edge) is a later option |
 | Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
-| Layout | One bar; notebooks and files on the left; a sidebar on the right with Variables, Reference, Settings | The things you choose between on the left, the things you consult on the right |
+| Layout | One bar; My work on the left; a sidebar on the right with Variables, Reference, Settings | The things you choose between on the left, the things you consult on the right |
 | Reference | Short notes per language in the sidebar, with examples to insert; a colour picker | A first course looks up the same few things again and again; beside the cell, the answer is one click from where it is used |
 | Editing a text cell | Only from its Edit button, which reads Display while open | Clicking the words selects them, so a teacher can point at a line and a student can copy it, without the words turning into Markdown |
 | Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
@@ -183,24 +183,32 @@ Every address outside dewcode is named once, in `app/config.js`:
 When dewcode.ie, dewlab.ie or the author's own page are ready, that file is the
 only change, and a test checks that no other file names these addresses.
 
-### The Column: Notebooks and Files
+### The Column: My Work
 
-Left of the page, on every page:
+Left of the page, on every page, one tree: **My work**, the folder Python
+calls `/work`. Folders, notebooks and files, at any depth; inside a folder,
+folders first, then notebooks, then files, each by name.
 
-- **Notebooks**, with a + for New notebook or Open a file. Every notebook in
-  this browser, newest first, and a shared notebook or the Tour while it is
-  open, at the top. Each of your own has a ⋯ menu: Make a copy, Download .ipynb, Delete
-  (asking first; deleting the one on show goes to the newest left). The one on
-  show has a download arrow, **Keep a copy**, and unfolds to its headings (`#`
-  to `###` in its text cells, not inside code), which hang off a short rust
-  line. Choosing a heading
-  scrolls to it, and the heading being read is marked as the page scrolls, with
-  the same accent bar as the current cell.
-- **Files**, with a + to add some: the files a cell can open by name (Python's
-  `/files` folder), each with Download and Delete. They are read from the
-  browser's storage, so they show without Python running; while a notebook is
-  open, adding and deleting go through its Python, so the two agree. A file a
-  cell writes appears after the cell runs.
+- **The + at its head**: New notebook, New folder, Add files…, and Open a
+  notebook… (a `.ipynb` or `.py` file from the computer). What it makes goes
+  in the folder of the notebook on show, or at the top on any other page.
+- **Recent**, above the tree: the three notebooks opened last, each with the
+  folder it is in. Hidden while there are three notebooks or fewer, when the
+  tree shows them all anyway.
+- **Each row's ⋯**, and the same menu on a right-click or the menu key. A
+  folder: New notebook here, New folder here, Add files here…, Rename, Move
+  to…, Delete. A notebook: Rename, Make a copy, Move to…, Download .ipynb,
+  Delete. A file: Download, Rename, Move to…, Delete.
+- **The notebook on show** is marked, has a download arrow, **Keep a copy**,
+  and unfolds to its headings (`#` to `###` in its text cells, not inside
+  code), which hang off a short rust line. Choosing a heading scrolls to it,
+  and the heading being read is marked as the page scrolls, with the same
+  accent bar as the current cell. The folders it is in open when it opens.
+  The Tour and a shared notebook have no place in the tree; while one is on
+  show it heads the column, with its headings.
+- **Recently deleted**, the tree's last row while it holds anything: what was
+  deleted in the last 30 days, each with Put back and Delete now. A folder
+  goes there whole and comes back whole.
 - **At the foot**, kept in view as the column scrolls: the **Tour** (a question
   mark), and **Give feedback** (a flag). These are the two ways out of the
   notebook, to another notebook and to GitHub, and are used now and then, so
@@ -210,19 +218,46 @@ Left of the page, on every page:
   form, in `.github/ISSUE_TEMPLATE`), and a line saying GitHub asks for
   sign-in. While the column is folded, the notebook's ⋯ menu offers both.
 
+How the tree behaves:
+
+- **Rename** happens in the row (F2, or Rename in the menu). A name already
+  in the folder, capitals aside, or one with a `/`, is said under the box and
+  not taken; leaving the box lets a bad name go. A notebook's title is its name
+  in the tree, under the same rule.
+- **Move** by dragging a row onto a folder, or onto a row inside it, or onto My
+  work for the top; or with Move to…, a list of every folder. Dragging moves,
+  never copies. Files dragged in from the computer are added where they land.
+- **A name already there**, when adding or moving, is a question: Replace it
+  (the one there goes to Recently deleted), Keep both (this one gets a number:
+  `data 2.csv`), or Cancel. Adding several, the answer can stand for the rest.
+- **A path that would break**: before a rename or move, dewcode reads the code
+  of every notebook for paths in quotes and the modules it imports. If one
+  finds something now and would not after, a dialog names the notebook and the
+  path, with Move anyway (or Rename anyway) and Cancel.
+- **Delete** (the menu, or the Delete key) goes to Recently deleted, with a
+  notice that says how many things went with a folder and offers Undo. Focus
+  goes to the next row. Deleting the notebook on show, or its folder, goes to
+  the notebook opened last.
+- **The keyboard**: the tree is one stop in the Tab order. Up and Down move;
+  Right opens a folder or goes into it, Left closes it or goes to its folder;
+  Home and End; Enter opens a notebook or a folder; F2 renames; Delete
+  deletes; typing the first letters of a name goes to it.
+- **What stays**: which folders are open, and the column's width.
+
 The column is 14rem wide and the panel on the right 20rem, in text units, so
-both keep their lines as the text grows; a width dragged to is kept in pixels,
-and a double-click on the panel's edge lets it go. The Notebooks and Files rows
-are as tall as the sidebar's tabs, so the column, the sidebar and the bar line
-up. The fold is remembered. On a window narrower
-than about 1024 pixels the column is folded until its button opens it over the
+both keep their lines as the text grows. Each has an edge that drags, or moves
+by the arrow keys once focused; a width dragged to is kept in pixels, and a
+double-click on the edge lets it go. A deep tree is a reason to widen the
+column. The My work row is as tall as the sidebar's tabs, so the column, the
+sidebar and the bar line up. The fold is remembered. On a window narrower than
+about 1024 pixels the column is folded until its button opens it over the
 page; Escape or choosing something closes it.
 
 A new notebook left empty and with its first name isn't kept when you leave it,
 so New notebook and first visits don't fill the column. Looking at a notebook
-doesn't save it, so it doesn't jump to the top; only a change does.
-Switching notebooks stops the Python of the one left: each notebook has its own
-Python, started when it opens.
+doesn't save it; only a change does. The plain address opens the notebook
+opened or changed last. Switching notebooks stops the Python of the one left:
+each notebook has its own Python, started when it opens.
 
 ## The Notebook Page
 
@@ -369,7 +404,9 @@ says so.
 | interact_manual waits for its Run button, which a screen reader names apart from the cell's own | `test_manual_controls_wait_for_their_button` |
 | After Restart or a reload the controls keep their last result, cannot be moved, and say to run the cell; a copy for Jupyter keeps the result | `test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls` |
 | Each kind of argument makes the control Jupyter makes, and a wrong one says what would work | `tests/test_widgets.py`, in plain Python |
-| A file a cell writes appears in the column, and a .py file imports | `test_files_written_by_code_appear_in_the_column_and_import` |
+| What code writes and deletes is kept (deleted to Recently deleted), a .py beside the notebook imports, and Python starts again from what was kept | `test_what_code_writes_and_deletes_is_kept_and_imports_from_its_folder` |
+| Code runs in its notebook's folder and sees the whole tree, notebooks as .ipynb; its own .ipynb reads as it now stands and can't be written | `test_code_runs_in_its_notebooks_folder_and_sees_the_tree` |
+| A move in the column reaches Python at once, and moving the notebook moves where its code runs | `test_a_move_in_the_column_reaches_python_at_once` |
 
 ### SQL, Text, JavaScript and Web Cells
 
@@ -426,12 +463,20 @@ says so.
 |---|---|
 | The plain address opens the Tour on a first visit, then the newest notebook or a new one; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
 | A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
-| Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the newest left; the Tour opens from the foot, which marks it, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
+| Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from the foot, which marks it, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
 | Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
 | A new notebook left empty and unnamed is not kept | `test_a_new_notebook_left_empty_and_unnamed_is_not_kept` |
 | The notebook on show lists its headings, not those in code; choosing one goes there; the mark follows the reading and the list follows edits | `test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading` |
 | The column folds away and stays folded; on a narrower window it opens over the page and Escape closes it | `test_the_column_folds_away_and_opens_over_a_narrow_window` |
 | Files added in the column are kept, and deleted, without Python | `test_files_added_in_the_column_are_kept_without_python` |
+| A folder holds notebooks; a new one goes beside the one on show; folders come first, and all is kept | `test_a_folder_holds_notebooks_and_new_ones_land_beside_the_one_on_show` |
+| Renaming happens in the row and refuses a name already in the folder; the title follows, and can't take such a name either | `test_renaming_in_place_refuses_a_name_already_in_the_folder` |
+| Move to… and dragging move; a name already there asks Replace it, Keep both or Cancel; a folder can't go inside itself | `test_move_to_and_dragging_move_and_a_name_already_there_is_a_question` |
+| Deleting goes to Recently deleted, whole, with Undo; Put back and Delete now | `test_deleting_goes_to_recently_deleted_with_undo_and_put_back` |
+| The tree answers the keyboard: arrows, Home and End, Enter, type-ahead; one row in the Tab order | `test_the_tree_answers_the_keyboard` |
+| Adding a file with a name already there asks; a .ipynb added is a notebook | `test_adding_a_file_with_a_name_already_there_asks` |
+| Moving a file that code names warns first | `test_moving_a_file_that_code_names_warns_first` |
+| The column's edge drags and moves by keyboard, and its width is kept | `test_the_column_is_as_wide_as_it_is_dragged_and_stays_so` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
@@ -575,19 +620,37 @@ are carried across from dewlab's tools, where they are tested.
 
 ## Files
 
-Python works in one folder, `/files`. A student's `open("data.csv")`, their own
-`.py` modules and `import mymodule` all use it, and `os.getcwd()` says `/files`.
-It is kept in one of three places:
+Notebooks and files share one tree, My work, which Python sees as `/work`.
+When a notebook opens, its Python starts with a copy of the whole tree in
+memory, notebooks included as `.ipynb` files, and runs code in the notebook's
+own folder, which is also first on `sys.path`. So `open("data.csv")` finds the
+file beside the notebook, `import helper` finds `helper.py` there, and
+`os.getcwd()` says `/work/Week 3`. A path in code means what it would mean in
+Jupyter, or on a computer with the same folders. The Tour and a shared
+notebook run at `/work` itself.
 
-1. **The browser's own storage** (OPFS), the default, in every current browser.
-2. **A folder on the computer**, in Chrome and Edge, chosen from the Files list in the column.
-   dewcode reads and writes it directly, and remembers it. The browser asks
-   again for permission after a restart.
-3. **IndexedDB**, where the browser cannot offer the first (some private
-   windows).
+- **What code changes is kept.** After each cell (and each change of an
+  `interact()` control), Python lists what changed by size and time, and the
+  page writes it to the store. A folder made by code is a folder in the tree;
+  a `.ipynb` written by code is a notebook; something code deletes goes to
+  Recently deleted, as a delete in the column does.
+- **What the student changes reaches Python at once.** Adding, renaming,
+  moving or deleting in the column is sent to the open notebook's Python as
+  steps, taken after the cell it is running, if any; the store changes at the
+  same moment. What a cell running meanwhile reports is read through those
+  steps, so a file it wrote into a folder just renamed lands in the renamed
+  folder.
+- **The open notebook's own `.ipynb` is read-only to code**, and is brought up
+  to date before each cell, so code that reads it sees the notebook as it is
+  on the page. Writing to it gives a `PermissionError`; deleting it, it comes
+  back.
+- **Restart** starts Python again from what the store holds, so nothing a
+  cell finished is lost.
+- **Another tab** hears of each change and redraws its column; its Python
+  keeps its own copy, and the last to save a notebook wins.
 
-When a student changes a `.py` file that a cell has already imported, a notice
-offers to load it again, since Python otherwise keeps the old version.
+A real folder on the computer, which dewcode would read and write directly
+(Chrome and Edge only), is a later option.
 
 ## Saving, Keeping and Sharing
 
@@ -595,7 +658,10 @@ offers to load it again, since Python otherwise keeps the old version.
 
 Every change saves itself within a second, in this browser, in IndexedDB (not
 localStorage, whose five-megabyte limit a notebook with pictures can reach).
-Each notebook is one record; the column reads only names and dates. If
+The tree is two stores: `items`, one small record per folder, notebook or file
+(its name, its folder, its dates, and when it went to Recently deleted), and
+`contents`, a notebook's cells or a file's bytes. The column reads only items.
+A change to the tree is written in one transaction, all or nothing. If
 saving fails, a notice says so and offers a download, and the page does not let
 the student believe their work is safe.
 
@@ -917,8 +983,8 @@ app/
   main.js                 start-up and the address
   config.js               every outside address, the Pyodide release, the preloaded packages
   intro.js                what dewcode is: the band the mark folds open and shut
-  library.js              the column: every notebook, the files, the Tour and Give feedback
-  files.js                the files, read from the browser storage Python keeps them in
+  library.js              the column: My work as a tree, Recent, Recently deleted, the Tour and Give feedback
+  work.js                 the tree: paths, names, changes, and keeping it and Python's /work in step
   notebook.js             a notebook: cells, its buttons in the bar, sidebar, keeping a copy
   tips.js                 dewcode's own tooltips
   engine.js               the page's side of Python
@@ -928,7 +994,7 @@ app/
   webpage.js              a Web cell's page: in its frame, as one file, as three
   install.js              Install: the column's row, the bar's button, the one notice
   zip.js                  a .zip of a few text files, stored, no library
-  store.js                saving notebooks (IndexedDB)
+  store.js                the tree's records and contents (IndexedDB)
   settings.js             the reader's settings
   markdown.js, sanitize.js  text cells, and cleaning HTML
   ui.js                   elements, icons, menus, notices

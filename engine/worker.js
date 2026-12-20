@@ -4,8 +4,15 @@
  * message per cell to run. Python runs here, off the page's thread, so the page
  * stays responsive while a cell works and Stop can interrupt it.
  *
- * Messages in:  init, run, widget, files, read, write, remove, complete
+ * Messages in:  init, run, widget, change, complete
  * Messages out: status, stream, display, note, error, input, done, reply, fatal
+ *
+ * The student's work is copied in at init, under /work (app/work.js), and
+ * held in memory. Code runs in the open notebook's folder, which is first on
+ * sys.path, so open("data.csv") and import helper find what sits beside the
+ * notebook. The notebook's own .ipynb is read-only to code. After each cell
+ * and each widget call, done carries what the code changed, so the page can
+ * keep it; change carries what the student changed in the column.
  *
  * input() and Stop need memory shared with the page (SharedArrayBuffer), which
  * browsers give only to a cross-origin-isolated page. When the page is not
@@ -39,8 +46,94 @@ function streamWriter(name) {
   };
 }
 
-function syncFiles(populate) {
-  return new Promise((resolve) => pyodide.FS.syncfs(populate, () => resolve()));
+// ------------------------------------------------------------ the student's work
+
+const WORK = "/work";
+let snapshot = new Map();   // path -> "dir", or a file's modified time and size, as last reported
+let placed = WORK;          // the folder code runs in, first on sys.path
+let placeIn = null;         // Python's side of moving it
+
+const parentOf = (path) => path.slice(0, path.lastIndexOf("/")) || "/";
+const relative = (path) => path.slice(WORK.length + 1);
+
+function scan() {
+  const FS = pyodide.FS;
+  const out = new Map();
+  const walk = (dir) => {
+    for (const name of FS.readdir(dir)) {
+      if (name === "." || name === ".." || name === "__pycache__") continue;
+      const path = `${dir}/${name}`;
+      let st;
+      try { st = FS.stat(path); } catch { continue; }
+      if (FS.isDir(st.mode)) { out.set(path, "dir"); walk(path); } else if (FS.isFile(st.mode)) out.set(path, `${+st.mtime}:${st.size}`);
+    }
+  };
+  walk(WORK);
+  return out;
+}
+
+// What code changed since the last report: removed paths, new folders, and
+// files written, with their bytes.
+function changes() {
+  const now = scan();
+  const out = { removed: [], dirs: [], files: [] };
+  const transfer = [];
+  for (const [path, sign] of now) {
+    const was = snapshot.get(path);
+    if (was === sign) continue;
+    if (was && (was === "dir") !== (sign === "dir")) out.removed.push(relative(path));
+    if (sign === "dir") out.dirs.push(relative(path));
+    else {
+      const bytes = pyodide.FS.readFile(path);
+      out.files.push({ path: relative(path), bytes });
+      transfer.push(bytes.buffer);
+    }
+  }
+  for (const path of snapshot.keys()) if (!now.has(path)) out.removed.push(relative(path));
+  snapshot = now;
+  return { changes: out, transfer };
+}
+
+function writeFile(path, bytes, readonly) {
+  const FS = pyodide.FS;
+  FS.mkdirTree(parentOf(path));
+  try { FS.chmod(path, 0o666); } catch { /* a new file */ }
+  FS.writeFile(path, bytes);
+  if (readonly) FS.chmod(path, 0o444);
+}
+
+function removeTree(path) {
+  const FS = pyodide.FS;
+  if (!FS.isDir(FS.stat(path).mode)) { FS.unlink(path); return; }
+  for (const name of FS.readdir(path)) if (name !== "." && name !== "..") removeTree(`${path}/${name}`);
+  FS.rmdir(path);
+}
+
+function place(cwd, readonly) {
+  const FS = pyodide.FS;
+  FS.mkdirTree(cwd);
+  FS.chdir(cwd);
+  placeIn(placed, cwd);
+  placed = cwd;
+  if (readonly) { try { FS.chmod(readonly, 0o444); } catch { /* not there yet */ } }
+}
+
+// One step the page asks for: { op: mkdir | write | move | remove | place }.
+function step(s) {
+  const FS = pyodide.FS;
+  if (s.op === "mkdir") FS.mkdirTree(s.path);
+  else if (s.op === "write") writeFile(s.path, new Uint8Array(s.bytes), s.readonly);
+  else if (s.op === "move") { FS.mkdirTree(parentOf(s.to)); FS.rename(s.from, s.to); }
+  else if (s.op === "remove") removeTree(s.path);
+  else if (s.op === "place") place(s.cwd, s.readonly);
+}
+
+function finished(msg, ok, started) {
+  const vars = JSON.parse(runtime.variables());
+  const { changes: changed, transfer } = changes();
+  status("Python is ready", "ready");
+  post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars, changes: changed }, transfer);
+  currentId = null;
 }
 
 function readInput(prompt) {
@@ -91,18 +184,33 @@ const handlers = {
     status("Loading numpy, pandas and matplotlib…");
     await pyodide.loadPackage(msg.preload, { messageCallback() {}, errorCallback() {} });
 
-    // The student's files live in /files, kept in this browser between visits.
     const FS = pyodide.FS;
-    FS.mkdirTree("/files");
-    FS.mount(FS.filesystems.IDBFS, {}, "/files");
-    await syncFiles(true);
-    FS.chdir("/files");
-
     for (const url of msg.pythonURLs) {
       const source = await (await fetch(url)).text();
       FS.writeFile(`/home/pyodide/${url.slice(url.lastIndexOf("/") + 1)}`, source);
     }
-    pyodide.runPython("import sys; sys.path.insert(0, '/files'); sys.path.insert(0, '/home/pyodide')");
+    pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    placeIn = pyodide.runPython(`
+def _dewcode_place(old, new):
+    import sys, importlib
+    while old in sys.path:
+        sys.path.remove(old)
+    sys.path.insert(0, new)
+    importlib.invalidate_caches()
+_dewcode_place`);
+
+    // The student's work, in memory, from the page.
+    const work = msg.work || { entries: [], cwd: WORK, readonly: null };
+    FS.mkdirTree(WORK);
+    for (const entry of work.entries) {
+      if (entry.dir) FS.mkdirTree(entry.path); else writeFile(entry.path, entry.bytes, false);
+    }
+    placed = work.cwd;
+    FS.mkdirTree(work.cwd);
+    FS.chdir(work.cwd);
+    placeIn(null, work.cwd);
+    if (work.readonly) { try { FS.chmod(work.readonly, 0o444); } catch { /* not there */ } }
+    snapshot = scan();
     runtime = pyodide.pyimport("dewcode_runtime");
     runtime.setup(emit, readInput, stoppable);
     status("Python is ready", "ready");
@@ -112,6 +220,14 @@ const handlers = {
   async run(msg) {
     currentId = msg.id;
     const started = performance.now();
+    // The notebook as it stands on the page, so code that reads it sees this.
+    if (msg.own) {
+      try {
+        writeFile(msg.own.path, msg.own.bytes, true);
+        const st = pyodide.FS.stat(msg.own.path);
+        snapshot.set(msg.own.path, `${+st.mtime}:${st.size}`);
+      } catch { /* its folder is being moved: the next run writes it */ }
+    }
     if (msg.kind === "python") {
       try {
         await pyodide.loadPackagesFromImports(msg.code, {
@@ -125,11 +241,7 @@ const handlers = {
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
     else ok = await runtime.run_cell(msg.code, msg.filename);
     stoppable(false);  // in case a Stop landed while Python was turning it off
-    await syncFiles(false);
-    const vars = JSON.parse(runtime.variables());
-    status("Python is ready", "ready");
-    post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars });
-    currentId = null;
+    finished(msg, ok, started);
   },
 
   // A control made by interact() changed: call its function again.
@@ -139,47 +251,18 @@ const handlers = {
     status("Running");
     const ok = runtime.call_widget(msg.widget, JSON.stringify(msg.values));
     stoppable(false);
-    await syncFiles(false);
-    const vars = JSON.parse(runtime.variables());
-    status("Python is ready", "ready");
-    post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars });
-    currentId = null;
+    finished(msg, ok, started);
   },
 
-  async files(msg) {
-    const FS = pyodide.FS;
-    const out = [];
-    const walk = (dir) => {
-      for (const name of FS.readdir(dir)) {
-        if (name === "." || name === "..") continue;
-        const path = `${dir}/${name}`;
-        const st = FS.stat(path);
-        if (FS.isDir(st.mode)) { if (name !== "__pycache__") walk(path); }
-        else out.push({ path: path.slice("/files/".length), size: st.size });
-      }
-    };
-    walk("/files");
-    out.sort((a, b) => a.path.localeCompare(b.path));
-    post({ type: "reply", ask: msg.ask, value: out });
-  },
-
-  async read(msg) {
-    const bytes = pyodide.FS.readFile("/files/" + msg.path);
-    post({ type: "reply", ask: msg.ask, value: bytes }, [bytes.buffer]);
-  },
-
-  async write(msg) {
-    const path = "/files/" + msg.path;
-    pyodide.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
-    pyodide.FS.writeFile(path, new Uint8Array(msg.bytes));
-    await syncFiles(false);
-    post({ type: "reply", ask: msg.ask, value: true });
-  },
-
-  async remove(msg) {
-    pyodide.FS.unlink("/files/" + msg.path);
-    await syncFiles(false);
-    post({ type: "reply", ask: msg.ask, value: true });
+  // The student changed the tree in the column: the same change here. A step
+  // that fails is reported and the rest still taken.
+  async change(msg) {
+    const errors = [];
+    for (const s of msg.steps) {
+      try { step(s); } catch (err) { errors.push(`${s.op} ${s.path || s.from}: ${err.message || err}`); }
+    }
+    snapshot = scan();
+    post({ type: "reply", ask: msg.ask, value: errors });
   },
 
   async complete(msg) {

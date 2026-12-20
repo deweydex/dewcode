@@ -9,7 +9,8 @@ import { toHtml } from "./snapshot.js";
 import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
 import { zip } from "./zip.js";
 import { sanitize } from "./sanitize.js";
-import { saveNotebook, newCell, deleteNotebook, newId, blankNotebook } from "./store.js";
+import { newCell, newId, blankNotebook } from "./store.js";
+import * as work from "./work.js";
 import { INTERACT, toIpynb, toPy, toShareCode } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
@@ -48,11 +49,19 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // ------------------------------------------------------------ the engine
 
+  // Python starts with a copy of the student's work and runs code in this
+  // notebook's folder; what a cell changes there is kept (app/work.js). The
+  // Tour and a shared notebook have no folder: their code runs at the top.
+  const own = mode === "own";
   const engine = new Engine({
     onStatus: (text, state) => { statusText.textContent = text; statusDot.dataset.state = state; statusBox.dataset.tip = text; },
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
-    onRestart: () => forgetWidgets(),
+    onRestart: () => { forgetWidgets(); ipynbChanged = false; },
+    files: () => work.pythonFiles(own ? nb.id : null),
+    onChanges: (changes) => work.fromPython(changes),
   });
+  work.usePython(engine, own ? nb : null);
+  let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
   engine.start().catch(() => {});
 
   // ------------------------------------------------------------ the title
@@ -60,10 +69,42 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // The notebook's name is the page's title, above the cells, with where it
   // is kept under it. The bar keeps to what acts on the notebook.
   const nameInput = el("input", { class: "nb-name", value: nb.name, "aria-label": "Notebook name", spellcheck: "false", readonly: mode === "tour" ? "" : undefined });
-  nameInput.addEventListener("input", () => { nb.name = nameInput.value.trim() || "Untitled notebook"; document.title = `${nb.name} · dewcode`; library?.setName(nb.name); scheduleSave(); });
+  // The name is the notebook's file name in its folder, so it can't be one
+  // already there; a name that can't be used is said under it, and let go
+  // when the title is left.
+  const nameNote = el("p", { class: "name-note", role: "alert", hidden: "" });
+  let savedName = nb.name;   // the name as the store has it
+  nameInput.addEventListener("input", () => {
+    const wanted = nameInput.value.trim() || "Untitled notebook";
+    const problem = own ? work.nameProblem(wanted, { parent: work.get(nb.id)?.parent ?? null, kind: "notebook", except: nb.id }) : null;
+    nameNote.hidden = !problem;
+    nameNote.textContent = problem || "";
+    if (problem) { nameInput.setAttribute("aria-invalid", "true"); return; }
+    nameInput.removeAttribute("aria-invalid");
+    nb.name = wanted;
+    document.title = `${nb.name} · dewcode`;
+    library?.setName(nb.name);
+    scheduleSave();
+  });
   nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") nameInput.blur(); });
+  nameInput.addEventListener("blur", () => {
+    if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
+  });
   const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? "Saved in this browser" : "");
-  const titleBlock = el("header", { class: "nb-head" }, nameInput, mode === "own" ? savedNote : null);
+  const titleBlock = el("header", { class: "nb-head" }, nameInput, nameNote, mode === "own" ? savedNote : null);
+  // Renamed or deleted from the column, or from another tab.
+  const offWork = work.onChange(() => {
+    if (!own || deleted) return;
+    const item = work.get(nb.id);
+    if (!item) return;
+    if (item.deleted) { deleted = true; clearTimeout(saveTimer); return; }
+    if (item.name !== savedName) {
+      savedName = nb.name = item.name;
+      if (document.activeElement !== nameInput) nameInput.value = item.name;
+      document.title = `${nb.name} · dewcode`;
+      library?.setName(nb.name);
+    }
+  });
   document.title = `${nb.name} · dewcode`;
 
   // ------------------------------------------------------------ the notebook's buttons, in the bar
@@ -97,14 +138,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const area = el("div", { class: "notebook-area" }, cellsRoot);
   const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
   const handle = sidebarHandle(sidebar);
-  const workbench = el("div", { class: "workbench" }, area, handle, sidebar, announcer);
+  const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, handle, sidebar, announcer);
   main.replaceChildren(workbench);
   if (library) {
     library.setName(nb.name);
     library.onKeep = () => openKeepDialog();
     library.onHeading = (i) => goToHeading(i);
-    library.onDelete = (id) => { if (id === nb.id) { deleted = true; clearTimeout(saveTimer); } };
-    library.usePython(engine);
   }
 
   if (mode !== "own") {
@@ -120,6 +159,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let unsaved = false;   // a change made since the last save
   let deleted = false;   // deleted from the column while open: never save it again
   function scheduleSave() {
+    ipynbChanged = true;
     if (mode !== "own" || deleted) return;
     unsaved = true;
     clearTimeout(saveTimer);
@@ -132,7 +172,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (mode !== "own" || deleted) return;
     unsaved = false;
     try {
-      nb.updated = await saveNotebook(nb);
+      const name = nb.name;
+      nb.updated = await work.saveNotebook(nb);
+      if (work.get(nb.id)?.name === name) savedName = name;
       savedNote.textContent = "Saved in this browser";
       offerInstallOnce();
     } catch (err) {
@@ -796,9 +838,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   async function makeProject(cell) {
     const title = pageTitle(cell, nb.name);
     const copy = { ...structuredClone(cell), id: newId(), outputs: [], count: null, ms: null, ok: undefined, stale: false, ran: false };
-    const project = blankNotebook(title, [copy]);
-    try { await saveNotebook(project); } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
-    library?.refreshList();
+    const project = blankNotebook(title, [copy], own ? work.get(nb.id)?.parent ?? null : null);
+    try { await work.saveNotebook(project); } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
     location.hash = `#/n/${project.id}`;
   }
 
@@ -1030,7 +1071,10 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       if (cell.kind === "web") { renderWeb(cell, view); }
       else if (cell.kind === "javascript") { ok = await runJavaScript(cell, (o) => collect(cell, o)); ms = Math.round(performance.now() - started); }
       else {
-        const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell) }, {
+        // Code that reads this notebook's own .ipynb finds it as it is now.
+        const ownFile = own && ipynbChanged && !deleted ? { path: work.pathOf(nb.id), bytes: work.notebookBytes(nb) } : null;
+        if (ownFile) ipynbChanged = false;
+        const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownFile }, {
           onOutput: (o) => collect(cell, o),
           onInput: (prompt, answer) => askInput(cell, prompt, answer),
         });
@@ -1047,7 +1091,6 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     cell.ran = true;
     cell.stale = false;
     showCount(cell);
-    library?.refreshFiles();  // the cell may have written or deleted one
     scheduleSave();
     return ok;
   }
@@ -1268,9 +1311,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a
       // notebook doesn't make it the newest.
-      if (mode === "own" && !deleted && !nb.cells.length && nb.name === "Untitled notebook") {
+      if (mode === "own" && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
         clearTimeout(saveTimer);
-        deleteNotebook(nb.id).then(() => library?.refreshList(), () => {});
+        work.forget(nb.id).catch(() => {});
       } else if (unsaved) {
         save();
       }
@@ -1279,8 +1322,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       window.removeEventListener("beforeunload", saveIfChanged);
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
-      library?.usePython(null);
-      if (library) { library.onHeading = null; library.onDelete = null; library.onKeep = null; }
+      offWork();
+      work.usePython(null);
+      if (library) { library.onHeading = null; library.onKeep = null; }
       mastheadEnd.replaceChildren();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());
       engine.terminate();

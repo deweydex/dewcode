@@ -1,11 +1,17 @@
 // The page's side of Python: starts engine/worker.js, sends it cells, and
 // passes what comes back to whoever asked.
 //
-//   const engine = new Engine({ onStatus });
-//   await engine.run({ kind: "python", code, number }, { onOutput, onInput });
+//   const engine = new Engine({ onStatus, files, onChanges });
+//   await engine.run({ kind: "python", code, number, own }, { onOutput, onInput });
 //   await engine.callWidget(widgetId, values, { onOutput });   // an interact() control changed
 //   engine.stop();      // interrupt, or start Python again if it cannot be interrupted
 //   engine.restart();   // forget every name and table
+//   await engine.change(steps);   // the student changed the tree in the column
+//
+// files() gives the student's work for Python to start with (app/work.js
+// pythonFiles); it is asked again at every start, so a restart begins from
+// what the store holds. onChanges(changes) hears what each cell's code
+// changed, before the cell's run is over.
 
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
@@ -14,10 +20,12 @@ const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 export class Engine {
-  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {} } = {}) {
+  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {} } = {}) {
     this.onStatus = onStatus;
     this.onVariables = onVariables;
     this.onRestart = onRestart;
+    this.files = files;
+    this.onChanges = onChanges;
     this.worker = null;
     this.ready = null;
     // Everything sent to Python and not yet done, by id: cells and widget
@@ -40,9 +48,16 @@ export class Engine {
       this.inputBuffer = new SharedArrayBuffer(8 + 64 * 1024);
     }
     this.ready = new Promise((resolve, reject) => { this.readyResolve = resolve; this.readyReject = reject; });
-    this.worker.postMessage({
-      type: "init", indexURL: PYODIDE_URL, preload: PRELOADED, pythonURLs: PYTHON_URLS,
-      interruptBuffer: this.interruptBuffer, inputBuffer: this.inputBuffer,
+    const worker = this.worker;
+    // init is sent once the student's work has been read; changes from the
+    // column can follow it at once, without waiting for Python to be ready.
+    this.posted = this.files().catch(() => null).then((work) => {
+      if (worker !== this.worker) return;  // stopped or started again meanwhile
+      const transfer = (work?.entries || []).filter((e) => e.bytes).map((e) => e.bytes.buffer);
+      worker.postMessage({
+        type: "init", indexURL: PYODIDE_URL, preload: PRELOADED, pythonURLs: PYTHON_URLS,
+        interruptBuffer: this.interruptBuffer, inputBuffer: this.inputBuffer, work,
+      }, transfer);
     });
     return this.ready;
   }
@@ -66,6 +81,7 @@ export class Engine {
         return;
       }
       case "done":
+        if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
         this.onVariables(msg.vars || []);
         this.finish(msg.id, { ok: msg.ok, ms: msg.ms });
         return;
@@ -94,8 +110,10 @@ export class Engine {
     });
   }
 
-  run({ kind, code, number }, handlers) {
-    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>` }, handlers);
+  // own: { path, bytes }, the notebook's .ipynb as it now stands, when it has
+  // changed since Python last had it.
+  run({ kind, code, number, own = null }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own }, handlers);
   }
 
   callWidget(widget, values, handlers) {
@@ -160,6 +178,9 @@ export class Engine {
     this.worker?.terminate();
     this.worker = null;
     this.ready = null;
+    this.posted = null;
+    for (const ask of this.asks.values()) ask.reject(new Error("Python stopped"));
+    this.asks.clear();
   }
 
   async ask(type, extra = {}, transfer = []) {
@@ -171,9 +192,29 @@ export class Engine {
     });
   }
 
-  listFiles() { return this.ask("files"); }
-  readFile(path) { return this.ask("read", { path }); }
-  writeFile(path, bytes) { return this.ask("write", { path, bytes }, [bytes]); }
-  removeFile(path) { return this.ask("remove", { path }); }
+  // Steps from app/work.js, sent at once: the worker takes them after the
+  // cell it is running, if any. The answer (the steps that failed) comes when
+  // it has. Nothing to do if Python isn't running: it reads the store when it
+  // starts. If Python starts again before taking them, the new one may have
+  // read the store before the change reached it, so they go to it too; taken
+  // twice, a step does no harm.
+  async change(steps) {
+    for (let tries = 0; tries < 3 && this.worker; tries++) {
+      const worker = this.worker;
+      await this.posted;
+      if (worker !== this.worker) continue;
+      const ask = this.nextId++;
+      try {
+        return await new Promise((resolve, reject) => {
+          this.asks.set(ask, { resolve, reject });
+          worker.postMessage({ type: "change", ask, steps });
+        });
+      } catch (err) {
+        if (!/restarted/.test(err.message)) throw err;
+      }
+    }
+    return [];
+  }
+
   complete(code, line, column) { return this.ask("complete", { code, line, column }); }
 }
