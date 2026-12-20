@@ -95,7 +95,7 @@ export function findView({ library, current, go }) {
   });
   const opener = el("button", { type: "button", class: "quiet find-opener", "aria-label": "Find", "data-tip": "Find", "data-key": KEY }, icon("search"));
   const list = el("div", { class: "find-results", id: "find-results", role: "listbox", "aria-label": "Results", hidden: "" });
-  const said = el("p", { class: "visually-hidden", "aria-live": "polite" });
+  const said = el("p", { class: "find-said", "aria-live": "polite" });
   const root = el("div", { class: "find", role: "search" }, opener, el("span", { class: "find-box" }, icon("search"), input, el("kbd", { class: "find-key", "aria-hidden": "true" }, KEY)), list, said);
   let results = [];
   let active = -1;

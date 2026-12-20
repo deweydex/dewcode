@@ -128,7 +128,7 @@ h2 { font-size: 1.15rem; }
 p { margin: 0 0 0.8em; }
 code, kbd, pre { font-family: var(--font-code); font-size: 0.88em; }
 kbd { border: 1px solid var(--rule-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3em; background: var(--paper-sunk); }
-.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.visually-hidden, .find-said { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
