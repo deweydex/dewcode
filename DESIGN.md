@@ -73,6 +73,7 @@ connection.
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
 | Files | In the same tree as the notebooks, which Python sees as `/work`; code runs in its notebook's folder | One place for everything, and paths that mean what they will mean in Jupyter or on a computer. A real folder on the computer (Chrome and Edge) is a later option |
 | Paths | Taught by the interface: wherever the page shows a place it shows the path code would use, relative to the notebook first | A tree a student only clicks through teaches nothing about paths, and then `FileNotFoundError` arrives without warning. Relative paths work in Python, a web page, Jupyter and on a website alike |
+| Finding | One field in the bar, Ctrl K (⌘K on a Mac) from anywhere, over the student's work and dewcode's own words; a slash makes it a path | A course's notebooks soon outgrow a tree read by eye, and a student asks "how do I save?" in words no button uses. Paths typed into it are answered by the tree, so the field is somewhere to practise them |
 | Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
 | Layout | One bar; My work on the left; a sidebar on the right with Variables, Reference, Settings | The things you choose between on the left, the things you consult on the right |
 | Reference | Short notes per language in the sidebar, with examples to insert; a colour picker | A first course looks up the same few things again and again; beside the cell, the answer is one click from where it is used |
@@ -121,6 +122,7 @@ the notebook it runs, and it follows the page as the column and the panel open
 and shut. Where the page starts further left than the corner's edge (the
 column folded on a laptop), the group keeps clear of the corner instead. At the
 right end, above where it opens, what opens the panel on the right:
+**Find**, a field with Ctrl K (⌘K on a Mac) at its right end, then
 **Variables** and **Reference**, each an icon and its word, then a rule and
 **Settings** as a gear. Each opens the panel on its part; the one whose part is
 open stays pressed, and pressing it again shuts the panel. The gear sits with
@@ -145,8 +147,10 @@ The bar stays one line, so a change in Python's status never pushes the page
 down. Below about 1090 pixels Python's status is its coloured dot, with its
 words as a tooltip and for screen readers. Below about 830, Restart, Variables
 and Reference are their icons, and their words become their tooltips (and stay
-their names for a screen reader). On a phone the notebook's buttons take a
-second line of their own, under the corner and the panel's buttons.
+their names for a screen reader). Below about 1200, Find is its magnifier, and
+the field opens over the bar when it is pressed or Ctrl K is. On a phone the
+notebook's buttons take a second line of their own, under the corner and the
+panel's buttons.
 
 ### What dewcode Is, Under the Mark
 
@@ -287,6 +291,43 @@ notebook run at `/work`, so their paths are from My work.
    completion keeps to code outside strings. Ctrl+Space asks with nothing typed.
 6. **Taught once, on purpose**: a Tour step, Where your files are, and a Paths
    section in the Python Reference.
+
+### Find
+
+One field in the bar, and Ctrl K (⌘K on a Mac) reaches it from anywhere,
+inside a cell included. It is built to the combobox pattern: the field keeps
+focus while Up and Down move through what it found, Enter opens the one
+chosen, Shift+Enter shows it in the column without opening it, and Escape
+clears what was typed and then closes. A screen reader hears each result with
+where it is, and how many there are.
+
+It finds, in this order, each group with a few at most:
+
+1. **An answer**, to the few questions a student asks in words no control
+   uses: how to save, where an account is, how to get something back, what a
+   path is. Each answer leads somewhere where it can (Keep a copy, Recently
+   deleted).
+2. **Notebooks, folders and files**, each with its folder as a path (`Week 2/`),
+   those beside the notebook on show first.
+3. **Headings** of every notebook, with the notebook they are in.
+4. **Settings**, by their names and choices; choosing one opens the panel at
+   it, its control focused.
+5. **The Reference**, by section and topic, in all four languages; choosing
+   one opens it in the panel, unfolded, its heading focused.
+6. **The Tour**, by its headings.
+7. **Lines of cells**, code and text alike; choosing one opens its notebook
+   with the line chosen.
+8. **Recently deleted**, with where it was and when; choosing one puts it back.
+
+A slash makes it a path. `week 2/` lists what is in Week 2, capitals aside;
+`../` lists the folder above the one the notebook's code runs in; `/work/` is
+My work; letters after the last slash narrow the list. A folder chosen goes on
+into it, in the field, as completion inside quotes does. A path that reaches no
+folder says so. So the field is a place to try a path and have the tree answer.
+
+The notebook on show is searched as it is on the page, not as last saved.
+Settings, the Reference and the Tour are read once a page; notebooks each time
+the field opens.
 
 ## The Notebook Page
 
@@ -511,6 +552,10 @@ says so.
 | A row dragged into a Python cell types its path in quotes; into HTML, bare | `test_a_row_dragged_into_code_types_its_path` |
 | A string offers the folders and files reachable from the notebook; outside strings, Python's names only | `test_a_string_offers_the_files_reachable_from_here` |
 | A missing file says where Python looked and where the file is, and can move it there; a name found nowhere says so | `test_a_missing_file_says_where_python_looked_and_where_the_file_is` |
+| Ctrl K opens Find; a file shows its folder and Enter shows it in the column; a notebook opens; a line of a cell opens its notebook with the line chosen; Escape clears, then closes | `test_find_reaches_files_notebooks_and_lines_with_where_they_are` |
+| A slash in Find looks inside a folder, from the notebook's folder for `../`, a folder anywhere by its name, capitals aside; choosing a folder goes into it | `test_a_slash_looks_inside_a_folder_from_the_notebook_on_show` |
+| Find goes to a heading, opens a setting with its control focused, a Reference topic in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
+| What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |

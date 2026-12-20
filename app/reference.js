@@ -97,10 +97,11 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
   const root = el("div", { class: "reference" }, chooser, el("div", { class: "ref-find" }, icon("search"), search), said, body);
   let current = language;
   let shown = null;
+  let showing = null;     // the language being drawn, as a promise
 
   for (const ref of REFERENCES) {
     chooser.append(el("button", { type: "button", "data-id": ref.id, "aria-pressed": String(ref.id === current),
-      onclick: () => { if (ref.id !== current) { current = ref.id; onLanguage(ref.id); show(); } } }, ref.label));
+      onclick: () => { if (ref.id !== current) { current = ref.id; onLanguage(ref.id); showing = show(); } } }, ref.label));
   }
   search.addEventListener("input", () => filter());
   search.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; filter(); } });
@@ -210,8 +211,22 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     body.querySelector(".ref-none").hidden = any;
   }
 
-  root.setLanguage = (id) => { if (id !== current && REFERENCES.some((r) => r.id === id)) { current = id; show(); } };
+  root.setLanguage = (id) => { if (id !== current && REFERENCES.some((r) => r.id === id)) { current = id; showing = show(); } return showing; };
   root.focusSearch = () => search.focus();
-  show();
+  // Open at a topic, from Find: its section unfolded, the entry in view and
+  // its heading focused, so reading goes on from there.
+  root.showEntry = async (id, entry, section) => {
+    await root.setLanguage(id);
+    await showing;
+    if (search.value) { search.value = ""; filter(); }
+    const details = [...body.querySelectorAll(".ref-section")].find((d) => d.querySelector("h3").textContent === section);
+    if (!details) return;
+    details.open = true;
+    const target = (entry && [...details.querySelectorAll(".ref-entry h4")].find((h) => h.textContent === entry)) || details.querySelector("h3");
+    target.tabIndex = -1;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  };
+  showing = show();
   return root;
 }

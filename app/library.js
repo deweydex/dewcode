@@ -739,6 +739,25 @@ export function libraryView({ root, toggle }) {
     if (next && root.contains(document.activeElement)) focusRow(next.dataset.id);
   }
 
+  // Find shows a thing in the column: its folders open, the column unfolded
+  // if it was folded, and its row focused. "trash" shows Recently deleted.
+  function showInColumn(id) {
+    if (id === "trash") opened.add("trash");
+    else {
+      const item = work.get(id);
+      if (!item) return;
+      if (item.deleted) opened.add("trash");
+      for (let at = work.get(item.parent); at; at = work.get(at.parent)) opened.add(at.id);
+    }
+    keep(OPENED, JSON.stringify([...opened]));
+    if (folded()) {
+      if (wide.matches) { try { localStorage.removeItem(FOLDED); } catch { /* kept for this page only */ } } else root.classList.add("open");
+      showFolded();
+    }
+    renderTree();
+    focusRow(id);
+  }
+
   async function putBack(id) {
     const item = work.get(id);
     if (!item?.deleted) return;
@@ -896,6 +915,9 @@ export function libraryView({ root, toggle }) {
     here,
     // Move something, asking what the column's own moves ask.
     move: (id, folder) => moveTo(id, folder),
+    // From Find: show something in the column, or put it back from Recently deleted.
+    reveal: (id) => showInColumn(id),
+    putBack: (id) => putBack(id),
     // The notebook's ⋯ menu offers the foot's two rows while the column is folded.
     isFolded: () => root.hidden,
     giveFeedback: (anchor) => feedback(anchor),

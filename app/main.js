@@ -26,6 +26,7 @@ import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline } from "./offline.js";
+import { findView } from "./find.js";
 
 const main = document.getElementById("main");
 const masthead = document.getElementById("masthead-slot");
@@ -34,6 +35,7 @@ let open = null;
 let starters = [];
 let library = null;
 let intro = null;
+let pending = null;   // what Find asked to do once a page has opened: { hash, then }
 
 const base = new URL("..", import.meta.url);
 
@@ -154,6 +156,19 @@ async function route() {
   if (location.hash !== here) return;  // moved on while it loaded
   library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
   open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, library, onCopy: makeOwnCopy });
+  if (pending && (pending.hash === here || pending.hash === "#/")) {
+    const { then } = pending;
+    pending = null;
+    requestAnimationFrame(() => then(open));
+  }
+}
+
+// Find opens a page and then does something on it: the page itself if it is
+// on show already, or once it has opened. #/ means whichever notebook opens.
+function go(hash, then) {
+  if (open && (location.hash === hash || hash === "#/")) { then?.(open); return; }
+  pending = then ? { hash, then } : null;
+  location.hash = hash;
 }
 
 // dewcode is laid out for a laptop or larger. A phone gets a plain word about
@@ -183,5 +198,6 @@ window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") ap
 await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle") });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
+bar.insertBefore(findView({ library, current: () => open, go }), mastheadEnd);
 window.addEventListener("hashchange", route);
 route();
