@@ -72,8 +72,11 @@ def test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here(page, tmp_
     # folder at the top. Its file comes back at the path its code uses.
     row_menu(page, "Week 2", "Delete")
     expect(item(page, "Week 2")).to_have_count(0)
+    before = page.evaluate("location.hash")
     page.locator("#open-file").set_input_files(str(path))
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    page.wait_for_function("h => location.hash !== h", arg=before)
+    # Opened beside the Lab on show, so with a number added.
+    expect(page.locator(".nb-name")).to_have_value("Lab 2")
     expect(page.locator(".cell")).to_have_count(1)   # the packing cell is not a cell here
     open_row(page, "Week 2")
     expect(item(page, "marks.csv")).to_be_visible()
