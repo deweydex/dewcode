@@ -1252,11 +1252,11 @@ The first version, December 2026. Built and tested:
 - Python: shared names, the last line shown, live print(), display(), tables,
   plots, input(), Stop that keeps names, errors with hints, libraries loaded on
   import, name completion;
-- saving in the browser, the column, Make a copy, Delete;
+- saving in the browser, the column, Duplicate, Delete;
 - Download or share: .ipynb, .py, a share link, print or PDF, an .html snapshot;
   Open a file;
-- the panel on the right: Variables, Reference and Settings, each opened from
-  its own button in the bar;
+- the panel on the right: Variables and Reference, each opened from its own
+  button in the bar, and Settings, opened from the column's foot;
 - files in the column: list, add, download, delete;
 - the Reference: notes for four languages with examples to insert or copy, a
   colour picker, and a page of its own;
