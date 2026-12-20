@@ -914,6 +914,13 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .library-foot-row:hover { background: var(--paper-sunk); }
 .library-foot-row .icon { width: 1.05rem; height: 1.05rem; color: var(--pencil); flex: none; }
 .library-foot-row[aria-current="page"], .library-foot-row[aria-expanded="true"] { background: var(--accent-wash); font-weight: 700; }
+/* Download all: its word, and under it when it last happened, in rust once
+   there are week-old changes it does not have. */
+.library-foot-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.library-foot-note { font-size: 0.75rem; color: var(--pencil); white-space: normal; }
+.download-all { align-items: flex-start; }
+.download-all .icon { margin-top: 0.15rem; }
+.download-all.stale .library-foot-note { color: var(--mark); }
 
 .feedback {
   position: fixed; z-index: 60; width: min(21rem, calc(100vw - 1rem)); background: var(--paper); color: var(--ink);

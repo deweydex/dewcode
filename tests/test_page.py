@@ -151,7 +151,7 @@ def test_the_column_folds_away_and_opens_over_a_narrow_window(page):
 
 def test_files_added_in_the_column_are_kept_without_python(page):
     page.goto("#/reference")  # a page with no notebook, so no Python
-    column(page).locator("input[type=file][multiple]").set_input_files(
+    column(page).locator("input[type=file][aria-label='Add files']").set_input_files(
         files=[{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"hello"}])
     files = tree(page).locator("[data-kind=file] > .tree-row .tree-name")
     expect(files).to_have_text(["notes.txt"])

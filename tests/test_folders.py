@@ -149,8 +149,9 @@ def test_move_to_and_dragging_move_and_a_name_already_there_is_a_question(page):
     question = page.get_by_role("dialog", name="Week 3 already has a notebook called Lab 1")
     question.get_by_role("button", name="Keep both").click()
     expect(question).to_be_hidden()
-    expect(item(page, "Lab 2")).to_be_visible()
-    expect_inside(page, "Week 3", ["Lab 1", "Lab 2"])
+    # A second Lab 1 is Lab 1 2, not Lab 2, which would read as the next lab.
+    expect(item(page, "Lab 1 2")).to_be_visible()
+    expect_inside(page, "Week 3", ["Lab 1", "Lab 1 2"])
     # A folder can't go inside itself.
     row_menu(page, "Week 3", "Move to…")
     dialog = page.get_by_role("dialog", name="Move Week 3 to…")

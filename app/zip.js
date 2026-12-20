@@ -91,3 +91,47 @@ export async function zip(files, when = new Date()) {
   end.setUint32(16, offset, true);
   return new Blob([...parts, ...central, end], { type: "application/zip" });
 }
+
+// ------------------------------------------------------------------ reading
+
+async function inflate(raw) {
+  const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// What a .zip holds: [{ path, bytes }] for files and [{ path, dir: true }]
+// for folders, paths as the .zip writes them (Week 3/marks.csv). Reads files
+// stored as they are or deflated, which is what computers and course sites
+// make; says plainly what it cannot read.
+export async function unzip(source) {
+  const bytes = source instanceof Uint8Array ? source : new Uint8Array(await source.arrayBuffer());
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error("it isn't a .zip, or it was cut short while downloading");
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  if (count === 0xffff || at === 0xffffffff) throw new Error("it is too large a .zip to open here");
+  const decode = new TextDecoder();
+  const out = [];
+  for (let n = 0; n < count; n++) {
+    if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) throw new Error("the .zip is damaged");
+    const flags = view.getUint16(at + 8, true);
+    const method = view.getUint16(at + 10, true);
+    const packedSize = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const local = view.getUint32(at + 42, true);
+    const path = decode.decode(bytes.subarray(at + 46, at + 46 + nameLength)).replace(/\\/g, "/");
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    if (path.endsWith("/")) { out.push({ path, dir: true }); continue; }
+    if (flags & 1) throw new Error("the .zip is locked with a password");
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const raw = bytes.subarray(start, start + packedSize);
+    if (method === 0) out.push({ path, bytes: raw.slice() });
+    else if (method === 8) out.push({ path, bytes: await inflate(raw) });
+    else throw new Error(`${path} in it is packed in a way dewcode can't read`);
+  }
+  return out;
+}

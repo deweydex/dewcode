@@ -228,13 +228,16 @@ export function nameProblem(name, { parent = null, kind, except = null, map = it
 }
 
 // The name, or the name with a number added, so that it is free here:
-// data.csv, data 2.csv, data 3.csv.
+// data.csv, data 2.csv, data 3.csv. A number already on the end counts on
+// only where the name without it is here too, so it is a copy's number:
+// Lab 2 beside Lab gives Lab 3, but a second Week 3 is Week 3 2, not Week 2.
 export function freeName(name, kind, parent, map = items) {
   if (!clash(name, kind, parent, { map })) return name;
   const dot = kind === "file" ? name.lastIndexOf(".") : -1;
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : "";
-  const base = stem.replace(/ \d+$/, "");
+  const bare = stem.replace(/ \d+$/, "");
+  const base = bare !== stem && clash(`${bare}${ext}`, kind, parent, { map }) ? bare : stem;
   for (let n = 2; ; n++) if (!clash(`${base} ${n}${ext}`, kind, parent, { map })) return `${base} ${n}${ext}`;
 }
 

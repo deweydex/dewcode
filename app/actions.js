@@ -96,8 +96,12 @@ export const ACTIONS = [
     also: "create directory organise organize" },
   { id: "add-files", word: "Add files…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "upload import data csv image file" },
-  { id: "open-notebook", word: "Open a notebook…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
-    also: "import ipynb jupyter colab py upload notebook" },
+  { id: "add-folder", word: "Add a folder…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+    also: "upload import directory folder from computer copy in" },
+  { id: "open-notebook", word: "Open a notebook or .zip…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
+    also: "import ipynb jupyter colab py upload notebook zip unzip extract handout starter teacher" },
+  { id: "download-all", word: "Download all", owner: "work", where: "The foot of the column", place: { control: "download-all" },
+    also: "backup back up everything save all keep zip export my work wiped lab computer" },
 
   // The panel on the right, opened from the bar (Settings from the column's foot).
   { id: "variables", word: "Variables", owner: "panel", where: "The bar", place: { control: "variables" },
