@@ -28,6 +28,8 @@ export const DEFAULTS = {
   kindColours: "standard", // standard | safe (colour-blind safe) | one | off
   webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
   sidebarWidth: null,     // px, once dragged by the sidebar's edge; until then 20rem (style/dewcode.css)
+  yourName: "",           // put at the front of files handed in: Sam Okafor - Week 3 - Lab.zip
+  handInForm: null,       // the form last chosen in Download or share, chosen first next time
 };
 
 // The accent colours, with the light value each swatch is drawn in.

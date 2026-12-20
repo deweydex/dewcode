@@ -265,8 +265,15 @@ def test_the_column_is_as_wide_as_it_is_dragged_and_stays_so(page):
         page.keyboard.press("ArrowRight")
     after = page.locator("#library").bounding_box()["width"]
     assert after > before + 40
+    # Kept, and drawn at that width from the start, not widened once the
+    # column is built.
+    # (The script runs in every frame, cells' frames too, which have no column.)
+    page.add_init_script("""document.addEventListener("DOMContentLoaded", () => {
+      const column = document.getElementById("library");
+      if (column) window.firstWidth = column.getBoundingClientRect().width; })""")
     page.reload()
     expect(page.locator("#library")).to_be_visible()
+    assert abs(page.evaluate("window.firstWidth") - after) < 2
     assert abs(page.locator("#library").bounding_box()["width"] - after) < 2
     assert page.errors == []
 

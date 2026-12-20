@@ -4,7 +4,7 @@ import json
 import zipfile
 
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, open_settings, output, run, wait_for_notebook
+from helpers import PYTHON_START, add_cell, download_as, new_notebook, open_settings, output, run, wait_for_notebook
 from playwright.sync_api import expect
 
 
@@ -240,12 +240,8 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
     add_cell(page, "web", "<p>hi</p>", css="p { color: red; }", js="console.log('hi')")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     for suffix in (".ipynb", ".py"):
-        page.get_by_role("button", name="Download or share").click()
-        with page.expect_download() as info:
-            page.locator("dialog button", has_text=suffix).click()
         path = tmp_path / f"copy{suffix}"
-        info.value.save_as(path)
-        page.locator("dialog button", has_text="Close").click()
+        download_as(page, f"alone ({suffix})").save_as(path)
         if suffix == ".ipynb":
             data = json.loads(path.read_text())
             assert [c["cell_type"] for c in data["cells"]] == ["code", "markdown", "markdown", "markdown", "markdown"]
@@ -271,12 +267,10 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     js = add_cell(page, "javascript", "var total = 2 + 3;\ntotal")
     run(page, js)
     add_cell(page, "web", "<p class='hi'>hello</p>", css=".hi { color: red; }")
-    page.get_by_role("button", name="Download or share").click()
-    with page.expect_download() as info:
-        page.locator("dialog button", has_text=".html").click()
+    download = download_as(page, "(.html)")
     path = tmp_path / "copy.html"
-    info.value.save_as(path)
-    assert info.value.suggested_filename == "snapshot.html"
+    download.save_as(path)
+    assert download.suggested_filename == "Snapshot.html"
     text = path.read_text()
     assert "<script" not in text.lower()  # nothing in it runs
     assert "Content-Security-Policy" in text
