@@ -45,6 +45,10 @@ function transact(stores, mode, work) {
   return open().then((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(stores, mode);
     const result = work(...[].concat(stores).map((s) => tx.objectStore(s)));
+    // Every request is queued above, so the write is committed now rather
+    // than when this task ends: leaving the page (a reload just after typing)
+    // can end it first, and the browser then throws the write away.
+    if (mode === "readwrite") tx.commit?.();
     // A read hands back its request; the answer is the request's result, which
     // is undefined for a record that isn't there.
     tx.oncomplete = () => resolve(result instanceof IDBRequest ? result.result : result);

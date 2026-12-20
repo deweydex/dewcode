@@ -15,6 +15,7 @@ import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import conftest
 import pytest
@@ -51,6 +52,40 @@ def pages(browser):
     context.close()
     if server.socket.fileno() != -1:
         switch_off()
+
+
+class KeepingPagesHandler(PagesHandler):
+    """GitHub Pages as it is: a browser may keep each file ten minutes. A path
+    in `changed` answers with those bytes instead of the file, to stand for a
+    new release."""
+
+    changed: ClassVar[dict[str, bytes]] = {}
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "max-age=600")
+        SimpleHTTPRequestHandler.end_headers(self)
+
+    def do_GET(self):
+        body = self.changed.get(self.path.split("?", 1)[0])
+        if body is None:
+            return super().do_GET()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+@pytest.fixture
+def keeping_pages(browser):
+    KeepingPagesHandler.changed = {}
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(KeepingPagesHandler, directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    context = browser.new_context(base_url=f"http://127.0.0.1:{server.server_address[1]}/")
+    yield context.new_page()
+    context.close()
+    server.shutdown()
+    server.server_close()
 
 
 def offline_state(page):
@@ -106,6 +141,21 @@ def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
     pages.goto("#/about")
     expect(pages.locator(".offline-state")).to_have_text(
         "dewcode's pages are kept in this browser. Open a notebook to keep Python too.")
+
+
+def test_a_new_release_is_served_at_once_though_the_browser_may_keep_files(keeping_pages):
+    page = keeping_pages
+    KeepingPagesHandler.changed["/README.md"] = b"the release before"
+    page.goto("#/reference")
+    page.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
+    read = "fetch('README.md').then((r) => r.text())"
+    assert page.evaluate(read) == "the release before"
+    # A release lands within the ten minutes: the next load has it, not the
+    # browser's kept copy, and not a mix of the two.
+    KeepingPagesHandler.changed["/README.md"] = b"the new release"
+    page.reload()
+    page.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
+    assert page.evaluate(read) == "the new release"
 
 
 @needs_python
