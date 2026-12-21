@@ -16,6 +16,7 @@
 import { el, icon } from "./ui.js";
 import * as work from "./work.js";
 import { getContents } from "./store.js";
+import { here } from "./offline.js";
 import { headingsIn } from "./library.js";
 import { REFERENCES, loadReference } from "./reference.js";
 import { fromIpynb } from "./formats.js";
@@ -33,8 +34,8 @@ const GROUPS = [
 // A handful of written answers, to the questions students ask in words a
 // control doesn't use. Each may lead somewhere.
 const ANSWERS = [
-  { words: "save saving saved export download submit handin pdf print", text: "Your work saves itself in this browser as you go. To keep a file of it, or send it, use Download or share.", go: "download" },
-  { words: "account accounts login signin logon cloud computer laptop sync", text: "dewcode has no accounts: your work stays in this browser. To carry it to another computer, use Download or share.", go: "download" },
+  { words: "save saving saved export download submit handin pdf print", text: `Your work saves itself ${here()} as you go. To keep a file of it, or send it, use Download or share.`, go: "download" },
+  { words: "account accounts login signin logon cloud computer laptop sync", text: `dewcode has no accounts: your work stays ${here()}. To carry it to another computer, use Download or share.`, go: "download" },
   { words: "undo undelete trash bin deleted restore recover lost", text: "What you delete waits in Recently deleted, at the bottom of the column, for 30 days, and can be put back.", go: "trash", act: "Show Recently deleted" },
   { words: "path paths filenotfounderror notfound", text: "Code runs in its notebook's folder, which the line above the title shows. Right-click a file in the column for Copy path.", go: null },
 ];

@@ -25,7 +25,7 @@ import { applySettings, loadSettings } from "./settings.js";
 import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
 import { startTips } from "./tips.js";
-import { startOffline, keepForOffline } from "./offline.js";
+import { startOffline, keepForOffline, installed, here } from "./offline.js";
 import { findView } from "./find.js";
 
 const main = document.getElementById("main");
@@ -49,6 +49,23 @@ async function fetchNotebook(path) {
   return fromIpynb(await response.text()).notebook;
 }
 
+// In the installed app the Tour says "on this computer" where a tab says "in
+// this browser": nothing in the app's window says it is a browser.
+const TOUR_IN_THE_APP = [
+  ["Your notebooks are kept in this browser, on this computer. Another browser or computer won't have them, and clearing this browser's data for dewcode deletes them.",
+    "Your notebooks are kept on this computer, inside dewcode. Another computer won't have them, and removing dewcode from this computer may remove them."],
+  ["dewcode can be installed as an app. It opens in a window of its own and works without the internet. In Chrome and Edge it isn't a second copy: the app and this page share the same notebooks. Safari gives the app notebooks of its own, so bring yours over with **Download all**. An installed dewcode also asks the browser to keep its storage, and Safari clears a site's storage after a week away unless it's installed.",
+    "This is dewcode installed as an app: it opens in a window of its own, works without the internet, and holds on to your notebooks when the disk runs short. To install it on another computer:"],
+  ["dewcode's Python runs inside your browser, which is why there's nothing to install.", "dewcode's Python runs inside dewcode itself, which is why there's nothing else to install."],
+  ["a browser page can't open one", "dewcode can't open one"],
+  ["in this browser", "on this computer"],
+];
+function inTheApp(nb) {
+  for (const cell of nb.cells) {
+    if (cell.kind === "text") for (const [tab, app] of TOUR_IN_THE_APP) cell.source = cell.source.replaceAll(tab, app);
+  }
+}
+
 // The Tour, or a shared notebook, as one of the student's own, at the top of My work.
 async function makeOwnCopy(notebook) {
   const copy = structuredClone(notebook);
@@ -57,7 +74,7 @@ async function makeOwnCopy(notebook) {
   copy.created = copy.updated = Date.now();
   await saveNotebook(copy);
   location.hash = `#/n/${copy.id}`;
-  toast("This is your own copy now. It saves itself in this browser.");
+  toast(`This is your own copy now. It saves itself ${here()}.`);
 }
 
 function showNotFound(text) {
@@ -139,10 +156,11 @@ async function route() {
   let mode = "own";
   if (head === "n") {
     nb = await getNotebook(arg).catch(() => null);
-    if (!nb) { showNotFound("There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
+    if (!nb) { showNotFound(installed() ? "There's no notebook at this address on this computer." : "There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
     markOpened(arg);
   } else if (head === "tour") {
     nb = await fetchNotebook("notebooks/tour.ipynb");
+    if (installed()) inTheApp(nb);
     nb.name = "Tour";
     mode = "tour";
     try { localStorage.setItem(TOURED, "1"); } catch { /* shown again next time */ }

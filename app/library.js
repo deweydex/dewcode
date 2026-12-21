@@ -564,7 +564,7 @@ export function libraryView({ root, toggle }) {
   }
 
   async function copyPath(path) {
-    try { await navigator.clipboard.writeText(path); toast(`Copied ${path}`); } catch { toast(`This browser wouldn't copy. The path is ${path}`, { timeout: 0 }); }
+    try { await navigator.clipboard.writeText(path); toast(`Copied ${path}`); } catch { toast(`Copying didn't work. The path is ${path}`, { timeout: 0 }); }
   }
 
   // ---------------------------------------------------------------- making things

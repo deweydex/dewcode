@@ -9,7 +9,7 @@
 
 import { el, icon } from "./ui.js";
 import { LINKS } from "./config.js";
-import { installOffer, install, onOfflineChange, offlineSummary, installed } from "./offline.js";
+import { installOffer, install, onOfflineChange, offlineSummary, installed, hasApp, here } from "./offline.js";
 import { howToInstall } from "./install.js";
 
 const KEY = "dewcode:intro";
@@ -29,6 +29,11 @@ export function introView({ root, toggle, starters }) {
   const installButton = page.querySelector(".install-button");
   installButton.prepend(icon("download"));
   installButton.addEventListener("click", () => install());
+  // In the installed app, the About lines say "this computer", not "this browser".
+  if (installed()) {
+    page.querySelector("#about-where").textContent = `Your work stays ${here()} until you download or share it.`;
+    page.querySelector("#about-clearing").textContent = "Removing dewcode from this computer may remove your notebooks too, so download anything you want to keep.";
+  }
   const more = page.querySelector(".intro-more");
   const slot = page.querySelector(".offline-slot");
   const fold = el("button", { type: "button", class: "quiet intro-fold", "aria-label": "Fold this away", "data-tip": "Fold this away", "aria-controls": "intro",
@@ -42,9 +47,10 @@ export function introView({ root, toggle, starters }) {
 
   function showOffline() {
     const offer = installOffer();
-    installButton.hidden = !offer;
+    installButton.hidden = !offer || hasApp();
     slot.replaceChildren(el("p", { class: "offline-state" }, offlineSummary()),
       installed() ? el("p", {}, "You're using dewcode as an installed app.")
+        : hasApp() ? el("p", {}, "dewcode is installed on this computer: open it from your apps to work in a window of its own.")
         : offer ? el("p", {}, "Install dewcode with the button above, and it opens in a window of its own.")
         : el("p", {}, howToInstall().can ? `To install: ${howToInstall().steps}` : howToInstall().steps));
   }

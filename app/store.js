@@ -53,7 +53,7 @@ function transact(stores, mode, work) {
     // is undefined for a record that isn't there.
     tx.oncomplete = () => resolve(result instanceof IDBRequest ? result.result : result);
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Saving was stopped by the browser"));
+    tx.onabort = () => reject(tx.error || new Error("saving was stopped"));
   }));
 }
 

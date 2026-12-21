@@ -697,6 +697,9 @@ says so.
 | `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
 | The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
 | Install is at the column's foot always, and in the bar while the browser offers it; without an offer it shows this browser's steps; an offer prompts once | `test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it` |
+| Once the browser says dewcode is installed, nothing offers to install it, in the app or in a tab | `test_once_installed_dewcode_stops_offering_to_install` |
+| The browser's list of installed apps can say dewcode is installed and, later, removed; an announced install holds where the list says nothing | `test_the_browsers_list_of_apps_says_whether_dewcode_is_installed` |
+| In the installed app the work is "on this computer", and the Tour never says "browser" | `test_in_the_installed_app_the_work_is_on_this_computer` |
 | A first save offers Install once, and Not now puts it away for good | `test_a_first_save_offers_install_once` |
 | Only `app/config.js` names addresses outside dewcode | `test_every_address_outside_dewcode_is_named_in_config_only` |
 | Theme and accent apply before the page draws | `test_theme_and_accent_apply_before_the_page_draws` |
@@ -1027,13 +1030,36 @@ without asking), and Safari, which clears a site's storage after seven days
 away, exempts apps on the Dock or Home Screen.
 
 - **Install dewcode** at the foot of the column, below Help, until it is
-  installed. Where the browser makes no offer (Safari, or Chrome before it has
+  installed (see below). Where the browser makes no offer (Safari, or Chrome before it has
   decided), it opens the steps for this browser. In Firefox, which can't
   install, it is not shown.
 - **Install** in the bar, beside Variables, only while the browser offers it.
 - **Once**, after a student's first notebook saves, a notice low on the left:
   their notebooks live in this browser, and what installing does about it,
   with **Install dewcode** and **Not now**. It is never shown again.
+
+**Knowing it is installed.** None of these is offered once dewcode is
+installed on the computer, whether the page is the app or a tab in the same
+browser. Three things say so: the page is the app (it runs in a window of its
+own); the browser announced the install (`appinstalled`), which is
+remembered; or the browser's list of installed apps holds it
+(`getInstalledRelatedApps`, in Chrome and Edge, from `related_applications`
+in the manifest). Only the list can say the app was later removed, so its
+"no" clears only what it had said. In a tab with the app installed, About
+says so and to open it from the computer's apps. Where the browser says
+nothing (Safari), the offer stays.
+
+Chrome and Edge give the app the page's notebooks; Safari gives an app on the
+Dock or Home Screen notebooks of its own, so there the steps say to bring
+them over with Download all.
+
+**This browser, this computer.** In a tab, dewcode says the work is kept
+*in this browser*: that is where it lives, and the browser is what a student
+must not clear or swap. In the installed app nothing on screen says it is a
+browser, and a student or teacher who meets the word there may wonder what
+they have broken, so the same lines say *on this computer* ("Saved on this
+computer", the toasts, Find's answers, About, the Tour). Messages that once
+blamed "this browser" for a failed copy or save now say what failed.
 
 ### The Zip
 
