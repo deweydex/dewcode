@@ -99,7 +99,7 @@ def test_headings_settings_reference_and_answers(page):
     expect(option(results, "Slicing").locator(".find-detail")).to_have_text("Python: Text")
     page.keyboard.press("Enter")
     expect(page.get_by_role("tab", name="Reference")).to_have_attribute("aria-selected", "true")
-    expect(page.locator(".ref-entry h4", has_text="Slicing")).to_be_focused()
+    expect(page.locator(".ref-entry summary", has_text="Slicing")).to_be_focused()
     # A section of the Tour opens the Tour there.
     results = find(page, "where your files are")
     page.keyboard.press("Enter")

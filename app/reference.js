@@ -84,7 +84,8 @@ export function parseReference(text) {
   return doc;
 }
 
-// The whole view: a language chooser, a search box and the sections.
+// The whole view: a language chooser, a search box, and an index of every
+// topic under its section's name, each topic opening in place.
 //   language     which reference to show first
 //   onLanguage   told when the reader picks another
 //   insert       ({ code, lang, block }) => a sentence saying where it went;
@@ -98,13 +99,21 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
   let current = language;
   let shown = null;
   let showing = null;     // the language being drawn, as a promise
+  let sections = [];      // { node, title, entries: [{ node, ... }] } of the language shown
 
   for (const ref of REFERENCES) {
     chooser.append(el("button", { type: "button", "data-id": ref.id, "aria-pressed": String(ref.id === current),
       onclick: () => { if (ref.id !== current) { current = ref.id; onLanguage(ref.id); showing = show(); } } }, ref.label));
   }
   search.addEventListener("input", () => filter());
-  search.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; filter(); } });
+  search.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; filter(); }
+    // Enter opens the first topic found, and goes to it.
+    if (e.key === "Enter" && search.value) {
+      const first = body.querySelector(".ref-results .ref-entry");
+      if (first) { e.preventDefault(); first.open = true; first.querySelector("summary").focus(); }
+    }
+  });
 
   function tell(text) { said.textContent = ""; requestAnimationFrame(() => { said.textContent = text; }); }
 
@@ -121,9 +130,11 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     }
     if (ref.id !== current) return;
     shown = doc;
+    sections = doc.sections.map((s) => sectionView(s, current));
     body.replaceChildren(
       intro(doc.intro),
-      ...doc.sections.map((s) => sectionView(s, current)),
+      el("div", { class: "ref-index" }, ...sections.map((s) => s.node)),
+      el("div", { class: "ref-results", hidden: "" }),
       el("p", { class: "panel-note ref-none", hidden: "" }, "Nothing here matches. Try a shorter word."));
     filter();
   }
@@ -141,30 +152,36 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     return p;
   }
 
+  // A section is a plain heading over its topics' names; it doesn't fold, so
+  // every topic can be seen at a glance.
   function sectionView(section, refId) {
-    const details = el("details", { class: "ref-section" },
-      el("summary", {}, el("h3", {}, section.title)));
-    if (section.intro) { const p = el("div", { class: "prose-small" }); p.innerHTML = renderMarkdown(words(section.intro)); details.append(p); }
-    for (const entry of section.entries) details.append(entryView(entry, refId));
-    return details;
+    const node = el("section", { class: "ref-section" }, el("h3", {}, section.title));
+    if (section.intro) { const p = el("div", { class: "prose-small ref-section-intro" }); p.innerHTML = renderMarkdown(words(section.intro)); node.append(p); }
+    const entries = section.entries.map((entry) => entryView(entry, section.title, refId));
+    node.append(...entries.map((e) => e.node));
+    return { node, title: section.title, entries };
   }
 
-  function entryView(entry, refId) {
+  // A topic is one line, its name, which opens to its words and example.
+  function entryView(entry, sectionTitle, refId) {
     const text = el("div", { class: "ref-text prose-small" });
     text.innerHTML = renderMarkdown(words(entry.text));
-    const article = el("article", { class: "ref-entry" }, el("h4", {}, entry.title), text);
-    article.dataset.find = [entry.title, entry.text, ...entry.examples.map((x) => x.code)].join("\n").toLowerCase();
-    for (const example of entry.examples) article.append(exampleView(example, refId));
+    const inside = el("div", { class: "ref-entry-body" }, text);
+    const node = el("details", { class: "ref-entry" },
+      el("summary", {}, el("h4", {}, entry.title), el("span", { class: "ref-where" }, sectionTitle)), inside);
+    const found = { node, title: entry.title.toLowerCase(), text: entry.text.toLowerCase(),
+      code: entry.examples.map((x) => x.code).join("\n").toLowerCase() };
+    for (const example of entry.examples) inside.append(exampleView(example, refId));
     if (entry.tool === "colour-picker") {
       const lang = refId === "web" ? "css" : refId;
       const quote = lang === "python" || lang === "javascript";
-      article.append(colourPicker({
+      inside.append(colourPicker({
         insert: insert && ((value) => tell(insert({ code: quote ? `"${value}"` : value, lang, block: false }))),
         insertHint: lang === "css" ? "Put it in your CSS at the cursor" : "Put it in your code at the cursor, in quote marks",
       }));
-      article.dataset.find += "\ncolour color hex rgb hsl picker";
+      found.text += "\ncolour color hex rgb hsl picker";
     }
-    return article;
+    return found;
   }
 
   function exampleView(example, refId) {
@@ -187,43 +204,76 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     return el("figure", { class: "ref-example" }, el("pre", { class: "ref-code", tabindex: "0" }, code), tools);
   }
 
+  // A word is found where a word in the text starts with it: "list" finds
+  // "lists" and "listdir" but not "enlist".
+  function has(text, word) {
+    if (!/^\w/.test(word)) return text.includes(word);
+    return new RegExp(`(^|[^\\w])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text);
+  }
+
+  // Searching shows, first, every section whose name holds the words, whole;
+  // then the other topics that hold them, those named by them first, then
+  // those that say them, then those whose example has them, each with its
+  // section's name. Topics are moved, not copied, so one opened stays open.
+  // A topic found only in its example's code shows only when nothing else is.
   function filter() {
     if (!shown) return;
-    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    let any = false;
-    for (const details of body.querySelectorAll(".ref-section")) {
-      let count = 0;
-      for (const entry of details.querySelectorAll(".ref-entry")) {
-        const hit = words.every((w) => entry.dataset.find.includes(w));
-        entry.hidden = !hit;
-        if (hit) count++;
-      }
-      const title = details.querySelector("h3").textContent.toLowerCase();
-      if (words.length && !count && words.every((w) => title.includes(w))) {
-        for (const entry of details.querySelectorAll(".ref-entry")) entry.hidden = false;
-        count = 1;
-      }
-      details.hidden = count === 0;
-      if (words.length) details.open = count > 0;
-      any ||= count > 0;
+    const typed = search.value.trim().toLowerCase();
+    const words = typed.split(/\s+/).filter(Boolean);
+    const index = body.querySelector(".ref-index");
+    const results = body.querySelector(".ref-results");
+    if (!words.length) {
+      for (const s of sections) s.node.append(...s.entries.map((e) => e.node));
+      index.hidden = false;
+      results.hidden = true;
+      results.replaceChildren();
+      body.querySelector(".ref-intro").hidden = false;
+      body.querySelector(".ref-none").hidden = true;
+      return;
     }
-    body.querySelector(".ref-intro").hidden = words.length > 0;
-    body.querySelector(".ref-none").hidden = any;
+    const all = (text) => words.every((w) => has(text, w));
+    const named = sections.filter((s) => all(s.title.toLowerCase()));
+    const others = [];
+    for (const s of sections) {
+      if (named.includes(s)) continue;
+      for (const e of s.entries) {
+        const rank = all(e.title) ? 0 : all(`${e.title}\n${e.text}`) ? 1 : all(`${e.title}\n${e.text}\n${e.code}`) ? 2 : -1;
+        if (rank >= 0) others.push({ e, rank });
+      }
+    }
+    others.sort((a, b) => a.rank - b.rank);
+    // An example's code counts only when nothing else is found: nearly every
+    // Python example says print(), and a search for "print" wants print().
+    const codeOnly = others.findIndex((o) => o.rank === 2);
+    if (codeOnly >= 0 && (named.length || codeOnly > 0)) others.length = codeOnly;
+    const groups = named.map((s) => el("section", { class: "ref-section ref-named" }, el("h3", {}, s.title), ...s.entries.map((e) => e.node)));
+    if (others.length) {
+      groups.push(el("section", { class: "ref-section ref-also" },
+        named.length ? el("h3", {}, `Also with \u201c${typed}\u201d`) : null, ...others.map((o) => o.e.node)));
+    }
+    results.replaceChildren(...groups);
+    index.hidden = true;
+    results.hidden = false;
+    body.querySelector(".ref-intro").hidden = true;
+    body.querySelector(".ref-none").hidden = groups.length > 0;
   }
 
   root.setLanguage = (id) => { if (id !== current && REFERENCES.some((r) => r.id === id)) { current = id; showing = show(); } return showing; };
   root.focusSearch = () => search.focus();
-  // Open at a topic, from Find: its section unfolded, the entry in view and
-  // its heading focused, so reading goes on from there.
+  // Open at a topic, from Find: the topic opened, in view and focused, so
+  // reading goes on from there.
   root.showEntry = async (id, entry, section) => {
     await root.setLanguage(id);
     await showing;
     if (search.value) { search.value = ""; filter(); }
-    const details = [...body.querySelectorAll(".ref-section")].find((d) => d.querySelector("h3").textContent === section);
-    if (!details) return;
-    details.open = true;
-    const target = (entry && [...details.querySelectorAll(".ref-entry h4")].find((h) => h.textContent === entry)) || details.querySelector("h3");
-    target.tabIndex = -1;
+    const s = sections.find((x) => x.title === section);
+    if (!s) return;
+    const topic = entry && s.entries.find((e) => e.node.querySelector("h4").textContent === entry);
+    let target;
+    if (topic) { topic.node.open = true; target = topic.node.querySelector("summary"); } else {
+      target = s.node.querySelector("h3");
+      target.tabIndex = -1;
+    }
     target.scrollIntoView({ block: "start" });
     target.focus({ preventScroll: true });
   };

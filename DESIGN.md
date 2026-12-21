@@ -611,7 +611,8 @@ says so.
 | The tab opens on the current cell's language, keeps a chosen one, and finds | `test_the_reference_opens_on_the_current_cells_language_and_finds` |
 | Insert goes into the current cell when it is the right kind, or a new cell below | `test_insert_puts_an_example_in_the_current_cell_or_a_new_one` |
 | The colour picker gives hex, rgb(), hsl() and the nearest name, and refuses what isn't a colour | `test_the_colour_picker_gives_each_form_and_the_nearest_name` |
-| The page of its own shows all four languages, coloured, with Copy and no Insert | `test_the_reference_page_shows_every_language_with_copy_but_no_insert` |
+| The page of its own shows all four languages, every topic's name in view, coloured, with Copy and no Insert | `test_the_reference_page_shows_every_language_with_copy_but_no_insert` |
+| Searching puts a section whose name matches first, whole, then topics named by the words, then those that say them; code alone counts only when nothing else is found; Enter opens the first | `test_searching_puts_the_section_named_first_then_the_topics_named` |
 
 ### The Notebook as a Whole
 
@@ -678,7 +679,7 @@ says so.
 | Download all's line turns rust a week after a change it doesn't hold, and never interrupts | `test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts` |
 | Ctrl K opens Find; a file shows its folder and Enter shows it in the column; a notebook opens; a line of a cell opens its notebook with the line chosen; Escape clears, then closes | `test_find_reaches_files_notebooks_and_lines_with_where_they_are` |
 | A slash in Find looks inside a folder, from the notebook's folder for `../`, a folder anywhere by its name, capitals aside; choosing a folder goes into it | `test_a_slash_looks_inside_a_folder_from_the_notebook_on_show` |
-| Find goes to a heading, opens a setting with its control focused, a Reference topic in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
+| Find goes to a heading, opens a setting with its control focused, a Reference topic opened in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
 | What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
@@ -1252,16 +1253,31 @@ Python, SQL, JavaScript, and HTML & CSS together. They sit in the sidebar's
 Reference tab, beside the cell being written, and on a page of their own at
 `#/reference`.
 
-Each language is a list of folding sections (Showing and asking, Loops, Lists,
-Joining tables, Layout and so on). Each section holds entries: a name, a
-sentence or two on what it does, and one example that runs on its own. The
-examples are coloured by the same highlighter as the cells, so a student sees
-an example as it will look once it is theirs.
+Each language is an index of topics: its sections' names (Showing and asking,
+Loops, Lists, Joining tables, Layout and so on) as small plain headings, and
+under each the name of every topic in it, one to a line. A topic opens in
+place to a sentence or two on what it does and one example that runs on its
+own; any number can be open at once. The examples are coloured by the same
+highlighter as the cells, so a student sees an example as it will look once it
+is theirs.
+
+The sections used to fold, which hid the topics' names behind a section's
+name a student had to guess. A student looks for a word, *while* or
+*Sorting*, and the index puts all of them in view at once (Python's 49 topics
+under 14 headings), with the long examples out of the way until one is
+chosen.
 
 - **Choosing a language.** The tab opens on the language of the cell being
   worked on (Python from a Text cell). Once the reader picks one, it stays.
-- **Find.** The box filters as you type, across names, words and code, and
-  opens the sections that match.
+- **Find.** The box searches as you type, in the same rows. First comes every
+  section whose name holds the words, whole: "list" gives Lists and its four
+  topics. Then, under *Also with "list"*, the other topics that hold them,
+  each with its section's name: those named by the words first, then those
+  whose sentence says them. A topic found only in its example's code shows
+  only when nothing else is, since nearly every Python example says `print()`.
+  A word is found where a word starts with it, so "list" finds "lists" and not
+  "enlist". Enter opens the first topic found, and a topic opened while
+  searching stays open when the search is cleared.
 - **Insert** puts the example into the current cell when it is the right kind,
   on lines of its own below the cursor's line, and moves the cursor there. A
   CSS example goes into a Web cell's CSS box, and a JavaScript example,
