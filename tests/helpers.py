@@ -31,8 +31,11 @@ def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None 
     page.wait_for_selector(".empty-notebook, .seam.always .add")  # the notebook has drawn
     if page.locator(".empty-notebook").count():
         page.locator(".empty-notebook button", has_text=label).click()
-    else:
+    elif page.locator(".seam.always .add", has_text=label).count():
         page.locator(".seam.always .add", has_text=label).click()
+    else:  # a kind the seam keeps under + more
+        page.locator(".seam.always .add-more").click()
+        page.get_by_role("menuitem", name=label[2:], exact=True).click()
     cell_id = page.locator(".cell").last.get_attribute("data-id")
     cell = page.locator(f".cell[data-id='{cell_id}']")
     editors = cell.locator(".cm-content")

@@ -567,11 +567,22 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // ------------------------------------------------------------ the list of cells
 
+  // The seam between cells: + the kind of the nearest code cell above it
+  // (Python where there is none), + Text, and + more for the other kinds.
+  // The first button never moves, so it always makes more of the same; Text
+  // is never offered twice, as the cell above being text doesn't count.
   function seam(index) {
+    const above = nb.cells.slice(0, index).reverse().find((c) => c.kind !== "text");
+    const same = above?.kind || "python";
+    const rest = Object.keys(KINDS).filter((kind) => kind !== same && kind !== "text");
+    const add = (kind) => focusCell(addCell(kind, index));
     const s = el("div", { class: "seam", role: "group", "aria-label": "Add a cell here" });
-    for (const [kind, { label }] of Object.entries(KINDS)) {
-      s.append(el("button", { type: "button", class: "add", onclick: () => focusCell(addCell(kind, index)) }, `+ ${label}`));
-    }
+    s.append(
+      el("button", { type: "button", class: "add", onclick: () => add(same) }, `+ ${KINDS[same].label}`),
+      el("button", { type: "button", class: "add", onclick: () => add("text") }, "+ Text"),
+      el("button", { type: "button", class: "add add-more", "aria-haspopup": "menu", "data-tip": rest.map((kind) => KINDS[kind].label).join(", "),
+        onclick: (e) => menu(e.currentTarget, rest.map((kind) => [KINDS[kind].label, () => add(kind)]), { align: "left" }) },
+        "+ more", el("span", { "aria-hidden": "true" }, " \u25be")));
     return s;
   }
 
