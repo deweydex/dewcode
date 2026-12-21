@@ -17,9 +17,30 @@ export function offlineState() {
   try { return JSON.parse(localStorage.getItem(STATE) || "null"); } catch { return null; }
 }
 
+// This page is the installed app, in a window of its own.
 export function installed() {
   return window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
 }
+
+// dewcode is installed on this computer, whether or not this page is the app:
+// this page is the app, the browser said it installed it ("event"), or the
+// browser's list of installed apps holds it ("list", in Chrome and Edge,
+// which keep one). Only the list can say it has since been removed, so a
+// "no" from the list clears only what the list had said.
+const INSTALLED = "dewcode:installed";
+let installedSaid = (() => { try { return localStorage.getItem(INSTALLED); } catch { return null; } })();
+function rememberInstalled(said) {
+  if (said === installedSaid) return;
+  installedSaid = said;
+  try { if (said) localStorage.setItem(INSTALLED, said); else localStorage.removeItem(INSTALLED); } catch { /* for this page only */ }
+  changed();
+}
+export function hasApp() { return installed() || Boolean(installedSaid); }
+
+// Where the work is kept, in words a student can follow: "in this browser" in
+// a tab, "on this computer" in the installed app, where nothing says it is a
+// browser at all.
+export function here() { return installed() ? "on this computer" : "in this browser"; }
 
 // Told when the install offer or the kept state changes.
 export function onOfflineChange(fn) {
@@ -79,8 +100,12 @@ export function startOffline() {
     offer = event;
     changed();
   });
-  window.addEventListener("appinstalled", () => { offer = null; keepStorage(); changed(); });
-  if (installed()) keepStorage();
+  window.addEventListener("appinstalled", () => { offer = null; keepStorage(); rememberInstalled("event"); changed(); });
+  if (installed()) { keepStorage(); if (!installedSaid) rememberInstalled("event"); }
+  navigator.getInstalledRelatedApps?.().then((apps) => {
+    if (apps.length) rememberInstalled("list");
+    else if (installedSaid === "list") rememberInstalled(null);
+  }).catch(() => {});
   if (document.readyState === "complete") keepForOffline();
   else window.addEventListener("load", () => keepForOffline(), { once: true });
 }
@@ -89,7 +114,7 @@ export function startOffline() {
 export function offlineSummary() {
   const state = offlineState();
   if (!navigator.serviceWorker) return "This browser can't keep dewcode for use offline (a private window often can't).";
-  if (state?.python === PYODIDE_URL) return "Ready offline: dewcode and Python are kept in this browser.";
-  if (state?.site) return "dewcode's pages are kept in this browser. Open a notebook to keep Python too.";
+  if (state?.python === PYODIDE_URL) return `Ready offline: dewcode and Python are kept ${here()}.`;
+  if (state?.site) return `dewcode's pages are kept ${here()}. Open a notebook to keep Python too.`;
   return "Not kept yet. Stay on the page a moment while it saves a copy.";
 }

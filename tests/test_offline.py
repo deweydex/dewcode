@@ -205,6 +205,54 @@ def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(pag
     expect(page.locator(".offline-slot")).to_contain_text("To install")
 
 
+def test_once_installed_dewcode_stops_offering_to_install(page):
+    # The browser says it installed dewcode: the column's row goes at once,
+    # and stays gone on the next visit in a tab.
+    page.goto("")
+    row = page.locator(".library-foot").get_by_role("button", name="Install dewcode")
+    expect(row).to_be_visible()
+    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
+    expect(row).to_be_hidden()
+    page.reload()
+    expect(row).to_be_hidden()
+    page.goto("#/about")
+    expect(page.locator(".offline-slot")).to_contain_text("dewcode is installed on this computer")
+
+
+def test_the_browsers_list_of_apps_says_whether_dewcode_is_installed(page):
+    # Chrome and Edge keep a list: it can say dewcode is installed, and later
+    # that it has been removed, which brings the row back.
+    page.add_init_script("navigator.getInstalledRelatedApps = async () => JSON.parse(localStorage.getItem('test-apps') || '[]')")
+    page.goto("")
+    row = page.locator(".library-foot").get_by_role("button", name="Install dewcode")
+    expect(row).to_be_visible()
+    page.evaluate("localStorage.setItem('test-apps', JSON.stringify([{ platform: 'webapp' }]))")
+    page.reload()
+    expect(row).to_be_hidden()
+    page.evaluate("localStorage.setItem('test-apps', '[]')")
+    page.reload()
+    expect(row).to_be_visible()
+    # Where the list says nothing of it, an install the browser announced holds.
+    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
+    page.reload()
+    expect(row).to_be_hidden()
+
+
+def test_in_the_installed_app_the_work_is_on_this_computer(page):
+    # The app's own window: nothing in it says "browser".
+    page.add_init_script("Object.defineProperty(navigator, 'standalone', { value: true })")
+    new_notebook(page)
+    expect(page.locator(".saved-note")).to_have_text("Saved on this computer")
+    expect(page.locator(".library-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
+    page.goto("#/about")
+    expect(page.locator(".offline-slot")).to_contain_text("You're using dewcode as an installed app.")
+    expect(page.locator("#about-where")).to_have_text("Your work stays on this computer until you download or share it.")
+    page.goto("#/tour")
+    expect(page.locator(".cell").first).to_be_visible()
+    expect(page.locator("#cells")).to_contain_text("removing dewcode from this computer may remove them")
+    assert "browser" not in page.locator("#cells").inner_text().replace("browser's menu", "")
+
+
 def test_a_first_save_offers_install_once(page):
     new_notebook(page)
     page.evaluate("localStorage.removeItem('dewcode:install-asked')")

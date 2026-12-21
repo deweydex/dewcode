@@ -5,21 +5,24 @@
 // hasn't decided yet), Install shows the steps for this browser instead.
 
 import { el, icon } from "./ui.js";
-import { installOffer, install, installed, onOfflineChange } from "./offline.js";
+import { hasApp, installOffer, install, onOfflineChange } from "./offline.js";
 
 const ASKED = "dewcode:install-asked";
 
-// What installing takes in this browser, and whether it can at all.
+// What installing takes in this browser, whether it can at all, and whether
+// the app shares this page's notebooks. Chrome and Edge give the app the
+// page's storage; Safari gives an app on the Dock or Home Screen its own.
 export function howToInstall() {
   const ua = navigator.userAgent;
   const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (ios) return { can: true, steps: "In Safari, press Share, then Add to Home Screen." };
+  if (ios) return { can: true, shares: false, steps: "In Safari, press Share, then Add to Home Screen." };
   if (/Firefox\//.test(ua)) return { can: false, steps: "Firefox can't install apps, but it keeps dewcode for use offline once a notebook has opened. To install dewcode, open it in Chrome, Edge or Safari." };
-  if (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return { can: true, steps: "In Safari, choose File, then Add to Dock." };
-  return { can: true, steps: "Press the install button at the right of the address bar or, if there isn't one, Install in the browser's menu." };
+  if (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return { can: true, shares: false, steps: "In Safari, choose File, then Add to Dock." };
+  return { can: true, shares: true, steps: "Press the install button at the right of the address bar or, if there isn't one, Install in the browser's menu." };
 }
 
-const worthOffering = () => !installed() && (installOffer() || howToInstall().can);
+// Not once dewcode is installed on this computer, from the app or from a tab.
+const worthOffering = () => !hasApp() && (installOffer() || howToInstall().can);
 
 // The browser's own install prompt when it has one; otherwise the steps.
 export function startInstall(anchor) {
@@ -42,7 +45,9 @@ function showSteps(anchor) {
   box = el("div", { class: "feedback", role: "dialog", "aria-labelledby": "install-title" },
     el("h2", { id: "install-title" }, "Install dewcode"),
     el("p", { class: "install-steps" }, howToInstall().steps),
-    el("p", {}, "It opens in a window of its own and works without the internet. It shares its notebooks with this page."),
+    el("p", {}, "It opens in a window of its own and works without the internet. " + (howToInstall().shares
+      ? "It shares its notebooks with this page."
+      : "It keeps notebooks of its own: to bring these over, use Download all here, then open the .zip in the app.")),
     el("div", { class: "dialog-actions" }, close));
   box.anchor = anchor;
   const r = anchor.getBoundingClientRect();
@@ -70,7 +75,7 @@ export function installBarButton() {
   const button = el("button", { type: "button", class: "quiet panel-button install-bar", "data-tip": "Install dewcode as an app" },
     icon("install"), "Install");
   button.addEventListener("click", () => startInstall(button));
-  const show = () => { button.hidden = installed() || !installOffer(); };
+  const show = () => { button.hidden = hasApp() || !installOffer(); };
   onOfflineChange(show);
   show();
   return button;

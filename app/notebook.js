@@ -16,6 +16,7 @@ import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton, offerInstallOnce } from "./install.js";
+import { here } from "./offline.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
 export const KINDS = {
@@ -100,7 +101,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   nameInput.addEventListener("blur", () => {
     if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
   });
-  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? "Saved in this browser" : "");
+  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? `Saved ${here()}` : "");
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
   const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
@@ -210,11 +211,11 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       const name = nb.name;
       nb.updated = await work.saveNotebook(nb);
       if (work.get(nb.id)?.name === name) savedName = name;
-      savedNote.textContent = "Saved in this browser";
+      savedNote.textContent = `Saved ${here()}`;
       offerInstallOnce();
     } catch (err) {
       savedNote.textContent = "Not saved";
-      toast(`This browser refused to save the notebook (${err.message}). Download a copy with Download or share.`, { timeout: 0 });
+      toast(`The notebook couldn't be saved (${err.message}). Download a copy with Download or share.`, { timeout: 0 });
     } finally {
       saving--;
     }
@@ -595,7 +596,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (keep) parts.push(keep);
     if (!nb.cells.length) {
       parts.push(el("div", { class: "empty-notebook" },
-        el("p", {}, "An empty notebook. Your work saves itself in this browser as you go."),
+        el("p", {}, `An empty notebook. Your work saves itself ${here()} as you go.`),
         el("div", { class: "actions" }, ...Object.entries(KINDS).map(([kind, { label }]) =>
           el("button", { type: "button", class: kind === "python" ? "primary" : undefined, onclick: () => focusCell(addCell(kind, 0)) }, `+ ${label}`)))));
     }
@@ -898,7 +899,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const text = cell.kind === "web"
       ? [cell.source, cell.css?.trim() && `<style>\n${cell.css}\n</style>`, cell.js?.trim() && `<script>\n${cell.js}\n</script>`].filter(Boolean).join("\n\n")
       : cell.source;
-    try { await navigator.clipboard.writeText(text); toast("Code copied."); } catch { toast("This browser wouldn't copy. Select the code and copy it instead."); }
+    try { await navigator.clipboard.writeText(text); toast("Code copied."); } catch { toast("Copying didn't work. Select the code and copy it instead."); }
   }
 
   // The page full size in a tab of its own. It runs in a sandboxed frame, as
@@ -906,7 +907,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function openPage(cell) {
     const title = pageTitle(cell, nb.name);
     const tab = window.open("", "_blank");
-    if (!tab) { toast("The browser blocked the new tab. Allow pop-ups for dewcode, or download the page instead."); return; }
+    if (!tab) { toast("The new tab was blocked. Allow pop-ups for dewcode, or download the page instead."); return; }
     tab.opener = null;
     const doc = tab.document;
     doc.open();
