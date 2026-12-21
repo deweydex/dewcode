@@ -1,8 +1,9 @@
 """A place for every control: one word per action, drawn from one list into
-the menus and Find; Python's chip; Help and Settings at the column's foot;
+the menus and Find; Python's chip; Help at the column's foot; Settings at the
+bar's right end;
 right-click on a cell; and Show me, which opens where an action lives."""
 
-from helpers import add_cell, new_notebook, open_settings
+from helpers import add_cell, new_notebook, open_settings, settings_button
 from playwright.sync_api import expect
 from test_find import find, option
 from test_folders import item, named_notebook
@@ -12,9 +13,9 @@ def menu_words(page):
     return [t.split("\n")[0] for t in page.locator(".menu [role=menuitem]").all_inner_texts()]
 
 
-def test_the_bar_holds_pythons_chip_and_the_foot_holds_help_and_settings(page):
+def test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help(page):
     new_notebook(page)
-    # No Restart button, status line or gear in the bar: one chip for Python.
+    # No Restart button or status line in the bar: one chip for Python.
     expect(page.locator(".masthead [data-panel=settings]")).to_have_count(0)
     expect(page.locator(".masthead").get_by_role("button", name="Restart", exact=True)).to_have_count(0)
     chip = page.locator(".python-chip")
@@ -32,7 +33,8 @@ def test_the_bar_holds_pythons_chip_and_the_foot_holds_help_and_settings(page):
     # Settings opens the panel on the right, and shows pressed while it's open.
     open_settings(page)
     expect(page.get_by_role("tab", name="Settings")).to_have_attribute("aria-selected", "true")
-    expect(foot.get_by_role("button", name="Settings")).to_have_attribute("aria-expanded", "true")
+    expect(foot.get_by_role("button", name="Settings")).to_have_count(0)
+    expect(settings_button(page)).to_have_attribute("aria-expanded", "true")
     # From a page with no notebook, Settings opens the newest notebook at Settings.
     page.goto("#/reference")
     open_settings(page)
@@ -103,10 +105,10 @@ def test_find_does_an_action_or_shows_where_it_lives(page):
     expect(results.locator(".find-action").first.locator(".find-detail")).to_have_text("This notebook's ⋯")
     page.keyboard.press("Enter")
     expect(page.locator(".toast")).to_have_text("Duplicated Lab as Lab copy.")
-    # A setting's word finds the panel's Settings; Show me lights the foot's button.
+    # A setting's word finds the panel's Settings; Show me lights the bar's button.
     find(page, "preferences")
     page.keyboard.press("Shift+Enter")
-    expect(page.locator(".library-foot").get_by_role("button", name="Settings")).to_be_focused()
+    expect(settings_button(page)).to_be_focused()
     assert page.errors == []
 
 

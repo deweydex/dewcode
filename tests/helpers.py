@@ -78,9 +78,13 @@ def restart_python(page):
     page.get_by_role("menuitem", name="Restart Python").click()
 
 
+def settings_button(page):
+    """Settings, at the bar's right end."""
+    return page.locator(".masthead-settings").get_by_role("button", name="Settings")
+
+
 def open_settings(page):
-    """Settings, from the column's foot."""
-    page.locator(".library-foot").get_by_role("button", name="Settings").click()
+    settings_button(page).click()
 
 
 def download_as(page, form, file_name=None):

@@ -198,6 +198,6 @@ window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") ap
 await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle") });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
-bar.insertBefore(findView({ library, current: () => open, go }), mastheadEnd);
+bar.insertBefore(findView({ library, current: () => open, go }), document.getElementById("masthead-install"));
 window.addEventListener("hashchange", route);
 route();
