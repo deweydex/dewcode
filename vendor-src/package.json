@@ -1,9 +1,9 @@
 {
   "name": "dewcode-vendor",
   "private": true,
-  "description": "Bundles the editor and the Markdown renderer into ../vendor/. Run `npm ci && npm run build` after changing this folder, and commit the result.",
+  "description": "Bundles the editor, the Markdown renderer and KaTeX into ../vendor/. Run `npm ci && npm run build` after changing this folder, and commit the result.",
   "scripts": {
-    "build": "esbuild editor.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/editor.js && esbuild markdown.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/markdown.js"
+    "build": "esbuild editor.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/editor.js && esbuild markdown.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/markdown.js && esbuild katex.js --bundle --format=esm --minify --legal-comments=linked --outfile=../vendor/katex.js && node katex-assets.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
@@ -22,6 +22,7 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.0",
     "@lezer/highlight": "^1.2.0",
+    "katex": "^0.16.47",
     "marked": "^15.0.0"
   }
 }

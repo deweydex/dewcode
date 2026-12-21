@@ -7,6 +7,7 @@
 import * as work from "./work.js";
 import { toPy, toShareCode, PACK_LIMIT } from "./formats.js";
 import { toHtml } from "./snapshot.js";
+import { hasMaths, loadKatex } from "./markdown.js";
 import { loadSettings, updateSettings } from "./settings.js";
 import { el, icon, toast, download, ago } from "./ui.js";
 import { filesUsed, notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf, handInName } from "./handin.js";
@@ -50,7 +51,11 @@ export function openDownloadDialog(nb, { own }) {
       make: () => folderZip(folder, nb) },
     { id: "page", label: "A page to read (.html)", ending: ".html",
       note: "The notebook as it is, outputs and all, for reading in any browser.",
-      make: async () => new Blob([toHtml(nb, { openUrl: `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}` })], { type: "text/html" }) },
+      make: async () => {
+        const maths = nb.cells.some((c) => hasMaths(c.kind === "text" ? c.source : JSON.stringify(c.outputs || [])));
+        const katex = maths ? await loadKatex({ styles: false }).catch(() => null) : null;
+        return new Blob([toHtml(nb, { katex, openUrl: `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}` })], { type: "text/html" });
+      } },
     { id: "py", label: `${name}'s code alone (.py)`, ending: ".py",
       note: "One Python file. Text, SQL, JavaScript and Web cells become comments.",
       make: async () => new Blob([toPy(nb)], { type: "text/x-python" }) },

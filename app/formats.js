@@ -90,12 +90,23 @@ function hiddenFrom(c) {
   return { ...(j.source_hidden ? { hideCode: true } : {}), ...(j.outputs_hidden ? { hideOutput: true } : {}) };
 }
 
+// A text cell's pictures that its words still name, or null if none: a
+// picture whose words were deleted is left behind when the notebook is saved
+// as a file, as Jupyter leaves it.
+export function usedPictures(cell) {
+  const used = Object.entries(cell.attachments || {}).filter(([name]) => cell.source.includes(`attachment:${name}`) || cell.source.includes(`attachment:${encodeURI(name)}`));
+  return used.length ? Object.fromEntries(used) : null;
+}
+
 export function toIpynb(notebook) {
   const cells = notebook.cells.map((cell) => {
     if (cell.kind === "python") {
       return { cell_type: "code", execution_count: cell.count ?? null, metadata: hiddenMeta(cell), source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
     }
-    if (cell.kind === "text") return { cell_type: "markdown", metadata: {}, source: lines(cell.source) };
+    if (cell.kind === "text") {
+      const attachments = usedPictures(cell);
+      return { cell_type: "markdown", metadata: {}, ...(attachments ? { attachments } : {}), source: lines(cell.source) };
+    }
     const meta = { kind: cell.kind };
     if (cell.kind === "web") { meta.css = cell.css || ""; if (cell.js) meta.js = cell.js; }
     return { cell_type: "markdown", metadata: { [META_KEY]: meta, ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
@@ -124,7 +135,7 @@ const PICTURES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif:
 // bytes, since a text kind would be read as text rather than base64.
 const packKind = (name) => PICTURES[name.split(".").pop().toLowerCase()] || "application/octet-stream";
 
-function toBase64(bytes) {
+export function bytesToBase64(bytes) {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(text);
@@ -144,7 +155,7 @@ export function toPackedIpynb(notebook, files) {
   const text = `**${one ? "One file" : `${files.length} files`} packed inside this notebook:** ${names}.\n\n`
     + `Opened in dewcode, ${one ? "it is" : "they are"} put back beside the notebook. Jupyter and Colab keep packed files `
     + `but cannot put them in the folder, so there the code needs ${one ? "it" : "them"} saved beside the notebook first.`;
-  const attachments = Object.fromEntries(files.map((f) => [f.path, { [packKind(f.path)]: toBase64(f.bytes) }]));
+  const attachments = Object.fromEntries(files.map((f) => [f.path, { [packKind(f.path)]: bytesToBase64(f.bytes) }]));
   json.cells.unshift({ cell_type: "markdown", metadata: { [META_KEY]: { packed: true } }, attachments, source: lines(text) });
   return json;
 }
@@ -176,6 +187,7 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
     if (meta?.kind && FENCE_LANG[meta.kind]) {
       return newCell(meta.kind, unfence(source), { ...(meta.kind === "web" ? { css: meta.css || "", js: meta.js || "" } : {}), ...hiddenFrom(c) });
     }
+    if (c.cell_type === "markdown" && c.attachments && typeof c.attachments === "object") return newCell("text", source, { attachments: c.attachments });
     if (c.cell_type === "markdown" || c.cell_type === "raw") return newCell("text", source);
     if (/^\s*%%(?!sql)/.test(source) || /^\s*!/m.test(source)) notes.push("A cell uses a Jupyter command (% or !) that doesn't run here.");
     if (/^\s*%%sql\b/.test(source)) return newCell("sql", source.replace(/^\s*%%sql[^\n]*\n?/, ""), hiddenFrom(c));

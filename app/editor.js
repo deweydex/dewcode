@@ -52,7 +52,9 @@ onSettings((s) => {
 // paths: { choices(typed) => [{label, kind}], dropped(id) => path or null }, so
 // that a string offers the files reachable from the notebook's folder, and a
 // row dragged in from the column types its path.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete, paths }) {
+// pictures: async (file) => its name, or null, for a text cell: a picture
+// pasted or dropped in is kept on the cell and named in the words.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete, paths, pictures }) {
   const s = loadSettings();
   const runKeys = Prec.highest(keymap.of([
     { key: "Shift-Enter", run: () => { keys.runAndNext?.(); return true; } },
@@ -132,6 +134,50 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
         const text = quote + path + quote;
         view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length }, userEvent: "input.drop" });
         view.focus();
+        return true;
+      },
+    }));
+  }
+  if (pictures) {
+    const images = (list) => Array.from(list || []).filter((f) => f.type.startsWith("image/"));
+    const take = async (view, files, pos) => {
+      let at = pos;
+      for (const file of files) {
+        const name = await pictures(file);
+        if (!name) continue;
+        // The words in the brackets are what a screen reader says, and what
+        // shows if the picture can't: they start selected, to be written over.
+        const words = "Describe the picture";
+        const text = `![${words}](attachment:${encodeURI(name)})`;
+        const lineText = view.state.doc.lineAt(Math.min(at, view.state.doc.length)).text;
+        const before = lineText.trim() && at > view.state.doc.lineAt(at).from ? "\n\n" : "";
+        view.dispatch({ changes: { from: at, insert: before + text }, selection: { anchor: at + before.length + 2, head: at + before.length + 2 + words.length }, userEvent: "input.paste", scrollIntoView: true });
+        at += before.length + text.length;
+      }
+      view.focus();
+    };
+    extensions.push(EditorView.domEventHandlers({
+      paste(e, view) {
+        const files = images(e.clipboardData?.files);
+        if (!files.length) return false;
+        e.preventDefault();
+        const range = view.state.selection.main;
+        if (!range.empty) view.dispatch({ changes: { from: range.from, to: range.to } });
+        take(view, files, range.from);
+        return true;
+      },
+      dragover(e) {
+        if (!Array.from(e.dataTransfer.items || []).some((i) => i.kind === "file" && i.type.startsWith("image/"))) return false;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        return true;
+      },
+      drop(e, view) {
+        const files = images(e.dataTransfer?.files);
+        if (!files.length) return false;
+        e.preventDefault();
+        e.stopPropagation();
+        take(view, files, view.posAtCoords({ x: e.clientX, y: e.clientY }) ?? view.state.selection.main.head);
         return true;
       },
     }));

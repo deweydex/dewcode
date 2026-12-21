@@ -498,6 +498,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-prose th, .cell-prose td, .output th, .output td { border-bottom: 1px solid var(--rule); padding: 0.25rem 0.7rem 0.25rem 0; text-align: left; }
 .cell-prose blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
 .cell-prose img { max-width: 100%; }
+/* Maths: a formula wider than the column scrolls on its own, not the page. */
+.math[data-display] { display: block; overflow-x: auto; overflow-y: hidden; }
+.math[data-display] .katex-display { margin: 0.6em 0; }
+.missing-picture { display: inline-block; padding: 0.3em 0.6em; border: 1px dashed var(--rule); border-radius: 4px; color: var(--pencil); font-size: 0.9em; }
 /* Prose keeps to its own measure, about 70 characters; headings, tables,
    pictures and code run the full width of the cell. */
 .cell-prose p, .cell-prose li, .cell-prose blockquote, .cell-prose dd { max-width: var(--prose); }
