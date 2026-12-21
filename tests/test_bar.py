@@ -1,5 +1,6 @@
 """The bar: on a wide window its buttons start where the notebook's title
-starts; on a narrow one it keeps to one line, its icons named by their tips.
+starts, and the cells sit centred, still as the column and the panel open;
+on a narrow one it keeps to one line, its icons named by their tips.
 And a cell's corner covers the code under it only when the code reaches it."""
 
 from helpers import add_cell, new_notebook
@@ -12,16 +13,43 @@ def title_words_left(page):
 
 
 def test_run_all_starts_where_the_title_starts_and_follows_it(page):
-    page.set_viewport_size({"width": 1920, "height": 900})
+    page.set_viewport_size({"width": 1600, "height": 900})
     new_notebook(page)
     run_all = page.get_by_role("button", name="Run all")
     page.wait_for_function("() => document.querySelector('.bar-tools').style.marginLeft !== ''")
     assert abs(run_all.bounding_box()["x"] - title_words_left(page)) < 2
-    # Folding the column moves the page, and the bar's buttons with it.
+    # On a window a little too narrow to centre the page beside the column,
+    # folding the column moves the page, and the bar's buttons with it.
     before = run_all.bounding_box()["x"]
     page.get_by_role("button", name="Hide your notebooks and files").click()
-    page.wait_for_function(f"() => Math.abs(document.querySelector('.run-all').getBoundingClientRect().left - {before}) > 20")
+    page.wait_for_function(f"() => Math.abs(document.querySelector('.run-all').getBoundingClientRect().left - {before}) > 10")
     assert abs(run_all.bounding_box()["x"] - title_words_left(page)) < 2
+
+
+def test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open(page):
+    page.set_viewport_size({"width": 1920, "height": 900})
+    new_notebook(page)
+    code = add_cell(page, "python", "x = 1").locator(".cm-editor")
+
+    def edges():
+        box = code.bounding_box()
+        return round(box["x"]), round(1920 - box["x"] - box["width"])
+
+    left, right = edges()
+    assert abs(left - right) <= 2
+    page.locator(".masthead-panel").get_by_role("button", name="Reference", exact=True).click()
+    expect(page.locator("#sidebar")).to_be_visible()
+    assert edges() == (left, right)
+    page.get_by_role("button", name="Hide your notebooks and files").click()
+    assert edges() == (left, right)
+    # The column and the panel open the same width, and the panel's buttons
+    # in the bar sit over the panel.
+    page.get_by_role("button", name="Show your notebooks and files").click()
+    column = page.locator("#library").bounding_box()
+    panel = page.locator("#sidebar").bounding_box()
+    assert abs(column["width"] - panel["width"]) <= 1
+    buttons = page.locator(".masthead-panel").bounding_box()
+    assert buttons["x"] >= panel["x"] and buttons["x"] + buttons["width"] <= panel["x"] + panel["width"] + 1
 
 
 def test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corner(page):

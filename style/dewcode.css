@@ -178,6 +178,21 @@ button, .button { white-space: nowrap; }
 .masthead-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
 .masthead-end { display: flex; align-items: center; gap: 0.25rem; }
 .masthead-end:empty { display: none; }
+.masthead-install { display: contents; }
+/* The bar's right end: the panel's buttons and Settings. On a wide window it
+ * is as wide as the panel, its left edge over the panel's, as the corner is
+ * over the column; so its buttons don't move as the panel opens, and a
+ * hairline joins the panel's edge while it is open. */
+.masthead-panel { display: flex; align-items: center; gap: 0.25rem; flex: none; }
+@media (min-width: 64rem) {
+  .masthead-panel {
+    width: calc(var(--sidebar-width) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
+    border-left: 1px solid transparent; justify-content: space-between;
+  }
+  /* Three words in the panel's width: a little less padding than elsewhere. */
+  .masthead-panel .panel-button { padding-inline: 0.3rem; }
+  :root:has(.sidebar:not([hidden])) .masthead-panel { border-left-color: var(--rule); }
+}
 /* Variables, Reference and Settings: each opens its part of the panel on the right. */
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
 .panel-button .icon { width: 1.15rem; height: 1.15rem; }
@@ -213,12 +228,15 @@ button, .button { white-space: nowrap; }
   .masthead .status > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .masthead .status { padding: 0.5rem 0.3rem; margin-left: 0.2rem; }
 }
-/* On a narrower window the bar keeps to one line: Restart, Variables and
- * Reference keep their icons, and their words become their tips. On a
+/* On a narrower window the bar keeps to one line: Settings, then Restart,
+ * Variables and Reference keep their icons, and their words become their tips. On a
  * phone, the notebook's buttons take a second line of their own. */
 @media (max-width: 63.99rem) {
   .masthead, .masthead-slot, .bar-tools { flex-wrap: nowrap; }
   .masthead { gap: 0.3rem; }
+  /* Settings goes to its gear first, its word its tip. */
+  .masthead-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .masthead-settings .panel-button { padding: 0.4em; }
 }
 @media (max-width: 51.99rem) {
   .masthead .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -228,7 +246,7 @@ button, .button { white-space: nowrap; }
 @media (max-width: 30rem) {
   .masthead { flex-wrap: wrap; }
   .masthead-slot { order: 3; flex-basis: 100%; }
-  .masthead-end { margin-left: auto; }
+  .masthead-panel { margin-left: auto; }
 }
 /* Find: a field at the bar's far end, before the panel's buttons, opened
  * from anywhere with Ctrl K. Its results hang under it in one box, grouped,
@@ -343,10 +361,14 @@ button, .button { white-space: nowrap; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 .notebook {
-  /* Spare width goes a third to the left and two thirds to the right, as a
-     book's inner margin, by the binding (here the column), is the narrower. */
-  --page: calc(var(--measure) + var(--gutter) + 2.5rem);
-  max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.5rem 1.25rem 40vh;
+  /* The cells sit centred in the window, so the column and the panel open
+     beside them and nothing moves. Where the column leaves no room for that,
+     they go only as far right as it needs; where both sides leave too little,
+     they narrow. --left is how much of the window the column takes. */
+  --side: 0.75rem;
+  --page: calc(var(--measure) + var(--gutter) + 2 * var(--side));
+  --centred: calc((100vw - var(--measure)) / 2 - var(--left) - var(--side) - var(--gutter));
+  max-width: var(--page); margin: 0 0 0 max(0px, min(var(--centred), 100% - var(--page))); padding: 1.5rem var(--side) 40vh;
   position: relative; min-height: calc(100vh - var(--bar));
 }
 .read-only-note {
@@ -892,7 +914,14 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 /* ---------- The column: My work, the Tour, Give feedback ---------- */
 
 /* In text units until the reader drags its edge, then in pixels (library.js). */
-:root { --library-width: 14rem; }
+:root { --library-width: 20rem; }
+/* How much of the window the column takes, for centring the cells: none
+   while it is folded, or on a narrow window, where it opens over the page. */
+:root { --left: 0px; }
+@media (min-width: 64rem) {
+  :root { --left: min(var(--library-width), 50vw); }
+  body.library-folded { --left: 0px; }
+}
 
 .shell { flex: 1; display: flex; min-height: 0; align-items: flex-start; }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-self: stretch; }

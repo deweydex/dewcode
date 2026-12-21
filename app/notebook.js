@@ -152,13 +152,16 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     type: "button", class: wordless ? "quiet panel-button wordless" : "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar",
     "data-panel": id, "data-tip": wordless ? label : undefined, "aria-label": wordless ? label : undefined, "data-word-tip": wordless ? undefined : "", onclick: () => togglePanel(id),
   }, icon(iconName), wordless ? null : el("span", { class: "bar-word" }, label));
-  // Settings opens the panel too, from the column's foot (library.js).
+  // Settings opens the panel too, from the bar's right end (library.js).
   const panelButtons = [panelButton("variables", wordOf("variables"), "variables"), panelButton("reference", wordOf("reference"), "book")];
   // Run all, Python's chip and ⋯: one group, which on a wide window starts
   // where the notebook's title starts (alignBar, below).
   const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, pythonChip, moreButton);
   masthead.replaceChildren(barTools, statusLine);
-  mastheadEnd.replaceChildren(installBarButton(), panelButtons[0], panelButtons[1]);
+  // Install sits left of the panel's buttons, outside the panel's width.
+  const installSlot = document.getElementById("masthead-install");
+  installSlot?.replaceChildren(installBarButton());
+  mastheadEnd.replaceChildren(panelButtons[0], panelButtons[1]);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
@@ -859,7 +862,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // The bar's ⋯: the notebook's row menu, with what acts on the whole
   // notebook above it. With the column folded it also carries the column's
-  // foot: Settings, Help's Tour and Keys, and Give feedback.
+  // foot: Help's Tour and Keys, and Give feedback. (Settings is in the bar.)
   function notebookMenu(anchor) {
     const items = menuFrom("notebook", notebookHandlers());
     if (library?.isFolded()) items.push(null, ...library.footItems(anchor));
@@ -1476,6 +1479,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.notebookOnShow = null; library.settingsShown(false); }
       unprovide();
       mastheadEnd.replaceChildren();
+      installSlot?.replaceChildren();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());
       engine.terminate();
     },

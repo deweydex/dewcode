@@ -63,12 +63,15 @@ export function libraryView({ root, toggle }) {
   const tree = el("ul", { class: "work-tree", role: "tree", "aria-labelledby": "work-title" });
   const workHead = el("div", { class: "library-head" }, workTitle, addButton, upload, opener, folderPicker);
 
-  // Help is a small menu: the Tour, Keys and Find. Settings opens the panel on
-  // the right at Settings, so a change shows on the notebook as it is made.
+  // Help is a small menu: the Tour, Keys and Find. Settings, at the bar's
+  // right end over the panel it opens, opens the panel at Settings, so a
+  // change shows on the notebook as it is made; on a page with no notebook it
+  // opens the newest first.
   const helpButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "menu",
     onclick: () => menu(helpButton, menuFrom("help", helpHandlers()), { align: "left" }) }, icon("tour"), el("span", {}, "Help"));
-  const settingsButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-controls": "sidebar", "aria-expanded": "false",
-    onclick: () => openSettings() }, icon("settings"), el("span", {}, wordOf("settings")));
+  const settingsButton = el("button", { type: "button", class: "quiet panel-button", "aria-controls": "sidebar", "aria-expanded": "false", "data-word-tip": "",
+    onclick: () => openSettings() }, icon("settings"), el("span", { class: "bar-word" }, wordOf("settings")));
+  document.getElementById("masthead-settings")?.replaceChildren(settingsButton);
   const feedbackButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "dialog", "aria-expanded": "false",
     onclick: () => feedback(feedbackButton) }, icon("flag"), el("span", {}, "Give feedback"));
   // Download all: My work as one .zip, which brings it all back on another
@@ -84,7 +87,7 @@ export function libraryView({ root, toggle }) {
     recentBox,
     workHead,
     tree,
-    el("div", { class: "library-foot" }, allButton, helpButton, settingsButton, installRow(), feedbackButton));
+    el("div", { class: "library-foot" }, allButton, helpButton, installRow(), feedbackButton));
   root.setAttribute("aria-label", "Notebooks and files");
 
   let route = "";
@@ -1196,7 +1199,6 @@ export function libraryView({ root, toggle }) {
     // The notebook's ⋯ menu carries the foot while the column is folded.
     isFolded: () => root.hidden,
     footItems: (anchor) => [
-      { id: "settings", label: wordOf("settings"), run: () => openSettings() },
       ...menuFrom("help", helpHandlers()).filter((i) => i?.id !== "find"),
       { id: "feedback", label: wordOf("feedback"), run: () => feedback(anchor) },
     ],

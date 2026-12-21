@@ -4,7 +4,7 @@ the notebook's own menu, and the note on a small screen."""
 import json
 
 from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, run
+from helpers import add_cell, download_as, new_notebook, run, settings_button
 from playwright.sync_api import expect
 
 
@@ -121,8 +121,7 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
     sidebar = page.locator("#sidebar")
     for name in ("Variables", "Reference", "Settings"):
-        # Settings opens the same panel from the column's foot.
-        button = page.locator(".library-foot").get_by_role("button", name=name) if name == "Settings" else page.get_by_role("button", name=name, exact=True)
+        button = page.locator(".masthead-panel").get_by_role("button", name=name, exact=True)
         button.click()
         expect(sidebar).to_be_visible()
         expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
@@ -130,7 +129,7 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     # The panel's own tabs move the pressed button with them.
     page.get_by_role("tab", name="Variables").click()
     expect(page.get_by_role("button", name="Variables", exact=True)).to_have_attribute("aria-expanded", "true")
-    expect(page.locator(".library-foot").get_by_role("button", name="Settings")).to_have_attribute("aria-expanded", "false")
+    expect(settings_button(page)).to_have_attribute("aria-expanded", "false")
     page.get_by_role("button", name="Variables", exact=True).click()
     expect(sidebar).to_be_hidden()
     assert page.errors == []

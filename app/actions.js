@@ -103,12 +103,12 @@ export const ACTIONS = [
   { id: "download-all", word: "Download all", owner: "work", where: "The foot of the column", place: { control: "download-all" },
     also: "backup back up everything save all keep zip export my work wiped lab computer" },
 
-  // The panel on the right, opened from the bar (Settings from the column's foot).
+  // The panel on the right, opened from the bar's right end, over the panel.
   { id: "variables", word: "Variables", owner: "panel", where: "The bar", place: { control: "variables" },
     also: "names values inspector" },
   { id: "reference", word: "Reference", owner: "panel", where: "The bar", place: { control: "reference" },
     also: "docs documentation help syntax examples cheat sheet" },
-  { id: "settings", word: "Settings", owner: "panel", where: "The foot of the column", place: { control: "settings" },
+  { id: "settings", word: "Settings", owner: "panel", where: "The bar's right end", place: { control: "settings" },
     also: "preferences options appearance theme dark font size look" },
 
   // Help: a small menu at the column's foot, and dewcode's own rows beside it.

@@ -70,7 +70,7 @@ connection.
 | Help | A runnable notebook, the Tour, opened from Help at the column's foot, a small menu with the Tour, Keys and Find | Principle 4; Help is where a student looks first for help, and the Tour is what it opens |
 | Where controls live | One home per owner, one word per action, one list of actions that the menus and Find are drawn from; Show me opens where an action lives | A student learns the page once. The list keeps a word from drifting between a menu, a tooltip and Find (A Place for Every Control) |
 | Python's state and restarts | One chip in the bar, ● Python ▾: its state in words while busy, Restart Python and Restart and run all in its menu | Restart sat beside Run all looking as inviting, and the status line was a third thing about Python; now Python's state and what acts on Python are one control |
-| Settings | At the column's foot, with Help, Install and Give feedback; it opens the panel on the right, so a change shows as it is made | Settings is about dewcode, not about this notebook; the bar keeps to the notebook at work. While the column is folded, the bar's ⋯ carries it |
+| Settings | At the bar's right end, after Variables and Reference, over the panel it opens, so a change shows as it is made | First placed at the column's foot (Settings is about dewcode, not this notebook); moved back to the bar once the bar's right end became as wide as the panel, with room for three words, so it sits with the other two doors into the same panel |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, an `.html` snapshot | Each has its reader: Jupyter, Python, another student, paper, a course page |
 | Several notebooks | One tree of folders, notebooks and files in a column on the left, My work, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other; a course's weeks and their data sit together, as they will on a computer later |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
@@ -120,15 +120,20 @@ folded; on a wide window it is as wide as the column, so the column hangs from
 it. Then Run all, which becomes **Stop** while anything runs and Run all again
 after; **Python's chip**; and the notebook's ⋯ menu. On a wide window
 this group starts where the notebook's title starts, so Run all stands over
-the notebook it runs, and it follows the page as the column and the panel open
-and shut. Where the page starts further left than the corner's edge (the
+the notebook it runs; on a window too narrow to keep the page still, it
+follows the page as the column opens and shuts. Where the page starts further left than the corner's edge (the
 column folded on a laptop), the group keeps clear of the corner instead. At the
 right end: **Find**, a field with Ctrl K (⌘K on a Mac) at its right end, then,
 above where it opens, what opens the panel on the right: **Variables** and
-**Reference**, each an icon and its word. Each opens the panel on its part; the
+**Reference**, each an icon and its word, then **Settings**, a gear and its
+word. Each opens the panel on its part; the
 one whose part is open stays pressed, and pressing it again shuts the panel.
-Variables and Reference keep their words, since a student should not have to
-hover to tell them apart. Settings opens the same panel from the column's foot.
+The three keep their words, since a student should not have to hover to tell
+them apart. On a wide window the three sit in a block as wide as the panel,
+its left edge over the panel's, as the corner is over the column: they don't
+move as the panel opens, and while it is open a hairline carries the panel's
+edge up through the bar. On a narrower window Settings gives up its word
+first; then all three do, their words becoming their tips.
 
 **Python's chip** is one button for Python: a coloured dot, then "Python" when
 it is ready, or its state in words while it is busy ("Loading numpy…",
@@ -142,8 +147,8 @@ The bar's **⋯** is the notebook's row menu from the column (Copy path, Copy
 full path, Rename, Duplicate, Move to…, Download or share…, Delete), with
 what acts on the whole notebook above it: Clear all outputs, and Show all
 hidden code and output when some is hidden. Rename there selects the title.
-While the column is folded, it also carries the column's foot: Settings, the
-Tour, Keys and Give feedback.
+While the column is folded, it also carries the column's foot: the Tour, Keys
+and Give feedback.
 
 The notebook's name is not in the bar. It is the page's title, at the top above
 the cells, renamed by clicking it (read-only in the Tour), with "Saved in this
@@ -235,9 +240,9 @@ folders first, then notebooks, then files, each by name.
 - **At the foot**, kept in view as the column scrolls, first **Download all**
   (see [Download All](#download-all)), which is about the work, then dewcode's
   own corner: **Help** (a question mark), a small menu with the Tour, Keys and Find, and
-  marked while the Tour is on show; **Settings** (a gear), which opens the
-  panel on the right at Settings, from a page with no notebook by opening the
-  newest first; **Install dewcode**; and **Give feedback** (a flag). These are
+  marked while the Tour is on show; **Install dewcode**; and **Give feedback**
+  (a flag). Settings, about dewcode too, is in the bar over the panel it
+  opens; from a page with no notebook it opens the newest first. These are
   about dewcode, not the work, and used now and then, so they are out of the
   way but labelled. Give feedback opens a small box beside
   it with three doors: I have a question (GitHub Discussions), Something gives
@@ -276,8 +281,9 @@ How the tree behaves:
   deletes; typing the first letters of a name goes to it.
 - **What stays**: which folders are open, and the column's width.
 
-The column is 14rem wide and the panel on the right 20rem, in text units, so
-both keep their lines as the text grows. Each has an edge that drags, or moves
+The column and the panel on the right are each 20rem wide, in text units, so
+both keep their lines as the text grows, and the page between them is centred
+in the window (see [The Measure](#the-measure)). Each has an edge that drags, or moves
 by the arrow keys once focused; a width dragged to is kept in pixels, and a
 double-click on the edge lets it go. A deep tree is a reason to widen the
 column. The My work row is as tall as the sidebar's tabs, so the column, the
@@ -378,7 +384,7 @@ when they cannot see it. The rules:
 1. **One home per owner.** A control lives with what it acts on: the
    student's notebooks and files in the column, the notebook at work and
    Python in the bar, a cell on the cell, things to consult in the panel,
-   dewcode itself at the column's foot.
+   dewcode itself at the column's foot, but Settings with the panel it opens.
 2. **Every thing has one ⋯**, at its top right, and right-click opens the
    same menu. What is done often is a visible button, never only in ⋯.
 3. **Every ⋯ reads in the same order**: show or hide; what is special to this
@@ -648,7 +654,8 @@ says so.
 | A row dragged into a Python cell types its path in quotes; into HTML, bare | `test_a_row_dragged_into_code_types_its_path` |
 | A string offers the folders and files reachable from the notebook; outside strings, Python's names only | `test_a_string_offers_the_files_reachable_from_here` |
 | A missing file says where Python looked and where the file is, and can move it there; a name found nowhere says so | `test_a_missing_file_says_where_python_looked_and_where_the_file_is` |
-| The bar holds Python's chip (its state, Restart Python, Restart and run all) and no gear; the column's foot holds Help (Tour, Keys, Find) and Settings, which opens the panel, from any page | `test_the_bar_holds_pythons_chip_and_the_foot_holds_help_and_settings` |
+| The bar holds Python's chip (its state, Restart Python, Restart and run all) and Settings, which opens the panel, from any page; the column's foot holds Help (Tour, Keys, Find) | `test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help` |
+| On a wide window the cells are centred and stay put as the column and the panel open; the two are the same width, and the panel's buttons sit over the panel | `test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open` |
 | A notebook's row menu and the bar's ⋯ say the same words in the same order; Duplicate everywhere; a cell's ⋯ keeps Add a cell below… | `test_a_notebooks_row_and_the_bar_say_the_same_words` |
 | Right-click on a cell outside its code opens its ⋯; in code the browser's menu stays | `test_right_click_on_a_cell_opens_its_menu_but_code_keeps_the_browsers` |
 | Find lists every action grouped by owner with nothing typed; students' words find an action and say where it lives; Enter does it; Shift+Enter opens its menu with focus on it | `test_find_does_an_action_or_shows_where_it_lives` |
@@ -1012,7 +1019,7 @@ browser to keep its storage (which Chrome and Edge grant an installed app
 without asking), and Safari, which clears a site's storage after seven days
 away, exempts apps on the Dock or Home Screen.
 
-- **Install dewcode** at the foot of the column, below Help and Settings, until it is
+- **Install dewcode** at the foot of the column, below Help, until it is
   installed. Where the browser makes no offer (Safari, or Chrome before it has
   decided), it opens the steps for this browser. In Firefox, which can't
   install, it is not shown.
@@ -1131,13 +1138,15 @@ pictures, code and output use the cell's full width. Code is set at 0.85 of the
 text size, so larger text gives the same lines, larger. Settings change the
 line length (the prose follows) and the share.
 
-Where the window is wider than the notebook needs, the spare width goes a third
-to the left and two thirds to the right, as a book's inner margin is the
-narrower: the cells stay near the column, and the right keeps room for the
-sidebar, which moves them less when it opens. Where the window is narrower, the
-cells squeeze and long lines wrap; nothing folds away by itself. On a 1366-pixel
-laptop at the usual text size, with the column and sidebar both open, a cell
-holds about 59 characters of code; at 22 px text, about 40.
+Where the window is wide enough, the cells sit centred in the window itself,
+not in the space between the column and the panel, so opening or folding
+either moves nothing: on a 1920-pixel screen the code has the same margin on
+each side, the column and the panel open into it, and the cells stay where
+they were. Where the column leaves too little room for that, the cells go only
+as far right as the column needs, and where the panel then leaves too little
+room on the right, they narrow and long lines wrap; nothing folds away by
+itself. On a 1366-pixel laptop at the usual text size, with the column and
+the panel both open, a cell holds about 58 characters of code.
 
 ## The Tour and Starters
 
@@ -1271,7 +1280,7 @@ app/
   main.js                 start-up and the address
   config.js               every outside address, the Pyodide release, the preloaded packages
   intro.js                what dewcode is: the band the mark folds open and shut
-  library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Settings, Install, Give feedback
+  library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Install, Give feedback; Settings in the bar
   actions.js              every action: its word, the words students use, whose it is, where it lives, its key; menus, Find and Show me draw from it
   work.js                 the tree: paths, names, changes, and keeping it and Python's /work in step
   notebook.js             a notebook: cells, its buttons in the bar, sidebar
@@ -1373,15 +1382,15 @@ The first version, December 2026. Built and tested:
   the student's own; Download all, one .zip of My work that brings it back,
   with a line that turns rust after a week of changes;
 - the panel on the right: Variables and Reference, each opened from its own
-  button in the bar, and Settings, opened from the column's foot;
+  button in the bar, and Settings, from the bar's right end beside them;
 - files in the column: list, add, download, delete;
 - the Reference: notes for four languages with examples to insert or copy, a
   colour picker, and a page of its own;
 - every setting in [Appearance](#appearance-and-look), with six accents and
   light and dark themes;
 - a sidebar whose width can be dragged or set from the keyboard;
-- the column of notebooks with the open one's headings, Help, Settings,
-  Install and Give feedback at its foot, and dewcode's own tooltips;
+- the column of notebooks with the open one's headings, Help, Install and
+  Give feedback at its foot, and dewcode's own tooltips;
 - one list of actions, which the menus and Find are drawn from, and Show me;
 - the page set in characters: 80 columns of code, about 70 of prose, Run under
   the code;
