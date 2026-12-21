@@ -160,3 +160,33 @@ def test_a_small_screen_gets_a_note_that_can_be_closed(page):
     page.reload()
     expect(page.get_by_role("note")).to_be_hidden()
     page.set_viewport_size({"width": 1200, "height": 800})
+
+
+def seam_words(seam):
+    return [b.inner_text().replace("\u25be", "").strip() for b in seam.locator(".add").all()]
+
+
+def test_a_seam_offers_more_of_the_code_above_then_text_then_the_rest(page):
+    new_notebook(page)
+    add_cell(page, "sql", "SELECT 1;")
+    end = page.locator(".seam.always")
+    assert seam_words(end) == ["+ SQL", "+ Text", "+ more"]
+    end.locator(".add-more").click()
+    assert page.get_by_role("menuitem").all_inner_texts() == ["Python", "JavaScript", "Web"]
+    page.keyboard.press("Escape")
+    # A text cell doesn't count: the seam under it follows the SQL above.
+    add_cell(page, "text", "Notes")
+    assert seam_words(end) == ["+ SQL", "+ Text", "+ more"]
+    # With nothing above it, the first seam offers Python.
+    assert seam_words(page.locator(".seam").first) == ["+ Python", "+ Text", "+ more"]
+    # The first button makes more of the same; a change of kind carries through.
+    end.locator(".add").first.click()
+    assert kinds(page) == ["sql", "text", "sql"]
+    page.locator(".cell").last.locator(".cell-kind").click()
+    page.get_by_role("menuitem", name="JavaScript").click()
+    assert seam_words(end) == ["+ JavaScript", "+ Text", "+ more"]
+    end.locator(".add-more").click()
+    page.get_by_role("menuitem", name="Web").click()
+    assert kinds(page) == ["sql", "text", "javascript", "web"]
+    assert seam_words(end) == ["+ Web", "+ Text", "+ more"]
+    assert page.errors == []
