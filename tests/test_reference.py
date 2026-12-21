@@ -113,8 +113,11 @@ def open_reference(page):
     page.wait_for_selector(".ref-section")
 
 
-def open_section(page, title):
-    page.locator(".ref-section summary", has_text=re.compile(f"^{re.escape(title)}$")).click()
+def open_topic(page, title):
+    """Opens a topic of the Reference by its name, and gives it."""
+    topic = page.locator(".ref-entry:visible", has=page.locator("h4", has_text=re.compile(f"^{re.escape(title)}$")))
+    topic.locator("summary").click()
+    return topic
 
 
 def test_the_reference_opens_on_the_current_cells_language_and_finds(page):
@@ -126,8 +129,8 @@ def test_the_reference_opens_on_the_current_cells_language_and_finds(page):
     search.fill("join")
     shown = page.locator(".ref-entry:visible")
     expect(shown.first).to_be_visible()
-    for text in shown.all_inner_texts():
-        assert "join" in text.lower()
+    for i in range(shown.count()):
+        assert "join" in shown.nth(i).text_content().lower()
     search.fill("nothing has this word")
     expect(page.locator(".ref-none")).to_be_visible()
     search.fill("")
@@ -142,16 +145,14 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     new_notebook(page)
     cell = add_cell(page, "python", "x = 1")
     open_reference(page)
-    open_section(page, "Showing and asking")
-    page.locator(".ref-entry", has_text="print()").get_by_role("button", name="Insert this example").click()
+    open_topic(page, "print()").get_by_role("button", name="Insert this example").click()
     editor = cell.locator(".cm-content")
     expect(editor).to_contain_text('x = 1name = "Aoife"print("Hello", name)', use_inner_text=False)
     assert page.locator(".cell").count() == 1
 
     # A CSS example while a Python cell is current makes a Web cell below.
     page.locator(".ref-languages button", has_text="HTML & CSS").click()
-    open_section(page, "Colours and text")
-    page.locator(".ref-section[open] .ref-entry").first.get_by_role("button", name="Insert this example").click()
+    open_topic(page, "Colour and background").get_by_role("button", name="Insert this example").click()
     expect(page.locator(".cell")).to_have_count(2)
     web = page.locator(".cell").nth(1)
     assert web.get_attribute("data-kind") == "web"
@@ -160,7 +161,7 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     expect(css).not_to_be_empty()
 
     # The colour picker's hex goes into that cell's CSS, at the cursor.
-    open_section(page, "Colour")
+    open_topic(page, "Picking a colour")
     page.locator(".colour-typed").fill("teal")
     page.get_by_role("button", name="Insert the hex code").click()
     expect(css).to_contain_text("#008080")
@@ -170,7 +171,7 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
 def test_the_colour_picker_gives_each_form_and_the_nearest_name(page):
     page.goto("#/reference")
     page.locator(".ref-languages button", has_text="HTML & CSS").click()
-    open_section(page, "Colour")
+    open_topic(page, "Picking a colour")
     typed = page.locator(".colour-typed")
     typed.fill("#2a7f62")
     forms = page.locator(".colour-forms")
@@ -189,10 +190,13 @@ def test_the_reference_page_shows_every_language_with_copy_but_no_insert(page):
     page.goto("#/reference")
     for ref_id, label in (("python", "Python"), ("sql", "SQL"), ("javascript", "JavaScript"), ("web", "HTML & CSS")):
         page.locator(".ref-languages button", has_text=label).click()
-        expect(page.locator(".ref-section")).to_have_count(len(parse(FILES[ref_id])))
+        sections = parse(FILES[ref_id])
+        expect(page.locator(".ref-section")).to_have_count(len(sections))
+        # Every topic's name is in view, under its section's name.
+        expect(page.locator(".ref-entry summary h4")).to_have_count(sum(len(s["entries"]) for s in sections))
         # Every example is coloured as a cell would colour it.
         assert page.locator(".ref-code span[class^=tok-]").count() > 10
-    # Folded sections hide their buttons from roles, so count them as elements.
+    # Closed topics hide their buttons from roles, so count them as elements.
     assert page.locator("button[aria-label='Insert this example']").count() == 0
     assert page.locator("button[aria-label='Copy this example']").count() > 0
 
@@ -226,3 +230,36 @@ def test_a_text_cell_opens_only_from_its_edit_button(page):
     cell.locator(".cell-prose").focus()
     page.keyboard.press("Enter")
     expect(cell.locator(".cm-content")).to_be_focused()
+
+
+def test_searching_puts_the_section_named_first_then_the_topics_named(page):
+    page.goto("#/reference")
+    search = page.get_by_role("searchbox", name="Find in the Python reference")
+    search.fill("list")
+    groups = page.locator(".ref-results .ref-section h3")
+    # The section called Lists, whole, before anything that only mentions lists.
+    expect(groups.first).to_have_text("Lists")
+    expect(page.locator(".ref-named .ref-entry")).to_have_count(4)
+    expect(groups.nth(1)).to_have_text("Also with \u201clist\u201d")
+    # Of the rest, a topic named for it comes before one that only says it,
+    # each with its section's name.
+    first = page.locator(".ref-also .ref-entry").first
+    expect(first.locator("h4")).to_have_text("for over a list")
+    expect(first.locator(".ref-where")).to_have_text("Loops")
+    # A topic found only in its example's code shows only when nothing else is:
+    # nearly every example says print().
+    search.fill("print")
+    expect(page.locator(".ref-results .ref-entry h4").first).to_have_text("print()")
+    assert page.locator(".ref-results .ref-entry").count() < 6
+    # A word is found where a word starts: "list" is not in "enlist".
+    search.fill("ist")
+    expect(page.locator(".ref-none")).to_be_visible()
+    # Enter opens the first topic found; clearing the search keeps it open, in its place.
+    search.fill("sorting")
+    search.press("Enter")
+    topic = page.locator(".ref-entry[open]")
+    expect(topic.locator("summary")).to_be_focused()
+    search.fill("")
+    expect(page.locator(".ref-index")).to_be_visible()
+    expect(page.locator(".ref-index .ref-entry[open] h4")).to_have_text("Sorting")
+    assert page.errors == []

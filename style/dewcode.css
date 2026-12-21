@@ -853,24 +853,35 @@ main:focus { outline: none; }
 .ref-intro { color: var(--pencil); }
 .ref-body { border-top: 1px solid var(--rule); }
 
-/* A section is a fold: its name on a ruled line, its entries inside. */
-.ref-section { border-bottom: 1px solid var(--rule); }
-.ref-section > summary {
-  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.1rem;
+/* An index: each section's name as a small plain heading, and under it
+ * every topic's name on a line of its own, which opens to the topic. */
+.ref-section { padding: 0.15rem 0 0.35rem; }
+.sidebar .ref-section h3, .reference .ref-section h3 {
+  margin: 0.7rem 0 0.15rem; font-size: 0.78rem; font-weight: 700; color: var(--pencil); letter-spacing: 0.01em;
 }
-.ref-section > summary::-webkit-details-marker { display: none; }
-.ref-section > summary::before {
-  content: ""; width: 0.4rem; height: 0.4rem; border-right: 1.5px solid var(--pencil); border-bottom: 1.5px solid var(--pencil);
-  rotate: -45deg; transition: rotate 120ms; flex: none;
-}
-.ref-section[open] > summary::before { rotate: 45deg; }
-.ref-section > summary:hover h3 { color: var(--accent); }
-.sidebar .ref-section h3, .reference .ref-section h3 { margin: 0; font-size: 0.92rem; color: var(--ink); }
-.ref-section[hidden] { display: none; }
+.reference .ref-named h3 { font-size: 0.92rem; color: var(--ink); }
+.reference .ref-also { border-top: 1px solid var(--rule); margin-top: 0.4rem; }
+.ref-section-intro { font-size: 0.85rem; color: var(--pencil); margin-bottom: 0.2rem; }
+.ref-index[hidden], .ref-results[hidden] { display: none; }
 
-.ref-entry { padding: 0.2rem 0 0.9rem 0.85rem; }
-.ref-entry[hidden] { display: none; }
-.ref-entry h4 { margin: 0.35rem 0 0.25rem; font-size: 0.9rem; }
+.ref-entry > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.45rem; padding: 0.22rem 0.1rem;
+  border-radius: var(--radius);
+}
+.ref-entry > summary::-webkit-details-marker { display: none; }
+.ref-entry > summary::before {
+  content: ""; width: 0.36rem; height: 0.36rem; border-right: 1.5px solid var(--pencil); border-bottom: 1.5px solid var(--pencil);
+  rotate: -45deg; transition: rotate 120ms; flex: none; translate: 0 -0.12em;
+}
+.ref-entry[open] > summary::before { rotate: 45deg; }
+.ref-entry > summary:hover h4 { color: var(--accent); }
+.ref-entry h4 { margin: 0; font-size: 0.9rem; font-weight: 400; flex: 1; min-width: 0; }
+.ref-entry[open] h4 { font-weight: 700; }
+/* The section's name shows only among the topics found elsewhere. */
+.ref-where { display: none; font-size: 0.75rem; color: var(--pencil); flex: none; }
+.ref-also .ref-where { display: inline; }
+.ref-entry-body { padding: 0.1rem 0 0.8rem 0.85rem; }
+@media (prefers-reduced-motion: reduce) { .ref-entry > summary::before { transition: none; } }
 .ref-example { margin: 0.45rem 0 0; }
 .ref-code {
   margin: 0; background: var(--paper-sunk); border: 1px solid var(--rule); border-radius: var(--radius) var(--radius) 0 0;
