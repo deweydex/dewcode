@@ -78,6 +78,7 @@ def _bundle(obj) -> dict:
         for method, mime in (
             ("_repr_html_", "text/html"),
             ("_repr_markdown_", "text/markdown"),
+            ("_repr_latex_", "text/latex"),
             ("_repr_svg_", "image/svg+xml"),
             ("_repr_png_", "image/png"),
             ("_repr_jpeg_", "image/jpeg"),
@@ -128,6 +129,24 @@ class Markdown:
         return self.data
 
 
+class Math:
+    """A formula in TeX, drawn as Jupyter draws it: Math(r"\\frac{a}{b}")."""
+
+    def __init__(self, data: str = ""):
+        self.data = data.strip().strip("$")
+
+    def _repr_latex_(self):
+        return f"$\\displaystyle {self.data}$"
+
+
+class Latex:
+    def __init__(self, data: str = ""):
+        self.data = data
+
+    def _repr_latex_(self):
+        return self.data
+
+
 class Image:
     def __init__(self, data: bytes | None = None, filename: str | None = None):
         if filename is not None:
@@ -148,6 +167,8 @@ def _install_ipython() -> None:
     module.HTML = HTML
     module.Markdown = Markdown
     module.Image = Image
+    module.Math = Math
+    module.Latex = Latex
     package.display = module
     # matplotlib and others call IPython.get_ipython() when they see IPython
     # loaded; None tells them, truthfully, that no IPython shell is running.

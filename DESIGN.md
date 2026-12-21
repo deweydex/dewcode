@@ -527,7 +527,7 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 | Kind | What it does |
 |---|---|
 | **Python** | Runs in the shared Python session. Every Python cell sees the names earlier cells made. Output, plots and errors appear below it. |
-| **Text** | Markdown: headings, bold, italics, lists, links, code, tables and maths (`$x^2$`). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. Can hold a picture, which stays inside the notebook. |
+| **Text** | Markdown: headings, bold, italics, lists, links, code, tables, maths and pictures (below). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
 | **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
@@ -541,6 +541,35 @@ finishes a text cell; the arrows move a cell from its grip. The ⋯ menu's
 Python cells complete names as the student types, from the live session, so a
 DataFrame's columns complete after the cell that made it has run. Pausing on a
 name shows its documentation.
+
+### Maths and Pictures in Text Cells
+
+Maths is written as Jupyter writes it, so a notebook brought from Jupyter or
+Colab reads the same: `$x^2$` inside a line, and `$$...$$` for a formula set
+apart on a line of its own. KaTeX draws it, from a copy kept in the site, so
+maths works offline; it is loaded the first time a page has maths on it, so a
+notebook without maths starts no slower. A dollar sign is money, not maths,
+when the one after it follows a space or comes before a digit, so "$5 or $10"
+stays as written; `\$` is a dollar sign anywhere. Maths in code (`` `$x$` ``)
+stays code. A slip in the TeX shows in red, as typed, and the rest of the cell
+still draws. KaTeX also writes each formula as MathML, which screen readers
+read. Python can show maths too: `from IPython.display import Math`, then
+`Math(r"\frac{1}{2}")`, and anything with a `_repr_latex_`, such as a sympy
+expression. The .html copy keeps the maths as MathML, which browsers draw
+without KaTeX's fonts.
+
+A picture pasted or dragged into a text cell while it is being edited is kept
+inside the cell, as Jupyter keeps one: as an attachment, named in the words as
+`![Describe the picture](attachment:picture.png)`, with the words in the
+brackets selected, to be written over with what the picture shows. They are
+what a screen reader says, and what shows if the picture can't. A second
+picture gets a name of its own (`picture-2.png`). One over a megabyte is drawn
+again at most 1600 pixels across, as a JPEG, and the notebook says so; one
+still over five megabytes is refused, with a reason. A picture whose words are
+deleted is left out when the notebook is saved as a file, and dropped from the
+cell the next time the notebook opens, when no Undo can want it back. Pictures
+go with a `.ipynb` and the .html copy, and Duplicate copies them; a share link
+leaves them out, as it leaves out outputs.
 
 ## Criteria
 
@@ -599,6 +628,11 @@ says so.
 | A Web cell's page opens full size in a tab of its own with no way back to dewcode's window, and becomes a notebook of its own | `test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project` |
 | A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
+| Maths in a text cell is drawn; money and code stay as written; a slip shows in red | `test_maths_is_drawn_and_money_and_code_stay_as_written` |
+| The .html copy keeps maths, as MathML | `test_maths_goes_into_a_page_to_read_as_mathml` |
+| A pasted picture is kept on its cell under a name of its own, and goes into the .ipynb and back | `test_a_pasted_picture_is_kept_on_the_cell_and_in_the_ipynb` |
+| A picture whose words are gone is left out of the .ipynb | `test_a_picture_whose_words_are_gone_is_left_out_of_the_ipynb` |
+| Python shows a formula with `IPython.display.Math` | `test_python_can_show_a_formula` |
 
 ### The Reference
 
@@ -729,11 +763,11 @@ dewcode follows Jupyter:
 
 - The value of a cell's last line is shown, unless it ends in `;` or is `None`.
 - A value is shown through its richest representation: `_repr_html_` (a pandas
-  DataFrame as a table), `_repr_svg_`, `_repr_png_`, `_repr_markdown_`, then
-  `repr()`.
+  DataFrame as a table), `_repr_svg_`, `_repr_png_`, `_repr_markdown_`,
+  `_repr_latex_` (maths, drawn by KaTeX), then `repr()`.
 - `display(value)` shows a value mid-cell, the same way. It is available
   without an import, as in Jupyter, and `from IPython.display import display,
-  HTML, Markdown` works, through a small `IPython.display` module that dewcode
+  HTML, Markdown, Math, Latex` works, through a small `IPython.display` module that dewcode
   provides.
 - `print()` output appears as it happens, not when the cell ends.
 
@@ -1223,7 +1257,7 @@ is short, with cells to run and change:
 20. What is different here: turtle, the web, threads, plots as pictures, Stop.
 21. Keys: the two that run a cell; the rest are under Keys in the ⋯ menu.
 
-Maths in text cells joins it when it is built.
+Its section on text cells shows maths, and says how pictures go in.
 
 A check runs every Tour cell in the browser on every change to dewcode and
 fails if any cell errors where it should not, or if the cell tagged
@@ -1345,7 +1379,7 @@ app/
   zip.js                  writing and reading a .zip, deflated by the browser, no library
   store.js                the tree's records and contents (IndexedDB)
   settings.js             the reader's settings
-  markdown.js, sanitize.js  text cells, and cleaning HTML
+  markdown.js, sanitize.js  text cells, their maths and pictures, and cleaning HTML
   ui.js                   elements, icons, menus, notices
 engine/worker.js          Python, in a Web Worker
 python/dewcode_runtime.py what Python cells run inside: display, errors, SQL, variables
@@ -1353,7 +1387,7 @@ python/dewcode_widgets.py interact(): the controls' rules, testable without a br
 style/                    the stylesheet, its fonts and the site icon
 notebooks/tour.ipynb      the Tour
 starters/                 the examples, and index.json listing them
-vendor-src/               CodeMirror and marked, bundled with esbuild into vendor/
+vendor-src/               CodeMirror, marked and KaTeX, bundled with esbuild into vendor/
 tools/fetch_pyodide.py    a trimmed Pyodide for the tests
 tests/                    the browser tests
 ```
@@ -1446,6 +1480,8 @@ The first version, December 2026. Built and tested:
 - cells moved by a grip, their kind changed from its name at their top right, and their code or
   output hidden; Restart and run all, Clear all outputs, and Keys under Help;
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
+- maths in text cells (KaTeX, kept in the site) and from Python, and pictures
+  pasted or dropped into text cells, kept as Jupyter keeps them;
 - the installable app: one service worker for isolation and keeping dewcode,
   Python kept once a notebook opens, a manifest and icons, and Install.
 
@@ -1454,11 +1490,10 @@ Not built yet, in the order they are planned:
 1. File view (the notebook as one Python file).
 2. A real folder on the computer, and OPFS; files are in IndexedDB for now.
 3. The offline zip.
-4. Maths in text cells (KaTeX), and pictures pasted into text cells.
-5. Lexend and OpenDyslexic among the fonts.
-6. Examples five to eight: sliders, files and modules, sympy, a game loop.
-7. Notices for a changed module, and for a private window.
-8. An automated accessibility check (axe).
+4. Lexend and OpenDyslexic among the fonts.
+5. Examples five to eight: sliders, files and modules, sympy, a game loop.
+6. Notices for a changed module, and for a private window.
+7. An automated accessibility check (axe).
 
 ## Risks and Open Questions
 

@@ -5,7 +5,7 @@
 // dewcode link carries the notebook in a share link, for a reader who wants
 // to run it.
 
-import { renderMarkdown } from "./markdown.js";
+import { renderMarkdown, latexAsMarkdown, typesetWith } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
 import { highlightInto } from "./editor.js";
 import { INTERACT } from "./formats.js";
@@ -75,6 +75,7 @@ function display(data) {
   }
   if (data["image/svg+xml"]) return make("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
   if (data["text/markdown"]) { const d = make("div", { class: "rich prose" }); d.innerHTML = renderMarkdown(data["text/markdown"]); return d; }
+  if (data["text/latex"]) { const d = make("div", { class: "rich prose" }); d.innerHTML = renderMarkdown(latexAsMarkdown(data["text/latex"])); return d; }
   return make("pre", {}, data["text/plain"] ?? "");
 }
 
@@ -98,7 +99,7 @@ function cellNode(cell) {
   const body = make("div", { class: "body" });
   if (cell.kind === "text") {
     const prose = make("div", { class: "prose" });
-    prose.innerHTML = renderMarkdown(cell.source);
+    prose.innerHTML = renderMarkdown(cell.source, cell.attachments);
     body.append(prose);
   } else if (cell.hideCode) {
     body.append(make("p", { class: "hidden" }, "Code hidden"));
@@ -123,7 +124,9 @@ function cellNode(cell) {
 }
 
 // The notebook as one page. openUrl, when given, is a share link that opens it in dewcode.
-export function toHtml(nb, { openUrl = null, when = new Date() } = {}) {
+// katex, when given, draws its maths, as MathML, which browsers draw without
+// KaTeX's styles or fonts; loadKatex() in markdown.js gives it.
+export function toHtml(nb, { openUrl = null, when = new Date(), katex = null } = {}) {
   const name = nb.name || "Untitled notebook";
   const day = when.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   const main = make("main", {},
@@ -133,6 +136,7 @@ export function toHtml(nb, { openUrl = null, when = new Date() } = {}) {
       make("p", {}, `Kept from ${APP_NAME} on ${day}. This page shows the notebook as it was; nothing in it runs.`)),
     ...nb.cells.map(cellNode),
     make("footer", {}, `Made with ${APP_NAME}, a notebook for Python, SQL, JavaScript, HTML and CSS that runs in the browser.`));
+  if (katex) typesetWith(katex, main);
   const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   return `<!doctype html>
 <html lang="en">

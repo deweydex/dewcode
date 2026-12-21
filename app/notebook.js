@@ -4,14 +4,14 @@
 import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
-import { renderMarkdown } from "./markdown.js";
+import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
 import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
 import { zip } from "./zip.js";
 import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
 import { newCell, newId, blankNotebook } from "./store.js";
 import * as work from "./work.js";
-import { INTERACT } from "./formats.js";
+import { INTERACT, bytesToBase64, usedPictures } from "./formats.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
@@ -29,6 +29,43 @@ export const KINDS = {
   web: { label: "Web", a: "a", runs: true },
 };
 
+// Pictures in text cells: past a megabyte one is drawn again smaller, and
+// past five it is too large to keep.
+const PICTURE_BIG = 1024 * 1024;
+const PICTURE_MOST = 5 * 1024 * 1024;
+const PICTURE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg" };
+
+// The picture at most 1600 pixels across, as a JPEG on white, or null if that
+// isn't smaller.
+async function smaller(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    return blob && blob.size < file.size ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
+// A name for a picture that no other picture in the cell has: from the file's
+// own name, or "picture" for a pasted one, which browsers all call image.png.
+function pictureName(cell, fileName, type) {
+  const ext = PICTURE_TYPES[type] || "png";
+  let base = (fileName || "").replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!base || base === "image") base = "picture";
+  const taken = cell.attachments || {};
+  let name = `${base}.${ext}`;
+  for (let n = 2; name in taken; n++) name = `${base}-${n}.${ext}`;
+  return name;
+}
+
 // mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
 // masthead, mastheadEnd: the bar's middle, for the name and the notebook's
 // buttons, and its right end, for the sidebar button.
@@ -36,6 +73,8 @@ export const KINDS = {
 // and lends Python to, so the files it adds go where Python sees them.
 export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "own", onCopy, library = null }) {
   const nb = notebook;
+  // Pictures whose words were deleted last time go now, when no undo can want them.
+  for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
   const views = new Map();          // cell id -> { root, editors, output, ... }
   let current = null;
   let runCounter = 0;
@@ -353,9 +392,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     else {
       const host = el("div", { class: "cell-editor" });
       body.append(host);
-      const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
+      const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold, $x^2$ is maths, and a picture can be pasted in.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
       const language = cell.kind === "text" ? "text" : cell.kind;
-      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, paths: cell.kind === "python" || cell.kind === "javascript" ? paths : null, hint: hints[cell.kind], onLayout: () => scheduleCorner(cell), onChange: (t) => { cell.source = t; edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, paths: cell.kind === "python" || cell.kind === "javascript" ? paths : null, pictures: cell.kind === "text" ? (file) => addPicture(cell, file) : null, hint: hints[cell.kind], onLayout: () => scheduleCorner(cell), onChange: (t) => { cell.source = t; edited(cell); } }));
     }
     if (cell.kind === "text") {
       // Clicking the words makes the cell the current one, and nothing more.
@@ -516,11 +555,29 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function renderText(cell) {
     const view = views.get(cell.id);
     if (!cell.source.trim()) return;
-    view.prose.innerHTML = renderMarkdown(cell.source);
+    view.prose.innerHTML = renderMarkdown(cell.source, cell.attachments);
+    typeset(view.prose).then(() => scheduleCorner(cell));
     scheduleOutline();
     view.root.classList.add("rendered");
     view.textButton.textContent = "Edit";
     scheduleCorner(cell);
+  }
+
+  // A picture pasted or dropped into a text cell is kept on the cell, under a
+  // name of its own. One larger than a megabyte is drawn again, at most 1600
+  // pixels across, so that the notebook stays quick to save and to send.
+  async function addPicture(cell, file) {
+    let blob = file;
+    if (file.size > PICTURE_BIG && /^image\/(png|jpeg|webp)$/.test(file.type)) blob = (await smaller(file)) || file;
+    if (blob.size > PICTURE_MOST) {
+      toast(`That picture is too large to keep in a notebook (${(blob.size / 1048576).toFixed(1)} MB). A screenshot of the part that matters will fit.`, { timeout: 0 });
+      return null;
+    }
+    const name = pictureName(cell, file.name, blob.type);
+    cell.attachments = { ...(cell.attachments || {}), [name]: { [blob.type]: bytesToBase64(new Uint8Array(await blob.arrayBuffer())) } };
+    if (blob !== file) toast("The picture was made smaller, to keep the notebook light.");
+    edited(cell);
+    return name;
   }
 
   function editText(cell) {
@@ -865,7 +922,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       "download-zip": { run: () => downloadPage(cell, "three"), when: web },
       "copy-code": { run: () => copyCode(cell) },
       "add-below": { run: () => setTimeout(() => menu(more() || pythonChip, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
-      "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : {})) },
+      "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
       "move-up": { run: () => moveCell(cell, -1), disabled: () => i() === 0 },
       "move-down": { run: () => moveCell(cell, 1), disabled: () => i() === nb.cells.length - 1 },
       "delete-cell": { run: () => removeCell(cell) },
@@ -1022,7 +1079,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       if (data[mime]) return el("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
     }
     if (data["image/svg+xml"]) return el("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
-    if (data["text/markdown"]) { const d = el("div", { class: "rich cell-prose" }); d.innerHTML = renderMarkdown(data["text/markdown"]); return d; }
+    if (data["text/markdown"]) { const d = el("div", { class: "rich cell-prose" }); d.innerHTML = renderMarkdown(data["text/markdown"]); typeset(d); return d; }
+    if (data["text/latex"]) { const d = el("div", { class: "rich cell-prose" }); d.innerHTML = renderMarkdown(latexAsMarkdown(data["text/latex"])); typeset(d); return d; }
     return el("pre", { class: "result" }, data["text/plain"] ?? "");
   }
 
