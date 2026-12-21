@@ -118,7 +118,8 @@ the mark, the word dewcode with its drop, which folds what dewcode is open and
 shut. The corner keeps its size and place whether the column is open or
 folded; on a wide window it is as wide as the column, so the column hangs from
 it. Then Run all, which becomes **Stop** while anything runs and Run all again
-after; **Python's chip**; and the notebook's ⋯ menu. On a wide window
+after; **Python's chip**; and the notebook's ⋯ menu.
+In File view, Run all is **Run the file**. On a wide window
 this group starts where the notebook's title starts, so Run all stands over
 the notebook it runs; on a window too narrow to keep the page still, it
 follows the page as the column opens and shuts. Where the page starts further left than the corner's edge (the
@@ -436,8 +437,10 @@ above doesn't count, so Text is never offered twice. A teacher's "click +
 Python" still holds where Python is what the notebook has been doing, and a
 SQL notebook offers SQL without a trip to a menu. The empty notebook offers all
 five. The line shows fully on hover, focus or tap. The ⋯
-menu in the bar holds the rest of the notebook, as The Bar says. Cells / File,
-to switch view, joins the bar when File view is built.
+menu in the bar holds the rest of the notebook, as The Bar says. **Cells | File**,
+at the right of the title, switches between the cells and File view. It was
+planned for the bar, which has no room for it on a laptop; by the title, it
+sits over the thing it changes.
 
 Right-click on a cell's corner, its foot or its margin opens its ⋯, as it does
 on a row in the column; so do Shift+F10 and the menu key there. In code and in
@@ -456,6 +459,30 @@ described under [Saving, Keeping and Sharing](#saving-keeping-and-sharing), and
 **Run the file** runs it top to bottom from a fresh start. It is the bridge to
 how Python is written everywhere else. Switching back gives the cells again,
 with any edits made in the file.
+
+- **The file** is one Python editor holding every cell in order, a rule over
+  each `# %%` line. The `.py`'s first line, which carries the notebook's name,
+  is left out: the title is just above. Code hidden in Cells is shown here.
+- **Edits are kept as they are made**, as they are in a cell. The file is read
+  against the cells as they were when File view opened (`app/fileview.js`). A
+  cell whose part is unchanged is that same cell, wherever it now stands; an
+  edited one keeps its output, marked Changed since it ran; a `# %%` line makes
+  a new one. So undo puts a cell back, and cut and paste moves it, output and
+  all.
+- **Run the file** (the bar's Run all takes this name; also Shift+Enter and
+  Ctrl+Enter) starts Python again if anything has run, then runs the whole
+  text as Python runs a file: line numbers count from the file's top, the
+  file is named after the notebook, `__file__` is set, a syntax error stops
+  all of it, and a value on a line of its own isn't shown. A file that runs
+  and shows nothing says so, and why. Its output shows under it, and isn't kept
+  with the notebook. An error offers **Go to line 17**, since the output can be
+  a long way below.
+- **What a file leaves out**: SQL, JavaScript and Web cells are comments, and a
+  line under the Run button says so when there are any. A text cell's pictures
+  stay on the cell, named in its words, and can't be seen in the file. A title
+  after `# %%`, which some editors allow, isn't kept.
+- A notebook always opens in Cells. The cursor, the headings in the column and
+  Find's results all go to the same place in either view.
 
 ### Tooltips
 
@@ -721,6 +748,20 @@ says so.
 | Where the title starts further left, the bar's buttons keep clear of the corner | `test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corner` |
 | On a narrow window the bar keeps to one line, its icons named by their tooltips | `test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are` |
 | A cell's corner covers the code only where the code reaches it | `test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it` |
+
+### File View
+
+| Criterion | Checked by |
+|---|---|
+| To the file and back without an edit changes nothing, for every kind of cell | `test_there_and_back_changes_nothing` |
+| Edits come back as the same cells, new ones where `# %%` was typed, and are kept without switching back | `test_edits_in_the_file_come_back_as_cells_and_are_kept` |
+| An edited cell keeps its output, marked as changed; the others are untouched | `test_an_edited_cell_keeps_its_output_and_the_others_are_untouched` |
+| Cut and pasted, a cell moves with its output; undone, it comes back | `test_a_cell_cut_and_pasted_in_the_file_moves_and_undo_puts_it_back` |
+| A download from File view has what the file says | `test_download_from_the_file_has_what_it_says` |
+| Run the file starts fresh, counts lines from the file's top, shows no last value, and an error goes to its line | `test_run_the_file_runs_it_whole_from_a_fresh_start` |
+| A file that shows nothing says why; input() and Stop work | `test_a_file_that_prints_nothing_says_why_and_input_and_stop_work` |
+| A heading goes to its line, and Find switches back to the same place | `test_the_heading_and_the_cursor_carry_across` |
+| At laptop widths the bar's buttons stay clear of Find | `test_the_bars_buttons_stay_clear_of_find` |
 
 ### Offline and Installing
 
@@ -1373,6 +1414,7 @@ app/
   engine.js               the page's side of Python
   editor.js               the cell editor
   formats.js              .ipynb (files packed inside included), .py and share links
+  fileview.js             File view's words: the cells as one Python file, and an edited file as cells
   snapshot.js             the .html copy: the notebook as one page that runs nothing
   webpage.js              a Web cell's page: in its frame, as one file, as three
   install.js              Install: the column's row, the bar's button, the one notice
@@ -1482,18 +1524,18 @@ The first version, December 2026. Built and tested:
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
 - maths in text cells (KaTeX, kept in the site) and from Python, and pictures
   pasted or dropped into text cells, kept as Jupyter keeps them;
+- File view: the notebook as one Python file, edited there and run whole;
 - the installable app: one service worker for isolation and keeping dewcode,
   Python kept once a notebook opens, a manifest and icons, and Install.
 
 Not built yet, in the order they are planned:
 
-1. File view (the notebook as one Python file).
-2. A real folder on the computer, and OPFS; files are in IndexedDB for now.
-3. The offline zip.
-4. Lexend and OpenDyslexic among the fonts.
-5. Examples five to eight: sliders, files and modules, sympy, a game loop.
-6. Notices for a changed module, and for a private window.
-7. An automated accessibility check (axe).
+1. A real folder on the computer, and OPFS; files are in IndexedDB for now.
+2. The offline zip.
+3. Lexend and OpenDyslexic among the fonts.
+4. Examples five to eight: sliders, files and modules, sympy, a game loop.
+5. Notices for a changed module, and for a private window.
+6. An automated accessibility check (axe).
 
 ## Risks and Open Questions
 

@@ -30,6 +30,8 @@ from pyodide.code import eval_code_async
 
 _emit = None          # emit(kind, json_text), set by setup()
 _read_input = None    # read_input(prompt) -> str | None, set by setup()
+_file = None          # the name of the file running, while File view's Run the file does
+_files = set()        # every such name, so an error in one shows its lines
 _stoppable = None     # stoppable(on): Stop reaches Python only while on, set by setup()
 
 # The student's names. Every Python cell runs in this one namespace, so a name
@@ -261,6 +263,32 @@ def _stop_allowed():
             _stoppable(False)
 
 
+async def run_file(code: str, filename: str) -> bool:
+    """Run a whole notebook as one Python file. True when it finished without an error.
+
+    As anywhere else Python runs a file, a value on a line of its own isn't
+    shown, and __file__ is the file's path.
+    """
+    global _file
+    _files.add(filename)
+    linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
+    _file = filename
+    user_ns["__file__"] = os.path.join(os.getcwd(), filename)
+    try:
+        with _stop_allowed():
+            await eval_code_async(code, globals=user_ns, filename=filename, return_mode="none")
+    except BaseException as exc:
+        _show_figures()
+        _report(exc)
+        return False
+    finally:
+        _file = None
+        user_ns.pop("__file__", None)
+    _show_figures()
+    _flush_stdout()
+    return True
+
+
 async def run_cell(code: str, filename: str) -> bool:
     """Run a Python cell. True when it finished without an error."""
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
@@ -358,7 +386,7 @@ def _report(exc: BaseException, sql: bool = False) -> None:
         te = traceback.TracebackException(type(exc), exc, exc.__traceback__)
         # Only the student's own lines: dewcode's and Pyodide's frames say nothing to them.
         te.stack = traceback.StackSummary.from_list(
-            [frame for frame in te.stack if frame.filename.startswith("<cell")]
+            [frame for frame in te.stack if frame.filename.startswith("<cell") or frame.filename in _files]
         )
         text = "".join(te.format()).rstrip()
     _send("error", {"ename": type(exc).__name__, "evalue": str(exc),
@@ -370,6 +398,9 @@ def hint_for(exc: BaseException) -> str:
     message = str(exc)
     if isinstance(exc, NameError):
         name = getattr(exc, "name", None) or (message.split("'")[1] if "'" in message else "that name")
+        if _file:
+            return (f"Python doesn't know the name {name!r} yet. A file runs from the top, so the line that "
+                    "makes it has to come before this one; otherwise check the spelling, capitals included.")
         return (f"Python doesn't know the name {name!r} yet. If a cell above makes it, run that cell "
                 "first; otherwise check the spelling, capitals included.")
     if isinstance(exc, IndentationError):
@@ -387,6 +418,9 @@ def hint_for(exc: BaseException) -> str:
         return ("That key isn't there. For a pandas table, check the column's exact name with "
                 "df.columns; for a dictionary, with d.keys().")
     if isinstance(exc, sqlite3.OperationalError) and "no such table" in message:
+        if _file:
+            return ("That table doesn't exist yet. In a file, SQL cells are comments and make no tables: "
+                    "db.execute() can run the same words from Python.")
         return "That table doesn't exist yet. Run the cell that makes it, or check the spelling."
     if isinstance(exc, sqlite3.OperationalError) and "syntax error" in message:
         return "SQL couldn't read the statement near the word it names. Check commas and quote marks."
@@ -466,6 +500,7 @@ __all__ = [
     "display",
     "hint_for",
     "run_cell",
+    "run_file",
     "run_sql",
     "setup",
     "variables",

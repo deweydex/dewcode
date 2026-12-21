@@ -28,6 +28,8 @@ export const ACTIONS = [
   // This notebook: Run all in the bar, the rest in its ⋯ (the bar's and its row's).
   { id: "run-all", word: "Run all", owner: "notebook", where: "The bar", place: { control: "run-all" },
     also: "run everything execute all run all cells runtime" },
+  { id: "file-view", word: "Show as one Python file", owner: "notebook", where: "By the notebook's name", place: { control: "file-view" },
+    also: "file view script py cells view switch python file whole notebook vscode" },
   { id: "clear-all", word: "Clear all outputs", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 1 },
     also: "erase outputs remove results clean" },
   { id: "show-hidden", word: "Show all hidden code and output", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 1 },

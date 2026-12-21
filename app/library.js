@@ -1277,12 +1277,12 @@ function formatSize(bytes) {
 export function headingsIn(source) {
   const found = [];
   let fence = null;
-  for (const line of source.split("\n")) {
+  for (const [at, line] of source.split("\n").entries()) {
     const f = line.match(/^\s*(`{3,}|~{3,})/);
     if (f) { if (!fence) fence = f[1][0]; else if (f[1][0] === fence) fence = null; continue; }
     if (fence) continue;
     const m = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/);
-    if (m) found.push({ level: m[1].length, text: plain(m[2]) });
+    if (m) found.push({ level: m[1].length, text: plain(m[2]), line: at });
   }
   return found;
 }

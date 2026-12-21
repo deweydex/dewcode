@@ -11,7 +11,8 @@ import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
 import { newCell, newId, blankNotebook } from "./store.js";
 import * as work from "./work.js";
-import { INTERACT, bytesToBase64, usedPictures } from "./formats.js";
+import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
+import { CellsInFile, fileText } from "./fileview.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
@@ -85,6 +86,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let disposed = false;
   const widgets = new Map();        // interact() widget id -> its controls, while Python has it
   let widgetCalls = 0;
+  let file = null;                  // { cells, editor } while File view is up
+  let pythonUsed = false;           // since Python last started, so a file run knows whether to start it again
 
   // ------------------------------------------------------------ the engine
 
@@ -95,7 +98,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
-    onRestart: () => { forgetWidgets(); ipynbChanged = false; },
+    onRestart: () => { forgetWidgets(); ipynbChanged = false; pythonUsed = false; },
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(changes),
   });
@@ -144,7 +147,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
   const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
-  const titleBlock = el("header", { class: "nb-head" }, whereLine, nameInput, nameNote, mode === "own" ? savedNote : null);
+  // The notebook as cells, or as one Python file: two ways to see the page
+  // under it, so the switch is by the title.
+  const viewButton = (toFile, label, tip) => el("button", { type: "button", "aria-pressed": String(!toFile), "data-tip": tip, onclick: () => setView(toFile) }, label);
+  const viewSwitch = el("div", { class: "segmented view-switch", role: "group", "aria-label": "Show the notebook as" },
+    viewButton(false, "Cells", "The notebook in cells"), viewButton(true, "File", "The whole notebook as one Python file"));
+  const titleBlock = el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, nameInput, nameNote, mode === "own" ? savedNote : null), viewSwitch);
   // Renamed or deleted from the column, or from another tab.
   const offWork = work.onChange(() => {
     if (!own || deleted) return;
@@ -182,7 +190,13 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     statusLine.textContent = text;
   }
   // Run all becomes Stop while anything runs, and Run all again after.
-  const runAllButton = el("button", { type: "button", class: "run-all", "data-tip": "Run every cell, top to bottom", onclick: () => runAll() }, icon("run-all"), "Run all");
+  // In File view it is Run the file.
+  const runAllButton = el("button", { type: "button", class: "run-all", onclick: () => runWhole() });
+  function labelRunAll() {
+    runAllButton.replaceChildren(icon(file ? "run" : "run-all"), file ? "Run the file" : wordOf("run-all"));
+    runAllButton.dataset.tip = file ? "Start Python afresh and run the file, top to bottom" : "Run every cell, top to bottom";
+  }
+  labelRunAll();
   const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
   // What opens the panel on the right sits at the right of the bar, above it:
@@ -651,6 +665,11 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const keep = cellsRoot.querySelector(".read-only-note");
     const parts = [titleBlock];
     if (keep) parts.push(keep);
+    if (file) {
+      cellsRoot.replaceChildren(...parts, views.get(fileCell.id).root);
+      scheduleOutline();
+      return;
+    }
     if (!nb.cells.length) {
       parts.push(el("div", { class: "empty-notebook" },
         el("p", {}, `An empty notebook. Your work saves itself ${here()} as you go.`),
@@ -664,6 +683,169 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
     cellsRoot.replaceChildren(...parts);
     scheduleOutline();
+  }
+
+  // ------------------------------------------------------------ File view
+
+  // The whole notebook as one Python file (fileview.js reads it back into
+  // cells at every change). The file runs as a cell does and shows its output
+  // under it, so it stands in for one here: fileCell isn't among nb.cells,
+  // and what it showed isn't kept with the notebook.
+  const fileCell = { id: "file", kind: "python", source: "", outputs: [] };
+  let ranText = null;   // the file as it was when it last ran
+
+  function buildFile() {
+    const host = el("div", { class: "cell-editor" });
+    const output = el("div", { class: "output", "aria-live": "polite" });
+    const stateEl = el("span", { class: "run-state" });
+    const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the file showed", onclick: () => clearCell(fileCell) }, "Clear");
+    const foot = el("div", { class: "cell-foot" },
+      el("button", { type: "button", class: "run-button", "data-tip": "Start Python afresh and run the file", "data-key": "Shift+Enter", onclick: () => runFile() }, icon("run"), "Run the file"),
+      el("span", { class: "run-meta" }, stateEl),
+      el("span", { class: "run-hint", "aria-hidden": "true" }, "from the top, in a fresh Python"),
+      clearButton);
+    const skips = el("p", { class: "file-skips" });
+    const root = el("section", { class: "cell current file-cell", "data-kind": "python", "aria-label": "The notebook as one Python file" },
+      el("div", { class: "cell-body" }, host, foot, skips, output));
+    const view = { root, host, foot, skips, output, stateEl, countEl: el("span"), clearButton, editors: [] };
+    views.set(fileCell.id, view);
+    showCount(fileCell);
+    return view;
+  }
+
+  // Kinds a .py keeps as comments don't run in it, which is said before it runs.
+  function showSkips() {
+    const kinds = ["sql", "javascript", "web"].filter((kind) => nb.cells.some((c) => c.kind === kind)).map((kind) => KINDS[kind].label);
+    const named = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds.at(-1)}` : kinds[0];
+    const { skips } = views.get(fileCell.id);
+    skips.hidden = !kinds.length;
+    skips.textContent = kinds.length ? `${named} cells are comments in a Python file, so running the file passes over them.` : "";
+  }
+
+  function fileEdited(text) {
+    fileCell.source = text;
+    nb.cells = file.cells.read(text);
+    fileCell.stale = fileCell.ran && text !== ranText;
+    showCount(fileCell);
+    showSkips();
+    scheduleOutline();
+    scheduleSave();
+  }
+
+  function setView(toFile) {
+    if (!!file === toFile) return;
+    // The page stays where it is, unless its title has been scrolled past:
+    // then it goes to the same place in the other view.
+    const scrolled = titleBlock.getBoundingClientRect().bottom < barBottom();
+    if (toFile) showFile(); else showCells();
+    [...viewSwitch.children].forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === toFile)));
+    labelRunAll();
+    if (activeTab === "reference") renderSidebar();
+    announcer.textContent = toFile ? "Shown as one Python file." : "Shown as cells.";
+    if (!scrolled) return;
+    if (toFile) goToLine(file.editor.state.doc.lineAt(file.editor.state.selection.main.head).number - 1);
+    else if (current) { views.get(current.id).root.scrollIntoView({ block: "start" }); focusCell(current); }
+  }
+
+  function showFile() {
+    const was = current;
+    if (current) views.get(current.id)?.root.classList.remove("current");
+    current = null;
+    const text = fileText(nb.cells);
+    const view = views.get(fileCell.id) || buildFile();
+    file = { cells: new CellsInFile(nb.cells) };
+    file.editor = createEditor({ parent: view.host, doc: text, language: "python", label: "The notebook as one Python file", sections: PY_MARKER, paths,
+      keys: { run: () => runFile(), runAndNext: () => runFile() }, complete: (code, line, column) => engine.complete(code, line, column),
+      hint: "Write Python here. A line that starts # %% starts a new cell.", onChange: fileEdited });
+    view.editors = [file.editor];
+    fileCell.source = text;
+    fileCell.stale = fileCell.ran && text !== ranText;
+    showCount(fileCell);
+    showSkips();
+    layout();
+    // The cursor waits at the cell that was being worked on.
+    const place = was && file.cells.placeOf(was);
+    if (place) file.editor.dispatch({ selection: { anchor: lineAt(place.body).from } });
+  }
+
+  function showCells() {
+    const { cells, editor } = file;
+    const at = cells.at(editor.state.doc.lineAt(editor.state.selection.main.head).number - 1);
+    editor.destroy();
+    views.get(fileCell.id).editors = [];
+    file = null;
+    // A cell the file changed is drawn again; the rest are as they were left.
+    for (const { cell, source, css, js } of cells.were) {
+      if (nb.cells.includes(cell) && cell.source === source && cell.css === css && cell.js === js) { showCount(cell); continue; }
+      views.get(cell.id)?.editors.forEach((v) => v.destroy());
+      views.delete(cell.id);
+      webFrames.delete(cell.id);
+      forgetWidgets(cell);
+    }
+    layout();
+    if (at) setCurrent(at.cell);
+  }
+
+  const lineAt = (n) => { const { doc } = file.editor.state; return doc.line(Math.min(Math.max(n + 1, 1), doc.lines)); };
+  const barBottom = () => document.querySelector(".masthead").getBoundingClientRect().bottom;
+  const lineTop = (n) => file.editor.documentTop + file.editor.lineBlockAt(lineAt(n).from).top;
+
+  // A line of the file (from 0), scrolled to a little under the bar, with the
+  // cursor on it, or all of it selected. Lines far off are only roughly
+  // measured until they are on the page, so it is placed again once they are.
+  function goToLine(n, select = false) {
+    const { from, to } = lineAt(n);
+    file.editor.dispatch({ selection: select ? { anchor: from, head: to } : { anchor: from } });
+    file.editor.focus();
+    const place = () => { if (file) window.scrollBy(0, lineTop(n) - barBottom() - 32); };
+    place();
+    requestAnimationFrame(() => requestAnimationFrame(place));
+  }
+
+  // Under an error in the file, the way to its line: the output is at the
+  // file's end, which can be a long way from it.
+  function lineButton(text) {
+    const at = [...text.matchAll(/File "([^"]*)", line (\d+)/g)].findLast((m) => m[1] === fileName());
+    if (!at) return null;
+    return el("p", { class: "missing-actions" }, el("button", { type: "button", onclick: () => goToLine(Number(at[2]) - 1, true) }, `Go to line ${at[2]}`));
+  }
+
+  const fileName = () => `${nb.name}.py`;
+
+  async function runFile() {
+    if (running) { toast("The code is still running. Wait for it, or press Stop."); return; }
+    running = true;
+    stopAll = false;
+    syncStop();
+    const view = views.get(fileCell.id);
+    const text = fileCell.source;
+    forgetWidgets(fileCell);
+    fileCell.outputs = [];
+    view.output.replaceChildren();
+    view.root.classList.remove("failed");
+    // The output is what a run is for: it is brought into sight.
+    const show = () => { if (file && view.output.getBoundingClientRect().bottom > innerHeight - 48) view.foot.scrollIntoView({ block: "center" }); };
+    show();
+    let result = { ok: false, ms: 0 };
+    try {
+      if (pythonUsed) await restart();
+      if (stopAll) collect(fileCell, { type: "error", ename: "Stopped", text: "Stopped.", hint: "" });
+      else {
+        pythonUsed = true;
+        result = await engine.runFile({ code: text, filename: fileName(), own: ownIpynb() }, {
+          onOutput: (o) => collect(fileCell, o),
+          onInput: (prompt, answer) => askInput(fileCell, prompt, answer),
+        });
+      }
+    } finally {
+      running = false;
+      syncStop();
+    }
+    if (result.ok && !fileCell.outputs.length) collect(fileCell, { type: "note", text: "The file ran and showed nothing. A file shows only what it is told to: a value on a line of its own, which a cell would show, needs print() here." });
+    ranText = text;
+    Object.assign(fileCell, { count: 1, at: Date.now(), ms: result.ms, ok: result.ok, ran: true, stale: fileCell.source !== text });
+    showCount(fileCell);
+    show();
   }
 
   // ------------------------------------------------------------ headings, for the column on the left
@@ -690,8 +872,11 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     return view.root;
   }
 
+  const headingLine = (h) => { const p = file.cells.placeOf(h.cell); return p ? p.body + h.line : 0; };
+
   function goToHeading(i) {
     const h = outline[i];
+    if (file) { if (h) { goToLine(headingLine(h)); library?.mark(i); } return; }
     const place = h && headingPlace(h);
     if (!place) return;
     place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -705,9 +890,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let readingFrame = 0;
   function markReading() {
     if (!library || !outline.length) { library?.mark(-1); return; }
-    const line = document.querySelector(".masthead").getBoundingClientRect().bottom + 48;
+    const line = barBottom() + 48;
     let at = -1;
-    outline.forEach((h, i) => { const place = headingPlace(h); if (place && place.getBoundingClientRect().top <= line) at = i; });
+    outline.forEach((h, i) => {
+      const top = file ? lineTop(headingLine(h)) : headingPlace(h)?.getBoundingClientRect().top;
+      if (top <= line) at = i;
+    });
     library.mark(at);
   }
   const onScroll = () => { cancelAnimationFrame(readingFrame); readingFrame = requestAnimationFrame(markReading); };
@@ -732,7 +920,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (current === cell) current = null;
     layout();
     scheduleSave();
-    toast(`${KINDS[cell.kind].label} cell deleted.`, { action: "Undo", onAction: () => { nb.cells.splice(index, 0, cell); layout(); scheduleSave(); } });
+    toast(`${KINDS[cell.kind].label} cell deleted.`, { action: "Undo", onAction: () => { setView(false); nb.cells.splice(index, 0, cell); layout(); scheduleSave(); } });
   }
 
   function moveCell(cell, by) {
@@ -828,7 +1016,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     layout();
     focusCell(cell);
     scheduleSave();
-    toast(`Now ${KINDS[kind].a} ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => changeKind(cell, before) });
+    toast(`Now ${KINDS[kind].a} ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => { setView(false); changeKind(cell, before); } });
   }
 
   function applyHidden(cell) {
@@ -879,10 +1067,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function notebookHandlers() {
     const own = mode === "own" && library && work.get(nb.id);
     const busy = !stopButton.hidden;
+    const cells = () => !file;
     return {
-      "run-all": { run: () => runAll(), when: () => !busy },
-      "clear-all": { run: () => clearAllOutputs(), disabled: () => !nb.cells.some((c) => c.outputs?.length || c.count) },
-      "show-hidden": { run: () => showAllHidden(), when: () => nb.cells.some((c) => c.hideCode || c.hideOutput) },
+      "run-all": { run: () => runWhole(), when: () => !busy, word: () => (file ? "Run the file" : wordOf("run-all")) },
+      "file-view": { run: () => setView(!file), word: () => (file ? "Show as cells" : wordOf("file-view")) },
+      "clear-all": { run: () => clearAllOutputs(), when: cells, disabled: () => !nb.cells.some((c) => c.outputs?.length || c.count) },
+      "show-hidden": { run: () => showAllHidden(), when: () => cells() && nb.cells.some((c) => c.hideCode || c.hideOutput) },
       "copy-path": own ? library.pathHandlers(nb.id)["copy-path"] : null,
       "copy-full-path": own ? library.pathHandlers(nb.id)["copy-full-path"] : null,
       rename: { run: () => { nameInput.focus(); nameInput.select(); }, when: () => mode !== "tour" },
@@ -892,7 +1082,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       delete: own ? { run: () => library.remove(nb.id) } : null,
       stop: { run: () => { stopAll = true; engine.stop(); }, when: () => busy },
       restart: { run: () => restart() },
-      "restart-run-all": { run: () => restartAndRunAll() },
+      "restart-run-all": { run: () => restartAndRunAll(), when: cells },
       variables: { run: () => openPanel("variables") },
       reference: { run: () => openPanel("reference") },
     };
@@ -1018,6 +1208,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (o.type === "error") {
       const box = el("div", { class: "error", role: "alert" }, el("pre", {}, o.text));
       if (o.hint) box.append(el("p", { class: "hint" }, o.hint));
+      const line = file && container === views.get(fileCell.id).output ? lineButton(o.text) : null;
+      if (line) box.append(line);
       const missing = missingFile(o);
       if (missing) box.append(missing);
       container.append(box);
@@ -1062,7 +1254,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       if (into !== undefined && library && own) {
         actions.append(el("button", { type: "button", class: "quiet", onclick: async () => {
           await library.move(item.id, into);
-          if (work.get(item.id)?.parent === into) box.replaceChildren(el("p", {}, `Moved ${work.pyName(work.get(item.id))} to `, code(`${work.folderPath(into)}/`), ". Run the cell again."));
+          if (work.get(item.id)?.parent === into) box.replaceChildren(el("p", {}, `Moved ${work.pyName(work.get(item.id))} to `, code(`${work.folderPath(into)}/`), ". Run it again."));
         } }, "Move it here"));
       }
       box.append(actions);
@@ -1265,10 +1457,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       if (cell.kind === "web") { renderWeb(cell, view); }
       else if (cell.kind === "javascript") { ok = await runJavaScript(cell, (o) => collect(cell, o)); ms = Math.round(performance.now() - started); }
       else {
-        // Code that reads this notebook's own .ipynb finds it as it is now.
-        const ownFile = own && ipynbChanged && !deleted ? { path: work.pathOf(nb.id), bytes: work.notebookBytes(nb) } : null;
-        if (ownFile) ipynbChanged = false;
-        const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownFile }, {
+        pythonUsed = true;
+        const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb() }, {
           onOutput: (o) => collect(cell, o),
           onInput: (prompt, answer) => askInput(cell, prompt, answer),
         });
@@ -1289,6 +1479,13 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     return ok;
   }
 
+  // Code that reads this notebook's own .ipynb finds it as it is now.
+  function ownIpynb() {
+    if (!own || !ipynbChanged || deleted) return null;
+    ipynbChanged = false;
+    return { path: work.pathOf(nb.id), bytes: work.notebookBytes(nb) };
+  }
+
   async function runRange(from, to) {
     stopAll = false;
     for (let i = from; i <= to && i < nb.cells.length; i++) {
@@ -1300,10 +1497,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   function runAll() { return runRange(0, nb.cells.length - 1); }
+  function runWhole() { return file ? runFile() : runAll(); }
 
   async function restart() {
     showStatus("Starting Python again…", "busy");
     runCounter = 0;
+    file?.cells.allStale();
     for (const cell of nb.cells) { if (cell.count) { cell.stale = true; showCount(cell); } }
     await engine.restart();
   }
@@ -1383,6 +1582,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function insertExample({ code, lang, block }) {
     const kind = KIND_FOR[lang];
     if (!kind) return "";
+    if (file && kind === "python") { insertAtCursor(file.editor, code, { block }); return "Put in the file."; }
+    setView(false);  // the other kinds would be comments in the file
     // A JavaScript example goes into the JavaScript tab of the Web cell
     // being worked on, where it can reach that cell's page.
     if (lang === "javascript" && current?.kind === "web" && views.get(current.id)) {
@@ -1410,7 +1611,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     panel.append(settingsPanel(() => renderSidebar()));
   }
 
-  const offSettings = onSettings(() => { for (const cell of nb.cells) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
+  const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
 
   // ------------------------------------------------------------ download or share
 
@@ -1433,7 +1634,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     },
     control(name) {
       const view = current && views.get(current.id);
-      return { "run-all": runAllButton, stop: stopButton, variables: panelButtons[0], reference: panelButtons[1],
+      return { "run-all": runAllButton, "file-view": viewSwitch.children[file ? 0 : 1], stop: stopButton, variables: panelButtons[0], reference: panelButtons[1],
         "run-cell": view?.root.querySelector(".run-button"), clear: view?.clearButton }[name] || null;
     },
   });
@@ -1500,6 +1701,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function goTo({ heading, cell: id, line }) {
     if (heading !== undefined) { outline = outlineNow(); goToHeading(heading); return; }
     const cell = nb.cells.find((c) => c.id === id);
+    if (file) { if (cell) goToLine(file.cells.placeOf(cell).body + line, true); return; }
     const view = cell && views.get(cell.id);
     if (!view) return;
     view.root.scrollIntoView({ block: "center" });

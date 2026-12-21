@@ -11,6 +11,8 @@ import { blankNotebook, newCell } from "./store.js";
 const META_KEY = "dewcode";
 const FENCE_LANG = { sql: "sql", javascript: "javascript", web: "html" };
 export const PY_HEADER = "# dewcode export";
+// The line that starts a cell in a .py, its kind in brackets when not Python.
+export const PY_MARKER = /^# %%(?:\s*\[(\w+)\])?/;
 
 const lines = (text) => {
   const parts = text.split("\n");
@@ -198,18 +200,21 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
   return { notebook, notes: [...new Set(notes)], files };
 }
 
+// One cell as its part of the .py, a line each: the # %% line, then its code,
+// or its words commented out. File view (fileview.js) shows the same.
+export function cellAsPy(cell) {
+  // Words that start with %% would read as a # %% line, so they go in as #%%.
+  const commented = (text) => text.split("\n").map((l) => (l.startsWith("%%") ? `#${l}` : l ? `# ${l}` : "#"));
+  if (cell.kind === "python") return ["# %%", ...cell.source.split("\n")];
+  if (cell.kind === "text") return ["# %% [markdown]", ...commented(cell.source)];
+  const out = [`# %% [${cell.kind}]`, ...commented(cell.source)];
+  if (cell.kind === "web" && cell.css) out.push("# %% [css]", ...commented(cell.css));
+  if (cell.kind === "web" && cell.js) out.push("# %% [js]", ...commented(cell.js));
+  return out;
+}
+
 export function toPy(notebook) {
-  const out = [`${PY_HEADER}: ${notebook.name}`, ""];
-  for (const cell of notebook.cells) {
-    if (cell.kind === "python") out.push("# %%", cell.source, "");
-    else if (cell.kind === "text") out.push("# %% [markdown]", ...cell.source.split("\n").map((l) => (l ? `# ${l}` : "#")), "");
-    else {
-      out.push(`# %% [${cell.kind}]`, ...cell.source.split("\n").map((l) => (l ? `# ${l}` : "#")));
-      if (cell.kind === "web" && cell.css) out.push("# %% [css]", ...cell.css.split("\n").map((l) => (l ? `# ${l}` : "#")));
-      if (cell.kind === "web" && cell.js) out.push("# %% [js]", ...cell.js.split("\n").map((l) => (l ? `# ${l}` : "#")));
-      out.push("");
-    }
-  }
+  const out = [`${PY_HEADER}: ${notebook.name}`, "", ...notebook.cells.flatMap((cell) => [...cellAsPy(cell), ""])];
   return out.join("\n").replace(/\n+$/, "\n");
 }
 
@@ -227,7 +232,9 @@ export function fromPy(text, fallbackName = "Imported notebook") {
     if (kind === null && !buffer.join("").trim()) { buffer = []; return; }
     const body = buffer.join("\n").replace(/^\n+|\n+$/g, "");
     if ((kind === "css" || kind === "js") && cells.length && cells[cells.length - 1].kind === "web") {
-      cells[cells.length - 1][kind] = buffer.map(uncomment).join("\n").replace(/^\n+|\n+$/g, "");
+      // A second [css] or [js] part adds to the first.
+      const web = cells[cells.length - 1];
+      web[kind] = [web[kind], buffer.map(uncomment).join("\n").replace(/^\n+|\n+$/g, "")].filter(Boolean).join("\n");
     } else if (kind === "markdown" || kind === "sql" || kind === "javascript" || kind === "web") {
       const source = buffer.map(uncomment).join("\n").replace(/^\n+|\n+$/g, "");
       cells.push(newCell(kind === "markdown" ? "text" : kind, source));
@@ -237,7 +244,7 @@ export function fromPy(text, fallbackName = "Imported notebook") {
     buffer = [];
   };
   for (const row of rows) {
-    const m = row.match(/^# %%(?:\s*\[(\w+)\])?/);
+    const m = row.match(PY_MARKER);
     if (m) { flush(); kind = m[1] || "python"; continue; }
     buffer.push(row);
   }
