@@ -429,7 +429,13 @@ Find reads the same list, and Show me uses each action's place.
 ## The Notebook Page
 
 Under the bar, the cells. Between any two cells, and before the first, a faint
-line offers the five kinds of cell. It shows fully on hover, focus or tap. The ⋯
+line offers three buttons: **+ the kind of the nearest code cell above** (+
+Python where there is none), **+ Text**, and **+ more ▾** with the other kinds.
+The first button never moves, so it always makes more of the same; a text cell
+above doesn't count, so Text is never offered twice. A teacher's "click +
+Python" still holds where Python is what the notebook has been doing, and a
+SQL notebook offers SQL without a trip to a menu. The empty notebook offers all
+five. The line shows fully on hover, focus or tap. The ⋯
 menu in the bar holds the rest of the notebook, as The Bar says. Cells / File,
 to switch view, joins the bar when File view is built.
 
@@ -558,6 +564,7 @@ says so.
 | A cell's tools appear on hover and focus, and can be reached by keyboard | Not yet tested |
 | How long a cell took shows beside Run, unless turned off in Settings | Not yet tested |
 | Settings set the borders, the kind colours and what shows beside Run, kept for the next visit and applied before the page draws | `test_cells_settings_set_borders_colours_and_whats_beside_run` |
+| A seam offers the kind of the nearest code cell above, then Text, then the rest under + more; a text cell doesn't count, and a change of kind carries through | `test_a_seam_offers_more_of_the_code_above_then_text_then_the_rest` |
 
 ### Python Cells
 
