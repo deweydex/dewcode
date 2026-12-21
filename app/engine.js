@@ -4,6 +4,7 @@
 //   const engine = new Engine({ onStatus, files, onChanges });
 //   await engine.run({ kind: "python", code, number, own }, { onOutput, onInput });
 //   await engine.callWidget(widgetId, values, { onOutput });   // an interact() control changed
+//   await engine.runFile({ code, filename, own }, { onOutput, onInput });   // File view's Run the file
 //   engine.stop();      // interrupt, or start Python again if it cannot be interrupted
 //   engine.restart();   // forget every name and table
 //   await engine.change(steps);   // the student changed the tree in the column
@@ -114,6 +115,11 @@ export class Engine {
   // changed since Python last had it.
   run({ kind, code, number, own = null }, handlers) {
     return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own }, handlers);
+  }
+
+  // The whole notebook as one Python file, under the name it would have.
+  runFile({ code, filename, own = null }, handlers) {
+    return this.send({ type: "run", kind: "python", file: true, code, filename, own }, handlers);
   }
 
   callWidget(widget, values, handlers) {

@@ -97,7 +97,7 @@ def test_a_missing_file_says_where_python_looked_and_where_the_file_is(page, tmp
     # Python's own message stays, unchanged, above.
     expect(cell.locator(".error pre")).to_contain_text("FileNotFoundError")
     missing.get_by_role("button", name="Move it here").click()
-    expect(missing).to_contain_text("Moved marks.csv to /work/Week 3/. Run the cell again.")
+    expect(missing).to_contain_text("Moved marks.csv to /work/Week 3/. Run it again.")
     open_row(page, "Week 3")
     expect(item(page, "Week 3").locator("[role=treeitem]", has_text="marks.csv")).to_be_visible()
     run(page, cell)

@@ -193,6 +193,12 @@ button, .button { white-space: nowrap; }
   .masthead-panel .panel-button { padding-inline: 0.3rem; }
   :root:has(.sidebar:not([hidden])) .masthead-panel { border-left-color: var(--rule); }
 }
+/* Where that leaves too little for the notebook's own buttons, only as wide
+ * as its words, and Settings gives up its word for its gear. */
+@media (min-width: 64rem) and (max-width: 71.99rem) {
+  .masthead-panel { width: auto; gap: 0; padding-left: 0; }
+  .masthead-slot { gap: 0.3rem; }
+}
 /* Variables, Reference and Settings: each opens its part of the panel on the right. */
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
 .panel-button .icon { width: 1.15rem; height: 1.15rem; }
@@ -220,7 +226,9 @@ button, .button { white-space: nowrap; }
  * ends in …) rather than wrapping and pushing the page down. */
 @media (min-width: 64rem) {
   .masthead, .masthead-slot { flex-wrap: nowrap; }
-  .bar-tools { flex: none; flex-wrap: nowrap; }
+  .bar-tools { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .bar-tools > button { flex: none; }
+  .bar-tools > .python-chip { flex: 0 1 auto; min-width: 3.6rem; }
   .masthead .status { flex: 0 1 auto; min-width: 1.5rem; overflow: hidden; }
   .masthead .status > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 }
@@ -231,12 +239,14 @@ button, .button { white-space: nowrap; }
 /* On a narrower window the bar keeps to one line: Settings, then Restart,
  * Variables and Reference keep their icons, and their words become their tips. On a
  * phone, the notebook's buttons take a second line of their own. */
-@media (max-width: 63.99rem) {
-  .masthead, .masthead-slot, .bar-tools { flex-wrap: nowrap; }
-  .masthead { gap: 0.3rem; }
+@media (max-width: 71.99rem) {
   /* Settings goes to its gear first, its word its tip. */
   .masthead-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .masthead-settings .panel-button { padding: 0.4em; }
+}
+@media (max-width: 63.99rem) {
+  .masthead, .masthead-slot, .bar-tools { flex-wrap: nowrap; }
+  .masthead { gap: 0.3rem; }
 }
 @media (max-width: 51.99rem) {
   .masthead .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -283,7 +293,8 @@ button, .button { white-space: nowrap; }
 .find-answer { align-items: flex-start; }
 .find-answer .find-label { white-space: normal; }
 .find-answer .find-detail { color: var(--accent); font-weight: 700; }
-@media (max-width: 74.99rem) {
+@media (max-width: 83.99rem) { .find-box { width: 9.6rem; } }
+@media (max-width: 79.99rem) {
   .find-opener { display: inline-flex; }
   .find-box { display: none; }
   .find.open .find-opener { visibility: hidden; }
@@ -296,6 +307,7 @@ button, .button { white-space: nowrap; }
 .python-chip:hover { border-color: transparent; background: var(--bar-hover); color: var(--ink); }
 .python-chip .chip-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .python-chip .chip-caret { font-size: 0.8em; }
+.python-chip .status-dot { flex: none; }
 .python-chip:has(.status-dot[data-state="error"]) { color: var(--error); }
 @media (max-width: 67.99rem) { .python-chip { max-width: 9rem; } }
 .menu .menu-note { margin: 0.3rem 0.7rem 0.35rem; font-size: 0.85rem; color: var(--pencil); max-width: 16rem; }
@@ -309,7 +321,10 @@ button, .button { white-space: nowrap; }
 .library-foot-row[data-here] { color: var(--ink); background: var(--accent-wash); }
 
 /* The notebook's name, as the page's title, with where it is kept under it. */
-.nb-head { margin: 0 0 0.4rem var(--gutter); }
+.nb-head { margin: 0 0 0.4rem var(--gutter); display: flex; align-items: center; gap: 1.25rem; }
+.nb-title { flex: 1; min-width: 0; }
+.view-switch { flex: none; }
+.view-switch button { padding: 0.3em 0.85em; }
 .nb-name {
   font: inherit; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink);
   border: 1px solid transparent; border-radius: var(--radius); background: transparent;
@@ -470,6 +485,15 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .run-hint kbd { font-family: var(--font-code); font-size: 0.75rem; border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 0.3em; }
 .cell-clear { margin-left: auto; font-size: 0.78rem; padding: 0.15em 0.45em; color: var(--pencil); }
 .cell.code-hidden .cell-foot { display: none; }
+
+/* File view: the whole notebook as one Python file, a rule over each # %% line. */
+.file-cell { margin-top: 1.1rem; }
+.cell.current.file-cell .run-button { border-radius: var(--radius); }
+.file-skips { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--pencil); }
+.file-skips[hidden] { display: none; }
+.cm-line.cm-section { border-top: 1px solid var(--rule-strong); }
+.cm-line.cm-section, .cm-line.cm-section span { color: var(--accent); font-weight: 700; }
+.cm-line.cm-section:first-child { border-top-color: transparent; }
 
 /* Code sits in a tinted block; its border is a reader's choice, from none to the strongest. */
 :root { --code-border: color-mix(in srgb, var(--rule) 55%, var(--paper)); --code-border-width: 1px; }
@@ -735,7 +759,7 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .read-only-note, .widget-note, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
