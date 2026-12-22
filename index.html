@@ -68,7 +68,7 @@
 <header class="masthead">
   <span class="masthead-corner">
     <button type="button" class="quiet library-toggle" aria-controls="library" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-    <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="About dewcode" data-tip="About dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
+    <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="Where to go in dewcode" data-tip="Where to go in dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
   </span>
   <span id="masthead-slot" class="masthead-slot"></span>
   <span id="masthead-install" class="masthead-install"></span>
@@ -86,45 +86,37 @@
 </div>
 
 <template id="intro-template">
-  <div class="intro-inner">
-    <h1 class="intro-title" id="intro-title" tabindex="-1">dewcode</h1>
-    <p class="lede">A place to write, run and explore code.</p>
-
-    <div class="intro-columns">
-      <section aria-labelledby="intro-about">
-        <h2 id="intro-about">About</h2>
-        <ul>
-          <li>Python, SQL, JavaScript, HTML and CSS, with your notes and results beside the code.</li>
-          <li>Free, with nothing to install, no accounts and no AI built in.</li>
-          <li id="about-where">Your work stays in this browser until you download or share it.</li>
-        </ul>
-        <p class="byline">Made by <a data-link="author">Joshua Aaron</a> for teaching, learning and exploring.</p>
-      </section>
-      <section aria-labelledby="intro-how">
-        <h2 id="intro-how">How notebooks work</h2>
-        <figure class="intro-cell">
-          <code class="intro-cell-code">print("Hello!")<span class="intro-cell-kind">Python</span></code>
-          <span class="intro-cell-run"><span class="intro-cell-button" aria-hidden="true">&#9654; Run</span> <span class="intro-cell-count">[1]</span></span>
-          <samp class="intro-cell-output">Hello!</samp>
-        </figure>
-        <p>A notebook is a page of cells. Write code in one and press <kbd>Shift+Enter</kbd>: what it gives appears under it. Text cells hold your notes.</p>
-      </section>
+  <button type="button" class="quiet intro-fold" aria-label="Fold this away" data-tip="Fold this away" aria-controls="intro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <div class="intro-inner intro-first">
+    <div class="intro-head">
+      <h1 class="intro-title" id="intro-title" tabindex="-1">dewcode</h1>
+      <p class="lede">A place to write, run and explore code.</p>
     </div>
-
-    <div class="intro-actions">
-      <a class="button primary" href="#/new">New notebook</a>
-      <button type="button" class="intro-open-file">Add files…</button>
-      <button type="button" class="install-button" hidden>Install dewcode</button>
-    </div>
-
-    <section class="intro-section" aria-labelledby="intro-examples-title">
-      <h2 id="intro-examples-title">Start from an example</h2>
-      <p class="hint">Each opens as your own copy, ready to change.</p>
-      <ul class="ruled intro-examples"></ul>
+    <section aria-label="A cell to try">
+      <p class="intro-do">This is a cell. Change <b>Sam</b> to your own name, then run it.</p>
+      <div class="first-cell"></div>
     </section>
+    <nav class="wants" aria-labelledby="wants-first">
+      <h2 id="wants-first">I want to</h2>
+      <ul></ul>
+    </nav>
+    <p class="intro-facts">Free, with nothing to install, no accounts and no AI built in. Your work stays <span data-here>in this browser</span> until you download or share it.</p>
+  </div>
+  <div class="intro-inner intro-back">
+    <nav class="wants" aria-labelledby="wants-title">
+      <h2 id="wants-title" tabindex="-1">I want to</h2>
+      <ul></ul>
+    </nav>
+  </div>
+  <div class="intro-inner intro-foot">
+    <button type="button" class="link-button intro-install">Install dewcode</button>
+    <a href="#/about">About dewcode and its licences</a>
+    <button type="button" class="link-button intro-feedback">Give feedback</button>
+    <span class="byline">Made by <a data-link="author">Joshua Aaron</a></span>
+  </div>
+</template>
 
-    <details class="intro-more">
-      <summary><h2>More about dewcode</h2></summary>
+<template id="about-template">
       <div class="prose">
         <h3>What you can do</h3>
         <ul>
@@ -172,8 +164,6 @@
           <li>Set in Literata, drawn for long reading on screens, with code in Atkinson Hyperlegible Mono, designed by the Braille Institute so letters like l, I and 1 can't be confused. Atkinson Hyperlegible, Lexend and OpenDyslexic are in Settings for the page.</li>
         </ul>
       </div>
-    </details>
-  </div>
 </template>
 </body>
 </html>

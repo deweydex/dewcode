@@ -10,14 +10,14 @@
 //                   #/help, its old address, goes there
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
-//   #/about         the newest notebook, with the whole About open above it
+//   #/about         who made dewcode, where work is kept, licences
 //
 // Everything after # stays in the browser, so the site is a set of static
 // files and a share link is never sent to any server.
 
 import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
-import { getNotebook, blankNotebook, newId } from "./store.js";
+import { getNotebook, blankNotebook, newCell, newId } from "./store.js";
 import { saveNotebook, ready as workReady, notebooks, markOpened, run as change, planNewFolder, planNewFile } from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
@@ -78,6 +78,15 @@ async function makeOwnCopy(notebook) {
   toast(`This is your own copy now. It saves itself ${whereKept()}.`);
 }
 
+// What was typed in the band's cell, as the start of a notebook of the
+// student's own, with the cursor in it.
+async function carryOn(code) {
+  await workReady().catch(() => {});
+  const nb = blankNotebook(undefined, [newCell("python", code)]);
+  await saveNotebook(nb).catch(() => {});
+  go(`#/n/${nb.id}`, () => document.querySelector("#cells .cm-content")?.focus());
+}
+
 function showNotFound(text) {
   masthead.replaceChildren();
   mastheadEnd.replaceChildren();
@@ -96,6 +105,14 @@ function renderReference() {
     el("h1", {}, "Reference"),
     el("p", { class: "ref-intro" }, "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the sidebar, where Insert puts an example straight into a cell."),
     referenceView({ language: "python" })));
+}
+
+function renderAbout() {
+  masthead.replaceChildren(el("span", { class: "page-name" }, "About dewcode"));
+  mastheadEnd.replaceChildren();
+  library.show("#/about");
+  document.title = "About · dewcode";
+  main.replaceChildren(document.getElementById("about-template").content.cloneNode(true));
 }
 
 // The notebook opened or changed last in this browser. On a first visit, with
@@ -117,6 +134,7 @@ async function newest({ tour = false } = {}) {
 async function route({ replaced = false } = {}) {
   open?.dispose({ replaced });
   open = null;
+  intro.notebook(null);
   document.body.classList.remove("on-notebook");
   const hash = location.hash.replace(/^#\/?/, "");
   const [head, ...rest] = hash.split("/");
@@ -129,11 +147,7 @@ async function route({ replaced = false } = {}) {
   const toNewest = async (how) => { const to = await newest(how); if (location.hash === here) location.replace(to); };
   if (head === "") { await toNewest({ tour: true }); return; }
   if (head === "help") { location.replace("#/tour"); return; }
-  if (head === "about") {
-    intro.openAll();
-    await toNewest();
-    return;
-  }
+  if (head === "about") { renderAbout(); return; }
   if (head === "reference") { renderReference(); return; }
   if (head === "new") {
     await workReady().catch(() => {});
@@ -184,6 +198,7 @@ async function route({ replaced = false } = {}) {
   if (location.hash !== here) return;  // moved on while it loaded
   library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
   open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, library, onCopy: makeOwnCopy });
+  intro.notebook(open);
   if (pending && (pending.hash === here || pending.hash === "#/")) {
     const { then } = pending;
     pending = null;
@@ -225,7 +240,7 @@ applySettings(loadSettings());
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), starters });
-intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
+intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
 bar.insertBefore(findView({ library, current: () => open, go, starters }), document.getElementById("masthead-install"));
 window.addEventListener("hashchange", () => route());
 // The folder on the computer, if the student chose one: what it needs of the

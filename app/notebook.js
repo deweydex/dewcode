@@ -1523,19 +1523,10 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   }
 
   function askInput(cell, prompt, answer) {
-    const view = views.get(cell.id);
-    const field = el("input", { type: "text", "aria-label": prompt || "Your answer", autocomplete: "off" });
-    const row = el("div", { class: "input-row" }, el("span", { class: "stream" }, prompt), field,
-      el("button", { type: "button", class: "primary", onclick: () => send() }, "Enter"));
-    const send = () => {
-      const value = field.value;
-      row.remove();
+    askIn(views.get(cell.id).output, prompt, (value) => {
       collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
       answer(value);
-    };
-    field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
-    view.output.append(row);
-    field.focus();
+    });
   }
 
   // ------------------------------------------------------------ running
@@ -1821,6 +1812,8 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     openSetting,
     openReference,
     goTo,
+    // For the cell in the band under the mark (app/firstcell.js).
+    draw: (container, output) => appendOutput(container, output),
     // For the folder on the computer (app/folder.js): whether code is running,
     // whether something typed is still to be saved, and saving it now.
     own: () => own && !deleted,
@@ -1865,6 +1858,17 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       engine.terminate();
     },
   };
+}
+
+// What input() asked, under the cell that asked it, with a box for the answer.
+export function askIn(output, prompt, answered) {
+  const field = el("input", { type: "text", "aria-label": prompt || "Your answer", autocomplete: "off" });
+  const row = el("div", { class: "input-row" }, el("span", { class: "stream" }, prompt), field,
+    el("button", { type: "button", class: "primary", onclick: () => send() }, "Enter"));
+  const send = () => { row.remove(); answered(field.value); };
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+  output.append(row);
+  field.focus();
 }
 
 // The edge between the notebook and the sidebar. Drag it, or focus it and use

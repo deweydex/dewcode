@@ -123,8 +123,10 @@ export const ACTIONS = [
     also: "search look for command palette" },
   { id: "feedback", word: "Give feedback", owner: "help", where: "The foot of the column", place: { control: "feedback" },
     also: "bug report problem suggest github issue" },
-  { id: "about", word: "About dewcode", owner: "help", where: "The mark at the top left", place: { control: "about" },
-    also: "about what is dewcode credits" },
+  { id: "about", word: "About dewcode", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },
+    also: "about what is dewcode credits licence license privacy offline" },
+  { id: "start", word: "Where to go in dewcode", owner: "help", where: "The mark at the top left", place: { control: "start" },
+    also: "home start front page welcome intro first cell menu logo" },
 ];
 
 export const action = (id) => ACTIONS.find((a) => a.id === id);

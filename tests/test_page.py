@@ -169,10 +169,10 @@ def test_files_added_in_the_column_are_kept_without_python(page):
     assert page.errors == []
 
 
-def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook(page):
+def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(page):
     page.goto("")
     intro = page.locator("#intro")
-    mark = page.get_by_role("button", name="About dewcode")
+    mark = page.get_by_role("button", name="Where to go in dewcode")
     expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
     expect(mark).to_have_attribute("aria-expanded", "true")
     expect(page.locator(".nb-name")).to_have_value("Tour")
@@ -198,18 +198,13 @@ def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebo
     assert page.evaluate("location.hash") == here
     expect(page.locator(".cell")).to_have_count(1)
 
-    # Starting from an example folds it away, so the notebook is what shows.
-    example = intro.locator(".intro-examples a").first
+    # An example chosen from it folds it away, so the notebook is what shows.
+    intro.get_by_role("button", name="start from an example").click()
+    example = page.get_by_role("dialog").locator(".ruled a, .ruled button").first
     title = example.inner_text()
     example.click()
     expect(intro).to_be_hidden()
     expect(page.locator(".nb-name")).to_have_value(title)  # the example has opened
-
-    # An About address opens it with everything in it.
-    page.goto("#/about")
-    expect(intro).to_be_visible()
-    expect(intro.locator("details.intro-more")).to_have_attribute("open", "")
-    expect(page.locator(".cell").first).to_be_visible()
     assert page.errors == []
 
 
@@ -220,7 +215,7 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     wait_for_notebook(page)
     expect(page.locator(".nb-name")).to_have_value(STARTERS[0]["title"])
     expect(page.locator("#intro")).to_be_hidden()
-    expect(page.get_by_role("button", name="About dewcode")).to_have_attribute("aria-expanded", "false")
+    expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
     assert page.errors == []
 
 

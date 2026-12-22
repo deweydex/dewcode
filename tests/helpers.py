@@ -19,7 +19,7 @@ def new_notebook(page):
     # A first visit opens what dewcode is above the notebook. Fold it, so the
     # cells start at the top of the page (the browser remembers it folded).
     if page.locator("#intro").is_visible():
-        page.get_by_role("button", name="About dewcode").click()
+        page.get_by_role("button", name="Where to go in dewcode").click()
 
 
 def wait_for_notebook(page):

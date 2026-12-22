@@ -1169,46 +1169,62 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 /* A heading chosen in the column lands below the bar. */
 .cell, .cell-prose h1, .cell-prose h2, .cell-prose h3 { scroll-margin-top: calc(var(--bar) + 1.5rem); }
 
-/* ---------- What dewcode is: a band under the bar, opened from the mark ---------- */
+/* ---------- The band under the bar, opened from the mark ---------- */
 
-.intro { position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
-.intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 2rem 1.25rem 2.25rem calc(var(--gutter) + 1.25rem); }
+.intro { container-type: inline-size; position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
+.intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.6rem 1.25rem 0 calc(var(--gutter) + 1.25rem); }
 .intro-fold { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.4em; }
-.intro-title { display: inline-flex; align-items: flex-start; font-size: clamp(2.6rem, 6vw, 3.8rem); letter-spacing: -0.03em; font-weight: 700; }
-.intro-title:focus { outline: none; }
+.intro a, .intro .link-button { text-decoration: none; }
+.intro a:hover, .intro .link-button:hover { text-decoration: underline; }
+.intro-title:focus, .wants h2:focus { outline: none; }
+
+/* A first visit: a cell to try, and what someone might want beside it. */
+.intro-first { display: grid; grid-template-columns: minmax(0, 1fr) 15.8rem; gap: 0 2.2rem; }
+.intro-first[hidden] { display: none; }
+.intro-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1.6rem; margin-bottom: 1.1rem; }
+.intro-title { display: inline-flex; align-items: flex-start; font-size: 2.7rem; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; margin: 0; }
 .intro-title .drop-mark.braces { width: 0.56em; height: 0.71em; margin-left: 0.08em; margin-top: 0.06em; }
-.intro .lede { font-size: 1.15rem; margin: 0.5rem 0 1.6rem; }
-.intro h2 { font-size: 1rem; margin-bottom: 0.5rem; }
-.intro-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem 2.25rem; }
-.intro-columns ul { margin: 0; padding-left: 1.1rem; }
-.intro-columns li { margin-bottom: 0.25rem; }
-.byline { margin-top: 0.7rem; color: var(--pencil); }
-/* A cell, drawn small: the code with its kind at the top right, Run, what it printed. */
-.intro-cell { margin: 0 0 0.6rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.intro-cell-code { position: relative; display: block; padding: 0.4rem 0.6rem; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); font-size: 0.85rem; }
-.intro-cell-kind { position: absolute; top: 0.3rem; right: 0.5rem; font-family: var(--font-body); font-weight: 700; font-size: 0.72rem; color: var(--k-python); }
-.intro-cell-run { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--pencil); }
-.intro-cell-button { background: var(--accent); color: var(--accent-ink); border-radius: var(--radius); padding: 0.05em 0.6em; font-weight: 700; }
-.intro-cell-count { font-family: var(--font-code); }
-.intro-cell-output { padding: 0 0.1rem; font-family: var(--font-code); }
-.intro-columns section > p { font-size: 0.92rem; color: var(--pencil); }
-.intro-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.6rem 0 0; }
-.intro-actions .button, .intro-actions button { font-size: 0.95rem; padding: 0.6em 1em; }
-.intro-section { margin-top: 2rem; }
-.intro-section .hint { color: var(--pencil); font-size: 0.9rem; }
-.intro .ruled { border-top-color: var(--rule-strong); }
-/* An example's whole name shows: its last word may be the one that says what it is (SQL). */
-.intro-examples .title { flex: 3; white-space: normal; }
-.intro-examples .desc { flex: 5; }
-.intro-more { margin-top: 1.75rem; border-top: 1px solid var(--rule-strong); }
-.intro-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0 0.2rem; }
-.intro-more > summary::-webkit-details-marker { display: none; }
-.intro-more > summary::before {
-  content: ""; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid var(--pencil); border-bottom: 1.5px solid var(--pencil); rotate: -45deg; transition: rotate 120ms; flex: none;
+.intro-title .drop-mark.braces path + path { stroke: var(--paper-sunk) !important; }
+.intro .lede { font-size: 1.05rem; line-height: 1.4; margin: 0.2rem 0 0; }
+.intro-do { margin: 0 0 0.55rem; font-size: 1.05rem; line-height: 1.4; }
+.first-cell .first-code { position: relative; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
+.first-cell .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; min-height: calc(2 * var(--code-line) * var(--code-size) + 1rem); }
+.first-kind { position: absolute; top: 0.35rem; right: 0.6rem; font-weight: 700; font-size: 0.75rem; color: var(--k-python); }
+/* Room for the longest thing the words say, and for one line of output, so
+   that nothing below moves while Python starts. */
+.first-cell .cell-foot { flex-wrap: nowrap; min-height: 2.6rem; line-height: 1.35; margin-top: 0.45rem; }
+.first-run { min-width: 5rem; justify-content: center; font-size: 0.9rem; }
+.first-words kbd { font-family: var(--font-code); font-size: 0.75rem; border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 0.3em; }
+.first-cell .cell-count:empty { display: none; }
+.first-output, .first-output:empty { display: block; min-height: calc(var(--code-line) * var(--code-size) + 0.65rem); margin-bottom: 0.6rem; }
+.first-cell > button { font-size: 0.92rem; }
+.intro-facts { grid-column: 1 / -1; margin: 1.1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--rule-strong); color: var(--pencil); font-size: 0.88rem; line-height: 1.5; }
+
+/* What someone might want, in their words: "I want to", then the rest of it. */
+.wants h2 { font-size: 1.12rem; font-weight: 400; color: var(--pencil); line-height: 1.5; margin: 0; }
+.wants ul { list-style: none; margin: 0; padding: 0; }
+.wants a, .wants .link-button { font-weight: 700; }
+.wants li { line-height: 1.5; padding: 0.24rem 0; }
+.intro-first .wants { border-left: 1px solid var(--rule-strong); padding-left: 1.2rem; align-self: start; }
+.intro-first .wants h2 { margin-bottom: 0.3rem; }
+/* Coming back: the same words in two columns, read down one and then the other. */
+.intro-back .wants { display: grid; grid-template-columns: 6.6rem 1fr; padding-right: 2rem; }
+.intro-back .wants h2 { padding: 0.36rem 0; }
+.intro-back .wants ul { columns: 2; column-gap: 2.4rem; }
+.intro-back .wants li { break-inside: avoid; border-bottom: 1px solid var(--rule); padding: 0.36rem 0; font-size: 1.12rem; }
+
+.intro-foot { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding-top: 0.8rem; padding-bottom: 1.2rem; font-size: 0.88rem; }
+.intro-foot .byline { margin-left: auto; color: var(--pencil); }
+
+/* The band's own width, which the column takes from. */
+@container (max-width: 46rem) {
+  .intro-inner { padding-left: 1.25rem; }
+  .intro-first { grid-template-columns: minmax(0, 1fr); }
+  .intro-first .wants { border-left: 0; border-top: 1px solid var(--rule-strong); padding: 0.8rem 0 0; margin-top: 1.1rem; }
+  .intro-back .wants { grid-template-columns: 1fr; padding-right: 0; }
+  .intro-back .wants ul { columns: 1; }
+  .intro-foot .byline { margin-left: 0; }
 }
-.intro-more[open] > summary::before { rotate: 45deg; }
-.intro-more > summary h2 { margin: 0; }
-.intro-more .prose h3 { font-size: 0.95rem; margin: 1.3rem 0 0.4rem; }
 
 /* dewcode's own tooltips (tips.js). */
 .tip {
