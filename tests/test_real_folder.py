@@ -352,6 +352,42 @@ def test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too(folder):
     assert page.errors == []
 
 
+@pytest.mark.parametrize("how", ["moved", "copied"])
+@pytest.mark.parametrize("old, new", [("marks.txt", "scores.txt"), ("Week 3", "Week 03"), ("Week 3", "week 3")])
+def test_a_file_saved_elsewhere_as_dewcode_renames_it_is_read(folder, old, new, how):
+    page = folder
+    start(page)
+    path = "marks.txt" if old == "marks.txt" else f"{old}/marks.txt"
+    write(page, path, "one")
+    look(page)
+    expect(item(page, old)).to_be_visible()
+    # Another program saves the file as it is about to move or, where a file
+    # can't be moved and is copied, as the copy is made.
+    page.evaluate("""([path, how]) => {
+      const { move } = FileSystemFileHandle.prototype;
+      const { write } = FileSystemWritableFileStream.prototype;
+      let first = true;
+      const theirs = async () => { if (first) { first = false; await disk.write(path, 'one and two'); } };
+      FileSystemFileHandle.prototype.move = async function (...a) {
+        if (how === 'copied') throw new DOMException('no', 'NotSupportedError');
+        await theirs();
+        return move.apply(this, a);
+      };
+      FileSystemWritableFileStream.prototype.write = async function (...a) { if (how === 'copied') await theirs(); return write.apply(this, a); };
+    }""", [path, how])
+    row_menu(page, old, "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type(new)
+    page.keyboard.press("Enter")
+    wait_files(page, *sorted({"Lab.ipynb", new if old == "marks.txt" else f"{new}/", new if old == "marks.txt" else f"{new}/marks.txt"}))
+    until(page, """async () => {
+      const { allItems, getContent } = await import('/app/store.js');
+      const file = (await allItems()).find((i) => i.name.endsWith('.txt'));
+      return new TextDecoder().decode(await getContent(file.id)) === 'one and two';
+    }""")
+    assert page.errors == []
+
+
 def test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile(folder):
     page = folder
     start(page)

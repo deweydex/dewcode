@@ -760,6 +760,7 @@ says so.
 | A folder arriving as another takes its name leaves one of each | `test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each` |
 | A folder with a file in it open in another program keeps its old name on the computer, whole, until the file is closed; a file open there is written, moved or deleted then; the page says so once, and everything else goes on | `test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed`, `test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed` |
 | A folder is renamed or moved whole though a file in it goes meanwhile, as the passing files of Word do | `test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile` |
+| A file another program saves in the moment dewcode is renaming it, or the folder it is in, is read, not lost or written over | `test_a_file_saved_elsewhere_as_dewcode_renames_it_is_read` |
 | A file another program saves in the moment dewcode is writing it, or a new one of its name, is kept beside dewcode's as "(other copy)" | `test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too` |
 | A file that arrives, or changes, as its folder is deleted or it is moved here is still in My work, where it was put | `test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work` |
 | Code reads and writes the files in the folder | `test_code_reads_and_writes_the_folder` |

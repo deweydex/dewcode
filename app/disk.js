@@ -149,7 +149,10 @@ async function putFile(root, path, bytes, was = null) {
   }
 }
 
-async function moveFile(root, from, to) {
+// `was` is the file as it was last read. Gives the file as it is now, and
+// whether another program had changed it by the time it moved.
+async function moveFile(root, from, to, was = null) {
+  const differs = (file) => !!was && (file.mtime !== was.mtime || file.size !== was.size);
   const capitals = fold(from) === fold(to); // alone changed: the same file, to Windows and a Mac
   const old = await dirAt(root, dirOf(from));
   const handle = await old.getFileHandle(baseOf(from));
@@ -160,31 +163,44 @@ async function moveFile(root, from, to) {
     await handle.move(dir, baseOf(to));
   } catch (err) {
     if (err.name === "NotAllowedError") throw err;
-    const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+    const file = await handle.getFile();
+    const bytes = new Uint8Array(await file.arrayBuffer());
     if (capitals) await handle.remove?.();
     await putFile(root, to, bytes);
     // One that can't be taken from where it was hasn't moved, and isn't left
     // in both. (A virus scanner may be reading the new copy just then.)
-    if (!capitals) try { await old.removeEntry(baseOf(from)); } catch (e) {
+    // Nor is one that was saved again while it was copied.
+    if (!capitals) try {
+      const now = await handle.getFile();
+      if (now.lastModified !== file.lastModified || now.size !== file.size) throw new Changed();
+      await old.removeEntry(baseOf(from));
+    } catch (e) {
       for (const wait of [0, 200, 600]) { await pause(wait); if (await dir.removeEntry(baseOf(to)).then(() => true, () => false)) break; }
       throw e;
     }
+    return { ...await statOf(root, to), changed: differs({ mtime: file.lastModified, size: file.size }) };
   }
-  return statOf(root, to);
+  const at = await statOf(root, to);
+  return { ...at, changed: !at || differs(at) };
 }
 
 // A folder can't be renamed in place, so what it holds moves, the files
 // dewcode doesn't show among it: all of it or none. A file open in another
 // program may not move, and a folder left half in each place would be taken
 // for two, and for one more with every try.
-async function moveDir(root, from, to) {
+// Gives what moveFile gives for each file, by the path it had.
+async function moveDir(root, from, to, read) {
   if (fold(from) === fold(to)) {
     const between = `${to} (moving)`;
-    await moveDir(root, from, between);
-    try { await moveDir(root, between, to); } catch (err) { await moveBack(root, between, from); throw err; }
-    return;
+    const first = await moveDir(root, from, between, read);
+    const there = (path) => between + path.slice(from.length);
+    try {
+      const then = await moveDir(root, between, to, new Map([...first].map(([path, at]) => [there(path), at])));
+      return new Map([...first].map(([path, at]) => [path, { ...then.get(there(path)), changed: at.changed || (then.get(there(path))?.changed ?? true) }]));
+    } catch (err) { await moveBack(root, between, from); throw err; }
   }
-  try { await moveInside(root, from, to); } catch (err) {
+  const moved = new Map();
+  try { await moveInside(root, from, to, read, moved); return moved; } catch (err) {
     if (missing(err) && !(await whatIsAt(root, from).catch(() => null))) throw err; // the folder itself has gone
     await moveBack(root, to, from);
     throw missing(err) ? new Changed() : err;
@@ -197,13 +213,17 @@ async function insideOf(root, path) {
   return inside;
 }
 
-async function moveInside(root, from, to) {
+async function moveInside(root, from, to, read, moved) {
   const inside = await insideOf(root, from);
   await dirAt(root, to, true);
   for (const [name, kind] of inside) {
-    try { await (kind === "directory" ? moveInside : moveFile)(root, join(from, name), join(to, name)); } catch (err) {
+    const path = join(from, name);
+    try {
+      if (kind === "directory") await moveInside(root, path, join(to, name), read, moved);
+      else moved.set(path, await moveFile(root, path, join(to, name), read.get(path)));
+    } catch (err) {
       // Another program's passing file, gone since: there is nothing to move.
-      if (!missing(err) || await whatIsAt(root, join(from, name))) throw err;
+      if (!missing(err) || await whatIsAt(root, path)) throw err;
     }
   }
   await (await dirAt(root, dirOf(from))).removeEntry(baseOf(from));
@@ -634,16 +654,17 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       // A file changed there and not yet read is moved with the rest, and
       // still counts as changed: its time is set to one no file has.
       const inside = [...base.values()].filter((x) => x.path.startsWith(`${b.path}/`));
-      const unread = new Set();
-      for (const x of inside) if (!x.dir && !(await agrees(x))) { unread.add(x.id); out.again = true; }
-      try { await moveDir(root, b.path, path); } catch (err) {
+      let at = null;
+      try { at = await moveDir(root, b.path, path, new Map(inside.map((x) => [x.path, x]))); } catch (err) {
         if (missing(err)) { await forget(item.id); out.again = true; } else heldUp(err, { what: "move", was: b.path, to: path, dir: true });
         continue;
       }
       const moved = [{ ...b, path, name: item.name, parent }];
       for (const x of inside) {
-        const to = path + x.path.slice(b.path.length);
-        moved.push({ ...x, path: to, ...(x.dir ? {} : unread.has(x.id) ? { mtime: -1 } : await statOf(root, to) || {}) });
+        const now = at.get(x.path);
+        const unread = !x.dir && (!now || now.changed);
+        if (unread) out.again = true;
+        moved.push({ ...x, path: path + x.path.slice(b.path.length), ...(x.dir ? {} : unread ? { mtime: -1 } : { mtime: now.mtime, size: now.size }) });
       }
       await save(...moved);
     }
@@ -670,9 +691,13 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       if (path === null) { out.again = true; continue; }
       if (b && path !== b.path) {
         onWrote(b.path, path);
-        try { b = { ...b, ...(await moveFile(root, b.path, path)), path, name, parent }; } catch (err) { heldUp(err, { what: "move", was: b.path, to: path }); continue; }
+        let at = null;
+        try { at = await moveFile(root, b.path, path, b); } catch (err) { heldUp(err, { what: "move", was: b.path, to: path }); continue; }
+        // Saved by another program just before it moved: it counts as changed.
+        b = { ...b, path, name, parent, mtime: at.changed ? -1 : at.mtime, size: at.size ?? b.size };
         await save(b);
         out.wrote++;
+        if (at.changed) { out.again = true; continue; }
       } else if (b) { b = { ...b, name, parent }; await save(b); }
       else b = { id: item.id, path, dir: false, name, parent, hash: null, updated: 0 };
     }
