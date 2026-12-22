@@ -35,7 +35,9 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     expect(column(page).locator(".library-foot").get_by_role("button", name="Help")).to_have_attribute("data-here", "")
     page.goto("#/reference")
     page.goto("")
-    expect(page.locator(".empty-notebook")).to_be_visible()  # then, with none yet, a new notebook
+    expect(page.locator(".nb-name")).to_have_value("Tour")  # and again, with nothing in My work yet
+    page.goto("#/new")
+    expect(page.locator(".empty-notebook")).to_be_visible()
     page.locator(".nb-name").fill("Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")

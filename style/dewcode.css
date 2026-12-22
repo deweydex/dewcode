@@ -1279,6 +1279,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 }
 
 /* A heading chosen in the column lands below the bar. */
+#main { scroll-margin-top: var(--bar); }
 .cell, .cell-prose h1, .cell-prose h2, .cell-prose h3 { scroll-margin-top: calc(var(--bar) + 1.5rem); }
 
 /* ---------- The band under the bar, opened from the mark ---------- */
@@ -1309,6 +1310,17 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .first-cell .cell-count:empty { display: none; }
 .first-output, .first-output:empty { display: block; min-height: calc(var(--code-line) * var(--code-size) + 0.65rem); margin-bottom: 0.6rem; }
 .first-cell > button { font-size: 0.92rem; }
+/* The way down to the Tour, in the room under the cell. The arrow moves for
+   under five seconds and then rests, and moves again under the mouse. */
+.intro-first > section { display: flex; flex-direction: column; align-items: stretch; }
+.intro .intro-down { display: flex; align-items: center; gap: 0.7rem; margin-top: auto; padding: 0.9rem 0 0.3rem; text-align: left; font-weight: 700; font-size: 0.95rem; }
+.intro .intro-down[hidden] { display: none; }
+.down-arrow { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1.5px solid currentColor; border-radius: 50%; }
+.down-arrow .icon { width: 1.2rem; height: 1.2rem; animation: down 1.4s ease-in-out 0.5s 3; }
+.intro-down:hover .icon { animation: down-again 1.4s ease-in-out infinite; }
+@keyframes down { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
+/* The same, under another name: an animation starts again only if its name changes. */
+@keyframes down-again { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
 .intro-facts { grid-column: 1 / -1; margin: 1.1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--rule-strong); color: var(--pencil); font-size: 0.88rem; line-height: 1.5; }
 
 /* What someone might want, in their words: "I want to", then the rest of it. */

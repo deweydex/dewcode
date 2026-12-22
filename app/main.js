@@ -24,7 +24,7 @@ import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
 import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
-import { saveNotebook, ready as workReady, notebooks, markOpened, onChange, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
+import { saveNotebook, ready as workReady, all as allWork, notebooks, markOpened, onChange, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
@@ -139,17 +139,14 @@ const PAGE_BODIES = {
   about: { body: aboutPage, lede: "Who made dewcode, where your work is saved, and what happens to your information." },
 };
 
-// The notebook opened or changed last in this browser. On a first visit, with
-// none yet and the Tour never opened, the Tour; after that, a new notebook
-// when there is none.
-const TOURED = "dewcode:toured";
-async function newest({ tour = false } = {}) {
+// The notebook opened or changed last in this browser. Until there has been
+// something in My work, the Tour, under the band with the cell to try
+// (intro.js); after that, a new notebook when there is none.
+async function newest() {
   await workReady().catch(() => {});
   const list = notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
   if (list.length) return `#/n/${list[0].id}`;
-  let toured = true;
-  try { toured = !!localStorage.getItem(TOURED); } catch { /* a browser that keeps nothing: no Tour by itself */ }
-  if (tour && !toured) return "#/tour";
+  if (!allWork().size) return "#/tour";
   const nb = blankNotebook();
   await saveNotebook(nb).catch(() => {});
   return `#/n/${nb.id}`;
@@ -176,8 +173,8 @@ async function route({ replaced = false } = {}) {
   // Several addresses wait on storage, then move on to a notebook's own
   // address; if the reader has gone somewhere else meanwhile, their choice stands.
   const here = location.hash;
-  const toNewest = async (how) => { const to = await newest(how); if (location.hash === here) location.replace(to); };
-  if (head === "") { await toNewest({ tour: true }); return; }
+  const toNewest = async () => { const to = await newest(); if (location.hash === here) location.replace(to); };
+  if (head === "") { await toNewest(); return; }
   if (head === "help") { location.replace("#/tour"); return; }
   const page = PAGES.find((p) => p.id === head);
   if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
@@ -236,7 +233,6 @@ async function route({ replaced = false } = {}) {
     if (installed()) inTheApp(nb);
     nb.name = "Tour";
     mode = "tour";
-    try { localStorage.setItem(TOURED, "1"); } catch { /* shown again next time */ }
   } else if (head === "share") {
     try { nb = await fromShareCode(arg); } catch { showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
     mode = "shared";
