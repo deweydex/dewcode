@@ -5,13 +5,13 @@ import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
-import { framePage, onePage, pageTitle } from "./webpage.js";
-import { filledIn, PAGE_MOST } from "./pagefiles.js";
+import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
+import { filledIn, oneFolderIn, PAGE_MOST } from "./pagefiles.js";
 import { pathIn } from "./addresses.js";
 import { pageZip } from "./handin.js";
 import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
-import { newCell, newId, blankNotebook } from "./store.js";
+import { newCell } from "./store.js";
 import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
@@ -1251,13 +1251,25 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     });
   }
 
-  // A notebook of its own for the page, named after it, holding a copy of the cell.
+  // The page as real files: a folder named after it, beside this notebook,
+  // with index.html, style.css and script.js in it, and index.html opened. The
+  // files the page uses stay where they are, and its paths go to them.
   async function makeProject(cell) {
     const title = pageTitle(cell, nb.name);
-    const copy = { ...structuredClone(cell), id: newId(), outputs: [], count: null, ms: null, ok: undefined, stale: false, ran: false };
-    const project = blankNotebook(title, [copy], own ? work.get(nb.id)?.parent ?? null : null);
-    try { await work.saveNotebook(project); } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
-    location.hash = `#/n/${project.id}`;
+    const name = title.replace(/[\\/:*?"<>|\s]+/g, " ").replace(/^[. ]+|[. ]+$/g, "").slice(0, 60).trim() || "Website";
+    const encoder = new TextEncoder();
+    let index;
+    try {
+      await work.settled();
+      const folder = work.planNewFolder(folderHere(), name);
+      const page = oneFolderIn(cell, folderHere());
+      // The page gets its title in its head, so a cell that names it needs it there only.
+      if (!/<html[\s>]/i.test(page.source)) page.source = page.source.replace(/<title[^>]*>[\s\S]*?<\/title>\s*/i, "");
+      const files = siteFiles(page, title).map((f) => work.planNewFile(folder.item.id, f.name, encoder.encode(f.text)));
+      index = files[0].item.id;
+      await work.commit(work.joinPlans(folder, ...files));
+    } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
+    location.hash = `#/f/${index}`;
   }
 
   // A Web cell's page as files that open in any browser and can go on a

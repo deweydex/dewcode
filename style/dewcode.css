@@ -387,6 +387,14 @@ button, .button { white-space: nowrap; }
   display: block; max-width: 100%; border-radius: 2px;
   background: repeating-conic-gradient(#fff 0% 25%, #ececec 0% 50%) 0 0 / 16px 16px;
 }
+/* The page an .html file makes, under its text, which scrolls in a box of its
+ * own so that both are in sight. */
+.makes-page .cell-editor .cm-editor { max-height: 45vh; }
+.makes-page .cell-editor .cm-scroller { overflow: auto; }
+.file-made { margin-top: 1rem; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 1.9rem; font-size: 0.85rem; color: var(--pencil); }
+.page-where { flex: 1 1 auto; overflow-wrap: anywhere; }
+.file-made .output { padding-top: 0.2rem; }
 .file-play audio, .file-play video { max-width: 100%; width: 100%; }
 
 /* ---------- Home ---------- */

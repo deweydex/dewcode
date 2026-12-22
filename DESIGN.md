@@ -583,7 +583,7 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables, maths and pictures (below). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. The page can use the files in My work by name (see [Files a Page Uses](#files-a-page-uses)). What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line, or from the first line of the script file they are in), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css`, `script.js` and the files it uses in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. The page can use the files in My work by name (see [Files a Page Uses](#files-a-page-uses)). What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line, or from the first line of the script file they are in), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a folder of real files named after the page's `<title>` or first heading; see [The Page an .html File Makes](#the-page-an-html-file-makes)), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css`, `script.js` and the files it uses in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -738,7 +738,7 @@ says so.
 | Moving a file a page uses warns first | `test_moving_a_picture_a_page_shows_warns_first` |
 | Addresses are found wherever HTML and CSS name them, and the rest of the code is left as written | `test_addresses_are_found_and_the_rest_of_the_code_is_left_as_written` |
 | A Web cell's parts are tabs with line counts, or side by side | `test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side` |
-| A Web cell's page opens full size in a tab of its own with no way back to dewcode's window, and becomes a notebook of its own | `test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project` |
+| A Web cell's page opens full size in a tab of its own with no way back to dewcode's window | `test_a_web_cell_opens_in_a_tab_of_its_own` |
 | A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
 | Maths in a text cell is drawn; money and code stay as written; a slip shows in red | `test_maths_is_drawn_and_money_and_code_stay_as_written` |
@@ -868,6 +868,9 @@ says so.
 | Enter on its row, Find, and a link in a `.md` file open a file; its headings are in the column | `test_the_keyboard_the_column_and_find_open_a_file` |
 | Deleting the open file goes back to its notebook; deleting the notebook leaves the file open | `test_deleting_the_open_file_goes_back_to_its_notebook` |
 | The Reference puts an example in a file of its language only | `test_the_reference_puts_an_example_in_the_file` |
+| An `.html` file shows the page it makes, closed off, with its stylesheet and pictures; links go between pages and back | `test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages` |
+| A page says which file it could not find, where it looked and where that file is | `test_a_page_says_which_file_it_could_not_find` |
+| A Web cell becomes a folder of real files that works as the cell did | `test_a_web_cell_becomes_a_folder_of_real_files` |
 | A `.py` file opens as a notebook of its own beside it, and stays as it is; no other file is offered it | `test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is` |
 
 ### Offline and Installing
@@ -1051,7 +1054,8 @@ what a file is and `app/filepage.js` shows it.
 
 | File | Opens as |
 |---|---|
-| `.py`, `.txt`, `.json`, `.html`, `.css`, `.js`, `.sql` and any other that turns out to be text | Its text, in the cells' own editor, coloured by its language, saved as it is typed |
+| `.html` | Its text, and under it the page it makes ([below](#the-page-an-html-file-makes)) |
+| `.py`, `.txt`, `.json`, `.css`, `.js`, `.sql` and any other that turns out to be text | Its text, in the cells' own editor, coloured by its language, saved as it is typed |
 | `.csv`, `.tsv` | **Table**, or **Text** to change it |
 | `.md` | **Read**, or **Text**; its pictures and links find files by their paths, and a link to a file in My work opens it |
 | Pictures | The picture, with its size in pixels; an `.svg` also as its **Text** |
@@ -1103,6 +1107,34 @@ what a file is and `app/filepage.js` shows it.
   code will run in: the notebook's for a module, the page's own for a web page.
   The Reference's Insert puts an example in the file when it is in the file's
   language, and is Copy otherwise.
+
+#### The Page an .html File Makes
+
+Under the text of an `.html` file is the page it makes, drawn again at each save,
+with the stylesheets, scripts, pictures and data it names in it, found from its
+own folder. It is drawn as a Web cell's page is, by the same code
+([Files a Page Uses](#files-a-page-uses)): closed off in a sandboxed frame, what
+it prints and its errors under it, and a file it names that isn't there named
+with its line and where it is. The text scrolls in a box of its own, so both are
+in sight on a laptop. It is drawn again when a file it uses changes too.
+
+- **A link to another page in My work shows that page** in the same place, with
+  the way back and **Change about.html**, which opens that file. The frame never
+  goes anywhere itself: it says which link was pressed, and dewcode draws that
+  file in a new frame, closed off like the first. A link to a folder shows its
+  `index.html`, as a website does. A web address is said under the page, to open
+  in a tab; the site dewcode is on is never asked for a page.
+- **Make a project of it**, in a Web cell's menu, makes a folder named after the
+  page beside the notebook, with `index.html`, `style.css` and `script.js` in it,
+  and opens `index.html`. The files the page uses stay where they are, and its
+  paths are written to reach them (`cat.png` becomes `../cat.png`): one picture,
+  not two that drift apart. Copies were the other choice, better for moving the
+  folder somewhere else, but Download the page as separate files already gathers
+  everything for that. The cell stays as it was.
+- **Not yet**: the page beside a stylesheet or a script while it is being
+  changed, the page in a tab of its own from its file, and taking away one site
+  alone. The whole folder, in the notebook's Download or share, and Download all
+  both hold it, as files.
 
 ### A Folder on the Computer
 
@@ -1658,6 +1690,7 @@ app/
   work.js                 the tree: paths, names, changes, and keeping it and Python's /work in step
   notebook.js             a notebook: cells, its buttons in the bar, sidebar
   filepage.js             a file on a page of its own: its text, its table or its picture
+  pageview.js             the page an .html file makes, under its text, and the links between pages
   textfile.js             what a file is: its kind, encoding, line endings and rows, and the code that reads it
   download.js             Download or share: the window, its forms and the name a file goes by
   handin.js               what a hand-in holds: the files the code uses, each form's file, the name for the pile
@@ -1817,7 +1850,10 @@ notice for a private window.
 
 - `turtle`, or any drawing in a window.
 - Widgets laid out by hand, buttons with `on_click`, and image pickers.
-- The Workspace (multi-page websites).
+- The Workspace: a view of a whole website, its pages, styles and scripts side by
+  side. What is possible now is a folder of `.html`, `.css` and `.js` files in My
+  work, each opened and changed on its own page, with the page an `.html` file
+  makes under it and links that go between pages.
 - Accounts, a server, or saving anywhere but the student's own browser and
   files.
 - Working on one notebook with someone else at the same time.

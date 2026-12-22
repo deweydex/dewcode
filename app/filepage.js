@@ -24,10 +24,11 @@ import { el, icon, menu, toast } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { savedWords, onFolderChange } from "./folder.js";
+import { pageView, isPage } from "./pageview.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import {
   kindOf, languageOf, endingOf, readWords, writeWords, withEndings, differenceOf, indentOf,
-  separatorOf, SEPARATORS, readTable, isNumber, codeToRead, sizeWords,
+  hasLineOf, separatorOf, SEPARATORS, readTable, isNumber, codeToRead, sizeWords,
 } from "./textfile.js";
 
 // Past these the page would be slow under the student's hands, so the start of
@@ -76,6 +77,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
   let looking = false;           // too long, or in an encoding that can't be written back: for reading only
   let view = null;               // "text", or kindOf()'s view
   let editor = null;
+  let made = null;               // the page an .html file makes, under its text
   const urls = [];
   let unsaved = false;
   let saving = null;             // the save on its way, as a promise
@@ -160,7 +162,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
     kind = kindOf(name);
     words = kind.text ? readWords(base) : null;
     text = words ? words.text.replace(/\r\n?/g, "\n") : "";
-    looking = !!words && (!words.safe || base.byteLength > TEXT_MOST || new RegExp(`[^\\n]{${LINE_MOST}}`).test(text));
+    looking = !!words && (!words.safe || base.byteLength > TEXT_MOST || hasLineOf(LINE_MOST, text));
     const ways = words ? [...(kind.view ? [kind.view] : []), "text"] : [];
     if (!ways.includes(view)) view = ways[0] || null;
     if (!text.trim() && ways.includes("text")) view = "text";  // nothing to look at yet, so it opens to be written in
@@ -175,6 +177,8 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       onclick: () => setView(way) }, VIEWS[way]?.[0] || "Text")));
     showReading();
     letUrlsGo();
+    made?.dispose();
+    made = null;
     if (view === "text") showText();
     else if (view === "table") body.replaceChildren(...tableView());
     else if (view === "words") body.replaceChildren(wordsView());
@@ -221,6 +225,10 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       paths: ["python", "javascript", "html", "css"].includes(language) ? paths : null,
       onChange: (now) => { if (byUs) return; text = now; edited(); },
     });
+    page.classList.toggle("makes-page", isPage(name));
+    if (!isPage(name) || base.byteLength > TEXT_MOST) return;
+    made = pageView({ id, text: () => text });
+    body.append(made.node);
   }
 
   function edited() {
@@ -261,6 +269,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
     })();
     await saving;
     if (disposed || failed) return;
+    made?.draw();
     showReading();
     saySaved();
     look();
@@ -317,6 +326,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       byUs = false;
       sayHeadings();
       showReading();
+      made?.draw();
     } else draw();
     saySaved(changedHere ? "Changed somewhere else just now, and shown as it is. Undo brings back what was here." : "Changed somewhere else just now, and shown as it is.");
   }
@@ -598,6 +608,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       mastheadEnd.replaceChildren();
       installSlot?.replaceChildren();
       letUrlsGo();
+      made?.dispose();
       editor?.destroy();
       return saved;
     },

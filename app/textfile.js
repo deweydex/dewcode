@@ -26,8 +26,8 @@ const OTHER = {
 };
 
 // What the page shows of a file: { view, language, mime, words }.
-//   view: "table", "words" (Markdown), "page" (HTML) or "picture", which are
-//   ways to see a file's text, with the text a press away; null for text alone.
+//   view: "table", "words" (Markdown) or "picture", which are ways to see a
+//   file's text, with the text a press away; null for text alone.
 //   other: what a file that isn't text is, for the page to say.
 export function kindOf(name) {
   const ending = endingOf(name);
@@ -63,6 +63,17 @@ export function readWords(bytes) {
   // good one for a file saved by Excel or an older Windows program.
   const text = new TextDecoder("windows-1252").decode(bytes);
   return tooStrange(text) ? null : { text, encoding: "cp1252", safe: false };
+}
+
+// Whether a line is this long or longer.
+export function hasLineOf(length, text) {
+  for (let at = 0; at < text.length;) {
+    const next = text.indexOf("\n", at);
+    const end = next < 0 ? text.length : next;
+    if (end - at >= length) return true;
+    at = end + 1;
+  }
+  return false;
 }
 
 // Words have few control characters. More than one in a hundred, near the

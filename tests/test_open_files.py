@@ -272,7 +272,8 @@ def test_a_file_is_never_damaged_by_being_opened(page):
 
 def test_a_very_long_file_shows_its_beginning_and_says_so(page):
     long = b"a line of a long log\n" * 150_000
-    lab(page, ("log.txt", long), ("one-line.json", b'{"a": "' + b"x" * 300_000 + b'"}'))
+    lab(page, ("log.txt", long), ("one-line.json", b'{"a": "' + b"x" * 300_000 + b'"}'),
+        ("just-under.txt", (b"y" * 99_000 + b"\n") * 20))
     for name, start in (("log.txt", "a line of a long log"), ("one-line.json", '{"a": "xxx')):
         open_file(page, name)
         expect(page.locator(".file-note")).to_contain_text("too long to change here")
@@ -280,6 +281,9 @@ def test_a_very_long_file_shows_its_beginning_and_says_so(page):
         words(page, name).click()
         page.keyboard.type("typed")
         expect(words(page, name)).not_to_contain_text("typed")
+    # Lines just short of too long still open at once.
+    open_file(page, "just-under.txt")
+    expect(words(page, "just-under.txt")).to_be_visible()
     assert held(page, "log.txt") == long
     assert page.errors == []
 
@@ -445,4 +449,81 @@ def test_the_reference_puts_an_example_in_the_file(page):
     panel.locator("summary", has_text="f-strings").first.click()
     expect(panel.get_by_role("button", name="Copy this example").locator("visible=true").first).to_be_visible()
     expect(panel.get_by_role("button", name="Insert this example")).to_have_count(0)
+    assert page.errors == []
+
+
+def made(page):
+    """The page an .html file makes, as it is drawn."""
+    return page.frame_locator(".file-made iframe")
+
+
+def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
+    lab(page, ("index.html", b'<!doctype html>\n<html>\n<head><link rel="stylesheet" href="style.css"></head>\n<body><h1>Home</h1>\n<img src="cat.png" alt="A cat">\n<a href="about.html#us">About</a> <a href="gone.html">Gone</a>\n</body>\n</html>\n'),
+        ("about.html", b'<h1>About us</h1><script>console.log("about ran")</script><a href="index.html">Home</a>'),
+        ("style.css", b"h1 { color: rgb(1, 2, 3); }\n"), ("cat.png", picture(12, 7)))
+    open_file(page, "index.html")
+    heading = made(page).get_by_role("heading")
+    expect(heading).to_have_text("Home")
+    expect(heading).to_have_css("color", "rgb(1, 2, 3)")
+    assert made(page).get_by_role("img", name="A cat").evaluate("(i) => i.decode().then(() => i.naturalWidth)") == 12
+    # What is typed shows.
+    set_code(page, words(page, "index.html"), '<link rel="stylesheet" href="style.css"><h1>Start</h1><a href="about.html#us">About</a> <a href="gone.html">Gone</a>')
+    expect(heading).to_have_text("Start")
+    # A link shows the other page in its place, and there is a way back.
+    made(page).get_by_role("link", name="About").click()
+    expect(heading).to_have_text("About us")
+    expect(page.locator(".file-made .stream")).to_have_text("about ran\n")
+    expect(title(page)).to_have_value("index.html")
+    made(page).get_by_role("link", name="Home").click()
+    expect(heading).to_have_text("Start")
+    made(page).get_by_role("link", name="Gone").click()
+    expect(page.locator(".file-made .link-note")).to_contain_text("there is no page there")
+    expect(heading).to_have_text("Start")
+    made(page).get_by_role("link", name="About").click()
+    expect(heading).to_have_text("About us")
+    page.get_by_role("link", name="Change about.html").click()
+    expect(title(page)).to_have_value("about.html")
+    # The page stays closed off: its script can't reach dewcode or My work.
+    assert "allow-same-origin" not in page.locator(".file-made iframe").get_attribute("sandbox")
+    assert page.errors == []
+
+
+def test_a_page_says_which_file_it_could_not_find(page):
+    lab(page, ("index.html", b'<h1>Home</h1>\n<img src="pictures/cat.png">\n<img src="dog.png">\n'), ("cat.png", picture(12, 7)))
+    open_file(page, "index.html")
+    cat = page.locator(".file-made .error", has_text="cat.png")
+    expect(cat).to_contain_text("/work/pictures")
+    expect(cat).to_contain_text('its path is "cat.png"')
+    expect(cat).to_contain_text("line 2")
+    expect(page.locator(".file-made .error", has_text="dog.png")).to_contain_text("nothing called dog.png in My work")
+    assert page.errors == []
+
+
+def test_a_web_cell_becomes_a_folder_of_real_files(page):
+    lab(page, ("cat.png", picture(12, 7)), ("info.json", b'{"name": "Tom"}'))
+    cell = add_cell(page, "web", '<title>My cat: a page</title>\n<h1>Cat</h1>\n<img src="cat.png" alt="A cat">\n<p id="who"></p>',
+                    css="h1 { color: rgb(1, 2, 3); }", js="fetch('info.json').then((r) => r.json()).then((d) => { document.getElementById('who').textContent = d.name; });")
+    cell.get_by_role("button", name="More for this cell").click()
+    page.get_by_role("menuitem", name="Make a project of it").click()
+    # A folder named after the page, with index.html open.
+    expect(title(page)).to_have_value("index.html")
+    folder = item(page, "My cat a page")
+    for name in ("index.html", "style.css", "script.js"):
+        expect(folder.get_by_role("treeitem", name=name, exact=True).or_(tree(page).locator("[aria-level='2']", has_text=name)).first).to_be_visible()
+    # It works as it did in the cell, the picture and the data where they were.
+    expect(made(page).get_by_role("heading")).to_have_css("color", "rgb(1, 2, 3)")
+    expect(made(page).locator("#who")).to_have_text("Tom")
+    assert made(page).get_by_role("img", name="A cat").evaluate("(i) => i.decode().then(() => i.naturalWidth)") == 12
+    text = held(page, "index.html").decode()
+    assert 'src="../cat.png"' in text
+    assert 'href="style.css"' in text
+    assert text.count("<title>") == 1
+    # The stylesheet is a file like any other, and the page follows it.
+    open_file(page, "style.css")
+    set_code(page, words(page, "style.css"), "h1 { color: rgb(4, 5, 6); }")
+    open_file(page, "index.html")
+    expect(made(page).get_by_role("heading")).to_have_css("color", "rgb(4, 5, 6)")
+    # The notebook and its cell are as they were.
+    back(page)
+    expect(page.locator(".cell:visible")).to_have_attribute("data-kind", "web")
     assert page.errors == []
