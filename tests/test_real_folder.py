@@ -24,6 +24,7 @@ window.showDirectoryPicker = async () => {
 const ask = FileSystemHandle.prototype.queryPermission;
 FileSystemHandle.prototype.queryPermission = async function (how) { return localStorage.getItem('test-lapsed') ? 'prompt' : ask.call(this, how); };
 FileSystemHandle.prototype.requestPermission = async function () { localStorage.removeItem('test-lapsed'); return 'granted'; };
+const { move } = FileSystemFileHandle.prototype;
 window.disk = {
   async dir(path, root = 'dewcode') {
     let d = await (await navigator.storage.getDirectory()).getDirectoryHandle(root, { create: true });
@@ -36,12 +37,16 @@ window.disk = {
   },
   async read(path, root) { return (await (await (await this.dir(path, root)).getFileHandle(path.split('/').pop())).getFile()).text(); },
   async remove(path, root) { await (await this.dir(path, root)).removeEntry(path.split('/').pop(), { recursive: true }); },
-  async rename(from, to) { const t = await this.read(from); await this.write(to, t); await this.remove(from); },
+  // In one step, as File Explorer and Finder do: never two files, or none.
+  async rename(from, to) { await move.call(await (await this.dir(from)).getFileHandle(from.split('/').pop()), await this.dir(to), to.split('/').pop()); },
   async list(root = 'dewcode') {
-    const out = [];
+    let out;
     const walk = async (d, at) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { out.push(at + n + '/'); await walk(h, at + n + '/'); } else out.push(at + n); } };
-    await walk(await this.dir('x', root), '');
-    return out.sort();
+    // A folder that dewcode moves while it is being listed is listed again.
+    for (;;) {
+      out = [];
+      try { await walk(await this.dir('x', root), ''); return out.sort(); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    }
   },
 };
 """
