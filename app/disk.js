@@ -120,24 +120,28 @@ export class Changed extends Error { constructor() { super("changed meanwhile");
 
 // The browser writes beside the file and swaps the two when it closes, which
 // a virus scanner or a syncing app can stop for a moment by holding the file:
-// so it is tried again before it is called a failure.
-async function putFile(root, path, bytes) {
+// so it is tried again before it is called a failure. `was` is the file as it
+// was looked at, or null for a new one: it is looked at once more just before
+// the swap, and one another program has saved meanwhile is left as it is.
+async function putFile(root, path, bytes, was = null) {
   const dir = await dirAt(root, dirOf(path), true);
-  const before = await whatIsAt(root, path);
   const handle = await dir.getFileHandle(baseOf(path), { create: true });
   for (let tries = 0; ; tries++) {
     let writer = null;
     try {
       writer = await handle.createWritable();
       await writer.write(bytes);
+      const now = await handle.getFile();
+      if (was ? now.lastModified !== was.mtime || now.size !== was.size : now.size) throw new Changed();
       await writer.close();
       const file = await handle.getFile();
-      if (file.size !== bytes.byteLength) throw new Error("the file came out the wrong size");
+      if (file.size !== bytes.byteLength) throw new Changed();
       return { mtime: file.lastModified, size: file.size };
     } catch (err) {
       await writer?.abort().catch(() => {});
+      if (err instanceof Changed) throw err;
       if (err.name === "NotAllowedError" || tries === 3) {
-        if (!before) await dir.removeEntry(baseOf(path)).catch(() => {});
+        if (!was) await dir.removeEntry(baseOf(path)).catch(() => {});
         throw err;
       }
       await pause(200 * 3 ** tries);
@@ -150,6 +154,7 @@ async function moveFile(root, from, to) {
   const old = await dirAt(root, dirOf(from));
   const handle = await old.getFileHandle(baseOf(from));
   const dir = await dirAt(root, dirOf(to), true);
+  if (!capitals && await whatIsAt(root, to)) throw new Changed(); // it has arrived since
   try {
     if (capitals) await handle.move(dir, `${baseOf(to)}.moving`);
     await handle.move(dir, baseOf(to));
@@ -648,6 +653,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
     const dir = pathFor(parent);
     if (dir === undefined) { out.again = true; continue; }
     let b = base.get(item.id);
+    const isNew = !b;
     if (b && !(await agrees(b))) { out.again = true; continue; }
     const name = work.pyName(item);
     if (!b || b.name !== name || b.parent !== parent || baseOf(b.path) !== fileName(item)) {
@@ -666,7 +672,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
     const hash = await hashOf(bytes);
     if (hash !== b.hash) {
       onWrote(b.path);
-      try { b = { ...b, ...(await putFile(root, b.path, bytes)), hash }; } catch (err) { heldUp(err, { what: "save", was: b.path, id: item.id }); continue; }
+      try { b = { ...b, ...(await putFile(root, b.path, bytes, isNew ? null : b)), hash }; } catch (err) { heldUp(err, { what: "save", was: b.path, id: item.id }); continue; }
       out.wrote++;
     }
     await save({ ...b, updated: item.updated });

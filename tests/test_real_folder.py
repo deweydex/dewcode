@@ -319,6 +319,39 @@ def test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed(folder):
     assert page.errors == []
 
 
+def test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too(folder):
+    page = folder
+    start(page)
+    add_cell(page, "python", "x = 1")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    # Once, as dewcode is about to finish writing, another program saves the
+    # same file first: over one that was there, then in the place of a new one.
+    page.evaluate("""() => {
+      const { write } = FileSystemWritableFileStream.prototype;
+      window.first = null;
+      FileSystemWritableFileStream.prototype.write = async function (...a) {
+        const theirs = window.first;
+        window.first = null;
+        if (theirs) await disk.write(...theirs);
+        return write.apply(this, a);
+      };
+    }""")
+    page.evaluate("t => { window.first = ['Lab.ipynb', t]; }", ipynb("x = 'there'"))
+    set_code(page, page.locator(".cm-content").first, "x = 'here'")
+    wait_files(page, "Lab.ipynb", "Lab (other copy).ipynb")
+    wait_text(page, "Lab.ipynb", "'here'")
+    wait_text(page, "Lab (other copy).ipynb", "'there'")
+    page.evaluate("t => { window.first = ['Next.ipynb', t]; }", ipynb("y = 'there'"))
+    named_notebook(page, "Next")
+    add_cell(page, "python", "y = 'here'")
+    until(page, """async () => {
+      const all = await Promise.all((await disk.list()).map((f) => disk.read(f)));
+      return ["y = 'here'", "y = 'there'"].every((words) => all.some((text) => text.includes(words)));
+    }""")
+    assert page.errors == []
+
+
 # Do something here at the moment dewcode reads a file of this name in the folder.
 AS_IT_IS_READ = """([name, does]) => {
   const read = FileSystemFileHandle.prototype.getFile;
