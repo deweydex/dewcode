@@ -26,7 +26,7 @@ def test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help(page):
     # Help is a small menu: the Tour, Keys and Find, then dewcode's own pages.
     foot = page.locator(".library-foot")
     foot.get_by_role("button", name="Help").click()
-    assert menu_words(page) == ["Tour", "Keys", "Find", "About dewcode"]
+    assert menu_words(page) == ["Tour", "Keys", "Find", "Teach with dewcode", "About dewcode"]
     # At the foot of the window, a menu opens upwards, to be seen whole.
     expect(page.locator(".menu")).to_be_in_viewport(ratio=1)
     page.get_by_role("menuitem", name="Find").click()

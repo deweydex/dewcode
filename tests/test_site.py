@@ -1,5 +1,7 @@
 """Around the notebook: About, links, addresses, settings. No Python needed."""
 
+import re
+
 from conftest import ROOT
 from playwright.sync_api import expect
 
@@ -47,6 +49,25 @@ def test_every_address_outside_dewcode_is_named_in_config_only():
         text = path.read_text()
         for host in ("github.com/deweydex", "deweydex.github.io", "cdn.jsdelivr.net"):
             assert host not in text, f"{path.name} names {host}; put it in app/config.js"
+
+
+def test_teach_with_dewcode_says_what_the_code_does():
+    """The amounts and addresses a school relies on are the ones in the code."""
+    html = (ROOT / "index.html").read_text()
+    teach = html.split('<template id="teach-template">')[1].split("</template>")[0]
+
+    def number(path, pattern):
+        return int(re.search(pattern, (ROOT / path).read_text()).group(1))
+    assert f"{number('app/formats.js', r'PACK_LIMIT = (\d+) \* 1024 \* 1024')} MB of files" in teach
+    assert f"over {number('app/download.js', r'SHARE_WARN_LENGTH = (\d+)'):,} characters" in teach
+    assert f"for {number('app/work.js', r'KEEP_DAYS = (\d+)')} days" in teach
+    assert f"over {number('app/disk.js', r'BIGGEST = (\d+) \* 1024 \* 1024')} MB" in teach
+    # dewcode itself asks one other site for things, where Python is, which the
+    # page takes from config.js. A new one would have to be on the list too.
+    code = [*(ROOT / "app").glob("*.js"), *(ROOT / "engine").glob("*.js"), *(ROOT / "python").glob("*.py"), ROOT / "sw.js"]
+    text = "\n".join(line for path in code if path.name != "config.js" for line in path.read_text().splitlines() if not re.match(r"\s*(//|\*|#)", line))
+    assert set(re.findall(r"https://([\w.-]+)", text)) <= {"www.w3.org"}
+    assert "data-python" in teach
 
 
 def test_unknown_addresses_say_so(page):

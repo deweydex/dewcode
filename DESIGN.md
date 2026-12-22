@@ -108,6 +108,7 @@ and beside the column of notebooks and files.
 | `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
+| `#/teach` | Teach with dewcode | What is stored and where, what a school's network must allow, giving a notebook to a class, handing in, shared computers, what it can't do. `#/teach/network` can be sent to whoever looks after the network |
 | `#/about` | About dewcode | What it is and who made it, where work is kept, installing and offline, privacy, licences, reporting a problem. `#/about/privacy` opens it at that section |
 | anything else | Not here | Says so, and links to your newest notebook |
 
@@ -195,7 +196,7 @@ anything in My work?
   kept.
 - **"I want to"** is a list in the reader's words: write some code, learn how
   this works, open work from my teacher, start from an example, look something
-  up, keep my work in a folder. It is beside the cell on a first visit, and is
+  up, keep my work in a folder, teach with dewcode. It is beside the cell on a first visit, and is
   the whole of the band after that, in two columns. Nothing in it is marked as
   the one to choose: a tint read as already chosen. What does not apply is
   left out (a folder, where the browser can't, or once there is one).
@@ -218,13 +219,13 @@ the list alone.
 
 ### The Pages About dewcode
 
-Some pages are to be read and are not notebooks: the Reference and About. They
+Some pages are to be read and are not notebooks: the Reference, Teach and About. They
 share one frame (`app/pages.js`): a row of links to each other and
 back to the notebook, a title and a sentence on what the page is for, a list
 of its sections, then the page. Each section has an address
 (`#/about/privacy`), so a link can be to the part someone needs. All are reached
 from the band under the mark, from Help and from Find. The words of
-About are a template in `index.html`; what depends on where they are read
+Teach and About are templates in `index.html`; what depends on where they are read
 (the site's own address, "this browser" or "this computer") is filled in.
 
 **About** is for anyone deciding whether to trust dewcode: a colleague, a
@@ -233,6 +234,17 @@ sent as a link. It says what dewcode is and who made it, where work is kept
 and how it can be lost, how installing and offline stand in this browser, what
 is and isn't sent anywhere, the licences and what it is built on, and how to
 report a problem or help.
+
+**Teach with dewcode** is for a teacher deciding whether to use it with a
+class, and for the person they have to ask. It is information and not advice:
+what is stored and where, each address a network must allow and when it is
+asked for, what each way of giving out a notebook carries and leaves out, how
+a file that is handed in gets its name, what happens on shared and wiped
+computers with a folder and without one, and what dewcode can't do. Every
+claim on it is something the code does. The amounts (10 MB, 8,000 characters,
+30 days, 50 MB) are checked against the code by a test, and the same test
+fails if dewcode starts to ask another site for anything; when something else
+on it changes, the page changes with it.
 
 Every address outside dewcode is named once, in `app/config.js`:
 
@@ -817,6 +829,7 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | About says who made dewcode, and links to the source, dewlab, the author and the licence | `test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author` |
+| What Teach with dewcode says of amounts and addresses is what the code does | `test_teach_with_dewcode_says_what_the_code_does` |
 | The pages about dewcode lead to each other, and each section's address opens its page there | `test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
 

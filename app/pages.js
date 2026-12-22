@@ -12,6 +12,7 @@ import { here, installed } from "./offline.js";
 
 export const PAGES = [
   { id: "reference", name: "Reference" },
+  { id: "teach", name: "Teach with dewcode" },
   { id: "about", name: "About dewcode" },
 ];
 

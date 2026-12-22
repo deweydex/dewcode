@@ -29,6 +29,7 @@ const WANTS = [
   { words: "start from an example", does: "example" },
   { words: "look something up", to: "#/reference" },
   { words: "keep my work in a folder", does: "keep-folder", when: () => canUseFolder() && !inUse() },
+  { words: "teach with dewcode", to: "#/teach" },
 ];
 
 // A page about dewcode has no notebook, and so no Python for the first cell.

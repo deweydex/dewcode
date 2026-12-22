@@ -496,6 +496,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       tour: { run: () => { location.hash = "#/tour"; } },
       keys: { run: () => openKeys() },
       find: { run: () => document.querySelector(".find")?.focusField?.() },
+      teach: { run: () => { location.hash = "#/teach"; } },
       about: { run: () => { location.hash = "#/about"; } },
     };
   }

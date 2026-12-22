@@ -998,6 +998,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
   .page-body thead { display: none; }
   .page-body tr { border-bottom: 1px solid var(--rule); padding: 0.4rem 0; }
   .page-body td, .page-body tbody th { padding-block: 0.1rem; }
+  .page-body td[data-label]::before { content: attr(data-label); color: var(--pencil); }
 }
 
 /* ---------- The colour picker ---------- */

@@ -116,6 +116,88 @@
   </div>
 </template>
 
+<template id="teach-template">
+  <h2 id="stores">What dewcode stores, and where</h2>
+  <p>What a student makes stays on the computer they made it on, in the browser they used. dewcode has no accounts, and no server that work is sent to.</p>
+  <table>
+    <thead><tr><th>What</th><th>Where it is</th></tr></thead>
+    <tbody>
+      <tr><th>Notebooks with their output, files and folders</th><td>In the browser. In Chrome and Edge, also in a folder the student chooses, if they choose one.</td></tr>
+      <tr><th>Settings, and the name a student types for files they hand in</th><td>In the browser.</td></tr>
+      <tr><th>What a student deletes</th><td>In the browser for 30 days, under Recently deleted, then gone.</td></tr>
+      <tr><th>Who used dewcode, what they ran, and when</th><td>Nowhere. There are no analytics and no cookies.</td></tr>
+    </tbody>
+  </table>
+  <p>Code runs on the computer the student is using and is not sent anywhere to run. There is no AI assistant built in. Work leaves the computer when a student sends it: a file they download and hand in, or a link they copy. A notebook's own code can also ask other websites for things, as code on any web page can.</p>
+
+  <h2 id="network">What a school's network must allow</h2>
+  <table>
+    <thead><tr><th>Address</th><th>What comes from it</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><th><code data-site></code></th><td>dewcode itself.</td><td>Each visit. Without the internet, the copy the browser kept is used.</td></tr>
+      <tr><th><code data-python></code></th><td>Python, about 30 MB, and any other library a cell imports.</td><td>The first time a notebook opens in a browser, and the first time a cell imports that library. Both are kept after that.</td></tr>
+      <tr><th><code>pypi.org</code> <code>files.pythonhosted.org</code></th><td>Packages from outside Pyodide's own collection.</td><td>Only if a cell installs one with <code>micropip</code>.</td></tr>
+      <tr><th><code>github.com</code></th><td>The forms behind Give feedback.</td><td>Only when someone opens one.</td></tr>
+    </tbody>
+  </table>
+  <p>The browser has to let websites store data, and let them run a service worker (a script that stays with the page and keeps a copy of it). A computer set to clear website data when the browser closes will clear students' notebooks too. Without the service worker, <code>input()</code> can't wait for an answer, and Stop has to start Python again.</p>
+  <p>To check a computer, open dewcode in a browser that hasn't had it before and press Run under the first cell. If <code>Hello, Sam</code> appears, Python has arrived.</p>
+  <p>dewcode is tested in Chromium, which Chrome and Edge are built on. It is not tested in Safari or Firefox. It is laid out for a laptop screen or larger.</p>
+
+  <h2 id="give">Giving a notebook to a class</h2>
+  <p>Make the notebook in dewcode, then choose <b>Download or share…</b> in its ⋯ menu. What that gives can go wherever a class finds its work: a course page, a message, an email.</p>
+  <table>
+    <thead><tr><th>Give them</th><th>It carries</th><th>It leaves out</th></tr></thead>
+    <tbody>
+      <tr><th>The notebook and the files it uses (.zip)</th><td>The notebook, its output, and each file its code names.</td><td data-label="Leaves out: ">A file whose name is not written out in the code.</td></tr>
+      <tr><th>The notebook with its files packed inside (.ipynb)</th><td>The same, as one file, for a site that takes only notebooks.</td><td data-label="Leaves out: ">The same. It stops at 10 MB of files, and Jupyter doesn't unpack them by itself.</td></tr>
+      <tr><th>The whole folder (.zip)</th><td>Every notebook and file in it, for a week with several.</td><td data-label="Leaves out: ">Nothing.</td></tr>
+      <tr><th>The notebook alone (.ipynb)</th><td>The notebook, its output, and pictures in its notes.</td><td data-label="Leaves out: ">The files its code uses.</td></tr>
+      <tr><th>A link</th><td>The notebook's words and code, inside the link itself.</td><td data-label="Leaves out: ">Output, pictures in the notes, and files. A link over 8,000 characters may be cut short by some apps, and dewcode says so when it is copied.</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>Students bring a file in with <b>Add files…</b>, in the + beside My work, or by dropping it on the page. A .zip added that way becomes a folder of its own at the top of My work.</li>
+    <li>A link opens the notebook straight away. Nothing they do to it is kept until they press <b>Make my own copy</b>.</li>
+    <li>A notebook goes out with whatever output it has. <b>Clear all outputs</b>, in its ⋯ menu, takes it away first.</li>
+  </ul>
+
+  <h2 id="hand-in">How work is handed in</h2>
+  <p>dewcode makes the file; the student sends it, through whatever the school already uses. It is <b>Download or share…</b> again.</p>
+  <ul>
+    <li>If the code uses files, the .zip that holds them is offered first (or whatever the student chose last time), and the window lists the files it found.</li>
+    <li>The student types their name once. Each file is then named for whoever has a pile of them: the student, the folder, the notebook, as in <b>Sam Okafor - Week 3 - Lab.zip</b>.</li>
+    <li>To run a student's work, add their file to dewcode. An .ipynb also opens in Jupyter, Colab and VS Code.</li>
+    <li>To read it without running it, ask for <b>A page to read (.html)</b>. It opens in any browser with the output as it was.</li>
+  </ul>
+
+  <h2 id="shared">Shared computers, and computers that are wiped</h2>
+  <ul>
+    <li>Work is in one browser on one computer. At another computer, a student won't find it.</li>
+    <li>Whoever next uses that browser, under the same login to the computer, can open the notebooks in it. dewcode has no sign-in to keep people's work apart.</li>
+    <li>If the browser's data is cleared or the computer is wiped, the notebooks go too.</li>
+  </ul>
+  <h3>With a folder, in Chrome and Edge</h3>
+  <p><b>Keep in a folder…</b>, at the foot of the column, keeps My work as ordinary files in a folder the student chooses, such as one in OneDrive. On another computer, or after a wipe, they choose the same folder and the work comes back. Some things to know:</p>
+  <ul>
+    <li>The browser asks for permission when the folder is chosen, and may ask again on a later visit.</li>
+    <li>A file over 50 MB in the folder is left out of My work.</li>
+    <li>A copy stays in the browser as well, even after the student stops using the folder.</li>
+  </ul>
+  <h3>Without one</h3>
+  <p><b>Download all</b>, at the foot of the column, saves all of My work as one .zip. Added to dewcode at the start of the next class, on any computer, it brings everything back.</p>
+
+  <h2 id="limits">What it can't do</h2>
+  <ul>
+    <li>There are no accounts or class lists. A teacher sees a student's work when the student sends it, and not before.</li>
+    <li>It doesn't mark work.</li>
+    <li>Two people can't write in the same notebook at once.</li>
+    <li>Safari and Firefox can't keep work in a folder.</li>
+    <li>Nobody can get back work whose only copy was in a browser that has been cleared.</li>
+    <li>Some Python needs more than a browser gives: turtle and tkinter, threads, running other programs, and reading a web address whose site doesn't allow it.</li>
+  </ul>
+</template>
+
 <template id="about-template">
   <h2 id="what">What it is</h2>
   <p>A notebook is a page of cells. Some hold code and show what it gives underneath; others hold notes. dewcode opens notebooks in a web browser, so there is nothing to install and no account to make.</p>
@@ -148,6 +230,8 @@
     <li>A link to a notebook has the notebook inside it, so whoever has the link can read it. The part of the link that holds it is never sent to a website.</li>
     <li>A notebook's own code can ask other websites for things, if whoever wrote it wants that.</li>
   </ul>
+
+  <p>For a school or a class, <a href="#/teach">Teach with dewcode</a> says more: what is stored, and <a href="#/teach/network">what a network must allow</a>.</p>
 
   <h2 id="licences">Licences and thanks</h2>
   <ul>

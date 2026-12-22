@@ -10,6 +10,7 @@
 //                   #/help, its old address, goes there
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
+//   #/teach         for a teacher, or whoever looks after a school's computers
 //   #/about         who made dewcode, where work is kept, licences
 //                   (#/about/privacy opens it at that section)
 //
@@ -25,7 +26,7 @@ import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
 import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
-import { PAGES, frame, goToSection } from "./pages.js";
+import { PAGES, frame, goToSection, words } from "./pages.js";
 import { aboutPage } from "./about.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
@@ -115,6 +116,8 @@ function renderPage(id, section, { title, lede, body, sections }) {
 const PAGE_BODIES = {
   reference: { sections: false, body: () => referenceView({ language: "python" }),
     lede: "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the panel on the right, where Insert puts an example straight into a cell." },
+  teach: { body: () => words("teach"),
+    lede: "What dewcode keeps and where, what a school's network must allow, and how notebooks go out to a class and come back." },
   about: { body: aboutPage, lede: "A place to write, run and explore code. Who made it, where work is kept, and what it is built on." },
 };
 
