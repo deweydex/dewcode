@@ -567,7 +567,7 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables, maths and pictures (below). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads it: **Download the page…** asks which, one `.html` file with everything inside it, or `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -663,7 +663,7 @@ says so.
 | A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
 | A Web cell's parts are tabs with line counts, or side by side | `test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side` |
 | A Web cell's page opens full size in a tab of its own with no way back to dewcode's window, and becomes a notebook of its own | `test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project` |
-| A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
+| A page downloads, from one choice in the cell's menu, as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
 | Maths in a text cell is drawn; money and code stay as written; a slip shows in red | `test_maths_is_drawn_and_money_and_code_stay_as_written` |
 | The .html copy keeps maths, as MathML | `test_maths_goes_into_a_page_to_read_as_mathml` |
@@ -745,7 +745,9 @@ says so.
 | Download or share… from another notebook's row opens that notebook and its window | `test_download_or_share_from_another_notebooks_row_opens_it_there` |
 | A notebook whose code uses files is offered first as a .zip of it and them, unzipping to one folder where its paths work; the files are listed with where the code uses them, a missing one said; the file is named Name - Folder - Notebook, and the name is kept | `test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile` |
 | A notebook with its files packed inside opens here with the files back at the paths its code uses | `test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here` |
-| A notebook that uses no files is offered alone first; a file name written by the student is used; the last form chosen is chosen first next time | `test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_kept` |
+| A notebook that uses no files is offered alone first, without the forms that carry files; a file name written by the student is used; the last form chosen is chosen first next time | `test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_kept` |
+| Alone, when there were no files to send, isn't a choice to remember | `test_a_notebook_sent_alone_for_want_of_files_does_not_leave_out_the_next_ones` |
+| On a laptop the window's buttons are in sight, and stay where they are whichever form is chosen | `test_on_a_laptop_the_download_button_is_in_sight_and_stays_put` |
 | The whole folder goes as one .zip, pictures byte for byte | `test_the_whole_folder_goes_as_one_zip` |
 | A .zip becomes a plain folder, what the computer made for itself left out; added again, it asks, and Keep both is Week 3 2 | `test_a_zip_becomes_a_plain_folder_and_adding_it_again_asks` |
 | A .zip of loose files becomes a folder named for the .zip | `test_a_zip_of_loose_files_is_named_for_the_zip` |
@@ -757,9 +759,9 @@ says so.
 | Find goes to a heading, opens a setting with its control focused, a Reference topic opened in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
 | What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
+| A link to an example shows the example on a first visit, with the band folded | `test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
-| A link to an example shows the example on a first visit, with the band folded | `test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit` |
 | Where the title starts further left, the bar's buttons keep clear of the corner | `test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corner` |
 | On a narrow window the bar keeps to one line, its icons named by their tooltips | `test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are` |
 | A cell's corner covers the code only where the code reaches it | `test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it` |
@@ -1047,6 +1049,9 @@ notebook leaves dewcode, and so how a student keeps a term's work on a lab
 computer that wipes the browser at logout. A folder is already the bundle a
 teacher wants; the window asks only what form it travels in, since that
 depends on where the teacher opens the work and what the course site accepts.
+It offers only the forms that apply. A notebook whose code uses no files has no
+.zip of them and nothing to pack, so those two aren't there, and a line says
+why, for a student who was asked for a .zip.
 
 | Form | What it gives |
 |---|---|
@@ -1062,7 +1067,9 @@ depends on where the teacher opens the work and what the course site accepts.
 moves do (`work.pathsIn`): a string that names a file from the notebook's
 folder, and a file an import names (`import helpers` reads `helpers.py`).
 Each is listed with how and where, *read in cell 2*, *imported in cell 1*,
-*written in cell 4*, with a box to leave it out. A string that looks like a
+*written in cell 4*, with a box to leave it out. The list keeps its place,
+greyed, when a form that takes no files is chosen, so the window never changes
+height under the pointer. A string that looks like a
 file but names nothing there is listed too, struck through, *named in cell 3,
 but not in Week 3, so it can't go in*: a student finds out before the teacher
 does. A path built at run time (`f"week{n}.csv"`) is not found; the whole
@@ -1071,7 +1078,8 @@ folder is the form for that.
 **Which form is chosen first.** The .zip when the code uses files, because it
 runs everywhere; the notebook alone when it uses none. The student's last
 choice is remembered and chosen first next time where it fits, so a course
-whose site takes only .ipynb sets packing once.
+whose site takes only .ipynb sets packing once. Alone, for a notebook that uses
+no files, isn't a choice against sending them, so it isn't remembered.
 
 **The file is named for the teacher's pile**: the student's name, the
 notebook's folder and the notebook, *Sam Okafor - Week 3 - Lab.zip*, not

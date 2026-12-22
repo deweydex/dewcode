@@ -14,7 +14,7 @@ import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
-import { el, icon, menu, toast, download, slug } from "./ui.js";
+import { el, icon, menu, toast, ask, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { offerOnce } from "./keep.js";
@@ -1112,8 +1112,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
       "open-page": { run: () => openPage(cell), when: web },
       "make-project": { run: () => makeProject(cell), when: web },
-      "download-html": { run: () => downloadPage(cell, "one"), when: web },
-      "download-zip": { run: () => downloadPage(cell, "three"), when: web },
+      "download-page": { run: () => askPageForm(cell), when: web },
       "copy-code": { run: () => copyCode(cell) },
       "add-below": { run: () => setTimeout(() => menu(more() || pythonChip, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
       "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
@@ -1179,6 +1178,18 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const project = blankNotebook(title, [copy], own ? work.get(nb.id)?.parent ?? null : null);
     try { await work.saveNotebook(project); } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
     location.hash = `#/n/${project.id}`;
+  }
+
+  // Download the page…: as one file or as three, chosen with one press.
+  async function askPageForm(cell) {
+    const form = await ask({
+      title: "Download the page",
+      body: [el("dl", { class: "ask-choices" },
+        el("dt", {}, "One file (.html)"), el("dd", {}, "The page, with everything it uses inside it. It opens in any browser, and is easy to send."),
+        el("dt", {}, "Separate files (.zip)"), el("dd", {}, "index.html, style.css and script.js, with any files the page uses, the way a website is kept."))],
+      buttons: [{ label: "One file", value: "one" }, { label: "Separate files", value: "three" }, { label: "Cancel", value: "" }],
+    });
+    if (form) downloadPage(cell, form);
   }
 
   // A Web cell's page as files that open in any browser and can go

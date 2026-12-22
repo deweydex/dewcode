@@ -1,8 +1,9 @@
 // Download or share: the one window a notebook leaves dewcode by. It offers
-// every form a hand-in can take and chooses the likeliest first: the .zip
-// when the notebook's code uses files, the notebook alone when it uses none,
-// and whatever the student chose last time when that still fits. The file is
-// named for a teacher's pile. handin.js works out what each form holds.
+// the forms a hand-in can take, those that apply to this notebook only, and
+// chooses the likeliest first: the .zip when the notebook's code uses files,
+// the notebook alone when it uses none, and whatever the student chose last
+// time when that is here. The file is named for a teacher's pile. handin.js
+// works out what each form holds.
 
 import * as work from "./work.js";
 import { toPy, toShareCode, PACK_LIMIT } from "./formats.js";
@@ -31,23 +32,21 @@ export function openDownloadDialog(nb, { own }) {
   const picked = () => used.filter((f) => chosen.has(f.item.id));
   const name = nb.name;
 
-  // Each form: what it is called, what it is for, and how it is made.
+  // Each form that applies: what it is called, what it is for, and how it is
+  // made.
   const forms = [
-    { id: "zip", label: `${name} and the files it uses (.zip)`, ending: ".zip", files: true,
+    { id: "zip", applies: used.length > 0, label: `${name} and the files it uses (.zip)`, ending: ".zip", files: true,
       note: "Runs in dewcode, Jupyter or Colab once unzipped.",
-      off: !own ? "Only a notebook in My work has files." : !used.length ? `${name}'s code uses no files.` : "",
       make: () => notebookZip(nb, picked()) },
-    { id: "packed", label: `${name} with its files packed inside (.ipynb)`, ending: ".ipynb", files: true,
+    { id: "packed", applies: used.length > 0, label: `${name} with its files packed inside (.ipynb)`, ending: ".ipynb", files: true,
       note: "One file, for a course site that takes only .ipynb. The files unpack in dewcode; in Jupyter they must be saved beside it.",
-      off: !own ? "Only a notebook in My work has files." : !used.length ? `${name}'s code uses no files.` : "",
       make: () => packedNotebook(nb, picked()) },
     { id: "alone", label: `${name} alone (.ipynb)`, ending: ".ipynb",
       note: used.length === 1 ? `Leaves out ${used[0].item.name}, which its code uses.`
         : used.length ? `Leaves out the ${used.length} files its code uses.` : "A Jupyter notebook, with outputs. Opens in Jupyter, Colab and VS Code.",
       make: async () => notebookAlone(nb) },
-    { id: "folder", label: `The whole of ${folderName} (.zip)`, ending: ".zip", whole: true,
+    { id: "folder", applies: own, label: `The whole of ${folderName} (.zip)`, ending: ".zip", whole: true,
       note: "Every notebook and file in it, those its code does not use as well.",
-      off: own ? "" : "Only a notebook in My work is in a folder.",
       make: () => folderZip(folder, nb) },
     { id: "page", label: "A page to read (.html)", ending: ".html",
       note: "The notebook as it is, outputs and all, for reading in any browser.",
@@ -59,16 +58,19 @@ export function openDownloadDialog(nb, { own }) {
     { id: "py", label: `${name}'s code alone (.py)`, ending: ".py",
       note: "One Python file. Text, SQL, JavaScript and Web cells become comments.",
       make: async () => new Blob([toPy(nb)], { type: "text/x-python" }) },
-  ];
-  const fits = (form) => form && !form.off;
+  ].filter((form) => form.applies !== false);
   const byId = (id) => forms.find((f) => f.id === id);
-  let current = fits(byId(settings.handInForm)) ? byId(settings.handInForm) : used.length ? byId("zip") : byId("alone");
+  let current = byId(settings.handInForm) || byId("zip") || byId("alone");
+  // Why there is no .zip of the notebook with its files, for someone asked for one.
+  const noZip = !own || used.length ? "" : missing.length
+    ? `${name}'s code names ${missing[0].path} in cell ${missing[0].cell}, but it isn't in ${folderName}, so it can't go with ${name}.`
+    : `${name}'s code uses no files, so there is no .zip of ${name} with its files.`;
 
   const dialog = el("dialog", { class: "handin", "aria-labelledby": "handin-title" });
   const choices = el("div", { class: "handin-forms", role: "radiogroup", "aria-labelledby": "handin-title" });
   const fileList = el("ul", { class: "handin-files" });
-  const filesBox = el("section", { class: "handin-files-box", "aria-labelledby": "handin-files-title" },
-    el("h3", { id: "handin-files-title" }, `Files ${name} uses, found in its code`), fileList);
+  const filesBox = !used.length ? el("p", { class: "handin-no-files", hidden: noZip ? undefined : "" }, noZip)
+    : el("section", { class: "handin-files-box", "aria-labelledby": "handin-files-title" }, el("h3", { id: "handin-files-title" }, `Files ${name} uses, found in its code`), fileList);
   const yourName = el("input", { type: "text", id: "handin-who", value: settings.yourName || "", autocomplete: "name", spellcheck: "false" });
   const fileName = el("input", { type: "text", id: "handin-name", spellcheck: "false" });
   const said = el("p", { class: "handin-said", role: "status" });
@@ -77,16 +79,18 @@ export function openDownloadDialog(nb, { own }) {
   const suggested = () => handInName([yourName.value, folder ? folderName : "", current.whole ? "" : name], current.ending);
   const refresh = () => {
     if (!named) fileName.value = suggested();
-    filesBox.hidden = !current.files;
+    // The list keeps its place whichever form is chosen, so nothing below it moves.
+    filesBox.classList.toggle("off", !current.files);
+    for (const box of fileList.querySelectorAll("input")) box.disabled = !current.files;
     for (const input of choices.querySelectorAll("input")) input.checked = input.value === current.id;
   };
 
   for (const form of forms) {
     const id = `handin-${form.id}`;
-    const input = el("input", { type: "radio", name: "handin-form", id, value: form.id, ...(form.off ? { disabled: "" } : {}),
+    const input = el("input", { type: "radio", name: "handin-form", id, value: form.id,
       "aria-describedby": `${id}-note` });
     input.addEventListener("change", () => { current = form; refresh(); });
-    const note = el("span", { class: "handin-note", id: `${id}-note` }, form.off || form.note);
+    const note = el("span", { class: "handin-note", id: `${id}-note` }, form.note);
     if (form.id === "page") {
       note.append(" Or ", el("button", { type: "button", class: "link-button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, "print it, or save it as a PDF…"));
     }
@@ -134,7 +138,9 @@ export function openDownloadDialog(nb, { own }) {
       let file = fileName.value.trim() || suggested();
       if (!file.toLowerCase().endsWith(current.ending)) file += current.ending;
       download(blob, file);
-      updateSettings({ handInForm: current.id, yourName: yourName.value.trim() });
+      // Alone because there were no files to go with it isn't a choice to
+      // leave files out next time.
+      updateSettings({ handInForm: current.id === "alone" && !used.length ? null : current.id, yourName: yourName.value.trim() });
       if (own) localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastDownloads(), [nb.id]: Date.now() }));
       dialog.close();
       toast(`Downloaded ${file}.`);
@@ -152,8 +158,8 @@ export function openDownloadDialog(nb, { own }) {
       el("label", { for: "handin-who" }, "Your name, for files you hand in"), yourName,
       el("label", { for: "handin-name" }, "File name"), fileName),
     own ? el("p", { class: "handin-last" }, `Last downloaded: ${ago(lastDownloads()[nb.id])}`) : "",
-    said,
-    el("div", { class: "dialog-actions" }, linkButton, el("button", { type: "button", onclick: () => dialog.close() }, "Close"), downloadButton));
+    el("div", { class: "handin-foot" }, said,
+      el("div", { class: "dialog-actions" }, linkButton, el("button", { type: "button", onclick: () => dialog.close() }, "Close"), downloadButton)));
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
   refresh();

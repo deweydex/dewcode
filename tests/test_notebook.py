@@ -195,7 +195,7 @@ def test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser(page, tmp_
     page.locator(".nb-name").fill("My site")
     cell = add_cell(page, "web", "<h1>Hello</h1>\n<p id='p'></p>", css="h1 { color: rgb(1, 2, 3); }",
                     js="document.getElementById('p').textContent = 'From the script';")
-    for form, suffix in (("one file", ".html"), ("three files", ".zip")):
+    for form, suffix in (("One file", ".html"), ("Separate files", ".zip")):
         cell.get_by_role("button", name="More for this cell").click()
         page.get_by_role("menuitem", name="Download the page…").click()
         with page.expect_download() as info:
