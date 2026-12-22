@@ -305,6 +305,7 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     expect(page.locator(".cell")).to_have_count(3)
     assert page.errors == []
 
+    expect(page.locator(".cell .kind")).to_have_text(["Text", "JavaScript", "Web"])
 
 def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
     new_notebook(page)
