@@ -16,7 +16,7 @@
 // fromPython() writes that here. Something a cell deletes goes to Recently
 // deleted, like something deleted in the column.
 
-import { allItems, write, getContents, newId } from "./store.js";
+import { allItems, write, getContent, getContents, newId } from "./store.js";
 import { toIpynb, fromIpynb } from "./formats.js";
 
 export const ROOT = "/work";
@@ -28,6 +28,7 @@ let items = new Map();          // id -> item, every item, deleted ones too
 let loading = null;
 let python = null;              // { engine, notebook }: the open notebook's Python, and the notebook if it is the student's
 const listeners = new Set();
+const bothKept = new Set();     // told when a file changed in two places, and both are kept
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dewcode-work") : null;
 
 // The store is written in one order: what Python changed and what the column
@@ -42,6 +43,10 @@ let onTheirWay = [];   // steps sent to Python and not yet taken, in order
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function tell() { for (const fn of listeners) fn(); }
+// fn({ id, name, other }): the file that kept its name, and what the other
+// version of it is called now.
+export function onBothKept(fn) { bothKept.add(fn); return () => bothKept.delete(fn); }
+const tellBoth = (what) => { for (const fn of bothKept) fn(what); };
 function changed() { tell(); channel?.postMessage("changed"); }
 // Another dewcode tab changed the tree: read it again. Its Python keeps its
 // own copy; the last to save a notebook wins.
@@ -241,6 +246,17 @@ export function freeName(name, kind, parent, map = items) {
   for (let n = 2; ; n++) if (!clash(`${base} ${n}${ext}`, kind, parent, { map })) return `${base} ${n}${ext}`;
 }
 
+// The name for the second of two versions of one thing, both kept because
+// each had changes of its own: marks (other copy).csv.
+export function otherCopy(name, kind, n = 1) {
+  const words = n > 1 ? ` (other copy ${n})` : " (other copy)";
+  const dot = kind === "file" ? name.lastIndexOf(".") : -1;
+  return dot > 0 ? `${name.slice(0, dot)}${words}${name.slice(dot)}` : `${name}${words}`;
+}
+function freeCopy(name, parent, map = items) {
+  for (let n = 1; ; n++) if (!clash(otherCopy(name, "file", n), "file", parent, { map })) return otherCopy(name, "file", n);
+}
+
 // ------------------------------------------------------------------ plans
 
 // A plan: { patches: [{ id, ...fields }], contents: [{ id, body }], drop: [ids],
@@ -377,6 +393,17 @@ function through(path, steps) {
   return full.slice(ROOT.length + 1);
 }
 
+// Whether one of those steps writes the file at this path: what was typed
+// into it here, or added over it, while the code ran.
+function writtenOver(path, steps) {
+  let full = `${ROOT}/${path}`;
+  for (const s of steps.flat()) {
+    if (s.op === "move" && (full === s.from || full.startsWith(`${s.from}/`))) full = s.to + full.slice(s.from.length);
+    else if (s.op === "write" && s.path === full) return true;
+  }
+  return false;
+}
+
 // Patches are laid over the tree as it is now, which may hold what a cell
 // changed after the plan was made.
 async function apply(plan) {
@@ -430,6 +457,36 @@ export function saveAtOnce(notebook) {
     : planNewNotebook(notebook).item;
   items = new Map(items).set(record.id, record);
   return write({ items: [record], contents: [{ id: record.id, body: { cells: notebook.cells, format: 1 } }] });
+}
+
+// Saving the file on show (app/filepage.js), typed into since it was read:
+// bytes is what it holds now, base what it held when the page read or last
+// saved it. If something else has written the file since, both versions are
+// kept: this one under the name, the other beside it. Gives the bytes'
+// time, or null if the file has gone.
+const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+export function saveFile(id, bytes, base) {
+  return act(async () => {
+    const item = items.get(id);
+    if (!isLive(item)) return null;
+    const there = bytesOf(item, await getContent(id));
+    if (same(there, bytes)) return item.updated;
+    const updated = Math.max(Date.now(), item.updated + 1);
+    const plan = { patches: [{ id, updated, size: bytes.byteLength }], contents: [{ id, body: bytes }], fresh: [id] };
+    const other = same(there, base) ? null : planNewFile(item.parent, freeCopy(item.name, item.parent), there);
+    await commit(other ? joinPlans(plan, other) : plan);
+    if (other) tellBoth({ id, name: item.name, other: other.item.name });
+    return updated;
+  });
+}
+
+// The same as the page goes away: written now, in this task.
+export function saveFileAtOnce(id, bytes) {
+  const item = items.get(id);
+  if (!isLive(item)) return Promise.resolve();
+  const record = { ...item, updated: Date.now(), size: bytes.byteLength };
+  items = new Map(items).set(id, record);
+  return write({ items: [record], contents: [{ id, body: bytes }] });
 }
 
 // A notebook made and left empty: not kept, and not in Recently deleted.
@@ -498,7 +555,7 @@ export function fromPython(reported) {
   const carry = (list) => list.map((path) => through(path, ahead)).filter((p) => p !== null);
   const changes = {
     removed: carry(reported.removed), dirs: carry(reported.dirs),
-    files: reported.files.map((f) => ({ ...f, path: through(f.path, ahead) })).filter((f) => f.path !== null),
+    files: reported.files.map((f) => ({ ...f, path: through(f.path, ahead), over: writtenOver(f.path, ahead) })).filter((f) => f.path !== null),
   };
   return serial(async () => {
     const now = Date.now();
@@ -507,6 +564,7 @@ export function fromPython(reported) {
     const contents = [];
     const own = python?.notebook?.id;
     let ownLost = false;
+    const both = [];
     const put = (record) => { map = new Map(map).set(record.id, record); records.push(record); };
     const find = (path) => resolve(`${ROOT}/${path}`, null, map);
 
@@ -528,7 +586,7 @@ export function fromPython(reported) {
       return parent;
     };
     for (const path of changes.dirs) folder(path);
-    for (const { path, bytes } of changes.files) {
+    for (const { path, bytes, over } of changes.files) {
       const cut = path.lastIndexOf("/");
       const parent = folder(path.slice(0, cut + 1));
       if (parent === undefined) continue;
@@ -541,6 +599,15 @@ export function fromPython(reported) {
           put({ ...item, updated: now });
           contents.push({ id: item.id, body: { cells: notebook.cells, format: 1 } });
         } catch { /* not a notebook any more: the notebook stays as it was */ }
+      } else if (item?.kind === "file" && over) {
+        // The student changed the file while the code that wrote it ran. The
+        // file is as they left it, in Python too once it takes the step on its
+        // way, and what the code wrote is kept beside it.
+        const other = freeCopy(name, parent, map);
+        put({ id: newId(), parent, name: other, kind: "file", created: now, updated: now, size: bytes.byteLength });
+        contents.push({ id: records[records.length - 1].id, body: bytes });
+        both.push({ id: item.id, name, other });
+        python?.engine.change([{ op: "write", path: pathOf(records[records.length - 1].id, map), bytes }]).catch(() => {});
       } else if (item?.kind === "file") {
         put({ ...item, updated: now, size: bytes.byteLength });
         contents.push({ id: item.id, body: bytes });
@@ -572,6 +639,7 @@ export function fromPython(reported) {
     await write({ items: [...latest.values()], contents });
     items = map;
     changed();
+    both.forEach(tellBoth);
   });
 }
 

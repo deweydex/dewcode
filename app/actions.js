@@ -17,6 +17,7 @@ const MOD = MAC ? "⌘" : "Ctrl ";
 
 export const OWNERS = [
   ["notebook", "This notebook"],
+  ["file", "This file"],
   ["cell", "This cell"],
   ["python", "Python"],
   ["work", "My work"],
@@ -47,6 +48,26 @@ export const ACTIONS = [
   { id: "download", word: "Download or share…", owner: "notebook", where: "This notebook's ⋯, or its row's arrow", place: { menu: "notebook", group: 3 },
     also: "save keep export download submit hand in handin pdf print share link send ipynb py html copy" },
   { id: "delete", word: "Delete", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 4 }, danger: true,
+    also: "remove trash bin erase" },
+
+  // This file: one that isn't a notebook. Its row's menu, and the bar's ⋯ while it is open.
+  { id: "back-to-notebook", word: "Back to the notebook", owner: "file", where: "The bar", place: { control: "back-to-notebook" },
+    also: "return close file go back notebook" },
+  { id: "file-as", word: "Show its text", owner: "file", where: "By the file's name", place: { control: "file-as" },
+    also: "table text view source picture page switch" },
+  { id: "file-path", word: "Copy path", owner: "file", where: "This file's ⋯, and every row's", place: { menu: "file", group: 1 },
+    also: "path where location address folder relative" },
+  { id: "file-full-path", word: "Copy full path", owner: "file", where: "This file's ⋯, and every row's", place: { menu: "file", group: 1 },
+    also: "path absolute work location" },
+  { id: "file-as-notebook", word: "Open as a notebook", owner: "file", where: "A .py file's ⋯", place: { menu: "file", group: 2 },
+    also: "cells convert py script percent" },
+  { id: "file-rename", word: "Rename", owner: "file", where: "This file's ⋯, or click its title", place: { menu: "file", group: 2 },
+    also: "title name call retitle ending" },
+  { id: "file-move", word: "Move to…", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 2 },
+    also: "folder put organise organize" },
+  { id: "file-download", word: "Download", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 2 },
+    also: "save keep export send" },
+  { id: "file-delete", word: "Delete", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 3 }, danger: true,
     also: "remove trash bin erase" },
 
   // Python: Stop in the bar while code runs, the rest in its chip.
@@ -94,6 +115,8 @@ export const ACTIONS = [
   // My work: the + by its heading.
   { id: "new-notebook", word: "New notebook", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "create new file blank start" },
+  { id: "new-file", word: "New file…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+    also: "create text python module py csv html css js json txt blank" },
   { id: "new-folder", word: "New folder", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "create directory organise organize" },
   { id: "add-files", word: "Add files…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },

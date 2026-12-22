@@ -33,8 +33,10 @@ const GROUPS = [
 
 // A handful of written answers, to the questions students ask in words a
 // control doesn't use. Each may lead somewhere.
+const onFile = () => available().some((a) => a.id === "file-download");
 const ANSWERS = [
-  { words: "save saving saved export download submit handin pdf print", text: () => `Your work saves itself ${whereKept()} as you go. To keep a file of it, or send it, use Download or share.`, go: "download" },
+  { words: "save saving saved export download submit handin pdf print", text: () => `Your work saves itself ${whereKept()} as you go. To keep a file of it, or send it, use ${onFile() ? "Download, in the file's ⋯ menu" : "Download or share"}.`,
+    go: () => (onFile() ? "file-download" : "download") },
   { words: "account accounts login signin logon cloud computer laptop sync onedrive",
     text: () => (canUseFolder() ? "dewcode has no accounts. To have your work on another computer, keep it in a folder in OneDrive, or another place that saves your files, and choose that folder in dewcode there."
       : `dewcode has no accounts: your work stays ${whereKept()}. To carry it to another computer, use Download all.`),
@@ -155,19 +157,13 @@ export function findView({ library, current, go }) {
 
   // ---------------------------------------------------------------- finding
 
-  function runsIn() {
-    const id = current()?.notebook?.id;
-    const item = id && work.get(id);
-    return item && work.isLive(item) ? item.parent : null;
-  }
-
   function find(query) {
     const typed = query.trim();
     if (!typed) return [];
     if (typed.includes("/")) return inFolder(typed);
     const whole = fold(typed);
     const words = whole.split(/\s+/).filter(Boolean);
-    const here = runsIn();
+    const here = library.here();
     const out = [];
     const add = (group, entry, s) => { if (s > 0) out.push({ group, score: s, ...entry }); };
 
@@ -222,7 +218,7 @@ export function findView({ library, current, go }) {
   // last slash.
   function inFolder(typed) {
     const cut = typed.lastIndexOf("/") + 1;
-    const folder = folderAtLoosely(typed.slice(0, cut), runsIn());
+    const folder = folderAtLoosely(typed.slice(0, cut), library.here());
     if (folder === undefined) return [{ group: "none", label: `No folder ${typed.slice(0, cut)} from here.` }];
     const stem = fold(typed.slice(cut));
     const title = `In ${where(folder)}`;
@@ -334,6 +330,7 @@ export function findView({ library, current, go }) {
     if (r.id) {
       const item = work.get(r.id);
       if (item?.kind === "notebook") go(`#/n/${item.id}`);
+      else if (item?.kind === "file") go(`#/f/${item.id}`);
       else if (item?.kind === "folder" && r.group === "path") { input.value = `${work.pathOf(item.id).slice(work.ROOT.length + 1)}/`; focus(); update(); } else library.reveal(r.id);
       return;
     }
