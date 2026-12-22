@@ -11,6 +11,7 @@ import { toHtml } from "./snapshot.js";
 import { hasMaths, loadKatex } from "./markdown.js";
 import { loadSettings, updateSettings } from "./settings.js";
 import { el, icon, toast, download, ago } from "./ui.js";
+import { stillPages } from "./pagefiles.js";
 import { filesUsed, notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf, handInName } from "./handin.js";
 
 const SHARE_WARN_LENGTH = 8000;
@@ -22,12 +23,13 @@ const size = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${
 
 // nb: the notebook as it is on the page. own: whether it is the student's,
 // in My work (the Tour and a shared notebook have no folder and no files).
-export function openDownloadDialog(nb, { own }) {
+export async function openDownloadDialog(nb, { own }) {
   const settings = loadSettings();
   const item = own ? work.get(nb.id) : null;
   const folder = item?.parent ?? null;
   const folderName = work.folderName(folder);
-  const { used, missing } = own ? filesUsed(nb.cells, folder) : { used: [], missing: [] };
+  const { used, missing } = own ? await filesUsed(nb.cells, folder) : { used: [], missing: [] };
+  if (document.querySelector("dialog.handin")) return;   // asked for twice while the code was read
   const chosen = new Set(used.map((f) => f.item.id));
   const picked = () => used.filter((f) => chosen.has(f.item.id));
   const name = nb.name;
@@ -53,7 +55,7 @@ export function openDownloadDialog(nb, { own }) {
       make: async () => {
         const maths = nb.cells.some((c) => hasMaths(c.kind === "text" ? c.source : JSON.stringify(c.outputs || [])));
         const katex = maths ? await loadKatex({ styles: false }).catch(() => null) : null;
-        return new Blob([toHtml(nb, { katex, openUrl: `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}` })], { type: "text/html" });
+        return new Blob([toHtml(nb, { katex, pages: await stillPages(nb.cells, folder), openUrl: `${location.origin}${location.pathname}#/share/${await toShareCode(nb)}` })], { type: "text/html" });
       } },
     { id: "py", label: `${name}'s code alone (.py)`, ending: ".py",
       note: "One Python file. Text, SQL, JavaScript and Web cells become comments.",
@@ -101,7 +103,7 @@ export function openDownloadDialog(nb, { own }) {
     const id = `handin-file-${f.item.id}`;
     const box = el("input", { type: "checkbox", id, checked: "" });
     box.addEventListener("change", () => { if (box.checked) chosen.add(f.item.id); else chosen.delete(f.item.id); checkPacking(); });
-    const how = { read: `read in cell ${f.cell}`, imported: `imported in cell ${f.cell}`, written: `written in cell ${f.cell}` }[f.how];
+    const how = { read: `read in cell ${f.cell}`, imported: `imported in cell ${f.cell}`, written: `written in cell ${f.cell}`, used: `used in cell ${f.cell}`, linked: `linked in cell ${f.cell}` }[f.how];
     fileList.append(el("li", {}, box, el("label", { for: id }, el("code", {}, f.path)), el("span", { class: "handin-how" }, `${how}, ${size(f.item.size || 0)}`)));
   }
   for (const m of missing) {
@@ -166,5 +168,4 @@ export function openDownloadDialog(nb, { own }) {
   checkPacking();
   dialog.showModal();
   choices.querySelector(`#handin-${current.id}`).focus();
-  return dialog;
 }
