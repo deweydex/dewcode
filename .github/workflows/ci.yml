@@ -47,7 +47,10 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Lint
-        run: ruff check .
+        run: |
+          ruff check .
+          npm ci --prefix tools/lint
+          npm run lint --prefix tools/lint
 
       - name: Cache Pyodide
         uses: actions/cache@v4
