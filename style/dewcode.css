@@ -740,16 +740,23 @@ dialog {
   border: 1px solid var(--rule-strong); border-radius: 10px; padding: 1.25rem 1.4rem; max-width: min(34rem, 92vw);
   background: var(--paper); color: var(--ink);
 }
-dialog::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+/* Dark in both themes: ink is light at night, and would lighten the page behind a window. */
+dialog::backdrop { background: rgb(20 28 50 / 0.38); }
+:root[data-theme="dark"] dialog::backdrop { background: rgb(4 7 14 / 0.6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) dialog::backdrop { background: rgb(4 7 14 / 0.6); } }
 dialog h2 { margin-bottom: 0.75rem; }
 /* Download or share: the forms as a list of choices, each with what it is
    for under its name; the files a form carries; then the name it goes by. */
-dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
+dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; padding-bottom: 0; }
+/* Its buttons, and what Copy a link says, stay in sight on a laptop, where the
+   list of files can make it taller than the window. */
+.handin-foot { position: sticky; bottom: 0; background: var(--paper); padding: 0.6rem 0 1.1rem; }
 .handin-forms { border-top: 1px solid var(--rule); margin-bottom: 0.9rem; }
 .handin-form { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; row-gap: 0; padding: 0.35rem 0.3rem; line-height: 1.35; border-bottom: 1px solid var(--rule); }
 .handin-form input { margin: 0.25em 0 0; accent-color: var(--accent); }
 .handin-form label { font-weight: 600; cursor: pointer; }
 .handin-form .handin-note { grid-column: 2; color: var(--pencil); font-size: 0.82rem; }
+/* Packing past 10 MB: the one form that can go out of reach while the window is open. */
 .handin-form:has(input:disabled) label { color: var(--pencil); font-weight: 400; cursor: default; }
 .handin-form:has(input:checked) { background: linear-gradient(90deg, var(--accent-wash), transparent 85%); }
 .link-button { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 0.15em; font: inherit; cursor: pointer; }
@@ -758,6 +765,8 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
 .handin-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; padding: 0.15rem 0; }
 .handin-files code { font-family: var(--font-code); font-size: 0.92em; }
 .handin-how { color: var(--pencil); font-size: 0.85em; }
+.handin-files-box.off, .handin-files-box.off code { color: var(--pencil); }
+.handin-no-files { color: var(--pencil); font-size: 0.85rem; margin: 0 0 0.9rem; }
 .handin-missing code { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--rule-strong); }
 .handin-naming { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.7rem; align-items: center; font-size: 0.88rem; margin-bottom: 0.5rem; }
 .handin-naming input, .setting-text input { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.3em 0.45em; min-width: 0; }
@@ -1113,6 +1122,14 @@ a.tree-name { cursor: pointer; }
 
 /* The column's questions: the same name, a broken path, Move to…. */
 dialog.ask p { margin: 0 0 0.75rem; }
+.ask-choices { margin: 0 0 1rem; }
+.ask-choices dt { font-weight: 600; }
+.ask-choices dd { margin: 0 0 0.5rem; color: var(--pencil); font-size: 0.92rem; }
+dialog.examples { width: min(48rem, 94vw); max-width: none; }
+.examples .ruled { margin-bottom: 1rem; }
+.examples .ruled .title { white-space: normal; }
+.examples .ruled .desc { flex: 1.7; }
+.examples .ruled li { min-height: 2.6rem; padding: 0.15rem 0; }
 .ask-list { margin: 0 0 0.75rem; padding-left: 1.1rem; }
 .ask-list li { margin: 0.2rem 0; }
 .ask-option { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }

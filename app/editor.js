@@ -113,8 +113,14 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
       const line = context.state.doc.lineAt(context.pos);
       let options = [];
       try { options = await complete(text, line.number, context.pos - line.from); } catch { return null; }
-      const dot = word.text.lastIndexOf(".");
-      return { from: dot >= 0 ? word.from + dot + 1 : word.from, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: /^\w*$/ };
+      // Python may answer late, after a wait for it to start: a list then
+      // would open over whatever the reader has gone on to.
+      if (!view.hasFocus) return null;
+      // A name typed in full needs no list, which would take the next Enter.
+      const whole = (typed) => options.some((o) => o.label === typed);
+      const stem = word.text.slice(word.text.lastIndexOf(".") + 1);
+      if (whole(stem) && !context.explicit) return null;
+      return { from: word.to - stem.length, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: (typed) => /^\w*$/.test(typed) && !whole(typed) };
     });
   }
   extensions.push(autocompletion({ override: sources }));
