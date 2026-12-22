@@ -497,6 +497,12 @@ export async function pull(root, { held = () => false } = {}) {
         const mine = work.get(id);
         if (mine && (mine.updated !== seen.get(id)?.updated || held(id) && fresh.includes(id))) throw new Changed();
       }
+      // A name taken here in the meantime would leave two of it.
+      for (const p of patched.values()) {
+        if (p.deleted) continue;
+        const other = work.clash(p.name, p.kind, p.parent, { except: p.id });
+        if (other && !patched.has(other.id) && !dropped.includes(other.id)) throw new Changed();
+      }
       const patches = [...patched.values()].map((p) => (work.get(p.id)?.opened ? { ...p, opened: work.get(p.id).opened } : p));
       return { patches, contents, drop: dropped, fresh };
     });
