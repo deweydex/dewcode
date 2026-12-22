@@ -47,7 +47,10 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Lint
-        run: ruff check .
+        run: |
+          ruff check .
+          npm ci --prefix tools/lint
+          npm run lint --prefix tools/lint
 
       - name: Cache Pyodide
         uses: actions/cache@v4
@@ -62,3 +65,14 @@ jobs:
         env:
           DEWCODE_PYODIDE_DIR: pyodide-local
         run: python -m pytest -n 3 --timeout 600
+
+      # A picture of each page a failed test had open, with its address, its
+      # words and its log (tests/conftest.py). On the run's page, under Artifacts.
+      - name: Keep what the failed tests showed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-tests
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

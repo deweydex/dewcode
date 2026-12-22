@@ -96,7 +96,7 @@ connection.
 ## The Site's Pages
 
 dewcode is one web page whose address, after `#`, says what to show. There is
-no start page: the page is always a notebook (or the Reference), under one bar
+no start page: the page is always a notebook (or a file, or the Reference), under one bar
 and beside the column of notebooks and files.
 
 | Address | Page | What it is for |
@@ -104,6 +104,7 @@ and beside the column of notebooks and files.
 | `#/` | Your newest notebook | The one you last changed; on a first visit, the Tour; after that, with none yet, a new one |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
+| `#/f/<id>` | A file | Any other file in My work, to read or change ([Opening a File](#opening-a-file)) |
 | `#/start/<file>` | (none) | Makes your own copy of an example, with its files in a folder of its own if it has any, and opens it |
 | `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
@@ -138,6 +139,14 @@ its left edge over the panel's, as the corner is over the column: they don't
 move as the panel opens, and while it is open a hairline carries the panel's
 edge up through the bar. On a narrower window Settings gives up its word
 first; then all three do, their words becoming their tips.
+
+On a file's page the bar has what a file needs and no more. Where Run all
+stands is the way back, **‹ Lab**, to the notebook the file was opened from;
+then that notebook's Stop, while its code runs, and its Python's chip, since
+its Python is still there; then the file's own ⋯, the same menu as its row in
+the column. Variables goes, since they are the notebook's; Reference and
+Settings stay where they were. A file opened by its address, with no notebook
+behind it, has only its ⋯: no Python is started to look at a file.
 
 **Python's chip** is one button for Python: a coloured dot, then "Python" when
 it is ready, or its state in words while it is busy ("Loading numpy…",
@@ -289,7 +298,7 @@ Left of the page, on every page, one tree: **My work**, the folder Python
 calls `/work`. Folders, notebooks and files, at any depth; inside a folder,
 folders first, then notebooks, then files, each by name.
 
-- **The + at its head**: what dewcode makes (New notebook, New folder, Start
+- **The + at its head**: what dewcode makes (New notebook, New file…, New folder, Start
   from an example…), then what comes from the computer (Add files…, which takes
   notebooks and .zip files too, and Add a folder…; see
   [Bringing Work In](#bringing-work-in)). What it makes goes in
@@ -303,10 +312,20 @@ folders first, then notebooks, then files, each by name.
 - **Each row's ⋯**, and the same menu on a right-click or the menu key. Every
   row's menu starts with **Copy path from** the notebook on show (relative,
   `../Week 2/marks.csv`) and **Copy full path** (`/work/Week 2/marks.csv`),
-  each showing the path it copies. Then a folder: New notebook here, New folder here, Add files here…, Rename, Move
+  each showing the path it copies. Then a folder: New notebook here, New file here…, New folder here, Add files here…, Rename, Move
   to…, Delete. A notebook: Rename, Duplicate, Move to…, Download or share…,
   Delete (the bar's ⋯ shows the same). A file: Open as a
   notebook (a `.py`), Download, Rename, Move to…, Delete. Rename shows F2 and Delete shows Del, the tree's keys.
+- **Pressing a row opens it**: a notebook, or a file on a page of its own
+  ([Opening a File](#opening-a-file)). Pressing a folder opens or shuts it. A
+  file open on the page is marked as a notebook is, and a `.md` file unfolds to
+  its headings. Recent stays a list of notebooks, and the plain address opens a
+  notebook: a file is looked into from the notebook that uses it, and its row is
+  one press away.
+- **New file…** asks for a name with its ending, and says what the endings
+  students use mean, because the ending is what makes it a Python file or a
+  table. A name with no ending is asked for one; `.ipynb` makes a notebook; a
+  picture or a sound, which can't be written here, is sent to Add files….
 - **The notebook on show** is marked, has a download arrow, **Download or share**,
   and unfolds to its headings (`#` to `###` in its text cells, not inside
   code), which hang off a short rust line. Choosing a heading scrolls to it,
@@ -354,10 +373,11 @@ How the tree behaves:
 - **Delete** (the menu, or the Delete key) goes to Recently deleted, with a
   notice that says how many things went with a folder and offers Undo. Focus
   goes to the next row. Deleting the notebook on show, or its folder, goes to
-  the notebook opened last.
+  the notebook opened last; deleting the file on show goes back to the notebook
+  it was opened from.
 - **The keyboard**: the tree is one stop in the Tab order. Up and Down move;
   Right opens a folder or goes into it, Left closes it or goes to its folder;
-  Home and End; Enter opens a notebook or a folder; F2 renames; Delete
+  Home and End; Enter opens a notebook, a file or a folder; F2 renames; Delete
   deletes; typing the first letters of a name goes to it.
 - **What stays**: which folders are open, and the column's width.
 
@@ -375,7 +395,8 @@ A new notebook left empty and with its first name isn't kept when you leave it,
 so New notebook and first visits don't fill the column. Looking at a notebook
 doesn't save it; only a change does. The plain address opens the notebook
 opened or changed last. Switching notebooks stops the Python of the one left:
-each notebook has its own Python, started when it opens.
+each notebook has its own Python, started when it opens. Looking into a file is
+not switching: the notebook left for it keeps its Python.
 
 ### Paths, Taught by the Interface
 
@@ -448,6 +469,9 @@ is (This notebook, This cell, Python, My work, The panel, Help), with nothing
 chosen, so Enter in an empty field does nothing: Jupyter's menubar, shown only
 when asked for. The student's own things come before the actions, so a
 notebook called Start beats Restart Python.
+
+Choosing a file opens it; Shift+Enter shows it in the column. On a file's page,
+"beside" and `../` go by the folder of the notebook behind it.
 
 A slash makes it a path. `week 2/` lists what is in Week 2, capitals aside;
 `../` lists the folder above the one the notebook's code runs in; `/work/` is
@@ -641,7 +665,7 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables, maths and pictures (below). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. The page can use the files in My work by name (see [Files a Page Uses](#files-a-page-uses)). What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line, or from the first line of the script file they are in), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads it: **Download the page…** asks which, one `.html` file with everything inside it, or `index.html`, `style.css`, `script.js` and the files it uses in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. The page can use the files in My work by name (see [Files a Page Uses](#files-a-page-uses)). What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line, or from the first line of the script file they are in), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a folder of real files named after the page's `<title>` or first heading; see [The Page an .html File Makes](#the-page-an-html-file-makes)), or downloads it: **Download the page…** asks which, one `.html` file with everything inside it, or `index.html`, `style.css`, `script.js` and the files it uses in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -808,7 +832,7 @@ says so.
 | Moving a file a page uses warns first | `test_moving_a_picture_a_page_shows_warns_first` |
 | Addresses are found wherever HTML and CSS name them, and the rest of the code is left as written | `test_addresses_are_found_and_the_rest_of_the_code_is_left_as_written` |
 | A Web cell's parts are tabs with line counts, or side by side | `test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side` |
-| A Web cell's page opens full size in a tab of its own with no way back to dewcode's window, and becomes a notebook of its own | `test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project` |
+| A Web cell's page opens full size in a tab of its own with no way back to dewcode's window | `test_a_web_cell_opens_in_a_tab_of_its_own` |
 | A page downloads, from one choice in the cell's menu, as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
 | A text cell opens only from its Edit button (or Enter on its words); clicking the words selects them | `test_a_text_cell_opens_only_from_its_edit_button` |
 | Maths in a text cell is drawn; money and code stay as written; a slip shows in red | `test_maths_is_drawn_and_money_and_code_stay_as_written` |
@@ -921,6 +945,27 @@ says so.
 | On a narrow window the bar keeps to one line, its icons named by their tooltips | `test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are` |
 | A cell's corner covers the code only where the code reaches it | `test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it` |
 
+### Work Kept in a Folder on the Computer
+
+| Criterion | Checked by |
+|---|---|
+| Choosing a folder copies My work into it, and each change after that follows; closing the browser's window changes nothing | `test_the_guide_the_copy_and_every_change_after_it` |
+| A folder with work in it comes into My work, nothing on either side is replaced, and what isn't shown is counted and never touched | `test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced` |
+| Renaming a folder takes along the files dewcode doesn't show, and a change made there a moment before | `test_a_renamed_folder_takes_along_what_is_not_shown` |
+| A folder arriving as another takes its name leaves one of each | `test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each` |
+| A folder with a file in it open in another program keeps its old name on the computer, whole, until the file is closed; a file open there is written, moved or deleted then; the page says so once, and everything else goes on | `test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed`, `test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed` |
+| A folder is renamed or moved whole though a file in it goes meanwhile, as the passing files of Word do | `test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile` |
+| A file another program saves in the moment dewcode is renaming it, or the folder it is in, is read, not lost or written over | `test_a_file_saved_elsewhere_as_dewcode_renames_it_is_read` |
+| A file another program saves in the moment dewcode is writing it, or a new one of its name, is kept beside dewcode's as "(other copy)" | `test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too` |
+| A file that arrives, or changes, as its folder is deleted or it is moved here is still in My work, where it was put | `test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work` |
+| Code reads and writes the files in the folder | `test_code_reads_and_writes_the_folder` |
+| A change, a move, a new file or a deletion in the folder shows in My work, and Put back writes the file again | `test_a_change_in_the_folder_shows_here` |
+| A notebook seen half copied is that notebook once it arrives; one broken by another program is written again, and the broken one kept | `test_a_notebook_seen_half_copied_is_the_notebook_once_it_arrives` |
+| With the folder out of reach the work goes on; changed on both sides, both are kept | `test_out_of_reach_the_work_goes_on_and_both_changes_are_kept` |
+| Choosing another folder, or stopping, leaves the files where they are | `test_changing_and_stopping_leave_the_files_alone` |
+| Two tabs share the folder | `test_two_tabs_share_the_folder` |
+| A first save offers a folder once; a browser that can't give a page one offers nothing | `test_a_first_save_offers_a_folder_once`, `test_a_browser_without_folders_offers_none` |
+
 ### File View
 
 | Criterion | Checked by |
@@ -935,10 +980,29 @@ says so.
 | A heading goes to its line, and Find switches back to the same place | `test_the_heading_and_the_cursor_carry_across` |
 | At laptop widths the bar's buttons stay clear of Find | `test_the_bars_buttons_stay_clear_of_find` |
 
-### Opening a File
+### Files Open on the Page
 
 | Criterion | Checked by |
 |---|---|
+| A file opens at an address of its own, saves as it is typed, and keeps the last words typed before a reload | `test_a_file_opens_at_an_address_of_its_own_and_saves_as_it_is_written` |
+| The notebook left for a file keeps its names and outputs, and reads what was typed at once | `test_the_notebook_left_for_a_file_keeps_its_python_and_sees_the_edit_at_once` |
+| Code still running can be stopped from the file's page | `test_running_code_can_be_stopped_from_a_files_page` |
+| A `.csv` shows as a table, commas and new lines inside quotes included, and as text to change | `test_a_csv_shows_as_a_table_and_as_its_text` |
+| A long table says how many rows it has | `test_a_long_table_says_how_many_rows_it_has` |
+| The code offered for a table, a picture or JSON runs in the notebook as it is, from another folder too | `test_the_code_a_files_page_offers_reads_it_from_the_notebook` |
+| Line endings and the mark at the start are kept, an older encoding is only for reading, and a file that isn't text says what it is | `test_a_file_is_never_damaged_by_being_opened` |
+| A very long file shows its beginning and can't be typed in | `test_a_very_long_file_shows_its_beginning_and_says_so` |
+| What code writes into the open file shows; typed over at the same moment, both are kept | `test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_is_kept` |
+| A change in the folder on the computer shows in the open file, and the notebook behind it opens as it is now | `test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file` |
+| Two tabs with one file keep what each wrote | `test_two_tabs_with_one_file_keep_what_each_wrote` |
+| New file… asks for a name with an ending and opens it ready to write | `test_new_file_asks_for_a_name_with_its_ending_and_opens_ready_to_write` |
+| The title renames a file, asks before breaking a path, and a new ending changes how it shows | `test_a_files_title_renames_it_and_its_ending_says_what_it_is` |
+| Enter on its row, Find, and a link in a `.md` file open a file; its headings are in the column | `test_the_keyboard_the_column_and_find_open_a_file` |
+| Deleting the open file goes back to its notebook; deleting the notebook leaves the file open | `test_deleting_the_open_file_goes_back_to_its_notebook` |
+| The Reference puts an example in a file of its language only | `test_the_reference_puts_an_example_in_the_file` |
+| An `.html` file shows the page it makes, closed off, with its stylesheet and pictures; links go between pages and back | `test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages` |
+| A page says which file it could not find, where it looked and where that file is | `test_a_page_says_which_file_it_could_not_find` |
+| A Web cell becomes a folder of real files that works as the cell did | `test_a_web_cell_becomes_a_folder_of_real_files` |
 | A `.py` file opens as a notebook of its own beside it, and stays as it is; no other file is offered it | `test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is` |
 
 ### Offline and Installing
@@ -1145,7 +1209,99 @@ notebook run at `/work` itself.
 - **Restart Python** starts Python again from what the store holds, so nothing a
   cell finished is lost.
 - **Another tab** hears of each change and redraws its column; its Python
-  keeps its own copy, and the last to save a notebook wins.
+  keeps its own copy, and the last to save a notebook wins. A file open in two
+  tabs shows in each what the other wrote.
+
+### Opening a File
+
+A file in My work opens in the page, at an address of its own (`#/f/<id>`), so
+Back leaves it and a reload stays on it. It has a notebook's shape: its folder's
+path, its name as the title, "Saved in…" under it. `app/textfile.js` decides
+what a file is and `app/filepage.js` shows it.
+
+| File | Opens as |
+|---|---|
+| `.html` | Its text, and under it the page it makes ([below](#the-page-an-html-file-makes)) |
+| `.py`, `.txt`, `.json`, `.css`, `.js`, `.sql` and any other that turns out to be text | Its text, in the cells' own editor, coloured by its language, saved as it is typed |
+| `.csv`, `.tsv` | **Table**, or **Text** to change it |
+| `.md` | **Read**, or **Text**; its pictures and links find files by their paths, and a link to a file in My work opens it |
+| Pictures | The picture, with its size in pixels; an `.svg` also as its **Text** |
+| Sound and film | A player |
+| Anything else (`.db`, `.zip`, bytes that aren't text) | What it is, its size, and Download |
+
+- **The notebook left for a file waits.** Its page is hidden, not closed, and its
+  Python goes on: names, outputs, a cell still running, the frames of Web cells
+  and the place on the page are as they were on coming back, by the bar's ‹ Lab,
+  its row, or Back. Losing every name for a look at `tools.py` would teach
+  students not to look. Only one notebook waits; it ends when another notebook,
+  or the Reference's page, opens. From one file to the next, it goes on waiting.
+- **Python sees an edit at the next cell.** Each save is sent to the waiting
+  notebook's Python as a step, as an upload is, and going back to the notebook
+  saves first, so a cell run straight away reads what was typed. A module that
+  was imported already is still the old one until it is imported afresh.
+- **The code that reads it** stands above a data file, a picture or a module:
+  `pd.read_csv("../Week 2/marks.csv")`, `import tools`. It is what a student
+  wants next, and its path is right from the notebook the file was opened from,
+  with the separator and the encoding the file has. Copy takes it.
+- **Opening a file never changes it.** Nothing is written until something is
+  typed. What is written keeps the file's own line endings, line by line, and
+  the mark some Windows programs put at its start. dewcode writes UTF-8 only: a
+  file in Windows-1252 or UTF-16 is read and shown, but can't be typed in, and
+  says why, since saving it as something else could damage it for the program it
+  came from.
+- **Changed from elsewhere while it is open** (by code, in the folder on the
+  computer, in another tab), the page shows the new contents where the student
+  is, says so under the title, and undo brings back the old. If something typed
+  was not yet saved, both are kept: the file has what was typed, and the other
+  version is beside it as `marks (other copy).csv`, with a notice that names
+  both. The folder on the computer names its second copies the same way.
+- **A table** is read as Python's `csv` reads it: commas, new lines and doubled
+  quotation marks inside quotes belong to their cell, and semicolons or tabs are
+  recognised. It says how many rows and columns there are, and draws the first
+  300 rows and 100 columns. Columns of numbers stand to the right. A quotation
+  mark never closed, the usual reason a table comes out wrong, is named with its
+  line. Editing in the table is not offered: the text is one press away.
+- **Long files.** Past 2 MB, or with a line of 100,000 characters, the page shows
+  the beginning, to read, and says so: an editor that takes a second for each
+  key helps nobody. A table is counted up to about 40 million characters.
+- **Renaming** is done in the title, all at once on Enter or on leaving it, not
+  letter by letter as a notebook's is: a file's name is what code finds it by,
+  and a rename that would break a path asks first. A new ending changes what the
+  file opens as.
+- **Not offered here**: Run all, since a file on its own has no cells (Open as a
+  notebook, in a `.py` file's menu, gives it some), and Python's name
+  completion, which needs the notebook's names. Paths complete, from the folder
+  code will run in: the notebook's for a module, the page's own for a web page.
+  The Reference's Insert puts an example in the file when it is in the file's
+  language, and is Copy otherwise.
+
+#### The Page an .html File Makes
+
+Under the text of an `.html` file is the page it makes, drawn again at each save,
+with the stylesheets, scripts, pictures and data it names in it, found from its
+own folder. It is drawn as a Web cell's page is, by the same code
+([Files a Page Uses](#files-a-page-uses)): closed off in a sandboxed frame, what
+it prints and its errors under it, and a file it names that isn't there named
+with its line and where it is. The text scrolls in a box of its own, so both are
+in sight on a laptop. It is drawn again when a file it uses changes too.
+
+- **A link to another page in My work shows that page** in the same place, with
+  the way back and **Change about.html**, which opens that file. The frame never
+  goes anywhere itself: it says which link was pressed, and dewcode draws that
+  file in a new frame, closed off like the first. A link to a folder shows its
+  `index.html`, as a website does. A web address is said under the page, to open
+  in a tab; the site dewcode is on is never asked for a page.
+- **Make a project of it**, in a Web cell's menu, makes a folder named after the
+  page beside the notebook, with `index.html`, `style.css` and `script.js` in it,
+  and opens `index.html`. The files the page uses stay where they are, and its
+  paths are written to reach them (`cat.png` becomes `../cat.png`): one picture,
+  not two that drift apart. Copies were the other choice, better for moving the
+  folder somewhere else, but Download the page as separate files already gathers
+  everything for that. The cell stays as it was.
+- **Not yet**: the page beside a stylesheet or a script while it is being
+  changed, the page in a tab of its own from its file, and taking away one site
+  alone. The whole folder, in the notebook's Download or share, and Download all
+  both hold it, as files.
 
 ### A Folder on the Computer
 
@@ -1195,6 +1351,11 @@ carried across.
   written over, moved or deleted; if the folder's has changed since, it is
   read first. A failed write is tried again three times, then every few
   seconds, and the page says the work is saved in the browser meanwhile.
+- *Open in another program:* Word and Excel on Windows let nothing else write,
+  move or delete a file they have open. That one thing waits and the rest goes;
+  a line under My work names it and says it will be done once the file is
+  closed, without a notice at each try. A folder is renamed whole or not at
+  all: until then the computer has the old name and My work the new one.
 - *In:* when dewcode opens, when the student comes back to the page, and as it
   happens where the browser can watch a folder (`FileSystemObserver`, version
   133 on). A file gone from one place and the same bytes new in another is the
@@ -1748,6 +1909,9 @@ app/
   keep.js                 what the student sees of it: the guide, Your folder, the lines in the column
   work.js                 the tree: paths, names, changes, and keeping it and Python's /work in step
   notebook.js             a notebook: cells, its buttons in the bar, sidebar
+  filepage.js             a file on a page of its own: its text, its table or its picture
+  pageview.js             the page an .html file makes, under its text, and the links between pages
+  textfile.js             what a file is: its kind, encoding, line endings and rows, and the code that reads it
   download.js             Download or share: the window, its forms and the name a file goes by
   handin.js               what a hand-in holds: the files the code uses, each form's file, the name for the pile
   tips.js                 dewcode's own tooltips
@@ -1853,7 +2017,8 @@ The first version, December 2026. Built and tested:
   with a line that turns rust after a week of changes;
 - the panel on the right: Variables and Reference, each opened from its own
   button in the bar, and Settings, from the bar's right end beside them;
-- files in the column: list, add, download, delete;
+- files in the column: list, add, download, delete, make, and open on a page of
+  their own to read or change, with the notebook's Python left running;
 - the Reference: notes for four languages with examples to insert or copy, a
   colour picker, and a page of its own;
 - every setting in [Appearance](#appearance-and-look), with six accents and
@@ -1907,7 +2072,10 @@ notice for a private window.
 
 - `turtle`, or any drawing in a window.
 - Widgets laid out by hand, buttons with `on_click`, and image pickers.
-- The Workspace (multi-page websites).
+- The Workspace: a view of a whole website, its pages, styles and scripts side by
+  side. What is possible now is a folder of `.html`, `.css` and `.js` files in My
+  work, each opened and changed on its own page, with the page an `.html` file
+  makes under it and links that go between pages.
 - Accounts, a server, or saving anywhere but the student's own browser and
   files.
 - Working on one notebook with someone else at the same time.

@@ -188,6 +188,20 @@ export async function filledIn(cell, folder, { blank = false, still = false } = 
   };
 }
 
+// The cell's three parts for a page kept in a new folder inside this one: each
+// address that finds a file has a ../ put before it, so it finds it still.
+// Nothing else is changed.
+export function oneFolderIn(cell, folder) {
+  const further = (address) => {
+    const path = pathIn(address);
+    const item = lookup(address, folder)?.item;
+    if (!item) return null;
+    const rest = work.resolve(path, folder) === item ? /[?#][\s\S]*$/.exec(address)?.[0] || "" : "";
+    return `../${work.relativePath(item.id, folder).replace(/[%?#]/g, encodeURIComponent)}${rest}`;
+  };
+  return { source: inHtml(cell.source || "", further), css: inCss(cell.css || "", further), js: inJs(cell.js || "", further) };
+}
+
 // Every Web cell's page as the .html copy of the notebook shows it, by cell id.
 export async function stillPages(cells, folder) {
   const out = new Map();

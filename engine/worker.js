@@ -22,7 +22,7 @@
  * new one, and input() explains why it cannot wait.
  */
 
-/* global importScripts, loadPyodide */
+/* global loadPyodide */
 
 let pyodide = null;
 let runtime = null;
@@ -248,7 +248,7 @@ _dewcode_place`);
           messageCallback(line) { if (/^Loading /.test(line)) status(line.replace(/\s*$/, "…")); },
           errorCallback() {},
         });
-      } catch (_) { /* the import itself will say what is missing */ }
+      } catch { /* the import itself will say what is missing */ }
     }
     status(msg.file ? "Running the file" : `Running cell ${msg.number}`);
     let ok;

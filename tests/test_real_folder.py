@@ -24,6 +24,9 @@ window.showDirectoryPicker = async () => {
 const ask = FileSystemHandle.prototype.queryPermission;
 FileSystemHandle.prototype.queryPermission = async function (how) { return localStorage.getItem('test-lapsed') ? 'prompt' : ask.call(this, how); };
 FileSystemHandle.prototype.requestPermission = async function () { localStorage.removeItem('test-lapsed'); return 'granted'; };
+const { move } = FileSystemFileHandle.prototype;
+// dewcode may move or write a file while a test is looking at it: look again.
+const still = async (look) => { for (;;) try { return await look(); } catch (e) { if (!['NotFoundError', 'NotReadableError'].includes(e.name)) throw e; } };
 window.disk = {
   async dir(path, root = 'dewcode') {
     let d = await (await navigator.storage.getDirectory()).getDirectoryHandle(root, { create: true });
@@ -36,13 +39,14 @@ window.disk = {
   },
   async read(path, root) { return (await (await (await this.dir(path, root)).getFileHandle(path.split('/').pop())).getFile()).text(); },
   async remove(path, root) { await (await this.dir(path, root)).removeEntry(path.split('/').pop(), { recursive: true }); },
-  async rename(from, to) { const t = await this.read(from); await this.write(to, t); await this.remove(from); },
+  // In one step, as File Explorer and Finder do: never two files, or none.
+  async rename(from, to) { await move.call(await (await this.dir(from)).getFileHandle(from.split('/').pop()), await this.dir(to), to.split('/').pop()); },
   async list(root = 'dewcode') {
-    const out = [];
+    let out;
     const walk = async (d, at) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { out.push(at + n + '/'); await walk(h, at + n + '/'); } else out.push(at + n); } };
-    await walk(await this.dir('x', root), '');
-    return out.sort();
+    return still(async () => { out = []; await walk(await this.dir('x', root), ''); return out.sort(); });
   },
+  async texts() { return still(async () => Promise.all((await this.list()).filter((p) => !p.endsWith('/')).map((p) => this.read(p)))); },
 };
 """
 
@@ -238,6 +242,224 @@ def test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each(folder):
       return names.length === 2 && names;
     }""")
     assert len(set(names)) == 2, names
+    assert page.errors == []
+
+
+# Another program has these files open, as Word and Excel do on Windows: they
+# can be read there, and not written, moved or deleted. window.letGo() closes them.
+HELD_OPEN = """async (paths) => {
+  let held = await Promise.all(paths.map(async (p) => (await disk.dir(p)).getFileHandle(p.split('/').pop())));
+  window.letGo = () => { held = []; };
+  const refuse = async (handle) => { for (const h of held) if (handle && await h.isSameEntry(handle)) throw new DOMException('in use', 'NoModificationAllowedError'); };
+  const { move, createWritable } = FileSystemFileHandle.prototype;
+  const { removeEntry } = FileSystemDirectoryHandle.prototype;
+  FileSystemFileHandle.prototype.move = async function (...a) { await refuse(this); return move.apply(this, a); };
+  FileSystemFileHandle.prototype.createWritable = async function (...a) { await refuse(this); return createWritable.apply(this, a); };
+  FileSystemDirectoryHandle.prototype.removeEntry = async function (name, ...a) { await refuse(await this.getFileHandle(name).catch(() => null)); return removeEntry.call(this, name, ...a); };
+}"""
+
+
+def test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed(folder):
+    page = folder
+    start(page)
+    write(page, "Week 3/essay.docx", "words")
+    write(page, "Week 3/a first.csv", "a")
+    write(page, "Week 3/marks.csv", "name,mark")
+    look(page)
+    expect(item(page, "Week 3")).to_be_visible()
+    before = files(page)
+    page.evaluate(HELD_OPEN, ["Week 3/essay.docx"])
+    row_menu(page, "Week 3", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week 03")
+    page.keyboard.press("Enter")
+    line = page.locator(".work-folder")
+    expect(line).to_contain_text("Week 03 is still called Week 3", timeout=10_000)
+    # Nothing is left half done, however often it tries, and it says so once.
+    page.evaluate("""() => { window.said = 0; new MutationObserver(() => { window.said++; }).observe(document.querySelector('.work-folder'), { childList: true, subtree: true, characterData: true }); }""")
+    for _ in range(4):
+        look(page)
+        page.wait_for_timeout(600)
+    assert files(page) == before
+    assert page.evaluate("window.said") == 0
+    expect(page.locator(".toast")).to_have_count(0)
+    expect(page.locator(".tree-row .tree-name", has_text="Week")).to_have_text(["Week 03"])
+    # What can go meanwhile, goes.
+    add_cell(page, "python", "x = 1")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    # Closed there, the folder takes its name, with everything in it.
+    page.evaluate("letGo()")
+    look(page)
+    wait_files(page, "Lab.ipynb", "Week 03/", "Week 03/a first.csv", "Week 03/essay.docx", "Week 03/marks.csv")
+    expect(line).to_have_text("In your dewcode folder")
+    assert page.errors == []
+
+
+def test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed(folder):
+    page = folder
+    start(page)
+    add_cell(page, "python", "x = 1")
+    write(page, "marks.csv", "name,mark")
+    look(page)
+    expect(item(page, "marks.csv")).to_be_visible()
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    page.evaluate(HELD_OPEN, ["Lab.ipynb", "marks.csv"])
+    row_menu(page, "marks.csv", "Delete")
+    line = page.locator(".work-folder")
+    expect(line).to_contain_text("marks.csv is still in your dewcode folder", timeout=10_000)
+    set_code(page, page.locator(".cm-content").first, "x = 2")
+    # Saved, and not said to be in the folder until it is.
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder", timeout=10_000)
+    expect(line).to_contain_text("So too for 1 more")
+    assert files(page) == ["Lab.ipynb", "marks.csv"]
+    page.evaluate("letGo()")
+    look(page)
+    wait_files(page, "Lab.ipynb")
+    wait_text(page, "Lab.ipynb", "x = 2")
+    saved(page)
+    expect(item(page, "marks.csv")).to_have_count(0)
+    assert page.errors == []
+
+
+def test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too(folder):
+    page = folder
+    start(page)
+    add_cell(page, "python", "x = 1")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    # Once, as dewcode is about to finish writing, another program saves the
+    # same file first: over one that was there, then in the place of a new one.
+    page.evaluate("""() => {
+      const { write } = FileSystemWritableFileStream.prototype;
+      window.first = null;
+      FileSystemWritableFileStream.prototype.write = async function (...a) {
+        const theirs = window.first;
+        window.first = null;
+        if (theirs) await disk.write(...theirs);
+        return write.apply(this, a);
+      };
+    }""")
+    page.evaluate("t => { window.first = ['Lab.ipynb', t]; }", ipynb("x = 'there'"))
+    set_code(page, page.locator(".cm-content").first, "x = 'here'")
+    wait_files(page, "Lab.ipynb", "Lab (other copy).ipynb")
+    wait_text(page, "Lab.ipynb", "'here'")
+    wait_text(page, "Lab (other copy).ipynb", "'there'")
+    page.evaluate("t => { window.first = ['Next.ipynb', t]; }", ipynb("y = 'there'"))
+    named_notebook(page, "Next")
+    add_cell(page, "python", "y = 'here'")
+    until(page, """async () => {
+      const all = await disk.texts();
+      return ["y = 'here'", "y = 'there'"].every((words) => all.some((text) => text.includes(words)));
+    }""")
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("how", ["moved", "copied"])
+@pytest.mark.parametrize("old, new", [("marks.txt", "scores.txt"), ("Week 3", "Week 03"), ("Week 3", "week 3")])
+def test_a_file_saved_elsewhere_as_dewcode_renames_it_is_read(folder, old, new, how):
+    page = folder
+    start(page)
+    path = "marks.txt" if old == "marks.txt" else f"{old}/marks.txt"
+    write(page, path, "one")
+    look(page)
+    expect(item(page, old)).to_be_visible()
+    # Another program saves the file as it is about to move or, where a file
+    # can't be moved and is copied, as the copy is made.
+    page.evaluate("""([path, how]) => {
+      const { move } = FileSystemFileHandle.prototype;
+      const { write } = FileSystemWritableFileStream.prototype;
+      let first = true;
+      const theirs = async () => { if (first) { first = false; await disk.write(path, 'one and two'); } };
+      FileSystemFileHandle.prototype.move = async function (...a) {
+        if (how === 'copied') throw new DOMException('no', 'NotSupportedError');
+        await theirs();
+        return move.apply(this, a);
+      };
+      FileSystemWritableFileStream.prototype.write = async function (...a) { if (how === 'copied') await theirs(); return write.apply(this, a); };
+    }""", [path, how])
+    row_menu(page, old, "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type(new)
+    page.keyboard.press("Enter")
+    wait_files(page, *sorted({"Lab.ipynb", new if old == "marks.txt" else f"{new}/", new if old == "marks.txt" else f"{new}/marks.txt"}))
+    until(page, """async () => {
+      const { allItems, getContent } = await import('/app/store.js');
+      const file = (await allItems()).find((i) => i.name.endsWith('.txt'));
+      return new TextDecoder().decode(await getContent(file.id)) === 'one and two';
+    }""")
+    assert page.errors == []
+
+
+def test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile(folder):
+    page = folder
+    start(page)
+    write(page, "Week 3/a.txt", "a")
+    write(page, "Week 3/b.txt", "b")
+    write(page, "Week 3/Notes/c.txt", "c")
+    look(page)
+    expect(item(page, "Week 3")).to_be_visible()
+    # As the first of them is moved, another program deletes the next.
+    page.evaluate("""() => {
+      const { move } = FileSystemFileHandle.prototype;
+      let first = true;
+      FileSystemFileHandle.prototype.move = async function (...a) {
+        if (first) {
+          first = false;
+          const week = await disk.dir('Week 3/x');
+          await week.removeEntry(this.name === 'a.txt' ? 'b.txt' : 'a.txt');
+        }
+        return move.apply(this, a);
+      };
+    }""")
+    row_menu(page, "Week 3", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week 03")
+    page.keyboard.press("Enter")
+    until(page, """async () => {
+      const all = await disk.list();
+      return all.length === 5 && all.includes('Week 03/Notes/c.txt') && all.every((p) => !p.startsWith('Week 3/'));
+    }""")
+    page.wait_for_timeout(1500)  # and stays so
+    assert len(page.evaluate("disk.list()")) == 5, page.evaluate("disk.list()")
+    assert page.errors == []
+
+
+# Do something here at the moment dewcode reads a file of this name in the folder.
+AS_IT_IS_READ = """([name, does]) => {
+  const read = FileSystemFileHandle.prototype.getFile;
+  FileSystemFileHandle.prototype.getFile = async function () {
+    if (this.name === name) {
+      FileSystemFileHandle.prototype.getFile = read;
+      const work = await import('/app/work.js');
+      const named = (name) => [...work.all().values()].find((i) => i.name === name && !i.deleted).id;
+      await work.run(() => new Function('work', 'named', `return ${does}`)(work, named));
+    }
+    return read.call(this);
+  };
+}"""
+
+
+def test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work(folder):
+    page = folder
+    start(page)
+    new_folder(page, "Week 1")
+    wait_files(page, "Lab.ipynb", "Week 1/")
+    write(page, "Week 1/marks.csv", "name,mark")
+    page.evaluate(AS_IT_IS_READ, ["marks.csv", "work.planDelete(named('Week 1'))"])
+    look(page)
+    until(page, "async () => (await import('/app/work.js')).liveInside(null).some((i) => i.name === 'marks.csv')")
+    open_row(page, "Week 1")
+    expect(item(page, "marks.csv")).to_be_visible()
+    assert files(page) == ["Lab.ipynb", "Week 1/", "Week 1/marks.csv"]
+    # Changed on the computer as it is moved here: the change and the move both hold.
+    write(page, "Week 1/marks.csv", "name,mark\nAoife,71")
+    page.evaluate(AS_IT_IS_READ, ["marks.csv", "work.planMove(named('marks.csv'), null)"])
+    look(page)
+    wait_files(page, "Lab.ipynb", "Week 1/", "marks.csv")
+    wait_text(page, "marks.csv", "Aoife")
+    expect(item(page, "marks.csv")).to_have_attribute("aria-level", "1")
     assert page.errors == []
 
 
