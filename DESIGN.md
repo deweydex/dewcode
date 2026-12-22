@@ -339,6 +339,7 @@ notebook run at `/work`, so their paths are from My work.
    unchanged, then where the notebook looked, and where in My work something of
    that name is, with its path from here: Copy that path, and Move it here when
    the folder looked in exists. A name found nowhere says so, and how to add it.
+   A Web cell says the same under its page, for a file the page names.
 5. **Completion inside quotes**: typing in a string in a Python, JavaScript or
    Web cell offers the folders and files that exist from here, folders ending in
    `/` so choosing one goes on into it, and `../` to climb. Python's own
@@ -582,7 +583,7 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 | **Text** | Markdown: headings, bold, italics, lists, links, code, tables, maths and pictures (below). Renders when the cursor leaves it. Its **Edit** button opens it, and reads **Display** while it is open; clicking the words only selects them, so they can be copied or pointed to. |
 | **SQL** | Runs against one SQLite database called `db`, shared by every SQL cell and by Python, where it is the same `db`. A cell may hold several statements; the last one's result shows, as a table for a `SELECT` or a count of changed rows otherwise. |
 | **JavaScript** | Runs in a sandboxed frame that keeps its values between runs, like Python's session. `console.log()` and errors show below the cell. It cannot be stopped once started, and the Tour says so. |
-| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css` and `script.js` in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
+| **Web** | Three tabs, **HTML**, **CSS** and **JavaScript**, each showing how many lines it holds, so a part with code in it is never out of sight; **Side by side**, an icon in the cell's corner beside the kind (as the choice is about the whole cell), shows all three at once, each named over its own box, and is remembered as a setting. Side by side is three across in a wide cell; in a laptop's cell, HTML on the left with CSS and JavaScript one above the other on the right, rather than three boxes too narrow to write in; in a narrow cell, one above another. **Run** shows the page in a sandboxed frame below; its JavaScript runs inside that frame and cannot reach the notebook. The page can use the files in My work by name (see [Files a Page Uses](#files-a-page-uses)). What the page prints with `console.log`, and its errors (counted from the JavaScript tab's own first line, or from the first line of the script file they are in), show under the frame. The cell's ⋯ menu opens the page full size in a tab of its own (still sandboxed, and without a way back to dewcode's window), makes it a project (a new notebook named after the page's `<title>` or first heading, holding a copy of the cell), or downloads the page as one `index.html` with everything inside it, or as `index.html`, `style.css`, `script.js` and the files it uses in a `.zip`, the way a site keeps them. A JavaScript cell stays what it was, a place to try JavaScript with no page: three parts in one cell, like CodePen, were chosen over JavaScript cells that act on the page above them, which re-running that page would wipe. |
 
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
@@ -593,6 +594,53 @@ finishes a text cell; the arrows move a cell from its grip. The ⋯ menu's
 Python cells complete names as the student types, from the live session, so a
 DataFrame's columns complete after the cell that made it has run. Pausing on a
 name shows its documentation.
+
+### Files a Page Uses
+
+A path in a Web cell means what it means in the Python cell above it:
+`<img src="cat.png">` is the picture beside the notebook, and
+`../images/cat.png` the one in the folder above. What a stylesheet names is
+found from the stylesheet, as browsers do.
+
+- **Only the files its code names.** The page stays closed off in its frame,
+  so it can't look through My work. When the cell runs, dewcode reads its three
+  parts for the files they name (and reads any stylesheet or script among them
+  for what that names), and draws the page with those inside it as `data:`
+  addresses. Letting the page ask for any path as it ran was the other choice:
+  simpler for `"week" + n + ".csv"`, but then the code of a shared notebook
+  could try every name it liked.
+- **In HTML and CSS** the file goes where its name was: `src`, `srcset`,
+  `poster`, a linked stylesheet or icon, `url()` and `@import`, in a `style`
+  too. **In JavaScript** a name works in `fetch()`, `XMLHttpRequest`, `.src`,
+  `setAttribute()`, `new Audio()`, and in HTML or a style the script puts in
+  the page. Asked what a picture shows, the page still answers `cat.png`.
+- **A name put together as the code runs** can't be read beforehand. When the
+  page asks for one that is there, the message says to write the whole name
+  somewhere in the JavaScript, in a list for example.
+- **A file that isn't there** is named under the page, with where it was looked
+  for, where something of that name is, and the line that names it. `fetch()`
+  gets a 404, as from a website. Nothing is asked of the site dewcode is on,
+  and web addresses are left alone.
+- **It is done when the cell runs**, not while its code is typed, and what a
+  Python cell above has just written is there first. A page can carry 25 MB of
+  files; what is past that is named under it, and still goes in the `.zip`.
+- **A link** in the page would take the frame to an address it can't show, so
+  pressing one says where it goes under the page: a file, or a web address to
+  open in a tab. A link to a place in the page goes there.
+- **In a tab of its own** the page has its files too, and what it is missing is
+  said along the foot of the tab.
+
+**Taking the page away.** One `.html` carries its files inside it. The `.zip`
+keeps them at the paths the code uses, so the page opens from the unzipped
+folder with no dewcode. When a path climbs, the `.zip` starts from the folder
+that holds everything, with the page in its own folder there
+(`Week 3/index.html`, `images/cat.png`): the student's code is not changed. A
+`style.css` of the student's own stays, and the CSS tab's becomes
+`style-2.css`. Files the page links to go in as well. A browser lets no page
+opened from a folder read other files with `fetch()`, so the `.zip` adds
+`files.js`, with copies of what the JavaScript reads, used only when the page
+is opened that way; a comment at its top says so, and that a website doesn't
+need it.
 
 ### Maths and Pictures in Text Cells
 
@@ -676,6 +724,19 @@ says so.
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
 | Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
 | A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
+| A Web cell's page uses the files its code names, beside the notebook or through `../`, in HTML, CSS, a linked stylesheet or script, and stays closed off | `test_a_page_uses_the_files_its_code_names` |
+| JavaScript reads and shows files however it names them, and is told the names it wrote | `test_javascript_reads_and_shows_files_however_it_names_them` |
+| An error in a page names the file it is in and that file's line | `test_errors_count_lines_in_the_file_they_are_in` |
+| A file a page names that isn't there is said under it, with where it is; the site is asked for nothing and web addresses are left alone | `test_a_file_that_is_not_there_is_named_under_the_page` |
+| A file's name put together as the page runs is explained | `test_a_name_put_together_as_the_page_runs_is_explained` |
+| A link pressed in a page never leaves it blank | `test_a_link_never_leaves_the_page_blank` |
+| A picture Python has just written shows in a page run after it | `test_a_picture_python_has_just_written_shows_in_the_page_below` |
+| A page in a tab of its own, and as one .html, has its files | `test_a_page_in_a_tab_of_its_own_has_its_files`, `test_a_page_downloaded_as_one_file_carries_its_files` |
+| A page's .zip opens from its unzipped folder with no dewcode, its files at the paths its code uses | `test_a_page_downloaded_as_separate_files_opens_with_no_dewcode` |
+| A page's .zip keeps a stylesheet of the student's own | `test_separate_files_keep_the_students_own_stylesheet` |
+| A notebook's .zip and its .html copy hold what its pages use | `test_a_hand_in_and_a_page_to_read_hold_the_pages_files` |
+| Moving a file a page uses warns first | `test_moving_a_picture_a_page_shows_warns_first` |
+| Addresses are found wherever HTML and CSS name them, and the rest of the code is left as written | `test_addresses_are_found_and_the_rest_of_the_code_is_left_as_written` |
 | A Web cell's parts are tabs with line counts, or side by side | `test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side` |
 | A Web cell's page opens full size in a tab of its own with no way back to dewcode's window, and becomes a notebook of its own | `test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project` |
 | A page downloads as one file or as three in a .zip, and either opens and runs in a browser | `test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser` |
@@ -1148,15 +1209,16 @@ depends on where the teacher opens the work and what the course site accepts.
 | **The notebook with its files packed inside (.ipynb)** | One file, for a course site that takes only .ipynb. The files go in the one place the format has for them, a text cell's attachments, in a first text cell that says what it holds. Opened in dewcode, that cell is taken away and the files go back beside the notebook at the paths its code uses, folders made as needed and a name already there asked about as usual. Jupyter keeps them when it saves but never puts them in the folder, so there the code needs them saved beside it; the window says so. Pictures keep their kind; anything else is packed as bytes. Offered up to 10 MB of files, since packing adds a third. |
 | **The notebook alone (.ipynb)** | A Jupyter notebook. Opens in Jupyter, JupyterLab, Colab and VS Code. SQL, JavaScript and Web cells travel as Markdown cells holding a fenced code block, with the kind recorded in the cell's metadata under `dewcode` (and a Web cell's CSS and JavaScript beside it), so other tools show them as text and dewcode restores them. Python's outputs are kept. When the code uses files, the choice says which it leaves out. |
 | **The whole folder (.zip)** | The notebook's folder as it stands, each notebook an .ipynb beside its files, empty folders kept: everything, unused files too. A notebook at the top offers the whole of My work. |
-| **A page to read (.html)**, or print, or save as PDF | One web page of the notebook as it stands: text written out, code in colour, outputs, plots and errors, and each Web cell's page in a frame. It holds no script and runs nothing, so it opens in any browser, offline, by email or on a course page, and can do no harm where it is opened. Hidden code or output stays hidden. An **Open in dewcode** link at the top carries the notebook as a share link, for a reader who wants to run it. A runnable page was considered and left: it would be a second, smaller dewcode inside every file, always behind the real one. Print goes to the browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
+| **A page to read (.html)**, or print, or save as PDF | One web page of the notebook as it stands: text written out, code in colour, outputs, plots and errors, and each Web cell's page in a frame, with its pictures. It holds no script and runs nothing, so it opens in any browser, offline, by email or on a course page, and can do no harm where it is opened. Hidden code or output stays hidden. An **Open in dewcode** link at the top carries the notebook as a share link, for a reader who wants to run it. A runnable page was considered and left: it would be a second, smaller dewcode inside every file, always behind the real one. Print goes to the browser's print dialog, with a print stylesheet: code and outputs, no buttons or sidebar, and no cell split across pages where it can be avoided. |
 | **The code alone (.py)** | One Python file in the "percent" format (`# %%` between cells, `# %% [markdown]` for text). SQL, JavaScript and Web cells are comments under `# %% [sql]`, `# %% [javascript]` and `# %% [web]`, a Web cell's CSS and JavaScript under `# %% [css]` and `# %% [js]` after it, so the file still runs as Python. A first-line header, `# dewcode export`, is discarded when the file comes back. Not one of the five hand-in forms, but kept for a student who wants the program. |
 | **Copy a link** | The notebook packed into the address: compressed (deflate), then base64url, after `#/share/`. Opening the link shows the notebook read-only, with **Make my own copy**. Nothing is stored anywhere; the part after `#` is never sent to a server. Pictures and outputs are left out to keep links short, and a link over 8,000 characters warns that some apps will cut it. A link carries the notebook, not its files, and says so when the code uses any. |
 
 **The files it uses** are found by reading the code, as the warnings about
 moves do (`work.pathsIn`): a string that names a file from the notebook's
-folder, and a file an import names (`import helpers` reads `helpers.py`).
+folder, and a file an import names (`import helpers` reads `helpers.py`). A
+Web cell's page adds what it [uses](#files-a-page-uses) and links to.
 Each is listed with how and where, *read in cell 2*, *imported in cell 1*,
-*written in cell 4*, with a box to leave it out. A string that looks like a
+*written in cell 4*, *used in cell 5*, with a box to leave it out. A string that looks like a
 file but names nothing there is listed too, struck through, *named in cell 3,
 but not in Week 3, so it can't go in*: a student finds out before the teacher
 does. A path built at run time (`f"week{n}.csv"`) is not found; the whole
@@ -1605,7 +1667,9 @@ app/
   formats.js              .ipynb (files packed inside included), .py and share links
   fileview.js             File view's words: the cells as one Python file, and an edited file as cells
   snapshot.js             the .html copy: the notebook as one page that runs nothing
-  webpage.js              a Web cell's page: in its frame, as one file, as three
+  webpage.js              a Web cell's page: in its frame, as one file, as separate files
+  pagefiles.js            the files in My work a Web cell's page uses, and putting them in it
+  addresses.js            the addresses HTML, CSS and JavaScript name: found, and changed in place
   install.js              Install: the column's row, the bar's button, the one notice
   zip.js                  writing and reading a .zip, deflated by the browser, no library
   store.js                the tree's records and contents (IndexedDB)
@@ -1714,6 +1778,7 @@ The first version, December 2026. Built and tested:
 - `interact()`: sliders, dropdowns, text boxes, tick boxes and a Run button;
 - maths in text cells (KaTeX, kept in the site) and from Python, and pictures
   pasted or dropped into text cells, kept as Jupyter keeps them;
+- Web cells that use the files in My work, by the paths their code names;
 - File view: the notebook as one Python file, edited there and run whole;
 - My work in a folder on the computer, in Chrome and Edge;
 - the installable app: one service worker for isolation and keeping dewcode,
@@ -1721,10 +1786,9 @@ The first version, December 2026. Built and tested:
 
 Not built yet, in the order they are planned:
 
-1. Web cells that use the folder's files.
-2. Examples five to eight: sliders, files and modules, sympy, a game loop.
-3. A notice for a changed module.
-4. An automated accessibility check (axe).
+1. Examples five to eight: sliders, files and modules, sympy, a game loop.
+2. A notice for a changed module.
+3. An automated accessibility check (axe).
 
 Set aside: the offline zip, since dewcode installs and works offline, and a
 notice for a private window.
