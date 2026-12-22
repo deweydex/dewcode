@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run
+from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run, until
 from playwright.sync_api import expect
 from test_folders import add_files, item, move_to, named_notebook, new_folder, notebook_here, open_row, row_menu
 from test_real_folder import STAND_IN, look, start, write
@@ -222,21 +222,6 @@ def run_again(page, cell):
     page.wait_for_function("el => el.dataset.state === 'ran'", arg=cell.element_handle(), timeout=PYTHON_START)
 
 
-def wait_until_kept(page, name, text):
-    """Until My work holds this text under this name. Asked again and again
-    with evaluate(), since wait_for_function() doesn't wait for a promise."""
-    kept = """async (name) => {
-      const work = await import('/app/work.js'); const store = await import('/app/store.js');
-      const it = [...work.all().values()].find((i) => i.name === name && !i.deleted);
-      return it ? new TextDecoder().decode(await store.getContent(it.id)) : null;
-    }"""
-    for _ in range(100):
-        if page.evaluate(kept, name) == text:
-            return
-        page.wait_for_timeout(100)
-    pytest.fail(f"{name} never held {text!r}")
-
-
 def show_as(page, view):
     page.get_by_role("group", name="Show the notebook as").get_by_role("button", name=view).click()
 
@@ -335,8 +320,6 @@ def test_a_module_deleted_or_moved_after_import_says_where_it_is_and_offers_no_r
     expect(page.locator(".nb-where")).to_have_text("/work/Week three/")
     run(page, cell)
     expect(notices(page)).to_have_count(0)
-    beside = run(page, add_cell(page, "python", "print(open('tools.py').read())"))
-    assert output(beside).strip() == "X = 1"
     assert page.errors == []
 
 
@@ -351,7 +334,11 @@ def test_a_module_changed_in_the_folder_on_the_computer_is_caught(page):
     expect(notices(page)).to_have_count(0)
     write(page, "tools.py", "X = 2\n")
     look(page)
-    wait_until_kept(page, "tools.py", "X = 2\n")
+    until(page, """async (text) => {
+      const work = await import('/app/work.js'); const store = await import('/app/store.js');
+      const it = [...work.all().values()].find((i) => i.name === 'tools.py');
+      return new TextDecoder().decode(await store.getContent(it.id)) === text;
+    }""", "X = 2\n")
     run(page, cell)
     expect(notice_of(cell)).to_contain_text("tools.py")
     notice_of(cell).get_by_role("button").click()

@@ -349,6 +349,16 @@ with open("notes.txt") as f:
         print(line.strip())
 ```
 
+### Using your own .py file
+A `.py` file beside the notebook is a module: `import helper` reads `helper.py`, and `helper.double()` uses what is in it. Python reads the file once, at its first import. After you change the file, choose **Restart Python** and import it again.
+```python
+with open("helper.py", "w") as f:
+    f.write("def double(n):\n    return 2 * n\n")
+
+import helper
+print(helper.double(21))
+```
+
 ## Paths
 
 ### Where code runs
