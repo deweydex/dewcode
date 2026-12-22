@@ -7,10 +7,11 @@ delete in it.
 """
 
 import json
+import time
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
+from helpers import add_cell, new_notebook, output, run, set_code, until, wait_for_notebook
 from playwright.sync_api import expect
 from test_folders import item, named_notebook, new_folder, open_row, row_menu
 
@@ -66,11 +67,14 @@ def files(page, root="dewcode"):
 
 
 def wait_files(page, *expected, root="dewcode"):
-    page.wait_for_function("async ([want, r]) => JSON.stringify(await disk.list(r)) === JSON.stringify(want)", arg=[sorted(expected), root], timeout=10_000)
+    end = time.monotonic() + 10
+    while (now := files(page, root)) != sorted(expected) and time.monotonic() < end:
+        page.wait_for_timeout(50)
+    assert now == sorted(expected)
 
 
 def wait_text(page, path, text):
-    page.wait_for_function("async ([p, t]) => { try { return (await disk.read(p)).includes(t); } catch { return false; } }", arg=[path, text], timeout=10_000)
+    until(page, "async ([p, t]) => { try { return (await disk.read(p)).includes(t); } catch { return false; } }", [path, text])
 
 
 def look(page):
@@ -190,11 +194,11 @@ def test_a_renamed_folder_takes_along_what_is_not_shown(folder):
       await disk.write('Week 03/marks.csv', 'mark,name\\n');
       await work.run(() => work.planRename(folder.id, 'Week 3a'));
     }""")
-    page.wait_for_function("""async () => {
+    until(page, """async () => {
       const work = await import('/app/work.js'); const store = await import('/app/store.js');
       const marks = [...work.all().values()].find((i) => i.name === 'marks.csv');
       return new TextDecoder().decode(await store.getContent(marks.id)).startsWith('mark,name') && (await disk.list()).includes('Week 3a/marks.csv');
-    }""", timeout=10_000)
+    }""")
     row_menu(page, "Week 3a", "Rename")
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("Week 03")
@@ -207,6 +211,33 @@ def test_a_renamed_folder_takes_along_what_is_not_shown(folder):
     page.keyboard.type("week 03")
     page.keyboard.press("Enter")
     wait_files(page, "Lab.ipynb", "Week 3/", "week 03/", "week 03/data/", "week 03/data/essay.docx", "week 03/marks.csv")
+    assert page.errors == []
+
+
+def test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each(folder):
+    page = folder
+    start(page)
+    new_folder(page, "Draft")
+    wait_files(page, "Draft/", "Lab.ipynb")
+    # The rename happens here while the new folder is being read.
+    page.evaluate("""async () => {
+      const work = await import('/app/work.js');
+      const draft = [...work.all().values()].find((i) => i.name === 'Draft');
+      const read = FileSystemFileHandle.prototype.getFile;
+      FileSystemFileHandle.prototype.getFile = async function () {
+        if (this.name === 'marks.csv' && !window.renamed) { window.renamed = true; await work.run(() => work.planRename(draft.id, 'Week 9')); }
+        return read.call(this);
+      };
+      await disk.write('Week 9/marks.csv', 'name,mark');
+    }""")
+    look(page)
+    wait_files(page, "Lab.ipynb", "Week 9 (other copy)/", "Week 9 (other copy)/marks.csv", "Week 9/")
+    names = until(page, """async () => {
+      const work = await import('/app/work.js');
+      const names = [...work.all().values()].filter((i) => i.kind === 'folder' && !i.deleted).map((i) => i.name);
+      return names.length === 2 && names;
+    }""")
+    assert len(set(names)) == 2, names
     assert page.errors == []
 
 
