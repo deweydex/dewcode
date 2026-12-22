@@ -9,13 +9,14 @@ import { renderMarkdown, latexAsMarkdown, typesetWith } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
 import { highlightInto } from "./editor.js";
 import { INTERACT } from "./formats.js";
+import { stillPage } from "./webpage.js";
 import { APP_NAME } from "./config.js";
 
 const KIND_LABEL = { python: "Python", text: "Text", sql: "SQL", javascript: "JavaScript", web: "Web" };
 
-// What the page may load: pictures already inside it, and pictures a text
+// What the page may load: what is already inside it, and pictures a text
 // cell links to on the web. No script, no fonts or styles from elsewhere.
-const POLICY = "default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; frame-src 'self' about: data:";
+const POLICY = "default-src 'none'; img-src data: https:; media-src data:; font-src data:; style-src 'unsafe-inline' data:; frame-src 'self' about: data:";
 
 const STYLE = `
 :root { color-scheme: light dark; --paper: #fbfcfe; --sunk: #f1f4f9; --ink: #1b2440; --pencil: #5d6579; --rule: #d3ddec;
@@ -94,7 +95,7 @@ function outputs(list) {
   return box;
 }
 
-function cellNode(cell) {
+function cellNode(cell, page) {
   const count = cell.kind !== "text" && cell.count ? make("span", {}, `[${cell.count}]`) : null;
   const body = make("div", { class: "body" });
   if (cell.kind === "text") {
@@ -114,7 +115,7 @@ function cellNode(cell) {
     // The page the cell makes, drawn as it would be, with no script to run:
     // the frame's empty sandbox and the copy's policy both stop it.
     const frame = make("iframe", { sandbox: "", title: "The page this Web cell makes", loading: "lazy" });
-    frame.setAttribute("srcdoc", `<!doctype html><html><head><meta charset="utf-8"><style>${cell.css || ""}</style></head><body>${cell.source || ""}</body></html>`);
+    frame.setAttribute("srcdoc", stillPage(page));
     body.append(make("div", { class: "output" }, frame));
   } else if (cell.kind !== "text") {
     if (cell.hideOutput) body.append(make("p", { class: "hidden" }, "Output hidden"));
@@ -125,8 +126,10 @@ function cellNode(cell) {
 
 // The notebook as one page. openUrl, when given, is a share link that opens it in dewcode.
 // katex, when given, draws its maths, as MathML, which browsers draw without
-// KaTeX's styles or fonts; loadKatex() in markdown.js gives it.
-export function toHtml(nb, { openUrl = null, when = new Date(), katex = null } = {}) {
+// KaTeX's styles or fonts; loadKatex() in markdown.js gives it. pages holds
+// each Web cell with the files it uses filled in, by the cell's id
+// (stillPages in pagefiles.js).
+export function toHtml(nb, { openUrl = null, when = new Date(), katex = null, pages = new Map() } = {}) {
   const name = nb.name || "Untitled notebook";
   const day = when.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   const main = make("main", {},
@@ -134,7 +137,7 @@ export function toHtml(nb, { openUrl = null, when = new Date(), katex = null } =
       make("h1", {}, name),
       openUrl ? make("a", { class: "open", href: openUrl }, `Open in ${APP_NAME} to run it`) : null,
       make("p", {}, `Kept from ${APP_NAME} on ${day}. This page shows the notebook as it was; nothing in it runs.`)),
-    ...nb.cells.map(cellNode),
+    ...nb.cells.map((cell) => cellNode(cell, pages.get(cell.id) || cell)),
     make("footer", {}, `Made with ${APP_NAME}, a notebook for Python, SQL, JavaScript, HTML and CSS that runs in the browser.`));
   if (katex) typesetWith(katex, main);
   const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

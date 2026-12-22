@@ -18,6 +18,7 @@
 
 import { allItems, write, getContents, newId } from "./store.js";
 import { toIpynb, fromIpynb } from "./formats.js";
+import { pathsOnPage } from "./addresses.js";
 
 export const ROOT = "/work";
 const KEEP_DAYS = 30;
@@ -38,6 +39,8 @@ let acting = Promise.resolve();
 const serial = (work) => { const next = writing.then(work); writing = next.catch(() => {}); return next; };
 // A change from the column is planned once what Python reported has been written.
 export const act = (work) => { const next = acting.then(() => writing).then(work); acting = next.catch(() => {}); return next; };
+// Once what Python reported, and every change before now, is in the store.
+export const settled = () => writing;
 let onTheirWay = [];   // steps sent to Python and not yet taken, in order
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -605,8 +608,8 @@ export async function brokenBy(plan) {
     const cells = nb.id === own?.id ? own.cells : bodies.get(nb.id)?.cells || [];
     const seen = new Set();
     for (const cell of cells) {
-      if (cell.kind !== "python") continue;
-      for (const literal of pathsIn(cell.source)) {
+      if (cell.kind !== "python" && cell.kind !== "web") continue;
+      for (const literal of cell.kind === "web" ? pathsOnPage(cell) : pathsIn(cell.source)) {
         if (seen.has(literal)) continue;
         seen.add(literal);
         const target = resolve(literal, before.get(nb.id).parent, before);
