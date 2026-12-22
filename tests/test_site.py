@@ -58,7 +58,7 @@ def test_teach_with_dewcode_says_what_the_code_does():
 
     def number(path, pattern):
         return int(re.search(pattern, (ROOT / path).read_text()).group(1))
-    assert f"{number('app/formats.js', r'PACK_LIMIT = (\d+) \* 1024 \* 1024')} MB of files" in teach
+    assert f"{number('app/formats.js', r'PACK_LIMIT = (\d+) \* 1024 \* 1024')} MB at most" in teach
     assert f"over {number('app/download.js', r'SHARE_WARN_LENGTH = (\d+)'):,} characters" in teach
     assert f"for {number('app/work.js', r'KEEP_DAYS = (\d+)')} days" in teach
     assert f"over {number('app/disk.js', r'BIGGEST = (\d+) \* 1024 \* 1024')} MB" in teach

@@ -86,21 +86,21 @@
 </div>
 
 <template id="intro-template">
-  <button type="button" class="quiet intro-fold" aria-label="Fold this away" data-tip="Fold this away" aria-controls="intro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <button type="button" class="quiet intro-fold" aria-label="Close" data-tip="Close" aria-controls="intro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   <div class="intro-inner intro-first">
     <div class="intro-head">
       <h1 class="intro-title" id="intro-title" tabindex="-1">dewcode</h1>
       <p class="lede">A place to write, run and explore code.</p>
     </div>
     <section aria-label="A cell to try">
-      <p class="intro-do">This is a cell. Change <b>Sam</b> to your own name, then run it.</p>
+      <p class="intro-do">Change <b>Sam</b> to your own name, then press <b>Run</b>.</p>
       <div class="first-cell"></div>
     </section>
     <nav class="wants" aria-labelledby="wants-first">
       <h2 id="wants-first">I want to</h2>
       <ul></ul>
     </nav>
-    <p class="intro-facts">Free, with nothing to install, no accounts and no AI built in. Your work stays <span data-here>in this browser</span> until you download or share it.</p>
+    <p class="intro-facts">dewcode is free. You don't need to sign up or install anything. Your work is saved <span data-in="tab">in the browser</span><span data-in="app">on the computer</span> you are using.</p>
   </div>
   <div class="intro-inner intro-back">
     <nav class="wants" aria-labelledby="wants-title">
@@ -110,144 +110,155 @@
   </div>
   <div class="intro-inner intro-foot">
     <button type="button" class="link-button intro-install">Install dewcode</button>
-    <a href="#/about">About dewcode and its licences</a>
+    <a href="#/about">About dewcode</a>
     <button type="button" class="link-button intro-feedback">Give feedback</button>
-    <span class="byline">Made by <a data-link="author">Joshua Aaron</a></span>
+    <span class="byline">dewcode is made by <a data-link="author">Joshua Aaron</a></span>
   </div>
 </template>
 
 <template id="teach-template">
   <h2 id="stores">What dewcode stores, and where</h2>
-  <p>What a student makes stays on the computer they made it on, in the browser they used. dewcode has no accounts, and no server that work is sent to.</p>
+  <p>Students write code in notebooks. A notebook is a page made of cells, and a cell is a box for code or notes.</p>
+  <p>dewcode runs in a web browser. A student's work stays in the browser on the computer the student used. Students don't need accounts, and dewcode does not send students' work to a server.</p>
   <table>
-    <thead><tr><th>What</th><th>Where it is</th></tr></thead>
+    <thead><tr><th>Information</th><th>Where dewcode saves the information</th></tr></thead>
     <tbody>
-      <tr><th>Notebooks with their output, files and folders</th><td>In the browser. In Chrome and Edge, also in a folder the student chooses, if they choose one.</td></tr>
-      <tr><th>Settings, and the name a student types for files they hand in</th><td>In the browser.</td></tr>
-      <tr><th>What a student deletes</th><td>In the browser for 30 days, under Recently deleted, then gone.</td></tr>
-      <tr><th>Who used dewcode, what they ran, and when</th><td>Nowhere. There are no analytics and no cookies.</td></tr>
+      <tr><th>Notebooks, files and folders, with the output (what a student's code shows when the code runs)</th><td>dewcode saves the work in the browser. In Chrome and Edge, a student can also choose a folder on the computer, and dewcode then saves the work in the folder too.</td></tr>
+      <tr><th>Settings, and the name a student types for files to hand in</th><td>dewcode saves the settings and the name in the browser.</td></tr>
+      <tr><th>Work that a student has deleted</th><td>dewcode keeps the deleted work in the browser for 30 days, in a list called Recently deleted. After 30 days, nobody can bring back the deleted work.</td></tr>
+      <tr><th>Who used dewcode, what code ran, and when</th><td>dewcode does not keep a record of who used dewcode or what code ran. dewcode does not use cookies.</td></tr>
     </tbody>
   </table>
-  <p>Code runs on the computer the student is using and is not sent anywhere to run. There is no AI assistant built in. Work leaves the computer when a student sends it: a file they download and hand in, or a link they copy. A notebook's own code can also ask other websites for things, as code on any web page can.</p>
+  <p>Students' code runs on the computer the student is using. dewcode does not send the code to another computer to run. dewcode has no AI assistant.</p>
+  <p>Work leaves the computer when a student sends the work to someone. For example, a student can download a file and hand in the file, or copy a link and send the link. Code can also contact another website, if the student writes code to do so.</p>
 
   <h2 id="network">What a school's network must allow</h2>
+  <p>Please ask the person who looks after your school's network to allow the websites in the table.</p>
   <table>
-    <thead><tr><th>Address</th><th>What comes from it</th><th>When</th></tr></thead>
+    <thead><tr><th>Website</th><th>What the website is for</th><th>When the browser uses the website</th></tr></thead>
     <tbody>
-      <tr><th><code data-site></code></th><td>dewcode itself.</td><td>Each visit. Without the internet, the copy the browser kept is used.</td></tr>
-      <tr><th><code data-python></code></th><td>Python, about 30 MB, and any other library a cell imports.</td><td>The first time a notebook opens in a browser, and the first time a cell imports that library. Both are kept after that.</td></tr>
-      <tr><th><code>pypi.org</code> <code>files.pythonhosted.org</code></th><td>Packages from outside Pyodide's own collection.</td><td>Only if a cell installs one with <code>micropip</code>.</td></tr>
-      <tr><th><code>github.com</code></th><td>The forms behind Give feedback.</td><td>Only when someone opens one.</td></tr>
+      <tr><th><code data-site></code></th><td>The website holds the pages of dewcode.</td><td>The browser uses the website every time someone opens dewcode. Without the internet, the browser uses the copy of dewcode saved on an earlier visit.</td></tr>
+      <tr><th><code data-python></code></th><td>The website holds Python, which is about 30 MB, and extra Python libraries. A library is code that other people have written for you to use.</td><td>The browser uses the website the first time someone opens a notebook, and the first time a notebook uses an extra library. The browser then keeps a copy of Python and the library.</td></tr>
+      <tr><th><code>pypi.org</code> <code>files.pythonhosted.org</code></th><td>The two websites hold Python packages (sets of libraries) that dewcode does not already offer.</td><td>The browser uses the two websites when a notebook installs a package with <code>micropip</code>, a tool that installs Python packages. If your notebooks don't use <code>micropip</code>, your students don't need the two websites.</td></tr>
+      <tr><th><code>github.com</code></th><td>The website holds the forms for asking questions and reporting problems.</td><td>The browser opens the website when someone presses a link in Give feedback.</td></tr>
     </tbody>
   </table>
-  <p>The browser has to let websites store data, and let them run a service worker (a script that stays with the page and keeps a copy of it). A computer set to clear website data when the browser closes will clear students' notebooks too. Without the service worker, <code>input()</code> can't wait for an answer, and Stop has to start Python again.</p>
-  <p>To check a computer, open dewcode in a browser that hasn't had it before and press Run under the first cell. If <code>Hello, Sam</code> appears, Python has arrived.</p>
-  <p>dewcode is tested in Chromium, which Chrome and Edge are built on. It is not tested in Safari or Firefox. It is laid out for a laptop screen or larger.</p>
+  <h3>What the browser must allow</h3>
+  <p>The browser must let dewcode save data. If a computer clears the browser's data when the browser closes, the computer also deletes the student's notebooks.</p>
+  <p>The browser must also let dewcode run a service worker. A service worker is a script that keeps a copy of dewcode in the browser. Without a service worker, <code>input()</code> can't wait for a student's answer, and the Stop button has to restart Python.</p>
+  <h3>How to check a computer</h3>
+  <p>On the computer, open dewcode in a browser that has never opened dewcode before. You will see a cell with two lines of code. Press <b>Run</b> under the cell. When <code>Hello, Sam</code> appears under the cell, Python is working on the computer.</p>
+  <h3>Browsers and screens</h3>
+  <p>dewcode is tested in Chromium, the browser that Chrome and Edge are built from. dewcode is not tested in Safari or Firefox. The pages are designed for a laptop screen or a larger screen.</p>
 
-  <h2 id="give">Giving a notebook to a class</h2>
-  <p>Make the notebook in dewcode, then choose <b>Download or share…</b> in its ⋯ menu. What that gives can go wherever a class finds its work: a course page, a message, an email.</p>
+  <h2 id="give">Giving a notebook to your class</h2>
+  <p>Make your notebook in dewcode. Then press ⋯ at the top of the notebook and choose <b>Download or share…</b>. dewcode shows you several ways to give the notebook to your class. You can put the file or the link wherever your students find work, such as a course page or an email.</p>
   <table>
-    <thead><tr><th>Give them</th><th>It carries</th><th>It leaves out</th></tr></thead>
+    <thead><tr><th>What you give</th><th>What students receive</th><th>What is left out</th></tr></thead>
     <tbody>
-      <tr><th>The notebook and the files it uses (.zip)</th><td>The notebook, its output, and each file its code names.</td><td data-label="Leaves out: ">A file whose name is not written out in the code.</td></tr>
-      <tr><th>The notebook with its files packed inside (.ipynb)</th><td>The same, as one file, for a site that takes only notebooks.</td><td data-label="Leaves out: ">The same. It stops at 10 MB of files, and Jupyter doesn't unpack them by itself.</td></tr>
-      <tr><th>The whole folder (.zip)</th><td>Every notebook and file in it, for a week with several.</td><td data-label="Leaves out: ">Nothing.</td></tr>
-      <tr><th>The notebook alone (.ipynb)</th><td>The notebook, its output, and pictures in its notes.</td><td data-label="Leaves out: ">The files its code uses.</td></tr>
-      <tr><th>A link</th><td>The notebook's words and code, inside the link itself.</td><td data-label="Leaves out: ">Output, pictures in the notes, and files. A link over 8,000 characters may be cut short by some apps, and dewcode says so when it is copied.</td></tr>
+      <tr><th>The notebook and the files the code uses, in a .zip file (one file that holds several files)</th><td>Students receive the notebook, the output, and every file that the code names.</td><td data-label="Left out: ">A file is left out if the code does not give the file's full name.</td></tr>
+      <tr><th>The notebook with the files packed inside (.ipynb)</th><td>Students receive a single notebook file that holds the notebook, the output, and every file that the code names. A packed notebook is useful when your course page only accepts notebooks.</td><td data-label="Left out: ">A file is left out if the code does not give the file's full name. The files can add up to 10 MB at most. In Jupyter, students have to save the files beside the notebook.</td></tr>
+      <tr><th>The whole folder, in a .zip file</th><td>Students receive every notebook and every file in the folder. The whole folder is useful for a week with several notebooks.</td><td data-label="Left out: ">Nothing in the folder is left out.</td></tr>
+      <tr><th>The notebook alone (.ipynb)</th><td>Students receive the notebook, the output, and the pictures in the notes.</td><td data-label="Left out: ">The files that the code uses are left out.</td></tr>
+      <tr><th>A link to the notebook</th><td>Students receive the notes and the code.</td><td data-label="Left out: ">The output, the pictures in the notes, and the files that the code uses are left out. Some apps cut off a link that is over 8,000 characters. dewcode warns you when you copy a link of more than 8,000 characters.</td></tr>
     </tbody>
   </table>
   <ul>
-    <li>Students bring a file in with <b>Add files…</b>, in the + beside My work, or by dropping it on the page. A .zip added that way becomes a folder of its own at the top of My work.</li>
-    <li>A link opens the notebook straight away. Nothing they do to it is kept until they press <b>Make my own copy</b>.</li>
-    <li>A notebook goes out with whatever output it has. <b>Clear all outputs</b>, in its ⋯ menu, takes it away first.</li>
+    <li>To open a file from you, a student presses <b>+</b> beside My work and chooses <b>Add files…</b>. A student can also drag the file onto the page. When the file is a .zip file, dewcode makes a new folder at the top of My work.</li>
+    <li>To open a link from you, a student clicks the link. The notebook opens in dewcode. dewcode saves the student's changes only after the student presses <b>Make my own copy</b>.</li>
+    <li>Your notebook keeps the output from the last time you ran the code. If you don't want students to see the output, press ⋯ and choose <b>Clear all outputs</b> before you download the notebook.</li>
   </ul>
 
-  <h2 id="hand-in">How work is handed in</h2>
-  <p>dewcode makes the file; the student sends it, through whatever the school already uses. It is <b>Download or share…</b> again.</p>
+  <h2 id="hand-in">How students hand in work</h2>
+  <p>A student presses ⋯ at the top of the notebook and chooses <b>Download or share…</b>. dewcode makes a file and saves the file on the student's computer. The student then sends you the file, in whatever way your school collects work. dewcode does not send the file.</p>
   <ul>
-    <li>If the code uses files, the .zip that holds them is offered first (or whatever the student chose last time), and the window lists the files it found.</li>
-    <li>The student types their name once. Each file is then named for whoever has a pile of them: the student, the folder, the notebook, as in <b>Sam Okafor - Week 3 - Lab.zip</b>.</li>
-    <li>To run a student's work, add their file to dewcode. An .ipynb also opens in Jupyter, Colab and VS Code.</li>
-    <li>To read it without running it, ask for <b>A page to read (.html)</b>. It opens in any browser with the output as it was.</li>
+    <li>When the code uses files, dewcode suggests a .zip file with the notebook and the files inside. dewcode lists the files, so the student can check the list. If the student chose another kind of file last time, dewcode suggests the student's last choice.</li>
+    <li>The student types a name once, and dewcode remembers the name. dewcode starts the file name with the student's name, then adds the folder and the notebook. An example is <b>Sam Okafor - Week 3 - Lab.zip</b>.</li>
+    <li>To run a student's notebook, add the student's file to dewcode with <b>Add files…</b>. You can also open an .ipynb file in Jupyter, Colab or VS Code.</li>
+    <li>To read a student's notebook without running the code, ask the student for <b>A page to read (.html)</b>. The page opens in any browser and shows the output from the student's last run.</li>
   </ul>
 
   <h2 id="shared">Shared computers, and computers that are wiped</h2>
   <ul>
-    <li>Work is in one browser on one computer. At another computer, a student won't find it.</li>
-    <li>Whoever next uses that browser, under the same login to the computer, can open the notebooks in it. dewcode has no sign-in to keep people's work apart.</li>
-    <li>If the browser's data is cleared or the computer is wiped, the notebooks go too.</li>
+    <li>A student's work is saved in a single browser on a single computer. When a student moves to another computer, the work stays on the first computer.</li>
+    <li>dewcode has no sign-in. Anyone who uses the same browser and the same login to the computer can open the notebooks in the browser.</li>
+    <li>If someone clears the browser's data or wipes the computer, the notebooks in the browser are deleted.</li>
   </ul>
-  <h3>With a folder, in Chrome and Edge</h3>
-  <p><b>Keep in a folder…</b>, at the foot of the column, keeps My work as ordinary files in a folder the student chooses, such as one in OneDrive. On another computer, or after a wipe, they choose the same folder and the work comes back. Some things to know:</p>
+  <p>A student can keep work safe in two ways: with a folder, or with Download all.</p>
+  <h3>With a folder, in Chrome or Edge</h3>
+  <p>The student presses <b>Keep in a folder…</b> at the bottom of the column on the left, then chooses a folder. dewcode saves the student's notebooks in the folder as ordinary files. Please ask students to choose a folder that every computer can open, such as a folder in OneDrive.</p>
+  <p>On another computer, or after a computer is wiped, the student presses <b>Keep in a folder…</b> and chooses the same folder again. The student's work then appears in My work.</p>
   <ul>
-    <li>The browser asks for permission when the folder is chosen, and may ask again on a later visit.</li>
-    <li>A file over 50 MB in the folder is left out of My work.</li>
-    <li>A copy stays in the browser as well, even after the student stops using the folder.</li>
+    <li>The browser asks the student for permission to use the folder. The browser may ask again on another day.</li>
+    <li>If a file in the folder is over 50 MB, dewcode does not add the file to My work.</li>
+    <li>dewcode keeps a copy of the student's work in the browser too. The copy stays in the browser after the student stops using the folder.</li>
   </ul>
-  <h3>Without one</h3>
-  <p><b>Download all</b>, at the foot of the column, saves all of My work as one .zip. Added to dewcode at the start of the next class, on any computer, it brings everything back.</p>
+  <h3>Without a folder</h3>
+  <p>At the end of a class, the student presses <b>Download all</b> at the bottom of the column on the left. dewcode puts all the student's work in one .zip file, and the student keeps the .zip file. At the start of the next class, the student adds the .zip file to dewcode with <b>Add files…</b>. All the student's work comes back, on any computer.</p>
 
-  <h2 id="limits">What it can't do</h2>
+  <h2 id="limits">What dewcode can't do</h2>
   <ul>
-    <li>There are no accounts or class lists. A teacher sees a student's work when the student sends it, and not before.</li>
-    <li>It doesn't mark work.</li>
-    <li>Two people can't write in the same notebook at once.</li>
-    <li>Safari and Firefox can't keep work in a folder.</li>
-    <li>Nobody can get back work whose only copy was in a browser that has been cleared.</li>
-    <li>Some Python needs more than a browser gives: turtle and tkinter, threads, running other programs, and reading a web address whose site doesn't allow it.</li>
+    <li>dewcode has no class lists, and you can't look at a student's work from your own computer. You see a student's work when the student sends you a file or a link.</li>
+    <li>dewcode does not mark students' work.</li>
+    <li>Two people can't work together in one notebook. Each person has a separate copy of the notebook.</li>
+    <li>In Safari and Firefox, dewcode can't keep work in a folder on the computer.</li>
+    <li>If a student's work was saved only in the browser, and someone clears the browser's data, nobody can bring back the work.</li>
+    <li>Some Python code can't run in a browser. The turtle and tkinter libraries don't work. Code can't use threads (several jobs running at the same time) or start other programs. Code can read a web address only if the website allows other websites to read the address.</li>
   </ul>
 </template>
 
 <template id="about-template">
-  <h2 id="what">What it is</h2>
-  <p>A notebook is a page of cells. Some hold code and show what it gives underneath; others hold notes. dewcode opens notebooks in a web browser, so there is nothing to install and no account to make.</p>
+  <h2 id="what">What dewcode is</h2>
+  <p>dewcode is a website where you can write and run code in notebooks. A notebook is a page made of cells. A cell is a box that holds code or notes. When you run a code cell, the answer appears under the cell.</p>
+  <p>dewcode opens in a web browser. You don't need to install anything, and you don't need an account.</p>
   <ul>
-    <li>Python 3.13, with numpy, pandas and matplotlib ready to use, SQL, JavaScript, and web pages in HTML and CSS.</li>
-    <li>It opens and saves Jupyter notebooks, so work moves to Jupyter, Colab or VS Code and back.</li>
-    <li>The font, text size, spacing, contrast and colours change to suit whoever is reading.</li>
-    <li>It is free, and it is free software: anyone can read its code, change it and pass it on.</li>
+    <li>You can write Python 3.13, SQL, JavaScript, and web pages in HTML and CSS. The Python libraries numpy, pandas and matplotlib are ready to use. A library is code that other people have written for you to use.</li>
+    <li>dewcode can open and save Jupyter notebooks. You can move a notebook between dewcode, Jupyter, Colab and VS Code.</li>
+    <li>You can change the font, the text size, the spacing, the contrast and the colours in Settings.</li>
+    <li>dewcode is free to use. Anyone may read dewcode's code, change the code, and share a changed copy.</li>
   </ul>
-  <p>Made by <a data-link="author">Joshua Aaron</a> for teaching, learning and exploring.</p>
+  <p><a data-link="author">Joshua Aaron</a> made dewcode for teaching, learning and exploring.</p>
 
-  <h2 id="where">Where work is kept</h2>
+  <h2 id="where">Where your work is saved</h2>
   <ul>
-    <li>Notebooks, files and settings are kept <span data-here>in this browser</span>. <span data-in="tab">Another browser or another computer won't have them, and clearing this browser's data for dewcode deletes them.</span><span data-in="app">Another computer won't have them, and removing dewcode from this computer may remove them.</span></li>
-    <li>There is no other copy, so nobody can get lost work back. <b>Download all</b>, at the foot of the column on the left, saves everything as one .zip. Adding that .zip to dewcode brings it all back, on any computer.</li>
-    <li>Chrome and Edge, on a laptop or desktop, can keep the work in a folder on the computer as well, as ordinary files: <b>Keep in a folder…</b>, at the foot of the column.</li>
-    <li>Something deleted can be put back for 30 days, from Recently deleted.</li>
+    <li data-in="tab">dewcode saves your notebooks, files and settings in the browser you are using now. You won't find your work in another browser or on another computer. If you clear the browser's data for dewcode, you delete your work.</li>
+    <li data-in="app">dewcode saves your notebooks, files and settings on the computer you are using now. You won't find your work on another computer. If you remove dewcode from the computer, you may delete your work.</li>
+    <li>No copy of your work is kept on the internet, so nobody can bring back lost work. To make a copy yourself, press <b>Download all</b> at the bottom of the column on the left. dewcode puts all your work in one .zip file (a file that holds many files). To bring back your work, add the .zip file to dewcode with <b>Add files…</b>, on any computer.</li>
+    <li>In Chrome and Edge, on a laptop or a desktop, you can also keep your work in a folder on the computer. Press <b>Keep in a folder…</b> at the bottom of the column on the left, then choose a folder. dewcode saves your notebooks in the folder as ordinary files.</li>
+    <li>When you delete a notebook, a file or a folder, dewcode keeps the deleted work in Recently deleted for 30 days. You can put back the deleted work at any time during the 30 days.</li>
   </ul>
 
-  <h2 id="offline">Installing it, and using it offline</h2>
-  <p>dewcode works without the internet once a notebook has been opened with it: that first time brings Python, about 30 MB, and keeps it. Installed, dewcode opens in a window of its own and asks the browser to keep its work. Safari clears what a website has kept after seven days without a visit, but not once it is installed.</p>
+  <h2 id="offline">Installing dewcode, and working without the internet</h2>
+  <p>The first time you open a notebook, the browser needs the internet to fetch Python, which is about 30 MB. The browser keeps a copy of Python. After the first time, you can open and run notebooks without the internet.</p>
+  <p>You can install dewcode as an app on your computer. dewcode then opens in a separate window, and asks the browser not to clear your work. If you use Safari, please think about installing dewcode. Safari deletes the work saved by a website after seven days without a visit, but Safari keeps the work saved by an installed app.</p>
   <div class="offline-slot"></div>
   <button type="button" class="install-button" hidden>Install dewcode</button>
 
   <h2 id="privacy">Privacy</h2>
   <ul>
-    <li>No accounts, no analytics, no cookies, and no AI assistant built in.</li>
-    <li>Code runs on the computer it is typed on. dewcode doesn't send it, or anything else in a notebook, anywhere.</li>
-    <li>dewcode's own pages come from <span data-site></span>, and Python from <span data-python></span>. Like any website, those two can see the address of a computer that asks them for a file.</li>
-    <li>A link to a notebook has the notebook inside it, so whoever has the link can read it. The part of the link that holds it is never sent to a website.</li>
-    <li>A notebook's own code can ask other websites for things, if whoever wrote it wants that.</li>
+    <li>You don't need an account, so dewcode does not know who you are. dewcode does not use cookies, and does not keep a record of what you do.</li>
+    <li>Your code runs on the computer you are using. dewcode does not send your code or your notebooks to anyone. dewcode has no AI assistant.</li>
+    <li>The browser fetches the pages of dewcode from <span data-site></span>, and fetches Python from <span data-python></span>. The two websites can see the internet address of your computer, as every website can.</li>
+    <li>When you copy a link to a notebook, the link holds the whole notebook. Anyone who has the link can read the notebook. When someone opens the link, the browser does not send the notebook to a website.</li>
+    <li>If the code in a notebook asks another website for data, the other website can see the request.</li>
   </ul>
-
-  <p>For a school or a class, <a href="#/teach">Teach with dewcode</a> says more: what is stored, and <a href="#/teach/network">what a network must allow</a>.</p>
+  <p>If you teach a class, or look after a school's computers, please read <a href="#/teach">Teach with dewcode</a>. You will find what dewcode stores, and <a href="#/teach/network">what a school's network must allow</a>.</p>
 
   <h2 id="licences">Licences and thanks</h2>
   <ul>
-    <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
-    <li>The Tour, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
-    <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
-    <li>Set in Literata, drawn for long reading on screens, with code in Atkinson Hyperlegible Mono, designed by the Braille Institute so that letters like l, I and 1 can't be confused. Atkinson Hyperlegible, Lexend and OpenDyslexic are in Settings.</li>
+    <li>The code of dewcode is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
+    <li>The Tour, the examples and the Reference are under the licence CC BY-NC-SA 4.0. The code inside the Tour, the examples and the Reference is under the licence MIT-0, so you can copy the code anywhere.</li>
+    <li>dewcode is built with <a data-link="pyodide">Pyodide</a>, which runs Python in a browser. CodeMirror is the editor inside each cell, and marked turns your notes into finished text. The service worker, a script that keeps a copy of dewcode in the browser, is adapted from coi-serviceworker.</li>
+    <li>The words are in Literata, a font drawn for long reading on screens. The code is in Atkinson Hyperlegible Mono, a font from the Braille Institute that makes letters such as l, I and 1 easy to tell apart. You can choose Atkinson Hyperlegible, Lexend or OpenDyslexic in Settings.</li>
   </ul>
 
-  <h2 id="report">Report a problem, or help</h2>
-  <p>If something breaks or is confusing, please say so: what you did, what you expected, and what happened.</p>
+  <h2 id="report">Report a problem, or help with dewcode</h2>
+  <p>If something in dewcode breaks or confuses you, please tell us. Say what you did, what you expected to happen, and what happened.</p>
   <ul class="links">
-    <li><a data-link="newIssue">Report a problem or suggest a change</a><span>On GitHub, with a free account.</span></li>
-    <li><a data-link="source">The source code</a><span>Everything dewcode is made of.</span></li>
-    <li><a data-link="contributing">How to contribute</a><span>Run it yourself and send a change.</span></li>
-    <li><a data-link="dewlab">dewlab</a><span>Python and data tutorials for the classroom, also by Joshua Aaron.</span></li>
+    <li><a data-link="newIssue">Report a problem or suggest a change</a><span>The link opens a form on GitHub. You need a free GitHub account.</span></li>
+    <li><a data-link="source">The source code</a><span>You can read all of dewcode's code on GitHub.</span></li>
+    <li><a data-link="contributing">How to contribute</a><span>You can run your own copy of dewcode and send a change.</span></li>
+    <li><a data-link="dewlab">dewlab</a><span>Joshua Aaron's Python and data tutorials for the classroom.</span></li>
     <li><a data-link="author">Joshua Aaron's website</a><span data-host="author"></span></li>
     <li><a data-link="github">Joshua Aaron on GitHub</a><span data-host="github"></span></li>
   </ul>

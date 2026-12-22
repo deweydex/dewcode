@@ -16,10 +16,10 @@ export function aboutPage() {
     const offer = installOffer() && !hasApp();
     button.hidden = !offer;
     slot.replaceChildren(el("p", { class: "offline-state" }, offlineSummary()),
-      el("p", {}, installed() ? "You're using dewcode as an installed app."
-        : hasApp() ? "dewcode is installed on this computer: open it from your apps to work in a window of its own."
-          : offer ? "To install it, press the button."
-            : howToInstall().can ? `To install: ${howToInstall().steps}` : howToInstall().steps));
+      el("p", {}, installed() ? "You are using dewcode as an installed app."
+        : hasApp() ? "dewcode is installed on this computer. You can open dewcode from your list of apps."
+          : offer ? "To install dewcode, press the button below."
+            : howToInstall().can ? `To install dewcode, follow the steps for your browser. ${howToInstall().steps}` : howToInstall().steps));
   }
   const stop = onOfflineChange(() => { if (slot.isConnected) show(); else stop(); });
   show();

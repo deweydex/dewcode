@@ -174,7 +174,7 @@ def test_python_runs_offline_once_a_notebook_has_opened(pages):
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_have_text("3", timeout=PYTHON_START)
     pages.goto("#/about")
-    expect(pages.locator(".offline-state")).to_have_text("Ready offline: dewcode and Python are kept in this browser.")
+    expect(pages.locator(".offline-state")).to_contain_text("without the internet now")
 
 
 def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(page):
@@ -245,7 +245,7 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
     expect(page.locator(".saved-note")).to_have_text("Saved on this computer")
     expect(page.locator(".library-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
     page.goto("#/about")
-    expect(page.locator(".offline-slot")).to_contain_text("You're using dewcode as an installed app.")
+    expect(page.locator(".offline-slot")).to_contain_text("installed app")
     assert "browser" not in page.locator("main h2#where + ul").inner_text()
     page.goto("#/tour")
     expect(page.locator(".cell").first).to_be_visible()

@@ -23,12 +23,12 @@ def test_the_cell_on_a_first_visit_runs_and_carries_on_in_a_notebook(page):
     expect(cell.locator(".output")).to_have_text("False")
 
     # What was typed goes along, and it is no longer a first visit.
-    intro.get_by_role("button", name="Carry on in a notebook of my own").click()
+    intro.get_by_role("button", name="Carry on in my own notebook").click()
     wait_for_notebook(page)
     expect(page.locator("#cells .cell")).to_have_count(1)
     expect(page.locator("#cells .cell .cm-content")).to_contain_text('name = "Aoife"')
     expect(intro).to_be_hidden()
     page.get_by_role("button", name="Where to go in dewcode").click()
-    expect(intro.get_by_role("link", name="learn how this works")).to_be_visible()
+    expect(intro.get_by_role("link", name="learn how dewcode works")).to_be_visible()
     expect(editor).to_be_hidden()
     assert page.errors == []

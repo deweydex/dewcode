@@ -12,15 +12,14 @@ import { askIn } from "./notebook.js";
 const CODE = 'name = "Sam"\nprint("Hello,", name)';
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
-const kbd = (text) => el("kbd", {}, text);
 const WORDS = {
-  starting: () => ["Python is starting, which takes longest the first time. Press Run now and it runs when Python is ready."],
-  waiting: () => ["Waiting for Python. This runs as soon as it has started."],
-  ready: () => ["or press ", kbd("Shift+Enter")],
-  running: () => ["Running"],
-  again: () => ["Change it and run it again."],
-  failed: () => [navigator.onLine ? "Python could not start. Press Run to try again."
-    : "Python needs the internet the first time, and this computer is offline. Connect, then press Run."],
+  starting: () => "Python is starting. The first start takes the longest. You can press Run now, and your code will run when Python is ready.",
+  waiting: () => "Python is still starting. Your code will run when Python is ready.",
+  ready: () => "You can also press Shift+Enter to run your code.",
+  running: () => "Your code is running.",
+  again: () => "Change the code and press Run again.",
+  failed: () => (navigator.onLine ? "Python could not start. Press Run to try again."
+    : "Your computer is offline, and Python needs the internet to start for the first time. Connect to the internet, then press Run."),
 };
 
 export function firstCell({ onCarryOn }) {
@@ -38,7 +37,7 @@ export function firstCell({ onCarryOn }) {
     el("div", { class: "first-code" }, host, el("span", { class: "first-kind", "aria-hidden": "true" }, "Python")),
     el("div", { class: "cell-foot" }, button, number, words),
     output,
-    el("button", { type: "button", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in a notebook of my own"));
+    el("button", { type: "button", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in my own notebook"));
   const editor = createEditor({
     parent: host, doc: CODE, language: "python", label: "Python, a cell to try",
     keys: { run: () => go(), runAndNext: () => go(), escape: () => button.focus() },
@@ -46,7 +45,7 @@ export function firstCell({ onCarryOn }) {
 
   function say(state) {
     root.dataset.state = state;
-    words.replaceChildren(...WORDS[state]());
+    words.textContent = WORDS[state]();
     const stops = state === "running";
     button.replaceChildren(icon(stops ? "stop" : "run"), stops ? "Stop" : "Run");
   }
