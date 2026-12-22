@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from playwright.sync_api import expect
 
 PYTHON_START = 180_000  # ms: Pyodide and pandas take a while on a cold machine
@@ -101,3 +103,16 @@ def download_as(page, form, file_name=None):
         dialog.get_by_role("button", name="Download", exact=True).click()
     expect(dialog).to_be_hidden()
     return info.value
+
+
+def until(page, script, arg=None, timeout=10_000):
+    """Wait until an async function in the page gives something true.
+
+    page.wait_for_function doesn't wait for a promise: it takes the promise
+    itself as true and goes straight on, so conftest.py refuses async ones.
+    """
+    end = time.monotonic() + timeout / 1000
+    while not (last := page.evaluate(script, arg)):
+        assert time.monotonic() < end, f"waited {timeout / 1000:g} s for {script} with {arg}, and the last answer was {last!r}"
+        page.wait_for_timeout(50)
+    return last

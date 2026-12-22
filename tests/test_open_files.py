@@ -275,10 +275,10 @@ def test_a_very_long_file_shows_its_beginning_and_says_so(page):
     long = b"a line of a long log\n" * 150_000
     lab(page, ("log.txt", long), ("one-line.json", b'{"a": "' + b"x" * 300_000 + b'"}'),
         ("just-under.txt", (b"y" * 99_000 + b"\n") * 20))
-    for name, start in (("log.txt", "a line of a long log"), ("one-line.json", '{"a": "xxx')):
+    for name, begins in (("log.txt", "a line of a long log"), ("one-line.json", '{"a": "xxx')):
         open_file(page, name)
         expect(page.locator(".file-note")).to_contain_text("too long to change here")
-        expect(words(page, name)).to_contain_text(start)
+        expect(words(page, name)).to_contain_text(begins)
         words(page, name).click()
         page.keyboard.type("typed")
         expect(words(page, name)).not_to_contain_text("typed")
@@ -329,6 +329,7 @@ def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
     expect(words(page, "notes.txt")).to_contain_text("from the folder")
     set_code(page, words(page, "notes.txt"), "from the page\n")
     wait_text(page, "notes.txt", "from the page")
+    expect(page.locator(".file-page .saved-note")).to_have_text("Saved in your dewcode folder")
     write(page, "notes.txt", "the folder again\r\n")
     look(page)
     expect(words(page, "notes.txt")).to_contain_text("the folder again")
