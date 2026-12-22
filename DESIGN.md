@@ -180,8 +180,9 @@ first visit it opens by itself at the plain address and over the Tour, where a
 reader has come to see what dewcode is. A link to one notebook (an example, a
 share link) shows that notebook, with the band folded above it: whoever sent
 the link has said what it is for. Once a reader has opened or folded it, the
-browser remembers which. Choosing New notebook, Add files… or an example folds
-it, so the notebook is what shows. In it:
+browser remembers which. Choosing New notebook, Add files…, an example or any
+other page folds it, in the band or anywhere else, so what was chosen is what
+shows. In it:
 
 1. **The name and what it is**: "A place to write, run and explore code".
 2. **About**, three lines: the languages, with notes and results beside the
@@ -576,7 +577,9 @@ finishes a text cell; the arrows move a cell from its grip. **Keys**, in Help,
 lists them.
 
 Python cells complete names as the student types, from the live session, so a
-DataFrame's columns complete after the cell that made it has run. Pausing on a
+DataFrame's columns complete after the cell that made it has run. A name typed
+in full brings no list, so Enter after it is a new line, and a list never opens
+once the reader has left the cell. Pausing on a
 name shows its documentation.
 
 ### Maths and Pictures in Text Cells
@@ -637,6 +640,7 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | Cells share names; the last line's value shows itself | `test_python_cells_share_names_and_the_last_line_shows_itself` |
+| Names are suggested as they are typed; one typed in full leaves Enter alone, and no list opens after the reader has left | `test_names_are_suggested_where_they_help_and_not_in_the_way` |
 | print() output arrives while the cell runs | `test_print_output_arrives_while_the_cell_is_still_running` |
 | A DataFrame shows as a table; a plot shows without plt.show(); plt.show() splits plots | `test_a_dataframe_shows_as_a_table_and_a_plot_without_show` |
 | display(), HTML() and Markdown() work as in Jupyter | `test_display_html_and_markdown_work_as_in_jupyter` |
@@ -737,7 +741,7 @@ says so.
 | A row dragged into a Python cell types its path in quotes; into HTML, bare | `test_a_row_dragged_into_code_types_its_path` |
 | A string offers the folders and files reachable from the notebook; outside strings, Python's names only | `test_a_string_offers_the_files_reachable_from_here` |
 | A missing file says where Python looked and where the file is, and can move it there; a name found nowhere says so | `test_a_missing_file_says_where_python_looked_and_where_the_file_is` |
-| The bar holds Python's chip (its state, Restart Python, Restart and run all) and Settings, which opens the panel, from any page; the column's foot holds Help (Tour, Keys, Find) | `test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help` |
+| The bar holds Python's chip (its state, Restart Python, Restart and run all) and Settings, which opens the panel, from any page; the column's foot holds Help (Tour, Keys, Find), whose menu opens upwards, whole | `test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help` |
 | On a wide window the cells are centred and stay put as the column and the panel open; the two are the same width, and the panel's buttons sit over the panel | `test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open` |
 | A notebook's row menu and the bar's ⋯ say the same words in the same order; Duplicate everywhere; a cell's ⋯ keeps Add a cell below… | `test_a_notebooks_row_and_the_bar_say_the_same_words` |
 | Right-click on a cell outside its code opens its ⋯; in code the browser's menu stays | `test_right_click_on_a_cell_opens_its_menu_but_code_keeps_the_browsers` |
@@ -758,7 +762,7 @@ says so.
 | A slash in Find looks inside a folder, from the notebook's folder for `../`, a folder anywhere by its name, capitals aside; choosing a folder goes into it | `test_a_slash_looks_inside_a_folder_from_the_notebook_on_show` |
 | Find goes to a heading, opens a setting with its control focused, a Reference topic opened in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
 | What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
-| The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
+| The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; going to a notebook or an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | A link to an example shows the example on a first visit, with the band folded | `test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |

@@ -901,7 +901,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       download(blob, file);
       keep(ALL_KEY, String(Date.now()));
       showAllLine();
-      toast(`Downloaded ${file}. Open it in dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
+      toast(`Downloaded ${file}. Add it to dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
     } catch (err) { toast(`My work couldn't be downloaded: ${err.message}.`, { timeout: 0 }); }
   }
 

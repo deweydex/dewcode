@@ -23,6 +23,36 @@ def test_python_cells_share_names_and_the_last_line_shows_itself(page):
 
 
 @needs_python
+def test_names_are_suggested_where_they_help_and_not_in_the_way(page):
+    new_notebook(page)
+    run(page, add_cell(page, "python", "total = 41"))
+    code = add_cell(page, "python", "").locator(".cm-content")
+    offered = page.locator(".cm-tooltip-autocomplete li")
+    code.click()
+    page.keyboard.type("tot")
+    expect(offered.first).to_have_text("total")
+    # Typed in full, there is nothing to take, so Enter is a new line.
+    page.keyboard.type("al")
+    expect(offered).to_have_count(0)
+    page.keyboard.press("Enter")
+    page.keyboard.type("tot")
+    expect(offered.first).to_have_text("total")
+    page.keyboard.press("Escape")
+    assert code.inner_text().split() == ["total", "tot"]
+    # Asked for while Python is busy, a list doesn't open over what the reader goes on to.
+    busy = add_cell(page, "python", "import time\ntime.sleep(2)")
+    busy.locator(".run-button").click()
+    code.click()
+    page.keyboard.press("End")
+    page.keyboard.type("a")
+    page.locator(".nb-name").click()
+    expect(busy.locator(".cell-count")).to_have_text("[2]", timeout=30_000)
+    page.wait_for_timeout(300)
+    expect(offered).to_have_count(0)
+    assert page.errors == []
+
+
+@needs_python
 def test_print_output_arrives_while_the_cell_is_still_running(page):
     new_notebook(page)
     cell = add_cell(page, "python", "import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.6)")

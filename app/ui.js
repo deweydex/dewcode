@@ -88,7 +88,14 @@ export function menu(anchor, items, { align = "right" } = {}) {
   box.style.top = `${rect.bottom + window.scrollY + 4}px`;
   box.style.left = `${Math.max(8, (align === "left" ? rect.left : rect.right - 208) + window.scrollX)}px`;
   document.body.append(box);
-  box.querySelector("button:not([disabled])")?.focus();
+  // Near the foot of the window it opens upwards, or as far up as it must to
+  // be seen whole.
+  const height = box.offsetHeight;
+  if (rect.bottom + 4 + height > innerHeight - 8) {
+    const up = rect.top - 4 - height;
+    box.style.top = `${Math.max(8, up >= 8 ? up : innerHeight - 8 - height) + window.scrollY}px`;
+  }
+  box.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
   const onKey = (e) => {
     const buttons = [...box.querySelectorAll("button:not([disabled])")];
     const i = buttons.indexOf(document.activeElement);
@@ -103,16 +110,18 @@ export function menu(anchor, items, { align = "right" } = {}) {
 }
 
 // A dialog with a few buttons; it answers with the value of the one chosen,
-// or the last button's on Escape.
-export function ask({ title, body = [], buttons, labelled = "ask-title" }) {
+// or the last button's on Escape. A button's when() can say no, which keeps
+// the dialog open.
+export function ask({ title, body = [], buttons, labelled = "ask-title", onOpen = () => {} }) {
   return new Promise((resolve) => {
     const dialog = el("dialog", { "aria-labelledby": labelled, class: "ask" },
       el("h2", { id: labelled }, title), ...body,
       el("div", { class: "dialog-actions" }, ...buttons.map((b, i) => el("button", { type: "button", class: b.className || (i === 0 ? "primary" : undefined),
-        onclick: () => { dialog.returnValue = b.value; dialog.close(); } }, b.label))));
+        onclick: () => { if (b.when && !b.when()) return; dialog.returnValue = b.value; dialog.close(); } }, b.label))));
     dialog.addEventListener("close", () => { dialog.remove(); resolve(dialog.returnValue || buttons[buttons.length - 1].value); });
     document.body.append(dialog);
     dialog.showModal();
+    onOpen(dialog);
   });
 }
 

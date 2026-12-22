@@ -7,7 +7,8 @@
 // It opens by itself on a first visit, at the plain address and the Tour. A
 // first visit to one notebook (a teacher's link to an example, a share link)
 // shows that notebook. After that the browser remembers whether it was last
-// left open or folded.
+// left open or folded. Going to another page folds it, or it would hide the
+// page just chosen.
 
 import { el, icon } from "./ui.js";
 import { LINKS } from "./config.js";
@@ -42,7 +43,12 @@ export function introView({ root, toggle, starters }) {
   const fold = el("button", { type: "button", class: "quiet intro-fold", "aria-label": "Fold this away", "data-tip": "Fold this away", "aria-controls": "intro",
     onclick: () => { setOpen(false); toggle.focus(); } }, icon("close"));
   root.replaceChildren(fold, page);
-  // Choosing a notebook to work on folds it away, so the notebook is what shows.
+  // Choosing a page to go to folds it away, here or anywhere else, so that
+  // page is what shows. The plain address and About only pass through on
+  // their way to a notebook.
+  window.addEventListener("hashchange", (e) => {
+    if (!root.hidden && !/^(#\/?(help|about)?)?$/.test(new URL(e.oldURL).hash)) setOpen(false);
+  });
   root.addEventListener("click", (e) => {
     if (e.target.closest(".intro-actions a, .intro-examples a, .intro-open-file")) setOpen(false);
   });

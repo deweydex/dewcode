@@ -1125,10 +1125,11 @@ dialog.ask p { margin: 0 0 0.75rem; }
 .ask-choices { margin: 0 0 1rem; }
 .ask-choices dt { font-weight: 600; }
 .ask-choices dd { margin: 0 0 0.5rem; color: var(--pencil); font-size: 0.92rem; }
-dialog.examples { width: min(40rem, 94vw); max-width: none; }
+dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .examples .ruled { margin-bottom: 1rem; }
 .examples .ruled .title { white-space: normal; }
-.examples .ruled .desc { flex: 1.6; }
+.examples .ruled .desc { flex: 1.7; }
+.examples .ruled li { min-height: 2.6rem; padding: 0.15rem 0; }
 .ask-list { margin: 0 0 0.75rem; padding-left: 1.1rem; }
 .ask-list li { margin: 0.2rem 0; }
 .ask-option { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }

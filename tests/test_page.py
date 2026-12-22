@@ -175,11 +175,18 @@ def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebo
     mark = page.get_by_role("button", name="About dewcode")
     expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
     expect(mark).to_have_attribute("aria-expanded", "true")
-    page.goto("#/new")
+    expect(page.locator(".nb-name")).to_have_value("Tour")
+    # Going to a notebook folds it, wherever that was chosen.
+    add_menu(page, "New notebook")
     page.wait_for_selector(".empty-notebook")
+    expect(intro).to_be_hidden()
     add_cell(page, "python", "x = 1")
     here = page.evaluate("location.hash")
 
+    mark.click()
+    expect(intro).to_be_visible()
+    page.reload()
+    expect(intro).to_be_visible()  # it stays open once opened
     mark.click()
     expect(intro).to_be_hidden()
     page.reload()
