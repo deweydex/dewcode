@@ -131,12 +131,12 @@ function renderPage(id, section, { title, lede, body, sections }) {
 // Insert: Insert lives in a notebook's sidebar.
 const PAGE_BODIES = {
   features: { body: () => featuresPage({ go, starters }),
-    lede: "Each feature of dewcode has a clip, which is a short film with no sound. Most features also have a link to the Tour, a notebook where you can practise. A notebook is a page made of boxes for code and notes." },
+    lede: "A short, silent clip of each feature, and links for trying the feature yourself. Many of the links go to the Tour, a notebook for practising in." },
   reference: { sections: false, body: () => referenceView({ language: "python" }),
-    lede: "Short notes on Python, SQL, JavaScript, HTML and CSS, each with an example. When you have a notebook open, press Reference at the top of the page to see the notes beside your notebook. Beside your notebook, an Insert button puts an example into your cell." },
+    lede: "Short notes on Python, SQL, JavaScript, HTML and CSS, each with an example. With a notebook open, press Reference at the top of the page to read the notes beside your work, and Insert to put an example into your cell." },
   teach: { body: () => words("teach"),
-    lede: "For teachers, and for people who look after a school's computers. You can read what dewcode stores, what a school's network must allow, and how to give notebooks to a class and collect students' work." },
-  about: { body: aboutPage, lede: "dewcode is a place to write, run and explore code. You can read who made dewcode, where your work is saved, and what dewcode is built with." },
+    lede: "For teachers, and for anyone who looks after a school's computers: what dewcode stores, what a school's network must allow, and how notebooks go out to a class and come back." },
+  about: { body: aboutPage, lede: "Who made dewcode, where your work is saved, and what happens to your information." },
 };
 
 // The notebook opened or changed last in this browser. On a first visit, with

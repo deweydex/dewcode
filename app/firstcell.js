@@ -13,7 +13,7 @@ const CODE = 'name = "Sam"\nprint("Hello,", name)';
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
 const WORDS = {
-  starting: () => "Python is starting. The first start takes the longest. You can press Run now, and your code will run when Python is ready.",
+  starting: () => "Python is starting, and the first time takes longest. You can press Run now: your code will run as soon as Python is ready.",
   waiting: () => "Python is still starting. Your code will run when Python is ready.",
   ready: () => "You can also press Shift+Enter to run your code.",
   running: () => "Your code is running.",
