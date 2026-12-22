@@ -1,7 +1,7 @@
 // Installing dewcode as an app, offered in three places: a row at the foot
 // of the column (until it's installed), a button in the bar (while the
-// browser offers to install), and one notice after a student's first
-// notebook saves. Where the browser makes no offer (Safari, or Chrome that
+// browser offers to install), and, where the browser can't keep work in a
+// folder (app/keep.js), one notice after a student's first notebook saves. Where the browser makes no offer (Safari, or Chrome that
 // hasn't decided yet), Install shows the steps for this browser instead.
 
 import { el, icon } from "./ui.js";
@@ -22,7 +22,7 @@ export function howToInstall() {
 }
 
 // Not once dewcode is installed on this computer, from the app or from a tab.
-const worthOffering = () => !hasApp() && (installOffer() || howToInstall().can);
+export const worthOffering = () => !hasApp() && (installOffer() || howToInstall().can);
 
 // The browser's own install prompt when it has one; otherwise the steps.
 export function startInstall(anchor) {
@@ -61,7 +61,7 @@ function showSteps(anchor) {
 
 // The row at the foot of the column, gone once dewcode is installed.
 export function installRow() {
-  const row = el("button", { type: "button", class: "quiet library-foot-row", "data-tip": "Its own window, and it works offline" },
+  const row = el("button", { type: "button", class: "quiet library-foot-row library-install", "data-tip": "Its own window, and it works offline" },
     icon("install"), el("span", {}, "Install dewcode"));
   row.addEventListener("click", () => startInstall(row));
   const show = () => { row.hidden = !worthOffering(); };

@@ -1,7 +1,7 @@
 // Where the student's work is kept: IndexedDB, in this browser.
 //
 // One tree of folders, notebooks and files, the same tree Python sees under
-// /work (app/work.js). Two stores:
+// /work (app/work.js). Its two stores:
 //
 //   items     one record per folder, notebook or file:
 //             { id, parent, name, kind, created, updated, opened?, size?,
@@ -12,13 +12,17 @@
 //             item that was deleted with it, so a folder comes back whole.
 //   contents  { id, body }: a notebook's { cells, format }, a file's bytes.
 //
+// A third store, disk, is for a student who keeps their work in a folder on
+// the computer (app/folder.js): the folder itself, under the id "@folder",
+// and for each item what the folder held when the two last agreed.
+//
 // The column reads only items, so a long list stays quick. localStorage would
 // be simpler but holds about five megabytes for the whole site. Settings are
 // small and must be read before the page draws, so they stay in localStorage
 // (app/settings.js).
 
 const DB_NAME = "dewcode";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise = null;
 
@@ -33,9 +37,14 @@ function open() {
       if (db.objectStoreNames.contains("notebooks")) db.deleteObjectStore("notebooks");
       if (!db.objectStoreNames.contains("items")) db.createObjectStore("items", { keyPath: "id" }).createIndex("parent", "parent");
       if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("disk")) db.createObjectStore("disk", { keyPath: "id" });
       try { indexedDB.deleteDatabase("/files"); } catch { /* nothing to remove */ }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      // A newer dewcode in another tab may need to change the stores: let it.
+      request.result.onversionchange = () => { request.result.close(); dbPromise = null; };
+      resolve(request.result);
+    };
     request.onerror = () => { dbPromise = null; reject(request.error); };
   });
   return dbPromise;
@@ -88,12 +97,28 @@ export async function getContents(ids) {
 }
 
 // One change to the tree, all or nothing: items to put, contents to put, and
-// ids whose item and contents go for good.
-export function write({ items = [], contents = [], drop = [] }) {
-  return transact(["items", "contents"], "readwrite", (itemStore, contentStore) => {
+// ids whose item and contents go for good. Whoever asked with onWrite hears of
+// each one, once it is written, but for a quiet one (when a notebook was opened).
+const writers = new Set();
+export function onWrite(fn) { writers.add(fn); }
+export async function write({ items = [], contents = [], drop = [], quiet = false }) {
+  await transact(["items", "contents"], "readwrite", (itemStore, contentStore) => {
     for (const item of items) itemStore.put(item);
     for (const c of contents) contentStore.put(c);
     for (const id of drop) { itemStore.delete(id); contentStore.delete(id); }
+  });
+  if (!quiet) for (const fn of writers) fn();
+}
+
+// What is known of the folder on the computer: every record, and changes to
+// them ({ put: [records], drop: [ids] }, or { clear: true } first).
+export function diskRecords() { return transact("disk", "readonly", (disk) => disk.getAll()); }
+export function diskRecord(id) { return transact("disk", "readonly", (disk) => disk.get(id)); }
+export function writeDisk({ put = [], drop = [], clear = false }) {
+  return transact("disk", "readwrite", (disk) => {
+    if (clear) disk.clear();
+    for (const id of drop) disk.delete(id);
+    for (const record of put) disk.put(record);
   });
 }
 

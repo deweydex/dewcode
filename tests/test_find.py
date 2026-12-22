@@ -81,6 +81,23 @@ def test_a_slash_looks_inside_a_folder_from_the_notebook_on_show(page, tmp_path)
     assert page.errors == []
 
 
+def test_a_result_an_arrow_reached_stays_chosen_as_more_is_found(page):
+    """The Reference and the Tour are read once Find opens; when they arrive
+    the results are drawn again, and the choice made meanwhile holds."""
+    page.add_init_script("""const real = window.fetch;
+      window.fetch = (...a) => (String(a[0]).includes('tour.ipynb') ? new Promise((go) => { window.letGo = () => go(real(...a)); }) : real(...a));""")
+    named_notebook(page, "Lab one")
+    named_notebook(page, "Lab two")
+    results = find(page, "lab")
+    page.keyboard.press("ArrowDown")
+    chosen = results.locator("[role=option][aria-selected=true] .find-label").inner_text()
+    page.wait_for_function("!!window.letGo")
+    page.evaluate("document.querySelector('.find-results').firstChild.dataset.old = '1'; window.letGo()")
+    page.wait_for_function("!document.querySelector('.find-results').firstChild.dataset.old")
+    expect(results.locator("[role=option][aria-selected=true] .find-label")).to_have_text(chosen)
+    assert results.locator("[role=option]").first.get_attribute("aria-selected") == "false"
+
+
 def test_headings_settings_reference_and_answers(page):
     named_notebook(page, "Lab")
     add_cell(page, "text", "## Results\n\nWhat the data said.")

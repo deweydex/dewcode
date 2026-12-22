@@ -16,8 +16,9 @@ import { CellsInFile, fileText } from "./fileview.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
-import { installBarButton, offerInstallOnce } from "./install.js";
-import { here } from "./offline.js";
+import { installBarButton } from "./install.js";
+import { offerOnce } from "./keep.js";
+import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
 export const KINDS = {
@@ -143,7 +144,10 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   nameInput.addEventListener("blur", () => {
     if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
   });
-  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? `Saved ${here()}` : "");
+  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords() || "" : "");
+  // Kept in a folder on the computer, it is saved once it is there.
+  const showSaved = () => { if (own && !unsaved && !saving && savedWords()) savedNote.textContent = savedWords(); };
+  const offFolder = onFolderChange(() => showSaved());
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
   const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
@@ -264,14 +268,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       const name = nb.name;
       nb.updated = await work.saveNotebook(nb);
       if (work.get(nb.id)?.name === name) savedName = name;
-      savedNote.textContent = `Saved ${here()}`;
-      offerInstallOnce();
+      offerOnce();
     } catch (err) {
       savedNote.textContent = "Not saved";
       toast(`The notebook couldn't be saved (${err.message}). Download a copy with Download or share.`, { timeout: 0 });
     } finally {
       saving--;
     }
+    if (savedNote.textContent !== "Not saved") showSaved();
   }
 
   // ------------------------------------------------------------ JavaScript cells
@@ -672,7 +676,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     }
     if (!nb.cells.length) {
       parts.push(el("div", { class: "empty-notebook" },
-        el("p", {}, `An empty notebook. Your work saves itself ${here()} as you go.`),
+        el("p", {}, `An empty notebook. Your work saves itself ${whereKept()} as you go.`),
         el("div", { class: "actions" }, ...Object.entries(KINDS).map(([kind, { label }]) =>
           el("button", { type: "button", class: kind === "python" ? "primary" : undefined, onclick: () => focusCell(addCell(kind, 0)) }, `+ ${label}`)))));
     }
@@ -1721,7 +1725,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     openSetting,
     openReference,
     goTo,
-    dispose() {
+    // For the folder on the computer (app/folder.js): whether code is running,
+    // whether something typed is still to be saved, and saving it now.
+    own: () => own && !deleted,
+    busy: () => running || widgetCalls > 0,
+    unsaved: () => own && !deleted && (unsaved || saving > 0),
+    flush: async () => { if (own && unsaved && !deleted) await save(); },
+    // replaced: the notebook in the store is newer than the one on the page.
+    dispose({ replaced = false } = {}) {
       if (disposed) return;
       disposed = true;
       resized.disconnect();
@@ -1734,7 +1745,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a
       // notebook doesn't make it the newest.
-      if (mode === "own" && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
+      if (replaced) clearTimeout(saveTimer);
+      else if (mode === "own" && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
         clearTimeout(saveTimer);
         work.forget(nb.id).catch(() => {});
       } else if (unsaved) {
@@ -1747,6 +1759,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
       offWork();
+      offFolder();
       work.usePython(null);
       if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.notebookOnShow = null; library.settingsShown(false); }
       unprovide();

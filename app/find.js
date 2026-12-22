@@ -16,7 +16,7 @@
 import { el, icon } from "./ui.js";
 import * as work from "./work.js";
 import { getContents } from "./store.js";
-import { here } from "./offline.js";
+import { canUseFolder, whereKept } from "./folder.js";
 import { headingsIn } from "./library.js";
 import { REFERENCES, loadReference } from "./reference.js";
 import { fromIpynb } from "./formats.js";
@@ -34,8 +34,11 @@ const GROUPS = [
 // A handful of written answers, to the questions students ask in words a
 // control doesn't use. Each may lead somewhere.
 const ANSWERS = [
-  { words: "save saving saved export download submit handin pdf print", text: `Your work saves itself ${here()} as you go. To keep a file of it, or send it, use Download or share.`, go: "download" },
-  { words: "account accounts login signin logon cloud computer laptop sync", text: `dewcode has no accounts: your work stays ${here()}. To carry it to another computer, use Download or share.`, go: "download" },
+  { words: "save saving saved export download submit handin pdf print", text: () => `Your work saves itself ${whereKept()} as you go. To keep a file of it, or send it, use Download or share.`, go: "download" },
+  { words: "account accounts login signin logon cloud computer laptop sync onedrive",
+    text: () => (canUseFolder() ? "dewcode has no accounts. To have your work on another computer, keep it in a folder in OneDrive, or another place that saves your files, and choose that folder in dewcode there."
+      : `dewcode has no accounts: your work stays ${whereKept()}. To carry it to another computer, use Download all.`),
+    go: () => (canUseFolder() ? "keep-folder" : "download-all") },
   { words: "undo undelete trash bin deleted restore recover lost", text: "What you delete waits in Recently deleted, at the bottom of the column, for 30 days, and can be put back.", go: "trash", act: "Show Recently deleted" },
   { words: "path paths filenotfounderror notfound", text: "Code runs in its notebook's folder, which the line above the title shows. Right-click a file in the column for Copy path.", go: null },
 ];
@@ -103,6 +106,7 @@ export function findView({ library, current, go }) {
   const root = el("div", { class: "find", role: "search" }, opener, el("span", { class: "find-box" }, icon("search"), input, el("kbd", { class: "find-key", "aria-hidden": "true" }, KEY)), list, said);
   let results = [];
   let active = -1;
+  let moved = false;    // the student chose a result with an arrow
   let data = null;      // what was gathered when the field opened
   let fixed = null;     // the Reference, the Tour and settings: they don't change while the page is open
   let gathering = null;
@@ -145,7 +149,7 @@ export function findView({ library, current, go }) {
   }
 
   function prepare() {
-    if (!gathering) gathering = gather().catch(() => { data ||= { nbs: [], bodies: new Map() }; }).finally(() => { gathering = null; if (!list.hidden || document.activeElement === input) update(); });
+    if (!gathering) gathering = gather().catch(() => { data ||= { nbs: [], bodies: new Map() }; }).finally(() => { gathering = null; if (!list.hidden || document.activeElement === input) update({ keep: true }); });
     return gathering;
   }
 
@@ -169,7 +173,9 @@ export function findView({ library, current, go }) {
 
     for (const answer of ANSWERS) {
       const hit = words.some((w) => answer.words.split(" ").some((a) => a === w || (w.length > 3 && a.startsWith(w))));
-      if (hit) add("answer", { label: answer.text, go: answer.go, act: answer.act || (answer.go && answer.go !== "trash" ? wordOf(answer.go) : null) }, 50);
+      const now = (v) => (typeof v === "function" ? v() : v);
+      const go = now(answer.go);
+      if (hit) add("answer", { label: now(answer.text), go, act: answer.act || (go && go !== "trash" ? wordOf(go) : null) }, 50);
     }
     // What can be done here now, by its word or by the words students use instead.
     for (const a of available()) {
@@ -237,10 +243,17 @@ export function findView({ library, current, go }) {
       .map((a) => ({ group: `do-${owner}`, title, label: a.word, detail: a.where, key: a.key, action: a.id })));
   }
 
-  function update() {
+  // keep: the results are drawn again because more was gathered, not because
+  // something was typed, so a result an arrow has reached stays chosen.
+  function update({ keep = false } = {}) {
+    const same = (a, b) => a.group === b.group && a.label === b.label && a.detail === b.detail && a.id === b.id;
+    const was = keep && moved ? results[active] : null;
     results = input.value.trim() ? find(input.value) : browse();
     // Browsing, nothing is chosen until an arrow chooses it: Enter in an empty field does nothing.
     active = input.value.trim() ? results.findIndex((r) => r.group !== "none") : -1;
+    const still = was ? results.findIndex((r) => same(r, was)) : -1;
+    moved = still >= 0;
+    if (moved) active = still;
     list.replaceChildren();
     if (!input.value.trim()) {
       list.append(el("p", { class: "find-hint" }, "Type a name, a heading, a word from a cell, a setting, or what you want to do. A / looks inside a folder: week 2/ or ../"));
@@ -285,6 +298,7 @@ export function findView({ library, current, go }) {
     const choices = results.map((r, i) => (r.group === "none" ? -1 : i)).filter((i) => i >= 0);
     if (!choices.length) return;
     const at = choices.indexOf(active);
+    moved = true;
     setActive(choices[(at + by + choices.length) % choices.length]);
   }
 

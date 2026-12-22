@@ -1,0 +1,366 @@
+"""My work in a folder on the computer.
+
+The browser's own window can't be driven from a test, so showDirectoryPicker is
+replaced by one that hands over a folder in the browser's private file system.
+It is the same kind of folder to dewcode: the same calls read, write, watch and
+delete in it.
+"""
+
+import json
+
+import pytest
+from conftest import needs_python
+from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
+from playwright.sync_api import expect
+from test_folders import item, named_notebook, new_folder, open_row, row_menu
+
+STAND_IN = """
+window.pickable = 'dewcode';
+window.showDirectoryPicker = async () => {
+  if (window.pickable === null) throw new DOMException('closed', 'AbortError');
+  return (await navigator.storage.getDirectory()).getDirectoryHandle(window.pickable, { create: true });
+};
+const ask = FileSystemHandle.prototype.queryPermission;
+FileSystemHandle.prototype.queryPermission = async function (how) { return localStorage.getItem('test-lapsed') ? 'prompt' : ask.call(this, how); };
+FileSystemHandle.prototype.requestPermission = async function () { localStorage.removeItem('test-lapsed'); return 'granted'; };
+window.disk = {
+  async dir(path, root = 'dewcode') {
+    let d = await (await navigator.storage.getDirectory()).getDirectoryHandle(root, { create: true });
+    for (const p of path.split('/').slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+    return d;
+  },
+  async write(path, text, root) {
+    const f = await (await this.dir(path, root)).getFileHandle(path.split('/').pop(), { create: true });
+    const w = await f.createWritable(); await w.write(text); await w.close();
+  },
+  async read(path, root) { return (await (await (await this.dir(path, root)).getFileHandle(path.split('/').pop())).getFile()).text(); },
+  async remove(path, root) { await (await this.dir(path, root)).removeEntry(path.split('/').pop(), { recursive: true }); },
+  async rename(from, to) { const t = await this.read(from); await this.write(to, t); await this.remove(from); },
+  async list(root = 'dewcode') {
+    const out = [];
+    const walk = async (d, at) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { out.push(at + n + '/'); await walk(h, at + n + '/'); } else out.push(at + n); } };
+    await walk(await this.dir('x', root), '');
+    return out.sort();
+  },
+};
+"""
+
+
+def ipynb(*sources, name=None):
+    return json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {"dewcode": {"name": name}} if name else {}, "cells": [
+        {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": [s]} for s in sources]})
+
+
+@pytest.fixture
+def folder(page):
+    page.add_init_script(STAND_IN)
+    return page
+
+
+def write(page, path, text, root="dewcode"):
+    page.evaluate("([p, t, r]) => disk.write(p, t, r)", [path, text, root])
+
+
+def files(page, root="dewcode"):
+    return page.evaluate("r => disk.list(r)", root)
+
+
+def wait_files(page, *expected, root="dewcode"):
+    page.wait_for_function("async ([want, r]) => JSON.stringify(await disk.list(r)) === JSON.stringify(want)", arg=[sorted(expected), root], timeout=10_000)
+
+
+def wait_text(page, path, text):
+    page.wait_for_function("async ([p, t]) => { try { return (await disk.read(p)).includes(t); } catch { return false; } }", arg=[path, text], timeout=10_000)
+
+
+def look(page):
+    """What coming back to the page does, for a browser that can't watch a folder."""
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+
+
+def window(page):
+    return page.locator("dialog.keep")
+
+
+def keep_in_folder(page):
+    page.locator(".library-foot").get_by_role("button", name="Keep in a folder…").click()
+    window(page).get_by_role("button", name="Choose a folder").click()
+
+
+def saved(page):
+    expect(page.locator(".saved-note")).to_have_text("Saved in your dewcode folder", timeout=10_000)
+
+
+def start(page, name="Lab"):
+    """One notebook, kept in an empty folder."""
+    named_notebook(page, name)
+    keep_in_folder(page)
+    expect(window(page)).to_contain_text("Your work is in your dewcode folder")
+    window(page).get_by_role("button", name="Done").click()
+    saved(page)
+
+
+def test_the_guide_the_copy_and_every_change_after_it(folder):
+    page = folder
+    named_notebook(page, "Lab")
+    add_cell(page, "python", "x = 1")
+    page.locator(".library-foot").get_by_role("button", name="Keep in a folder…").click()
+    expect(window(page)).to_contain_text("OneDrive, or another place that saves your files")
+    # Closing the browser's window changes nothing, and says so.
+    page.evaluate("window.pickable = null")
+    window(page).get_by_role("button", name="Choose a folder").click()
+    expect(window(page)).to_contain_text("No folder was chosen, so nothing has changed.")
+    page.evaluate("window.pickable = 'dewcode'")
+    window(page).get_by_role("button", name="Choose a folder").click()
+    expect(window(page)).to_contain_text("Your work is in your dewcode folder")
+    expect(window(page)).to_contain_text("1 notebook.")
+    window(page).get_by_role("button", name="Done").click()
+    expect(page.locator(".work-folder")).to_have_text("In your dewcode folder")
+    expect(page.locator("#work-title")).to_have_text("My work")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    # A cell, a folder, a move, a new name and a deletion each reach the folder.
+    add_cell(page, "python", "y = 2")
+    wait_text(page, "Lab.ipynb", "y = 2")
+    saved(page)
+    new_folder(page, "Week 3")
+    wait_files(page, "Lab.ipynb", "Week 3/")
+    item(page, "Lab").locator(".tree-row").first.drag_to(item(page, "Week 3").locator(".tree-row").first)
+    wait_files(page, "Week 3/", "Week 3/Lab.ipynb")
+    page.get_by_label("Notebook name").fill("What is 2?")
+    wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
+    expect(item(page, "What is 2?")).to_be_visible()
+    row_menu(page, "Week 3", "Delete")
+    wait_files(page)
+    page.get_by_role("button", name="Undo").click()
+    wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
+    assert page.errors == []
+
+
+def test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced(folder):
+    page = folder
+    named_notebook(page, "Lab")
+    add_cell(page, "python", "mine = 1")
+    write(page, "Lab.ipynb", ipynb("theirs = 1"))
+    write(page, "Week 3/marks.csv", "name,mark\n")
+    write(page, "Week 3/essay.docx", "words")
+    write(page, "Slides/talk.pptx", "slides")
+    write(page, "Week 3/.DS_Store", "x")
+    keep_in_folder(page)
+    expect(window(page)).to_contain_text("The dewcode folder already has notebooks in it")
+    expect(window(page)).to_contain_text("1 notebook and 1 file")
+    window(page).get_by_role("button", name="Use this folder").click()
+    expect(window(page)).to_contain_text("One name was in both places")
+    window(page).get_by_role("button", name="Done").click()
+    wait_files(page, "Lab.ipynb", "Lab (other copy).ipynb", "Slides/", "Slides/talk.pptx", "Week 3/", "Week 3/.DS_Store", "Week 3/essay.docx", "Week 3/marks.csv")
+    wait_text(page, "Lab.ipynb", "theirs = 1")
+    wait_text(page, "Lab (other copy).ipynb", "mine = 1")
+    open_row(page, "Week 3")
+    expect(item(page, "marks.csv")).to_be_visible()
+    # What dewcode has no use for is counted and named, not listed; a folder
+    # of nothing else isn't listed either.
+    expect(item(page, "essay.docx")).to_have_count(0)
+    expect(item(page, "Slides")).to_have_count(0)
+    page.get_by_role("button", name="2 files not shown").click()
+    expect(window(page)).to_contain_text("Week 3/essay.docx")
+    window(page).get_by_role("button", name="Close").click()
+    # Deleting the folder leaves the essay where it is.
+    row_menu(page, "Week 3", "Delete")
+    wait_files(page, "Lab.ipynb", "Lab (other copy).ipynb", "Slides/", "Slides/talk.pptx", "Week 3/", "Week 3/.DS_Store", "Week 3/essay.docx")
+    look(page)
+    page.wait_for_timeout(500)
+    expect(item(page, "Week 3")).to_have_count(0)
+    assert page.errors == []
+
+
+def test_a_renamed_folder_takes_along_what_is_not_shown(folder):
+    page = folder
+    start(page)
+    write(page, "Week 3/marks.csv", "name,mark\n")
+    write(page, "Week 3/data/essay.docx", "words")
+    look(page)
+    row_menu(page, "Week 3", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week 03")
+    page.keyboard.press("Enter")
+    wait_files(page, "Lab.ipynb", "Week 03/", "Week 03/data/", "Week 03/data/essay.docx", "Week 03/marks.csv")
+    # A file changed on the computer a moment before, and not yet read, isn't missed.
+    page.evaluate("""async () => {
+      const work = await import('/app/work.js');
+      const folder = [...work.all().values()].find((i) => i.name === 'Week 03');
+      await disk.write('Week 03/marks.csv', 'mark,name\\n');
+      await work.run(() => work.planRename(folder.id, 'Week 3a'));
+    }""")
+    page.wait_for_function("""async () => {
+      const work = await import('/app/work.js'); const store = await import('/app/store.js');
+      const marks = [...work.all().values()].find((i) => i.name === 'marks.csv');
+      return new TextDecoder().decode(await store.getContent(marks.id)).startsWith('mark,name') && (await disk.list()).includes('Week 3a/marks.csv');
+    }""", timeout=10_000)
+    row_menu(page, "Week 3a", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week 03")
+    page.keyboard.press("Enter")
+    wait_files(page, "Lab.ipynb", "Week 03/", "Week 03/data/", "Week 03/data/essay.docx", "Week 03/marks.csv")
+    # A new folder can have the old name again, and changing capitals alone is safe.
+    new_folder(page, "Week 3")
+    row_menu(page, "Week 03", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("week 03")
+    page.keyboard.press("Enter")
+    wait_files(page, "Lab.ipynb", "Week 3/", "week 03/", "week 03/data/", "week 03/data/essay.docx", "week 03/marks.csv")
+    assert page.errors == []
+
+
+@needs_python
+def test_code_reads_and_writes_the_folder(folder):
+    page = folder
+    start(page)
+    cell = add_cell(page, "python", "open('out.txt', 'w').write('from code')\nimport os; os.makedirs('data', exist_ok=True)")
+    run(page, cell)
+    wait_text(page, "out.txt", "from code")
+    wait_files(page, "Lab.ipynb", "data/", "out.txt")
+    write(page, "data/marks.csv", "changed outside")
+    look(page)
+    open_row(page, "data")
+    expect(item(page, "marks.csv")).to_be_visible()
+    reader = add_cell(page, "python", "print(open('data/marks.csv').read())")
+    run(page, reader)
+    assert "changed outside" in output(reader)
+    assert page.errors == []
+
+
+def test_a_change_in_the_folder_shows_here(folder):
+    page = folder
+    start(page)
+    add_cell(page, "python", "x = 1")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    address = page.evaluate("location.hash")
+    # Changed by another program: the notebook on show opens again as it is now.
+    write(page, "Lab.ipynb", ipynb("x = 'from another computer'"))
+    look(page)
+    expect(page.locator(".cm-content").first).to_contain_text("from another computer")
+    expect(page.locator(".toast")).to_contain_text("Lab was changed in your folder")
+    # Files and folders appear, and a renamed notebook is still that notebook.
+    write(page, "Week 4/data.csv", "a,b\n")
+    page.evaluate("disk.rename('Lab.ipynb', 'Week 4/Lab one.ipynb')")
+    look(page)
+    open_row(page, "Week 4")
+    expect(item(page, "data.csv")).to_be_visible()
+    expect(item(page, "Lab one")).to_be_visible()
+    expect(page.get_by_label("Notebook name")).to_have_value("Lab one")
+    assert page.evaluate("location.hash") == address
+    # Deleted there: in Recently deleted here, and back in the folder with Put back.
+    page.evaluate("disk.remove('Week 4/data.csv')")
+    look(page)
+    expect(page.locator(".toast")).to_contain_text("removed from your dewcode folder")
+    expect(item(page, "data.csv")).to_have_count(0)
+    open_row(page, "Recently deleted")
+    page.get_by_role("button", name="Put back data.csv").click()
+    wait_files(page, "Week 4/", "Week 4/Lab one.ipynb", "Week 4/data.csv")
+    assert page.errors == []
+
+
+def test_a_notebook_seen_half_copied_is_the_notebook_once_it_arrives(folder):
+    page = folder
+    start(page)
+    write(page, "Late.ipynb", "")
+    look(page)
+    expect(item(page, "Late.ipynb")).to_be_visible()
+    write(page, "Late.ipynb", ipynb("late = 1"))
+    look(page)
+    expect(item(page, "Late")).to_be_visible()
+    expect(item(page, "Late.ipynb")).to_have_count(0)
+    page.wait_for_timeout(800)
+    assert "late = 1" in page.evaluate("disk.read('Late.ipynb')")
+    # Broken by another program: ours is written again, and the broken one kept.
+    saved(page)
+    write(page, "Late.ipynb", '{"cells": [')
+    look(page)
+    wait_files(page, "Lab.ipynb", "Late.ipynb", "Late (other copy).ipynb")
+    wait_text(page, "Late.ipynb", "late = 1")
+    assert page.errors == []
+
+
+def test_out_of_reach_the_work_goes_on_and_both_changes_are_kept(folder):
+    page = folder
+    start(page)
+    add_cell(page, "python", "x = 1")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    # The next day, in a tab: the browser wants a press first.
+    page.evaluate("localStorage.setItem('test-lapsed', '1')")
+    page.reload()
+    wait_for_notebook(page)
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder")
+    set_code(page, page.locator(".cm-content").first, "x = 'here'")
+    page.wait_for_timeout(900)
+    assert "here" not in page.evaluate("disk.read('Lab.ipynb')")
+    write(page, "Lab.ipynb", ipynb("x = 'there'"))
+    page.get_by_role("button", name="Reconnect your dewcode folder").click()
+    wait_files(page, "Lab.ipynb", "Lab (other copy).ipynb")
+    wait_text(page, "Lab.ipynb", "'here'")
+    wait_text(page, "Lab (other copy).ipynb", "'there'")
+    expect(page.locator(".toast")).to_contain_text("Both are kept: Lab.ipynb is the one from here")
+    saved(page)
+    assert page.errors == []
+
+
+def test_changing_and_stopping_leave_the_files_alone(folder):
+    page = folder
+    start(page)
+    page.locator(".library-foot").get_by_role("button", name="Your folder…").click()
+    page.evaluate("window.pickable = 'second'")
+    window(page).get_by_role("button", name="Choose another…").click()
+    expect(window(page)).to_contain_text("Your dewcode folder keeps the files it had.")
+    window(page).get_by_role("button", name="Done").click()
+    wait_files(page, "Lab.ipynb", root="second")
+    assert files(page) == ["Lab.ipynb"]
+    page.locator(".library-foot").get_by_role("button", name="Your folder…").click()
+    window(page).get_by_role("button", name="Stop using it").click()
+    window(page).get_by_role("button", name="Stop using it").click()
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    named_notebook(page, "After")
+    page.wait_for_timeout(700)
+    assert files(page, "second") == ["Lab.ipynb"]
+    expect(item(page, "Lab")).to_be_visible()
+    assert page.errors == []
+
+
+def test_two_tabs_share_the_folder(folder):
+    page = folder
+    start(page)
+    other = page.context.new_page()
+    other.add_init_script(STAND_IN)
+    other.goto("#/")
+    wait_for_notebook(other)
+    expect(other.locator(".work-folder")).to_have_text("In your dewcode folder")
+    named_notebook(other, "Second")
+    wait_files(page, "Lab.ipynb", "Second.ipynb")
+    expect(item(page, "Second")).to_be_visible()
+    new_folder(page, "Week 1")
+    wait_files(page, "Lab.ipynb", "Second.ipynb", "Week 1/")
+    expect(item(other, "Week 1")).to_be_visible()
+    look(other)
+    look(page)
+    page.wait_for_timeout(800)
+    assert files(page) == ["Lab.ipynb", "Second.ipynb", "Week 1/"]
+    assert page.errors == []
+
+
+def test_a_first_save_offers_a_folder_once(folder):
+    page = folder
+    page.goto("#/tour")
+    page.evaluate("localStorage.removeItem('dewcode:install-asked')")
+    page.add_init_script("localStorage.removeItem('dewcode:install-asked')")
+    new_notebook(page)
+    add_cell(page, "python", "x = 1")
+    notice = page.get_by_role("dialog", name="Keep your work in a folder?")
+    notice.get_by_role("button", name="Show me how").click()
+    expect(window(page)).to_contain_text("Where to put the folder")
+
+
+def test_a_browser_without_folders_offers_none(page):
+    page.add_init_script("delete window.showDirectoryPicker;")
+    named_notebook(page, "Lab")
+    expect(page.locator(".library-foot").get_by_role("button", name="Keep in a folder…")).to_be_hidden()
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")

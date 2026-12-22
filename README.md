@@ -8,7 +8,8 @@ dewcode is made for students meeting programming and data for the first time,
 and for their teachers. Python runs in the browser through
 [Pyodide](https://pyodide.org), with numpy, pandas and matplotlib ready, and
 SQL, JavaScript and Web cells beside it. Notebooks open and save as Jupyter
-`.ipynb` files, so work moves to Jupyter, Colab or VS Code and back.
+`.ipynb` files, so work moves to Jupyter, Colab or VS Code and back. In Chrome
+and Edge your work can be kept in a folder on your computer too.
 
 - **Use it:** https://deweydex.github.io/dewcode/ (dewcode.ie soon)
 - **How it is designed, and what is still to come:** [DESIGN.md](DESIGN.md)

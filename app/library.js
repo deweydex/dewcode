@@ -28,6 +28,9 @@ import { LINKS } from "./config.js";
 import { unzip } from "./zip.js";
 import { folderZip, handInName } from "./handin.js";
 import { loadSettings } from "./settings.js";
+import { JUNK } from "./disk.js";
+import { canUseFolder, inUse, onFolderChange } from "./folder.js";
+import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
 
 const WIDE = "(min-width: 64rem)";
 const FOLDED = "dewcode:rail";
@@ -38,10 +41,6 @@ const widthMax = () => Math.max(WIDTH_MIN, Math.round(window.innerWidth * 0.5));
 const KIND_WORD = { folder: "folder", notebook: "notebook", file: "file" };
 const ALL_KEY = "dewcode:downloaded-all";
 const DAY = 24 * 60 * 60 * 1000;
-// What a computer makes that is nobody's work: a Mac's __MACOSX and
-// .DS_Store, Windows' Thumbs.db, Jupyter's checkpoints, and hidden files and
-// folders generally. Left out of what is brought in.
-const JUNK = (part) => part.startsWith(".") || part === "__MACOSX" || /^(thumbs\.db|desktop\.ini)$/i.test(part);
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
@@ -82,12 +81,25 @@ export function libraryView({ root, toggle }) {
   const allButton = el("button", { type: "button", class: "quiet library-foot-row download-all", "aria-describedby": "download-all-when",
     onclick: () => downloadAll() }, icon("download"), el("span", { class: "library-foot-two" }, el("span", {}, wordOf("download-all")), allLine));
 
+  // A folder on the computer, where the browser can use one: which it is,
+  // under the heading; what in it isn't shown, under the tree; and the row at
+  // the foot that chooses it, and later says how it stands.
+  const inFolder = folderLine();
+  const notShown = leftLine();
+  const keepWord = () => (inUse() ? "Your folder…" : wordOf("keep-folder"));
+  const keepLabel = el("span", {}, keepWord());
+  const keepFolder = () => (inUse() ? openFolder() : openGuide());
+  const keepButton = el("button", { type: "button", class: "quiet library-foot-row", hidden: canUseFolder() ? undefined : "", "aria-haspopup": "dialog", onclick: () => keepFolder() }, icon("folder"), keepLabel);
+  onFolderChange(() => { inFolder.update(); notShown.update(); keepLabel.textContent = keepWord(); showAllLine(); if (!work.liveInside(null).length) render(); });
+
   root.replaceChildren(
     shownTree,
     recentBox,
     workHead,
+    inFolder,
     tree,
-    el("div", { class: "library-foot" }, allButton, helpButton, installRow(), feedbackButton));
+    notShown,
+    el("div", { class: "library-foot" }, keepButton, allButton, helpButton, installRow(), feedbackButton));
   root.setAttribute("aria-label", "Notebooks and files");
 
   let route = "";
@@ -247,7 +259,8 @@ export function libraryView({ root, toggle }) {
     const rows = rowsOf(null, 1);
     const trash = work.recentlyDeleted();
     if (trash.length) rows.push(trashRow(trash));
-    if (!rows.length) rows.push(el("li", { class: "library-empty", role: "none" }, "Nothing here yet. Make a notebook with +."));
+    if (!rows.length) rows.push(el("li", { class: "library-empty", role: "none" }, "Nothing here yet. Make a notebook with +",
+      canUseFolder() && !inUse() ? [", or ", el("button", { type: "button", class: "link-button", onclick: () => openGuide() }, "open a folder you already have"), "."] : "."));
     tree.replaceChildren(...rows);
     roving(tree);
   }
@@ -855,9 +868,10 @@ export function libraryView({ root, toggle }) {
   }
 
   function showAllLine() {
+    // Kept in a folder, the work is on the computer already: no reminder.
     const last = Number(localStorage.getItem(ALL_KEY)) || 0;
     const since = work.liveInside(null).map((i) => i.updated || 0).filter((t) => t > last);
-    const stale = since.length > 0 && Date.now() - Math.min(...since) > 7 * DAY;
+    const stale = !inUse() && since.length > 0 && Date.now() - Math.min(...since) > 7 * DAY;
     allLine.textContent = !stale ? `Last downloaded: ${ago(last)}` : last ? `Last downloaded: ${ago(last)}, changed since` : "Never downloaded, after a week of work";
     allButton.classList.toggle("stale", stale);
   }
@@ -1250,6 +1264,7 @@ export function libraryView({ root, toggle }) {
       feedback: { run: () => { unfold(); feedback(feedbackButton); } },
       "download-all": { run: () => downloadAll() },
       about: { run: () => document.querySelector(".wordmark")?.click() },
+      "keep-folder": { run: () => keepFolder(), when: () => canUseFolder(), word: () => keepWord() },
     }),
     openMenu(name) {
       unfold();
@@ -1260,7 +1275,7 @@ export function libraryView({ root, toggle }) {
     control(name) {
       if (name === "about") return document.querySelector(".wordmark");
       unfold();
-      return { settings: settingsButton, feedback: feedbackButton, "download-all": allButton }[name] || null;
+      return { settings: settingsButton, feedback: feedbackButton, "download-all": allButton, "keep-folder": keepButton }[name] || null;
     },
   });
   return library;
