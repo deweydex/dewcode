@@ -10,13 +10,13 @@
 // page just chosen.
 
 import { el } from "./ui.js";
-import { LINKS } from "./config.js";
 import { perform } from "./actions.js";
-import { onOfflineChange, here } from "./offline.js";
+import { onOfflineChange } from "./offline.js";
 import { startInstall, worthOffering } from "./install.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
 import { ready as workReady, all as allWork } from "./work.js";
 import { firstCell } from "./firstcell.js";
+import { PAGES, words } from "./pages.js";
 
 const KEY = "dewcode:intro";
 
@@ -31,14 +31,12 @@ const WANTS = [
   { words: "keep my work in a folder", does: "keep-folder", when: () => canUseFolder() && !inUse() },
 ];
 
-// Addresses with no notebook, and so no Python for the first cell.
-const PAGES = /^#\/?(reference|about)\b/;
+// A page about dewcode has no notebook, and so no Python for the first cell.
+const onPage = () => PAGES.some((p) => location.hash.startsWith(`#/${p.id}`));
 
 // carryOn(code): a notebook of the student's own, starting with what they typed.
 export function introView({ root, toggle, carryOn }) {
-  const page = document.getElementById("intro-template").content.cloneNode(true);
-  for (const a of page.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
-  for (const words of page.querySelectorAll("[data-here]")) words.textContent = here();
+  const page = words("intro");
   page.querySelector(".intro-title").append(drop());
   root.replaceChildren(page);
   root.setAttribute("aria-label", "Where to go in dewcode");
@@ -51,8 +49,8 @@ export function introView({ root, toggle, carryOn }) {
   first.querySelector(".first-cell").replaceWith(cell.root);
 
   for (const list of root.querySelectorAll(".wants ul")) {
-    list.append(...WANTS.map(({ words, to, does, when }) => {
-      const link = to ? el("a", { href: to }, words) : el("button", { type: "button", class: "link-button", onclick: () => perform(does) }, words);
+    list.append(...WANTS.map(({ words: text, to, does, when }) => {
+      const link = to ? el("a", { href: to }, text) : el("button", { type: "button", class: "link-button", onclick: () => perform(does) }, text);
       const row = el("li", {}, link);
       const show = () => { row.hidden = when ? !when() : false; };
       if (when) onFolderChange(show);
@@ -81,7 +79,7 @@ export function introView({ root, toggle, carryOn }) {
   // there each time this opens, wherever there is a notebook, whose Python it
   // runs in.
   function choose() {
-    const isFirst = !allWork().size && !PAGES.test(location.hash);
+    const isFirst = !allWork().size && !onPage();
     first.hidden = !isFirst;
     back.hidden = isFirst;
   }

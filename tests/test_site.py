@@ -1,19 +1,42 @@
 """Around the notebook: About, links, addresses, settings. No Python needed."""
 
 from conftest import ROOT
+from playwright.sync_api import expect
 
 
-def test_about_links_to_the_source_dewlab_and_the_author(page):
-    """About is written by the author, and links to their site and GitHub."""
+def test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author(page):
     page.goto("#/about")
-    page.wait_for_selector("#intro .intro-more[open]")
-    links = {a.inner_text(): a.get_attribute("href") for a in page.locator("#intro a[data-link]").all()}
+    about = page.locator("main")
+    expect(about.get_by_role("heading", level=1)).to_have_text("About dewcode")
+    links = {a.inner_text(): a.get_attribute("href") for a in about.locator("a[data-link]").all()}
     assert links["The source code"] == "https://github.com/deweydex/dewcode"
     assert links["Report a problem or suggest a change"] == "https://github.com/deweydex/dewcode/issues/new"
     assert links["dewlab"] == "https://deweydex.github.io/dewlab/"
     assert links["Joshua Aaron"] == "https://deweydex.github.io/"
-    assert links["My website"] == "https://deweydex.github.io/"
-    assert links["My GitHub"] == "https://github.com/deweydex"
+    assert links["Mozilla Public License 2.0"] == "https://github.com/deweydex/dewcode/blob/main/LICENSE"
+
+
+def test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section(page):
+    page.goto("#/about")
+    links = page.get_by_role("navigation", name="Pages about dewcode")
+    pages = [a.get_attribute("href") for a in links.get_by_role("link").all() if a.get_attribute("href") != "#/"]
+    assert len(pages) > 1
+    for address in pages:
+        links.locator(f"a[href='{address}']").click()
+        expect(links.locator("[aria-current=page]")).to_have_attribute("href", address)
+        name = links.locator("[aria-current=page]").inner_text()
+        expect(page.locator("main").get_by_role("heading", level=1)).to_have_text(name)
+        # Each section in its list, and each link from one page into another,
+        # lands on a heading that is there.
+        for to in page.locator("main a[href^='#/']").evaluate_all("as => as.map(a => a.getAttribute('href'))"):
+            _, head, *section = to.split("/")
+            if f"#/{head}" == address and section:
+                page.evaluate("h => { location.hash = h; }", to)
+                expect(page.locator(f"main h2[id='{section[0]}']")).to_be_focused()
+    # A link to a section opens the page there.
+    page.goto("#/about/privacy")
+    expect(page.locator("main h2#privacy")).to_be_in_viewport()
+    assert page.errors == []
 
 
 def test_every_address_outside_dewcode_is_named_in_config_only():

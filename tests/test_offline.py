@@ -201,7 +201,7 @@ def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(pag
     expect(bar).to_be_hidden()  # an offer is good for one prompt
 
     page.goto("#/about")
-    expect(page.locator("#intro .install-button")).to_be_hidden()
+    expect(page.locator("main .install-button")).to_be_hidden()
     expect(page.locator(".offline-slot")).to_contain_text("To install")
 
 
@@ -246,7 +246,7 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
     expect(page.locator(".library-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
     page.goto("#/about")
     expect(page.locator(".offline-slot")).to_contain_text("You're using dewcode as an installed app.")
-    expect(page.locator("#about-where")).to_have_text("Your work stays on this computer until you download or share it.")
+    assert "browser" not in page.locator("main h2#where + ul").inner_text()
     page.goto("#/tour")
     expect(page.locator(".cell").first).to_be_visible()
     expect(page.locator("#cells")).to_contain_text("removing dewcode from this computer may remove them")

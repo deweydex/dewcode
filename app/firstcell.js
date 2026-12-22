@@ -1,7 +1,7 @@
 // The cell to try in the band under the mark: the first thing on a first visit.
 //
-// It has no Python of its own, which would be a second 40 MB in memory: it
-// runs in the Python of the notebook under it, in names of its own, so that
+// It has no Python of its own, which would take as much memory again: it runs
+// in the Python of the notebook under it, in names of its own, so that
 // nothing it makes is there when that notebook's cells run. Run can be pressed
 // before Python is ready, and the words beside it say what is happening.
 

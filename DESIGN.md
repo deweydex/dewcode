@@ -108,7 +108,7 @@ and beside the column of notebooks and files.
 | `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
-| `#/about` | Your newest notebook, with all of About open above it | For a link that should show who made dewcode, and how to install and help |
+| `#/about` | About dewcode | What it is and who made it, where work is kept, installing and offline, privacy, licences, reporting a problem. `#/about/privacy` opens it at that section |
 | anything else | Not here | Says so, and links to your newest notebook |
 
 ### The Bar
@@ -207,7 +207,7 @@ teacher sent a notebook first does not meet a beginner's page. The recent
 notebooks are not in the band: they are in the column beside it.
 
 The cell runs in the Python of the notebook under it (`app/firstcell.js`),
-because a second Python would be another 40 MB in memory. It runs in names of
+because a second Python would take as much memory again. It runs in names of
 its own (`run_aside`), so nothing it makes is there when the Tour's cells run.
 Run can be pressed while Python is still starting: the words beside it say
 that it is waiting, and it runs when Python is ready. If Python can't start,
@@ -215,6 +215,24 @@ they say so, and that it needs the internet the first time; Run tries again.
 The words and the output have room kept for them, so nothing moves as Python
 becomes ready. On a page with no notebook there is no Python, so the band is
 the list alone.
+
+### The Pages About dewcode
+
+Some pages are to be read and are not notebooks: the Reference and About. They
+share one frame (`app/pages.js`): a row of links to each other and
+back to the notebook, a title and a sentence on what the page is for, a list
+of its sections, then the page. Each section has an address
+(`#/about/privacy`), so a link can be to the part someone needs. All are reached
+from the band under the mark, from Help and from Find. The words of
+About are a template in `index.html`; what depends on where they are read
+(the site's own address, "this browser" or "this computer") is filled in.
+
+**About** is for anyone deciding whether to trust dewcode: a colleague, a
+parent, whoever looks after a school's computers. It stands on its own when
+sent as a link. It says what dewcode is and who made it, where work is kept
+and how it can be lost, how installing and offline stand in this browser, what
+is and isn't sent anywhere, the licences and what it is built on, and how to
+report a problem or help.
 
 Every address outside dewcode is named once, in `app/config.js`:
 
@@ -798,7 +816,8 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| About links to the source, dewlab and the author | `test_about_links_to_the_source_dewlab_and_the_author` |
+| About says who made dewcode, and links to the source, dewlab, the author and the licence | `test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author` |
+| The pages about dewcode lead to each other, and each section's address opens its page there | `test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
 
 ### The Page: the Column, the Mark and Tooltips
@@ -1334,11 +1353,11 @@ download.
 
 **Installing.** The manifest (`manifest.webmanifest`) gives the app its name,
 icons (one drawn for Android's masks) and own window. Where the browser offers
-to install (Chrome, Edge), the band under the mark shows **Install dewcode**. Its More fold says
+to install (Chrome, Edge), the About page shows **Install dewcode**. It says
 where things stand in this browser (kept, Python kept, or not yet) and how to
 install in this one.
 
-Installing is offered in three more places, because notebooks live in the
+Installing is offered in more places, because notebooks live in the
 browser's storage and an installed dewcode keeps them better: it asks the
 browser to keep its storage (which Chrome and Edge grant an installed app
 without asking), and Safari, which clears a site's storage after seven days
@@ -1349,6 +1368,8 @@ away, exempts apps on the Dock or Home Screen.
   decided), it opens the steps for this browser. In Firefox, which can't
   install, it is not shown.
 - **Install** in the bar, beside Variables, only while the browser offers it.
+- **Install dewcode** at the foot of the band under the mark, until it is
+  installed.
 - **Once**, after a student's first notebook saves, a notice low on the left:
   their notebooks live in this browser, and what installing does about it,
   with **Install dewcode** and **Not now**. It is never shown again.
@@ -1676,6 +1697,8 @@ app/
   config.js               every outside address, the Pyodide release, the preloaded packages
   intro.js                the band the mark opens and folds: where to go in dewcode
   firstcell.js            the cell to try in it, on a first visit
+  pages.js                the frame the pages about dewcode share, and their words
+  about.js                About's part that lives: offline and installing, as they stand here
   library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Install, Give feedback; Settings in the bar
   actions.js              every action: its word, the words students use, whose it is, where it lives, its key; menus, Find and Show me draw from it
   folder.js               My work in a folder on the computer: which, how it stands, when to look at it

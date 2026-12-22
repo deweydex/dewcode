@@ -117,53 +117,56 @@
 </template>
 
 <template id="about-template">
-      <div class="prose">
-        <h3>What you can do</h3>
-        <ul>
-          <li>Run Python 3.13, with numpy, pandas and matplotlib ready to use.</li>
-          <li>Look things up in the Reference, at the top right, with examples to try.</li>
-          <li>Share a notebook as a link or a file, through Moodle, Teams or email.</li>
-          <li>Download your work as a notebook, a Python file or a PDF.</li>
-          <li>Open and save Jupyter notebooks, so your work moves to Jupyter, Colab or VS Code.</li>
-          <li>Change the font, text size, spacing, contrast and colours to suit you.</li>
-        </ul>
+  <h2 id="what">What it is</h2>
+  <p>A notebook is a page of cells. Some hold code and show what it gives underneath; others hold notes. dewcode opens notebooks in a web browser, so there is nothing to install and no account to make.</p>
+  <ul>
+    <li>Python 3.13, with numpy, pandas and matplotlib ready to use, SQL, JavaScript, and web pages in HTML and CSS.</li>
+    <li>It opens and saves Jupyter notebooks, so work moves to Jupyter, Colab or VS Code and back.</li>
+    <li>The font, text size, spacing, contrast and colours change to suit whoever is reading.</li>
+    <li>It is free, and it is free software: anyone can read its code, change it and pass it on.</li>
+  </ul>
+  <p>Made by <a data-link="author">Joshua Aaron</a> for teaching, learning and exploring.</p>
 
-        <h3>Your work stays with you</h3>
-        <ul>
-          <li>No accounts, no analytics, no cookies, and no AI assistant built in.</li>
-          <li id="about-clearing">Clearing the browser's data clears your notebooks too, so download anything you want to keep.</li>
-        </ul>
+  <h2 id="where">Where work is kept</h2>
+  <ul>
+    <li>Notebooks, files and settings are kept <span data-here>in this browser</span>. <span data-in="tab">Another browser or another computer won't have them, and clearing this browser's data for dewcode deletes them.</span><span data-in="app">Another computer won't have them, and removing dewcode from this computer may remove them.</span></li>
+    <li>There is no other copy, so nobody can get lost work back. <b>Download all</b>, at the foot of the column on the left, saves everything as one .zip. Adding that .zip to dewcode brings it all back, on any computer.</li>
+    <li>Chrome and Edge, on a laptop or desktop, can keep the work in a folder on the computer as well, as ordinary files: <b>Keep in a folder…</b>, at the foot of the column.</li>
+    <li>Something deleted can be put back for 30 days, from Recently deleted.</li>
+  </ul>
 
-        <h3>Without the internet</h3>
-        <ul>
-          <li>Install dewcode as an app, or keep using it here.</li>
-          <li>Open a notebook once while you're online, and Python works offline after that.</li>
-        </ul>
-        <div class="offline-slot"></div>
+  <h2 id="offline">Installing it, and using it offline</h2>
+  <p>dewcode works without the internet once a notebook has been opened with it: that first time brings Python, about 30 MB, and keeps it. Installed, dewcode opens in a window of its own and asks the browser to keep its work. Safari clears what a website has kept after seven days without a visit, but not once it is installed.</p>
+  <div class="offline-slot"></div>
+  <button type="button" class="install-button" hidden>Install dewcode</button>
 
-        <h3>Tell me what you think</h3>
-        <p>If something breaks or confuses you, I'd love to hear about it.</p>
-        <ul class="links">
-          <li><a data-link="newIssue">Report a problem or suggest a change</a><span>On GitHub, with a free account.</span></li>
-          <li><a data-link="source">The source code</a><span>dewcode is free software.</span></li>
-          <li><a data-link="contributing">How to contribute</a><span>Run it yourself and send a change.</span></li>
-        </ul>
+  <h2 id="privacy">Privacy</h2>
+  <ul>
+    <li>No accounts, no analytics, no cookies, and no AI assistant built in.</li>
+    <li>Code runs on the computer it is typed on. dewcode doesn't send it, or anything else in a notebook, anywhere.</li>
+    <li>dewcode's own pages come from <span data-site></span>, and Python from <span data-python></span>. Like any website, those two can see the address of a computer that asks them for a file.</li>
+    <li>A link to a notebook has the notebook inside it, so whoever has the link can read it. The part of the link that holds it is never sent to a website.</li>
+    <li>A notebook's own code can ask other websites for things, if whoever wrote it wants that.</li>
+  </ul>
 
-        <h3>Elsewhere</h3>
-        <ul class="links">
-          <li><a data-link="dewlab">dewlab</a><span>My Python and data tutorials for the classroom.</span></li>
-          <li><a data-link="author">My website</a><span data-host="author"></span></li>
-          <li><a data-link="github">My GitHub</a><span data-host="github"></span></li>
-        </ul>
+  <h2 id="licences">Licences and thanks</h2>
+  <ul>
+    <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
+    <li>The Tour, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
+    <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
+    <li>Set in Literata, drawn for long reading on screens, with code in Atkinson Hyperlegible Mono, designed by the Braille Institute so that letters like l, I and 1 can't be confused. Atkinson Hyperlegible, Lexend and OpenDyslexic are in Settings.</li>
+  </ul>
 
-        <h3>Licence and thanks</h3>
-        <ul>
-          <li>dewcode's code is under the <a data-link="licence">Mozilla Public License 2.0</a>.</li>
-          <li>The Tour, the examples and the Reference are under CC BY-NC-SA 4.0. The code inside them is under MIT-0, so copy it anywhere.</li>
-          <li>Built on <a data-link="pyodide">Pyodide</a>, CodeMirror and marked. The service worker is adapted from coi-serviceworker.</li>
-          <li>Set in Literata, drawn for long reading on screens, with code in Atkinson Hyperlegible Mono, designed by the Braille Institute so letters like l, I and 1 can't be confused. Atkinson Hyperlegible, Lexend and OpenDyslexic are in Settings for the page.</li>
-        </ul>
-      </div>
+  <h2 id="report">Report a problem, or help</h2>
+  <p>If something breaks or is confusing, please say so: what you did, what you expected, and what happened.</p>
+  <ul class="links">
+    <li><a data-link="newIssue">Report a problem or suggest a change</a><span>On GitHub, with a free account.</span></li>
+    <li><a data-link="source">The source code</a><span>Everything dewcode is made of.</span></li>
+    <li><a data-link="contributing">How to contribute</a><span>Run it yourself and send a change.</span></li>
+    <li><a data-link="dewlab">dewlab</a><span>Python and data tutorials for the classroom, also by Joshua Aaron.</span></li>
+    <li><a data-link="author">Joshua Aaron's website</a><span data-host="author"></span></li>
+    <li><a data-link="github">Joshua Aaron on GitHub</a><span data-host="github"></span></li>
+  </ul>
 </template>
 </body>
 </html>

@@ -965,9 +965,40 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .ref-none[hidden] { display: none; }
 
 /* The stand-alone page: the same notes, wider, beside nothing. */
-.reference-page { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
-.reference-page h1 { margin: 0 0 0.4rem; }
-.reference-page .ref-code { font-size: 0.86rem; }
+
+/* ---------- The pages about dewcode: one frame (app/pages.js) ---------- */
+
+.about-page { max-width: 48rem; margin: 0 auto; padding: 1.1rem 1.25rem 4rem; }
+.page-nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; font-size: 0.9rem; border-bottom: 1px solid var(--rule); padding-bottom: 0.6rem; margin-bottom: 1.8rem; }
+.page-nav a { text-decoration: none; padding: 0.15rem 0; }
+.page-nav a:hover { text-decoration: underline; }
+.page-nav [aria-current] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent); }
+.page-back { margin-right: auto; }
+.page-back::before { content: "\2190\00a0"; }
+.about-page h1 { margin: 0 0 0.4rem; font-size: 2.2rem; letter-spacing: -0.02em; }
+.about-page h1:focus, .about-page h2:focus { outline: none; }
+.about-page .lede { font-size: 1.1rem; line-height: 1.5; margin: 0 0 1.2rem; max-width: 40rem; }
+.page-contents ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.4rem; font-size: 0.95rem; }
+.about-page h2 { font-size: 1.3rem; margin: 2.4rem 0 0.5rem; scroll-margin-top: calc(var(--bar) + 1rem); }
+.about-page h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+.page-body > p, .page-body > ul { max-width: 40rem; }
+.page-body > ul { padding-left: 1.2rem; margin: 0.5rem 0; }
+.page-body > ul > li { margin-bottom: 0.4rem; }
+.page-body > .links { list-style: none; padding: 0; max-width: none; border-top: 1px solid var(--rule); }
+.page-body > .links > li { border-bottom: 1px solid var(--rule); padding: 0.55rem 0; margin: 0; display: grid; grid-template-columns: 17rem 1fr; gap: 0 1rem; }
+.page-body > .links span { color: var(--pencil); }
+.page-body table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 0.95rem; line-height: 1.45; }
+.page-body th, .page-body td { text-align: left; vertical-align: top; padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.page-body thead th { color: var(--pencil); font-weight: 400; font-size: 0.88rem; border-bottom-color: var(--rule-strong); padding-block: 0.25rem; }
+.page-body td code { overflow-wrap: anywhere; }
+.about-page .ref-code { font-size: 0.86rem; }
+@media (max-width: 40rem) {
+  .page-body > .links > li { grid-template-columns: 1fr; }
+  .page-body table, .page-body tbody, .page-body tr, .page-body td, .page-body tbody th { display: block; border: 0; padding-right: 0; }
+  .page-body thead { display: none; }
+  .page-body tr { border-bottom: 1px solid var(--rule); padding: 0.4rem 0; }
+  .page-body td, .page-body tbody th { padding-block: 0.1rem; }
+}
 
 /* ---------- The colour picker ---------- */
 

@@ -11,6 +11,7 @@
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
 //   #/about         who made dewcode, where work is kept, licences
+//                   (#/about/privacy opens it at that section)
 //
 // Everything after # stays in the browser, so the site is a set of static
 // files and a share link is never sent to any server.
@@ -24,6 +25,8 @@ import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
 import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
+import { PAGES, frame, goToSection } from "./pages.js";
+import { aboutPage } from "./about.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
 import { startFolder, lendPage, onNotice, whereKept } from "./folder.js";
@@ -94,26 +97,26 @@ function showNotFound(text) {
   main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your newest notebook"))));
 }
 
-// The Reference on a page of its own, for reading beside another window. It
-// has Copy but not Insert: Insert lives in a notebook's sidebar.
-function renderReference() {
-  masthead.replaceChildren(el("span", { class: "page-name" }, "Reference"));
-  mastheadEnd.replaceChildren();
-  library.show("#/reference");
-  document.title = "Reference · dewcode";
-  main.replaceChildren(el("div", { class: "reference-page" },
-    el("h1", {}, "Reference"),
-    el("p", { class: "ref-intro" }, "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the sidebar, where Insert puts an example straight into a cell."),
-    referenceView({ language: "python" })));
+// A page about dewcode, in the frame they share (pages.js), at one of its
+// sections if the address names one.
+function renderPage(id, section, { title, lede, body, sections }) {
+  if (main.firstElementChild?.dataset.page !== id) {
+    masthead.replaceChildren(el("span", { class: "page-name" }, title));
+    mastheadEnd.replaceChildren();
+    library.show(`#/${id}`);
+    document.title = `${title} · dewcode`;
+    main.replaceChildren(frame(id, { lede, body: body(), sections }));
+  }
+  goToSection(main, section);
 }
 
-function renderAbout() {
-  masthead.replaceChildren(el("span", { class: "page-name" }, "About dewcode"));
-  mastheadEnd.replaceChildren();
-  library.show("#/about");
-  document.title = "About · dewcode";
-  main.replaceChildren(document.getElementById("about-template").content.cloneNode(true));
-}
+// Each page's title is its name in PAGES. The Reference has Copy but not
+// Insert: Insert lives in a notebook's sidebar.
+const PAGE_BODIES = {
+  reference: { sections: false, body: () => referenceView({ language: "python" }),
+    lede: "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the panel on the right, where Insert puts an example straight into a cell." },
+  about: { body: aboutPage, lede: "A place to write, run and explore code. Who made it, where work is kept, and what it is built on." },
+};
 
 // The notebook opened or changed last in this browser. On a first visit, with
 // none yet and the Tour never opened, the Tour; after that, a new notebook
@@ -147,8 +150,8 @@ async function route({ replaced = false } = {}) {
   const toNewest = async (how) => { const to = await newest(how); if (location.hash === here) location.replace(to); };
   if (head === "") { await toNewest({ tour: true }); return; }
   if (head === "help") { location.replace("#/tour"); return; }
-  if (head === "about") { renderAbout(); return; }
-  if (head === "reference") { renderReference(); return; }
+  const page = PAGES.find((p) => p.id === head);
+  if (page) { renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "new") {
     await workReady().catch(() => {});
     const nb = blankNotebook(undefined, [], library.here());
