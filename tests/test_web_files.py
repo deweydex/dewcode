@@ -72,8 +72,9 @@ def from_menu(page, cell, choice):
 
 
 def download_page(page, cell, form, tmp_path):
+    from_menu(page, cell, "Download the page…")
     with page.expect_download() as info:
-        from_menu(page, cell, f"Download the page as {form}")
+        page.get_by_role("dialog", name="Download the page").get_by_role("button", name=form).click()
     path = tmp_path / info.value.suggested_filename
     info.value.save_as(path)
     return path
@@ -214,7 +215,7 @@ def test_a_page_in_a_tab_of_its_own_has_its_files(lab):
 
 def test_a_page_downloaded_as_one_file_carries_its_files(lab, tmp_path):
     cell = add_cell(lab, "web", HTML, js=JS)
-    path = download_page(lab, cell, "one file", tmp_path)
+    path = download_page(lab, cell, "One file", tmp_path)
     lab.goto(path.as_uri())
     expect_whole(lab)
     assert paper_behind(lab.locator("h1")) == PAPER
@@ -223,7 +224,7 @@ def test_a_page_downloaded_as_one_file_carries_its_files(lab, tmp_path):
 
 def test_a_page_downloaded_as_separate_files_opens_with_no_dewcode(lab, tmp_path):
     cell = add_cell(lab, "web", HTML, js=JS)
-    path = download_page(lab, cell, "three files", tmp_path)
+    path = download_page(lab, cell, "Separate files", tmp_path)
     folder = tmp_path / "site"
     with zipfile.ZipFile(path) as z:
         assert z.testzip() is None
@@ -248,7 +249,7 @@ def test_separate_files_keep_the_students_own_stylesheet(page, tmp_path):
     add_files(page, [str(tmp_path / "style.css")])
     expect(item(page, "style.css")).to_be_attached()
     cell = add_cell(page, "web", '<link rel="stylesheet" href="style.css"><h1>Hello</h1><p>Hi</p>', css="p { color: rgb(4, 5, 6); }")
-    path = download_page(page, cell, "three files", tmp_path)
+    path = download_page(page, cell, "Separate files", tmp_path)
     with zipfile.ZipFile(path) as z:
         assert "index.html" in z.namelist()   # no path climbs, so the page is at the top
         assert z.read("style.css").decode() == "h1 { color: rgb(1, 2, 3); }"
