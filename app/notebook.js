@@ -5,8 +5,10 @@ import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
-import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
-import { zip } from "./zip.js";
+import { framePage, onePage, pageTitle } from "./webpage.js";
+import { filledIn, PAGE_MOST } from "./pagefiles.js";
+import { pathIn } from "./addresses.js";
+import { pageZip } from "./handin.js";
 import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
 import { newCell, newId, blankNotebook } from "./store.js";
@@ -14,7 +16,7 @@ import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
-import { el, icon, menu, toast, download, slug } from "./ui.js";
+import { el, icon, menu, toast, ask, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { offerOnce } from "./keep.js";
@@ -307,6 +309,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
         if (!output) continue;
         if (data.kind === "log") appendOutput(output, { type: "stream", name: data.name, text: data.text });
         else appendOutput(output, { type: "error", ename: "Error", text: data.text, hint: "" });
+      } else if (data.kind === "missing" || data.kind === "link") {
+        const output = views.get(id)?.output;
+        if (output) sayUnder(output, data, frame.tooBig);
       }
     }
   }
@@ -322,11 +327,52 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     });
   }
 
-  function renderWeb(cell, view) {
+  // The page, with the files it uses in it. What a cell above has just written
+  // is in My work first, so its picture is there to show.
+  async function renderWeb(cell, view) {
+    await work.settled();
+    const page = await filledIn(cell, folderHere(), { blank: true });
+    if (disposed) return;
     const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "Web cell page" });
-    frame.srcdoc = framePage(cell);
-    view.output.replaceChildren(frame);
+    frame.srcdoc = framePage(page);
+    frame.tooBig = page.tooBig;
+    view.output.replaceChildren(frame, ...leftOut(page));
     webFrames.set(cell.id, frame);
+  }
+
+  // What a page names and couldn't be given, said under it.
+  function leftOut(page) {
+    const said = page.missing.map(missingOnPage);
+    if (page.tooBig.length) {
+      const names = page.tooBig.map((i) => i.name).join(", ");
+      said.push(el("p", { class: "note" }, `Left out: ${names}. A page shown here can carry ${PAGE_MOST / 1024 / 1024} MB of files. Download the page as separate files and ${page.tooBig.length === 1 ? "it goes" : "they go"} too.`));
+    }
+    return said;
+  }
+
+  // What a page asks for as it runs: a file its JavaScript names, or a link
+  // pressed. One too big to give it has been named already.
+  function sayUnder(container, { kind, path, to }, tooBig) {
+    if (kind === "missing" && typeof path === "string") {
+      if (tooBig.includes(work.resolve(path, folderHere()))) return;
+      if (![...container.querySelectorAll("[data-path]")].some((box) => box.dataset.path === path)) container.append(missingOnPage({ path, folder: folderHere() }));
+      return;
+    }
+    if (typeof to !== "string") return;
+    const said = linkNote(to);
+    const last = container.querySelector(".link-note");
+    if (last) last.replaceWith(said); else container.append(said);
+  }
+
+  function linkNote(to) {
+    const path = pathIn(to);
+    if (path === null) {
+      const web = /^(https?:)?\/\//i.test(to);
+      return el("p", { class: "note link-note" }, "That link goes to ", web ? el("a", { href: to, target: "_blank", rel: "noopener" }, to) : to, ", outside this page, and can't be shown inside it.");
+    }
+    const there = work.resolve(path, folderHere())?.kind === "file";
+    return el("p", { class: "note link-note" }, "That link goes to ", el("code", {}, path), ". A Web cell shows one page, so links between pages don't work here. ",
+      there ? "They do once you download the page as separate files, which takes that file too." : `There is no ${path} in My work, either.`);
   }
 
   // ------------------------------------------------------------ cells
@@ -1112,8 +1158,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
       "open-page": { run: () => openPage(cell), when: web },
       "make-project": { run: () => makeProject(cell), when: web },
-      "download-html": { run: () => downloadPage(cell, "one"), when: web },
-      "download-zip": { run: () => downloadPage(cell, "three"), when: web },
+      "download-page": { run: () => askPageForm(cell), when: web },
       "copy-code": { run: () => copyCode(cell) },
       "add-below": { run: () => setTimeout(() => menu(more() || pythonChip, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
       "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
@@ -1154,22 +1199,34 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   // The page full size in a tab of its own. It runs in a sandboxed frame, as
-  // in the cell, so its script cannot reach dewcode or your notebooks.
-  function openPage(cell) {
+  // in the cell, so its script cannot reach dewcode or your notebooks. What it
+  // couldn't be given, and where a link goes, is said along the tab's foot.
+  async function openPage(cell) {
     const title = pageTitle(cell, nb.name);
     const tab = window.open("", "_blank");
     if (!tab) { toast("The new tab was blocked. Allow pop-ups for dewcode, or download the page instead."); return; }
     tab.opener = null;
+    const page = await filledIn(cell, folderHere(), { blank: true });
+    if (tab.closed) return;
     const doc = tab.document;
     doc.open();
-    doc.write("<!doctype html><meta charset=\"utf-8\"><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style>");
+    doc.write(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column}
+iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color:#1b2440;background:#f1f4f9;border-top:1px solid #d3ddec;padding:0 1rem;max-height:40%;overflow:auto}
+#said:empty{display:none}#said button{display:none}#said p{margin:.5rem 0}</style>`);
     doc.close();
     doc.title = title;
     const frame = doc.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts allow-modals allow-forms");
     frame.setAttribute("title", title);
-    frame.srcdoc = onePage(cell, title);
-    doc.body.append(frame);
+    frame.srcdoc = framePage(page, title);
+    const said = doc.createElement("div");
+    said.id = "said";
+    said.setAttribute("role", "status");
+    said.append(...leftOut(page));
+    doc.body.append(frame, said);
+    tab.addEventListener("message", (e) => {
+      if (e.source === frame.contentWindow && e.data?.dcweb === 1 && (e.data.kind === "missing" || e.data.kind === "link")) sayUnder(said, e.data, page.tooBig);
+    });
   }
 
   // A notebook of its own for the page, named after it, holding a copy of the cell.
@@ -1181,14 +1238,34 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     location.hash = `#/n/${project.id}`;
   }
 
-  // A Web cell's page as files that open in any browser and can go
-  // on a website: one index.html with everything inside, or index.html,
-  // style.css and script.js together in a .zip.
+  // Download the page…: as one file or as three, chosen with one press.
+  async function askPageForm(cell) {
+    const form = await ask({
+      title: "Download the page",
+      body: [el("dl", { class: "ask-choices" },
+        el("dt", {}, "One file (.html)"), el("dd", {}, "The page, with everything it uses inside it. It opens in any browser, and is easy to send."),
+        el("dt", {}, "Separate files (.zip)"), el("dd", {}, "index.html, style.css and script.js, with any files the page uses, the way a website is kept."))],
+      buttons: [{ label: "One file", value: "one" }, { label: "Separate files", value: "three" }, { label: "Cancel", value: "" }],
+    });
+    if (form) downloadPage(cell, form);
+  }
+
+  // A Web cell's page as files that open in any browser and can go on a
+  // website: one index.html with everything inside, or index.html, style.css,
+  // script.js and the files it uses in a .zip.
   async function downloadPage(cell, form) {
     const base = `${slug(nb.name) || "notebook"}-page-${cellNumber(cell)}`;
     const title = pageTitle(cell, nb.name);
-    if (form === "one") download(new Blob([onePage(cell, title)], { type: "text/html" }), `${base}.html`);
-    else download(await zip(threeFiles(cell, title)), `${base}.zip`);
+    await work.settled();
+    if (form === "one") {
+      const page = await filledIn(cell, folderHere());
+      download(new Blob([onePage(page, title)], { type: "text/html" }), `${base}.html`);
+      if (page.tooBig.length) toast(`Too large to go inside the page: ${page.tooBig.map((i) => i.name).join(", ")}. Separate files take everything.`, { timeout: 0 });
+      return;
+    }
+    const { blob, index } = await pageZip(cell, folderHere(), title);
+    download(blob, `${base}.zip`);
+    if (index.includes("/")) toast(`Once it is unzipped, the page is ${index}, since its code uses files outside its own folder.`);
   }
 
   // ------------------------------------------------------------ output
@@ -1228,18 +1305,37 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function missingFile(o) {
     if (o.ename && o.ename !== "FileNotFoundError") return null;
     const m = /No such file or directory: (['"])(.+?)\1/.exec(o.evalue || o.text || "");
-    if (!m) return null;
-    const wanted = m[2];
+    return m ? whereItIs(m[2]) : null;
+  }
+
+  // The same for a file a page names: from is the stylesheet or page in My
+  // work that names it, if not the cell, and part and line where.
+  function missingOnPage({ path, folder, from = null, part = null, line = null }) {
+    const who = from ? work.relativePath(from.id, folderHere()) : null;
+    const box = el("div", { class: "error", role: "alert", "data-path": path });
+    const item = work.resolve(path, folder);
+    if (item?.kind === "file") {
+      box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path),
+        ", a name its JavaScript put together as it ran. A page here is given only the files named in full in its code: write the whole name in quotes somewhere in the JavaScript, in a list for example, and run it again.")));
+    } else if (item) {
+      box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path), `, which is a ${item.kind}. A page can use files.`)));
+    } else box.append(whereItIs(path, { folder, who: who || "The page", from: who || whoRuns(), counts: "a website" }) || el("p", {}, path));
+    if (part) box.querySelector("p").append(` It is named in ${from ? who : `the ${part}`}, line ${line}.`);
+    return box;
+  }
+
+  function whereItIs(wanted, { folder = folderHere(), who = whoRuns(), from = who, counts = "Python" } = {}) {
     const cut = wanted.lastIndexOf("/") + 1;
     const base = wanted.slice(cut);
     if (!base) return null;
-    const folder = folderHere();
     const looked = work.joinPath(work.folderPath(folder), wanted.slice(0, cut));
     const into = work.folderAt(wanted.slice(0, cut), folder);
     const found = work.named(base).filter((i) => i.kind !== "folder" && !(into !== undefined && i.parent === into && work.pyName(i) === base));
     const box = el("div", { class: "missing" });
     const code = (text) => el("code", {}, text);
-    const said = el("p", {}, `${whoRuns()} looked for `, code(base), " in ", code(looked));
+    // C:\Users\Sam\cat.png is a place on one computer, not in My work.
+    const outside = /^[a-z]:\//i.test(wanted);
+    const said = el("p", {}, `${who} looked for `, code(base), " in ", code(outside ? wanted.slice(0, cut) : looked), outside ? ", a folder on one computer that code here can't reach" : "");
     box.append(said);
     if (!found.length) {
       said.append(`, and there is nothing called ${base} in My work. Add it with + at the top of the column, or drag it there from your computer.`);
@@ -1248,8 +1344,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const copy = (path) => el("button", { type: "button", class: "quiet", onclick: async (e) => {
       try { await navigator.clipboard.writeText(path); e.currentTarget.textContent = "Copied"; } catch { e.currentTarget.textContent = "Select and copy"; }
     } }, "Copy that path");
-    const pathFrom = (item) => [`From ${whoRuns()}, its path is `, code(`"${work.relativePath(item.id, folder)}"`), "."];
-    const capitals = (item) => (work.pyName(item) === base ? [] : [` Its name is `, code(work.pyName(item)), ": the capitals differ, and Python counts them."]);
+    const pathFrom = (item) => [`From ${from}, its path is `, code(`"${work.relativePath(item.id, folder)}"`), "."];
+    const capitals = (item) => (work.pyName(item) === base ? [] : [` Its name is `, code(work.pyName(item)), `: the capitals differ, and ${counts} counts them.`]);
     if (found.length === 1) {
       const item = found[0];
       said.append(", but it is in ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item));
@@ -1458,7 +1554,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     let ms = 0;
     const started = performance.now();
     try {
-      if (cell.kind === "web") { renderWeb(cell, view); }
+      if (cell.kind === "web") { await renderWeb(cell, view); }
       else if (cell.kind === "javascript") { ok = await runJavaScript(cell, (o) => collect(cell, o)); ms = Math.round(performance.now() - started); }
       else {
         pythonUsed = true;

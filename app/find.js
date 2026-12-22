@@ -1,7 +1,7 @@
 // Find: one field in the bar, opened from anywhere with Ctrl K (⌘K on a
 // Mac). It finds the student's notebooks, folders and files, each with its
-// folder written as a path; the headings and lines of their notebooks;
-// settings; the Reference's topics; the Tour's sections; what is in Recently
+// folder written as a path; the headings and lines of their notebooks; the
+// examples; settings; the Reference's topics; the Tour's sections; what is in Recently
 // deleted; every action, from the list in actions.js; and answers to the few
 // questions that are not a control ("how do I save?"). With nothing typed it
 // lists every action, grouped by whose it is. A slash makes it a path: week 2/ lists what is in Week 2, and
@@ -25,9 +25,9 @@ import { OWNERS, available, perform, showMe, wordOf } from "./actions.js";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEY = MAC ? "⌘K" : "Ctrl K";
-const LIMIT = { answer: 1, action: 5, notebook: 6, folder: 5, file: 6, heading: 6, setting: 4, reference: 5, tour: 4, cell: 8, deleted: 4 };
+const LIMIT = { answer: 1, action: 5, notebook: 6, folder: 5, file: 6, heading: 6, example: 8, setting: 4, reference: 5, tour: 4, cell: 8, deleted: 4 };
 const GROUPS = [
-  ["answer", "Answer"], ["notebook", "Notebooks"], ["folder", "Folders"], ["file", "Files"], ["heading", "Headings"], ["action", "Do"],
+  ["answer", "Answer"], ["notebook", "Notebooks"], ["folder", "Folders"], ["file", "Files"], ["heading", "Headings"], ["action", "Do"], ["example", "Examples"],
   ["setting", "Settings"], ["reference", "Reference"], ["tour", "In the Tour"], ["cell", "In cells"], ["deleted", "In Recently deleted"],
 ];
 
@@ -39,6 +39,7 @@ const ANSWERS = [
     text: () => (canUseFolder() ? "dewcode has no accounts. To have your work on another computer, keep it in a folder in OneDrive, or another place that saves your files, and choose that folder in dewcode there."
       : `dewcode has no accounts: your work stays ${whereKept()}. To carry it to another computer, use Download all.`),
     go: () => (canUseFolder() ? "keep-folder" : "download-all") },
+  { words: "open opening import importing handout zip unzip extract moodle teams", text: "Add files… brings in a notebook, a .zip or any other file from your computer, and so does dropping it on the page. One notebook on its own opens.", go: "add-files" },
   { words: "undo undelete trash bin deleted restore recover lost", text: "What you delete waits in Recently deleted, at the bottom of the column, for 30 days, and can be put back.", go: "trash", act: "Show Recently deleted" },
   { words: "path paths filenotfounderror notfound", text: "Code runs in its notebook's folder, which the line above the title shows. Right-click a file in the column for Copy path.", go: null },
 ];
@@ -95,7 +96,8 @@ const placeOf = (nb) => (nb.parent ? `${where(nb.parent)}${nb.name}` : nb.name);
 
 // field: where the field goes. current(): the open notebook's page, if any.
 // go(hash, then): open a page and do something there once it has opened.
-export function findView({ library, current, go }) {
+// starters: the examples, as starters/index.json lists them.
+export function findView({ library, current, go, starters = [] }) {
   const input = el("input", {
     type: "text", class: "find-input", role: "combobox", "aria-expanded": "false", "aria-controls": "find-results", "aria-autocomplete": "list",
     "aria-label": "Find a notebook, file, heading or setting", placeholder: "Find", autocomplete: "off", spellcheck: "false",
@@ -172,7 +174,8 @@ export function findView({ library, current, go }) {
     const add = (group, entry, s) => { if (s > 0) out.push({ group, score: s, ...entry }); };
 
     for (const answer of ANSWERS) {
-      const hit = words.some((w) => answer.words.split(" ").some((a) => a === w || (w.length > 3 && a.startsWith(w))));
+      // Most of a word is enough: "downlo", but not "file" for filenotfounderror.
+      const hit = words.some((w) => answer.words.split(" ").some((a) => a === w || (a.startsWith(w) && w.length * 2 > a.length)));
       const now = (v) => (typeof v === "function" ? v() : v);
       const go = now(answer.go);
       if (hit) add("answer", { label: now(answer.text), go, act: answer.act || (go && go !== "trash" ? wordOf(go) : null) }, 50);
@@ -180,8 +183,9 @@ export function findView({ library, current, go }) {
     // What can be done here now, by its word or by the words students use instead.
     for (const a of available()) {
       if (a.disabled) continue;
+      // How many other words an action has says nothing about how well it fits.
       const byWord = score(a.word, words, whole);
-      const s = Math.max(byWord > 0 ? byWord + 10 : 0, score(`${a.word} ${a.also || ""}`, words, whole));
+      const s = Math.max(byWord > 0 ? byWord + 10 : 0, score(`${a.word} ${a.also || ""}`.padEnd(80), words, whole));
       add("action", { label: a.word, detail: a.where, key: a.key, action: a.id }, s);
     }
     for (const item of work.all().values()) {
@@ -207,6 +211,11 @@ export function findView({ library, current, go }) {
           });
         });
       }
+    }
+    // By name first; the rest in the order they are listed in under the mark.
+    for (const s of starters) {
+      const found = score(s.title, words, whole) || (score(`Example ${s.title} ${s.description}`, words, whole) > 0 ? 1 : 0);
+      add("example", { label: s.title, detail: s.description, start: s.file }, found);
     }
     if (fixed) {
       for (const s of fixed.settings) add("setting", s, score(s.words, words, whole) - (fold(s.label).includes(words[0]) ? 0 : 6));
@@ -337,6 +346,7 @@ export function findView({ library, current, go }) {
       else if (item?.kind === "folder" && r.group === "path") { input.value = `${work.pathOf(item.id).slice(work.ROOT.length + 1)}/`; focus(); update(); } else library.reveal(r.id);
       return;
     }
+    if (r.group === "example") { location.hash = `#/start/${r.start}`; return; }
     if (r.group === "heading") go(`#/n/${r.nb}`, (page) => page.goTo({ heading: r.heading }));
     else if (r.group === "cell") go(`#/n/${r.nb}`, (page) => page.goTo({ cell: r.cell, line: r.line }));
     else if (r.group === "tour") go("#/tour", (page) => page.goTo({ heading: r.heading }));
@@ -355,6 +365,7 @@ export function findView({ library, current, go }) {
 
   function showInColumn(r) {
     if (r.group === "deleted") library.reveal("trash");
+    else if (r.group === "example") showMe("example");
     else if (r.id) library.reveal(r.id);
     else if (r.nb) library.reveal(r.nb);
   }

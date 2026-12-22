@@ -10,13 +10,33 @@
   "description": "A pandas table, some questions, a bar chart and a CSV file."
  },
  {
+  "file": "explore-with-a-slider.ipynb",
+  "title": "Explore with a slider",
+  "description": "Roll dice and watch the chart settle, with interact()."
+ },
+ {
+  "file": "files-and-modules.ipynb",
+  "title": "Files and modules",
+  "description": "Read a file, write one, and import code from another."
+ },
+ {
+  "file": "algebra-with-sympy.ipynb",
+  "title": "Algebra with sympy",
+  "description": "Expand, factor, solve and differentiate, drawn as maths."
+ },
+ {
   "file": "ask-a-table.ipynb",
   "title": "Ask a table questions with SQL",
-  "description": "SELECT, WHERE, ORDER BY and AVG on a table of films, then into pandas."
+  "description": "SELECT, WHERE, ORDER BY and AVG on a table of films."
  },
  {
   "file": "a-small-web-page.ipynb",
   "title": "A small web page",
   "description": "HTML, CSS and a little JavaScript, side by side."
+ },
+ {
+  "file": "a-small-game.ipynb",
+  "title": "A small game",
+  "description": "A game loop: catch falling drops with the keys or the mouse."
  }
 ]
