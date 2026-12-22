@@ -1150,8 +1150,8 @@ these scripts from a file opened off disk. For a room with no internet at all.
 In the sidebar's Settings tab, in three groups:
 
 - **Page:** theme (follow the computer, light, dark); accent colour (six, see
-  [Look](#look)); font (Literata, Atkinson Hyperlegible, this computer's, monospace; Lexend and
-  OpenDyslexic to come); high contrast; text size (16 to 24 px); line length, of code
+  [Look](#look)); font (Literata, Atkinson Hyperlegible, Lexend, OpenDyslexic, this
+  computer's, monospace); high contrast; text size (16 to 24 px); line length, of code
   (60, 72, 80, 88 or 100 characters; see [The Measure](#the-measure)).
 - **Editor:** code size, as a share of the text size (0.7 to 1.1, shown in
   pixels); spacing (compact, cozy, relaxed); cursor (thin, medium,
@@ -1211,7 +1211,13 @@ The type is Literata for the page and Atkinson Hyperlegible Mono for code,
 both kept in the site rather than fetched, so every computer shows the same
 letters and they work offline. Literata is a serif drawn for reading at
 length on screens; the page's line height rises to 1.65 for it. Atkinson
-Hyperlegible Next, the earlier default, is a choice in Settings. Settings keep
+Hyperlegible Next, the earlier default, is a choice in Settings, and so are
+Lexend and OpenDyslexic. Their files (380 KB) are among those kept for offline
+use, after the page has loaded, so they never delay it. Which font
+is easiest to read differs from person to person, so Settings makes no claim
+for either. OpenDyslexic's letters are far wider than the others', so the bar,
+tabs and buttons use a smaller cut of it, and every button stays on screen
+(`test_every_font_loads_and_keeps_the_bar_on_screen`). Settings keep
 only what differs from the defaults, so a changed default reaches everyone who
 didn't choose otherwise.
 
@@ -1531,11 +1537,12 @@ The first version, December 2026. Built and tested:
 Not built yet, in the order they are planned:
 
 1. A real folder on the computer, and OPFS; files are in IndexedDB for now.
-2. The offline zip.
-3. Lexend and OpenDyslexic among the fonts.
-4. Examples five to eight: sliders, files and modules, sympy, a game loop.
-5. Notices for a changed module, and for a private window.
-6. An automated accessibility check (axe).
+2. Examples five to eight: sliders, files and modules, sympy, a game loop.
+3. A notice for a changed module.
+4. An automated accessibility check (axe).
+
+Set aside: the offline zip, since dewcode installs and works offline, and a
+notice for a private window.
 
 ## Risks and Open Questions
 
@@ -1553,7 +1560,7 @@ Not built yet, in the order they are planned:
   widgets out by hand (`VBox`, `Button`, `.observe()`) fails with an error that
   says what to use instead. Whether that matters depends on what teachers bring.
 - **Storage.** IndexedDB in a private window may be cleared when the window
-  closes. The page should notice a private window where it can and say so.
+  closes. A notice for this is set aside.
 - **Safari.** No real-folder support; OPFS writing from the page arrived late.
   Each feature needs a Safari check by hand until CI can run WebKit.
 

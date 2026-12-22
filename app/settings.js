@@ -10,7 +10,7 @@ const KEY = "dewcode:settings";
 export const DEFAULTS = {
   theme: "auto",          // auto | light | dark
   accent: "ink",          // ink | sea | moss | heather | rust | slate (style/dewcode.css)
-  font: "serif",          // serif (Literata) | atkinson | system | mono
+  font: "serif",          // serif (Literata) | atkinson | lexend | dyslexic | system | mono
   contrast: "normal",     // normal | high
   textSize: 18,           // px, 16-24
   columns: 80,            // a line of code, in characters; prose follows at seven eighths
