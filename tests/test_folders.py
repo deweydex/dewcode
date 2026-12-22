@@ -341,3 +341,19 @@ def test_a_move_in_the_column_reaches_python_at_once(page):
     run(page, where)
     assert output(where).strip() == "/work/Week 3 hi"
     assert page.errors == []
+
+
+@needs_python
+def test_renaming_the_folder_a_notebook_is_in_keeps_its_files_beside_its_code(page):
+    named_notebook(page, "Start")
+    new_folder(page, "Week 3")
+    notebook_here(page, "Week 3", "Lab")
+    run(page, add_cell(page, "python", "import os\nopen('marks.csv', 'w').write('Aoife,71')\nos.makedirs('data')\nos.chdir('data')"))
+    row_menu(page, "Week 3", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week three")
+    page.keyboard.press("Enter")
+    expect(page.locator(".nb-where")).to_have_text("/work/Week three/")
+    cell = run(page, add_cell(page, "python", "print(os.getcwd(), sorted(os.listdir()), sorted(os.listdir('..')))"))
+    assert output(cell).strip() == "/work/Week three ['Lab.ipynb', 'data', 'marks.csv'] ['Start.ipynb', 'Week three']"
+    assert page.errors == []
