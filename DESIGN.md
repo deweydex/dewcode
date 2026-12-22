@@ -819,6 +819,7 @@ says so.
 |---|---|
 | SQL cells share one database with Python's `db`; a missing table gets a hint | `test_sql_cells_share_one_database_with_python` |
 | Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
+| A notebook from someone else runs nothing until Run, whatever its notes and saved outputs hold: eleven ways that HTML can carry code | `test_a_notebook_from_someone_else_runs_nothing` |
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
 | Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
 | A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
