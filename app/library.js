@@ -548,6 +548,7 @@ export function libraryView({ root, toggle }) {
     } else {
       items = [
         ...pathItems(id),
+        ...(/\.py$/i.test(item.name) ? [["Open as a notebook", () => openAsNotebook(id)]] : []),
         ["Download", () => downloadItem(id)],
         { label: wordOf("rename"), run: () => startRename(id), key: "F2" },
         { label: wordOf("move"), run: () => chooseMove(id) },
@@ -603,6 +604,18 @@ export function libraryView({ root, toggle }) {
     await work.saveNotebook(nb);
     toast(`Duplicated ${item.name} as ${nb.name}.`);
     focusRow(nb.id);
+  }
+
+  // A .py file's cells as a notebook of its own, beside it: its # %% marks
+  // become cells, and a file without them is one cell. The file stays as it is.
+  async function openAsNotebook(id) {
+    const item = work.get(id);
+    try {
+      const { notebook } = fromPy(new TextDecoder().decode(await getContent(id) || new Uint8Array()), item.name.replace(/\.py$/i, ""));
+      notebook.parent = item.parent;
+      await work.saveNotebook(notebook);
+      location.hash = `#/n/${notebook.id}`;
+    } catch (err) { toast(`${item.name} couldn't be opened as a notebook: ${err.message}`, { timeout: 0 }); }
   }
 
   upload.addEventListener("change", async () => {
