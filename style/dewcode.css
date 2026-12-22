@@ -605,6 +605,17 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .output .input-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
 .output .input-row input { font: inherit; font-family: var(--font-code); padding: 0.3em 0.5em; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
 
+/* A module changed since Python read it: said between Run and the output, in the
+   rust of Changed since it ran. */
+.module-notice > div {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin: 0.35rem 0 0.2rem; padding: 0.45rem 0.75rem;
+  background: color-mix(in srgb, var(--mark) 9%, var(--paper)); border-left: 3px solid var(--mark); border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.88rem; line-height: 1.5;
+}
+.module-notice p { margin: 0; flex: 1 1 20rem; }
+.module-notice code { font-family: var(--font-code); font-size: 0.92em; overflow-wrap: anywhere; }
+.module-notice button { font-size: 0.85rem; padding: 0.25em 0.7em; border: 1px solid var(--rule-strong); background: var(--paper); }
+
 /* interact(): one row per control, name | control | value, ruled off from what
    the function shows below. The value is in the code face so its width holds
    still while a slider moves. */
@@ -777,7 +788,7 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
