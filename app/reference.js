@@ -95,7 +95,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
   const search = el("input", { type: "search", class: "ref-search", autocomplete: "off", spellcheck: "false" });
   const body = el("div", { class: "ref-body" });
   const said = el("p", { class: "visually-hidden", "aria-live": "polite" });
-  const root = el("div", { class: "reference" }, chooser, el("div", { class: "ref-find" }, icon("search"), search), said, body);
+  const root = el("div", { class: "reference" }, el("h2", { class: "visually-hidden" }, "Topics"), chooser, el("div", { class: "ref-find" }, icon("search"), search), said, body);
   let current = language;
   let shown = null;
   let showing = null;     // the language being drawn, as a promise

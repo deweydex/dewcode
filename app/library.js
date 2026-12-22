@@ -136,6 +136,7 @@ export function libraryView({ root, toggle }) {
     const words = off ? "Show your notebooks and files" : "Hide your notebooks and files";
     toggle.setAttribute("aria-label", words);
     toggle.dataset.tip = words;
+    if (!handle.hidden) tellWidth(width());
   }
   toggle.addEventListener("click", () => {
     if (wide.matches) {
@@ -159,12 +160,15 @@ export function libraryView({ root, toggle }) {
     "aria-controls": "library", "aria-label": "Column width", "data-tip": "Drag to change the column's width" });
   root.after(handle);
   const width = () => Math.round(root.getBoundingClientRect().width);
-  function setWidth(px, save = true) {
-    const w = Math.min(widthMax(), Math.max(WIDTH_MIN, Math.round(px)));
-    document.documentElement.style.setProperty("--library-width", `${w}px`);
+  function tellWidth(w) {
     handle.setAttribute("aria-valuenow", String(w));
     handle.setAttribute("aria-valuemin", String(WIDTH_MIN));
     handle.setAttribute("aria-valuemax", String(widthMax()));
+  }
+  function setWidth(px, save = true) {
+    const w = Math.min(widthMax(), Math.max(WIDTH_MIN, Math.round(px)));
+    document.documentElement.style.setProperty("--library-width", `${w}px`);
+    tellWidth(w);
     if (save) keep(WIDTH, String(w));
   }
   const saved = Number(localStorage.getItem(WIDTH));
@@ -198,7 +202,7 @@ export function libraryView({ root, toggle }) {
   handle.addEventListener("dblclick", () => {
     document.documentElement.style.removeProperty("--library-width");
     try { localStorage.removeItem(WIDTH); } catch { /* nothing kept */ }
-    handle.setAttribute("aria-valuenow", String(width()));
+    tellWidth(width());
   });
   showFolded();
 
@@ -259,7 +263,8 @@ export function libraryView({ root, toggle }) {
     const rows = rowsOf(null, 1);
     const trash = work.recentlyDeleted();
     if (trash.length) rows.push(trashRow(trash));
-    if (!rows.length) rows.push(el("li", { class: "library-empty", role: "none" }, "Nothing here yet. Make a notebook with +",
+    tree.setAttribute("role", rows.length ? "tree" : "list");  // with no rows it is no tree
+    if (!rows.length) rows.push(el("li", { class: "library-empty" }, "Nothing here yet. Make a notebook with +",
       canUseFolder() && !inUse() ? [", or ", el("button", { type: "button", class: "link-button", onclick: () => openGuide() }, "open a folder you already have"), "."] : "."));
     tree.replaceChildren(...rows);
     roving(tree);
@@ -1129,7 +1134,7 @@ export function libraryView({ root, toggle }) {
         if (folder && (folder.id === id)) return;
         const here = item.parent === fid;
         const input = el("input", { type: "radio", name: "move-to", value: fid ?? "", id: `move-${fid ?? "top"}`, disabled: here ? "" : undefined });
-        options.push(el("li", { style: `--level: ${depth}` }, input,
+        options.push(el("li", { role: "none", style: `--level: ${depth}` }, input,
           el("label", { for: input.id }, icon("folder"), folder ? folder.name : "My work", here ? el("span", { class: "library-sub" }, "here now") : null)));
         for (const child of work.childrenOf(fid)) if (child.kind === "folder") add(child, depth + 1);
       };

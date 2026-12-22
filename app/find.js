@@ -110,6 +110,7 @@ export function findView({ library, current, go }) {
   let data = null;      // what was gathered when the field opened
   let fixed = null;     // the Reference, the Tour and settings: they don't change while the page is open
   let gathering = null;
+  let from = null;      // where the keyboard was, to go back to
 
   // ---------------------------------------------------------------- gathering
 
@@ -312,7 +313,7 @@ export function findView({ library, current, go }) {
     open(false);
     if (clear) input.value = "";
     root.classList.remove("open");
-    if (back && document.activeElement === input) input.blur();
+    if (back && document.activeElement === input) { if (from?.isConnected) from.focus({ preventScroll: true }); else input.blur(); }
   }
 
   function tell(text) { said.textContent = ""; requestAnimationFrame(() => { said.textContent = text; }); }
@@ -367,7 +368,7 @@ export function findView({ library, current, go }) {
     input.select();
   }
 
-  input.addEventListener("focus", () => { root.classList.add("open"); prepare(); update(); });
+  input.addEventListener("focus", (e) => { from = e.relatedTarget; root.classList.add("open"); prepare(); update(); });
   input.addEventListener("input", () => update());
   input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) close({ back: false }); }, 0));
   input.addEventListener("keydown", (e) => {

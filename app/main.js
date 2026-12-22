@@ -194,7 +194,7 @@ function go(hash, then) {
 // that, once per visit, rather than a cramped page with no explanation.
 function smallScreenNote() {
   const narrow = matchMedia("(max-width: 40rem)");
-  const note = el("div", { class: "small-screen-note", role: "note", hidden: "" },
+  const note = el("aside", { class: "small-screen-note", "aria-label": "On a small screen", hidden: "" },
     el("p", {}, "dewcode works best on a bigger screen: a laptop, a desktop, or a tablet turned sideways. You can look around here, but the cells will be cramped."),
     el("button", { type: "button", onclick: () => { sessionStorage.setItem("dewcode:small-screen-note", "closed"); note.hidden = true; } }, "Close"));
   const show = () => { note.hidden = !narrow.matches || sessionStorage.getItem("dewcode:small-screen-note") === "closed"; };
@@ -219,6 +219,8 @@ library = libraryView({ root: document.getElementById("library"), toggle: docume
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
 bar.insertBefore(findView({ library, current: () => open, go }), document.getElementById("masthead-install"));
 window.addEventListener("hashchange", () => route());
+// "#main" is a place on this page and not an address of dewcode's.
+document.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 // The folder on the computer, if the student chose one: what it needs of the
 // notebook on show, and the page again when that notebook changed there.
 lendPage({

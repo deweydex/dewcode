@@ -484,7 +484,9 @@ export async function pythonFiles(notebookId) {
   await ready();
   const live = [...items.values()].filter(isLive).sort((a, b) => depth(a.id, items) - depth(b.id, items));
   const bodies = await getContents(live.filter((i) => i.kind !== "folder").map((i) => i.id));
-  const entries = live.map((i) => (i.kind === "folder" ? { path: pathOf(i.id), dir: true } : { path: pathOf(i.id), bytes: bytesOf(i, bodies.get(i.id)) }));
+  // Without what was deleted while its contents were read, as an empty
+  // notebook is when another opens in its place.
+  const entries = live.filter((i) => isLive(items.get(i.id))).map((i) => (i.kind === "folder" ? { path: pathOf(i.id), dir: true } : { path: pathOf(i.id), bytes: bytesOf(i, bodies.get(i.id)) }));
   const own = notebookId && isLive(items.get(notebookId)) ? items.get(notebookId) : null;
   return { entries, cwd: own ? folderPath(own.parent) : ROOT, readonly: own ? pathOf(own.id) : null };
 }
