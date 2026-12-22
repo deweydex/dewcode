@@ -18,7 +18,7 @@
 import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { getNotebook, blankNotebook, newId } from "./store.js";
-import { saveNotebook, ready as workReady, notebooks, markOpened } from "./work.js";
+import { saveNotebook, ready as workReady, notebooks, markOpened, run as change, planNewFolder, planNewFile } from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
@@ -47,7 +47,7 @@ async function loadStarters() {
 async function fetchNotebook(path) {
   const response = await fetch(new URL(path, base));
   if (!response.ok) throw new Error(`${path} could not be loaded`);
-  return fromIpynb(await response.text()).notebook;
+  return fromIpynb(await response.text());
 }
 
 // In the installed app the Tour says "on this computer" where a tab says "in
@@ -145,9 +145,17 @@ async function route({ replaced = false } = {}) {
   if (head === "start") {
     const entry = starters.find((s) => s.file === arg);
     if (!entry) { showNotFound("That example isn't one of dewcode's."); return; }
-    const nb = await fetchNotebook(`starters/${entry.file}`);
+    const { notebook: nb, files } = await fetchNotebook(`starters/${entry.file}`);
     nb.name = entry.title;
     nb.parent = library.here();
+    // One that comes with files gets a folder of its own to hold them, at the
+    // top of My work. Started again it gets a second folder, so neither copy
+    // can change the other's.
+    if (files.length) {
+      await workReady();
+      nb.parent = (await change(() => planNewFolder(null, entry.title))).item.id;
+      for (const { name, bytes, folder } of await library.besideAt(nb.parent, files)) await change(() => planNewFile(folder, name, bytes));
+    }
     await saveNotebook(nb);
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
@@ -161,7 +169,7 @@ async function route({ replaced = false } = {}) {
     if (!nb) { showNotFound(installed() ? "There's no notebook at this address on this computer." : "There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
     markOpened(arg);
   } else if (head === "tour") {
-    nb = await fetchNotebook("notebooks/tour.ipynb");
+    ({ notebook: nb } = await fetchNotebook("notebooks/tour.ipynb"));
     if (installed()) inTheApp(nb);
     nb.name = "Tour";
     mode = "tour";

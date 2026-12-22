@@ -212,9 +212,10 @@ export function findView({ library, current, go, starters = [] }) {
         });
       }
     }
+    // By name first; the rest in the order they are listed in under the mark.
     for (const s of starters) {
-      const inTitle = score(s.title, words, whole);
-      add("example", { label: s.title, detail: "Opens as your own copy", start: s.file }, inTitle || score(`${s.title} ${s.description} example`, words, whole) - 6);
+      const found = score(s.title, words, whole) || (score(`Example ${s.title} ${s.description}`, words, whole) > 0 ? 1 : 0);
+      add("example", { label: s.title, detail: s.description, start: s.file }, found);
     }
     if (fixed) {
       for (const s of fixed.settings) add("setting", s, score(s.words, words, whole) - (fold(s.label).includes(words[0]) ? 0 : 6));

@@ -222,7 +222,9 @@ export function libraryView({ root, toggle, starters = [] }) {
     const id = currentId();
     if (id && work.all().size) {
       const live = work.isLive(work.get(id));
-      if (currentWasLive && !live) location.hash = "#/";
+      // Unless the reader is already on the way somewhere else: an empty
+      // notebook is dropped as they leave it (notebook.js).
+      if (currentWasLive && !live && location.hash === route) location.hash = "#/";
       currentWasLive = live;
     }
   }
@@ -1262,6 +1264,8 @@ export function libraryView({ root, toggle, starters = [] }) {
     },
     // Where a new notebook goes: beside the one on show.
     here,
+    // Where the files packed inside an example go (main.js saves them).
+    besideAt,
     // Move something, asking what the column's own moves ask.
     move: (id, folder) => moveTo(id, folder),
     // From Find: show something in the column, or put it back from Recently deleted.
