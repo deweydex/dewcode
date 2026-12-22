@@ -1,8 +1,8 @@
 // Find: one field in the bar, opened from anywhere with Ctrl K (⌘K on a
 // Mac). It finds the student's notebooks, folders and files, each with its
 // folder written as a path; the headings and lines of their notebooks;
-// settings; the Reference's topics; the Tour's sections; what is in Recently
-// deleted; every action, from the list in actions.js; and answers to the few
+// settings; the Reference's topics; the Tour's sections; the examples; what is
+// in Recently deleted; every action, from the list in actions.js; and answers to the few
 // questions that are not a control ("how do I save?"). With nothing typed it
 // lists every action, grouped by whose it is. A slash makes it a path: week 2/ lists what is in Week 2, and
 // ../ climbs from the open notebook's folder, so the box is a place to
@@ -25,10 +25,10 @@ import { OWNERS, available, perform, showMe, wordOf } from "./actions.js";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEY = MAC ? "⌘K" : "Ctrl K";
-const LIMIT = { answer: 1, action: 5, notebook: 6, folder: 5, file: 6, heading: 6, setting: 4, reference: 5, tour: 4, cell: 8, deleted: 4 };
+const LIMIT = { answer: 1, action: 5, notebook: 6, folder: 5, file: 6, heading: 6, setting: 4, reference: 5, tour: 4, example: 8, cell: 8, deleted: 4 };
 const GROUPS = [
   ["answer", "Answer"], ["notebook", "Notebooks"], ["folder", "Folders"], ["file", "Files"], ["heading", "Headings"], ["action", "Do"],
-  ["setting", "Settings"], ["reference", "Reference"], ["tour", "In the Tour"], ["cell", "In cells"], ["deleted", "In Recently deleted"],
+  ["setting", "Settings"], ["reference", "Reference"], ["tour", "In the Tour"], ["example", "Start from an example"], ["cell", "In cells"], ["deleted", "In Recently deleted"],
 ];
 
 // A handful of written answers, to the questions students ask in words a
@@ -95,7 +95,8 @@ const placeOf = (nb) => (nb.parent ? `${where(nb.parent)}${nb.name}` : nb.name);
 
 // field: where the field goes. current(): the open notebook's page, if any.
 // go(hash, then): open a page and do something there once it has opened.
-export function findView({ library, current, go }) {
+// starters: the examples, as starters/index.json lists them.
+export function findView({ library, current, go, starters }) {
   const input = el("input", {
     type: "text", class: "find-input", role: "combobox", "aria-expanded": "false", "aria-controls": "find-results", "aria-autocomplete": "list",
     "aria-label": "Find a notebook, file, heading or setting", placeholder: "Find", autocomplete: "off", spellcheck: "false",
@@ -213,6 +214,8 @@ export function findView({ library, current, go }) {
       for (const r of fixed.reference) add("reference", r, score(r.words, words, whole));
       for (const t of fixed.tour) add("tour", t, score(t.words, words, whole));
     }
+    // The examples keep the order they are listed in under the mark.
+    for (const s of starters) add("example", { label: s.title, detail: s.description, start: s.file }, score(`Example ${s.title} ${s.description}`, words, whole) > 0 ? 1 : 0);
     const shown = [];
     for (const [group] of GROUPS) shown.push(...out.filter((r) => r.group === group).sort((a, b) => b.score - a.score).slice(0, LIMIT[group]));
     return shown;
@@ -340,6 +343,7 @@ export function findView({ library, current, go }) {
     if (r.group === "heading") go(`#/n/${r.nb}`, (page) => page.goTo({ heading: r.heading }));
     else if (r.group === "cell") go(`#/n/${r.nb}`, (page) => page.goTo({ cell: r.cell, line: r.line }));
     else if (r.group === "tour") go("#/tour", (page) => page.goTo({ heading: r.heading }));
+    else if (r.group === "example") go(`#/start/${r.start}`);
     else if (r.group === "setting") withPage((page) => page.openSetting(r.label));
     else if (r.group === "reference") withPage((page) => page.openReference(r.lang, r.entry, r.section), () => { location.hash = "#/reference"; });
   }

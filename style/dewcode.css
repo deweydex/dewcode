@@ -1178,6 +1178,9 @@ dialog.ask p { margin: 0 0 0.75rem; }
 .intro-section { margin-top: 2rem; }
 .intro-section .hint { color: var(--pencil); font-size: 0.9rem; }
 .intro .ruled { border-top-color: var(--rule-strong); }
+/* An example's whole name shows: its last word may be the one that says what it is (SQL). */
+.intro-examples .title { flex: 3; white-space: normal; }
+.intro-examples .desc { flex: 5; }
 .intro-more { margin-top: 1.75rem; border-top: 1px solid var(--rule-strong); }
 .intro-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0 0.2rem; }
 .intro-more > summary::-webkit-details-marker { display: none; }

@@ -83,7 +83,7 @@ connection.
 | Reference | Short notes per language in the sidebar, with examples to insert; a colour picker | A first course looks up the same few things again and again; beside the cell, the answer is one click from where it is used |
 | Editing a text cell | Only from its Edit button, which reads Display while open | Clicking the words selects them, so a teacher can point at a line and a student can copy it, without the words turning into Markdown |
 | Appearance | Every setting dewlab's Notebook offers | Readers choose what suits them |
-| Starters | A gallery of six to eight notebooks | Something to begin from besides an empty page |
+| Starters | A gallery of eight notebooks | Something to begin from besides an empty page |
 | Look | A school copybook without the margin: cool white page, blue-black ink, a rust drop for the mark, each cell naming its kind at its top right in a colour of its own | The margin was a copybook's place for the question number; on a screen it was a column of empty paper beside every cell, and the kind and run number sit better on the cell itself |
 | Type | Literata for the page, Atkinson Hyperlegible Mono for code, both kept in the site | A serif drawn for long reading on screens; code keeps the Braille Institute's mono, where confusing l, I and 1 or O and 0 costs most. Atkinson Hyperlegible Next stays one choice away in Settings |
 | Themes | Light, dark, or follow the computer | Both are designed, not one derived from the other |
@@ -104,7 +104,7 @@ and beside the column of notebooks and files.
 | `#/` | Your newest notebook | The one you last changed; on a first visit, the Tour; after that, with none yet, a new one |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
-| `#/start/<file>` | (none) | Makes your own copy of an example and opens it |
+| `#/start/<file>` | (none) | Makes your own copy of an example, with its files in a folder of its own if it has any, and opens it |
 | `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
@@ -348,11 +348,13 @@ It finds, in this order, each group with a few at most:
 5. **The Reference**, by section and topic, in all four languages; choosing
    one opens it in the panel, unfolded, its heading focused.
 6. **The Tour**, by its headings.
-7. **Lines of cells**, code and text alike; choosing one opens its notebook
+7. **The examples**, by their names and what each teaches; *example* lists all
+   of them, in the order they have under the mark. Choosing one opens a copy.
+8. **Lines of cells**, code and text alike; choosing one opens its notebook
    with the line chosen.
-8. **Recently deleted**, with where it was and when; choosing one puts it back.
+9. **Recently deleted**, with where it was and when; choosing one puts it back.
 
-Between headings and settings, a ninth group, **Do**: the actions that apply
+Between headings and settings, a tenth group, **Do**: the actions that apply
 now, from the list in A Place for Every Control, found by their word or by the
 words students use instead (*upload*, *restart kernel*, *dark*). Each says
 where it lives, and its key if it has one. Enter does it. Shift+Enter is
@@ -373,8 +375,8 @@ into it, in the field, as completion inside quotes does. A path that reaches no
 folder says so. So the field is a place to try a path and have the tree answer.
 
 The notebook on show is searched as it is on the page, not as last saved.
-Settings, the Reference and the Tour are read once a page; notebooks each time
-the field opens.
+Settings, the Reference, the Tour and the examples' list are read once a page;
+notebooks each time the field opens.
 
 ### A Place for Every Control
 
@@ -687,6 +689,7 @@ says so.
 | The `.html` copy shows the notebook and its outputs, holds no script, and its link opens the notebook in dewcode | `test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back` |
 | Every cell of the Tour runs | `test_every_tour_cell_runs` |
 | Every cell of every example runs | `test_every_example_cell_runs` |
+| An example that comes with files opens in a folder of its own with them beside it; started again, it makes a second folder and asks nothing | `test_an_example_that_comes_with_files_gets_a_folder_of_its_own_each_time` |
 | The sidebar's edge can be dragged and moved by keyboard, and its width is kept | `test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard` |
 | Variables, Reference and Settings each open their part of the panel, show which is open, and shut it | `test_each_panel_button_opens_its_part_and_shuts_it_again` |
 | Clear all outputs empties every cell and can be undone; Keys lists the keys | `test_the_notebook_menu_clears_every_output_and_can_bring_them_back` |
@@ -742,6 +745,7 @@ says so.
 | Ctrl K opens Find; a file shows its folder and Enter shows it in the column; a notebook opens; a line of a cell opens its notebook with the line chosen; Escape clears, then closes | `test_find_reaches_files_notebooks_and_lines_with_where_they_are` |
 | A slash in Find looks inside a folder, from the notebook's folder for `../`, a folder anywhere by its name, capitals aside; choosing a folder goes into it | `test_a_slash_looks_inside_a_folder_from_the_notebook_on_show` |
 | Find goes to a heading, opens a setting with its control focused, a Reference topic opened in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
+| Find lists the examples, and finds one by its name; choosing it opens a copy | `test_an_example_is_found_by_its_name_and_opens_as_a_notebook` |
 | What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
@@ -1382,20 +1386,43 @@ fails if any cell errors where it should not, or if the cell tagged
 
 ### Starters
 
-Six to eight notebooks, under the mark. The first four are written:
+Eight notebooks, under the mark, from the first hour onwards: the five in
+Python, then SQL, then the two that make a web page.
 
 1. **Hello, Python**: printing, names, `input()`, a loop.
 2. **A chart from a table**: a made-up class survey in pandas, questions, a bar
    chart, a CSV file.
-3. **Ask a table questions with SQL**: SELECT, WHERE, ORDER BY and AVG on a
+3. **Explore with a slider**: how many times must a die be rolled before it
+   looks fair? A function that draws the rolls, then `interact()` to change
+   how many. Moving the slider is the lesson: with few rolls the bars jump,
+   with many they settle. Then several dice at once, with a slider and a
+   dropdown.
+4. **Files and modules**: comes with a module, `rain_tools.py`, and a table,
+   `data/rain.csv`. List the folder, read the table, import the module, write
+   a file in a new folder, and the paths between them all.
+5. **Algebra with sympy**: expand, factor, solve, rearrange a formula,
+   differentiate, each answer drawn as maths. It says that the first cell
+   downloads sympy, which takes a moment and needs the internet that once.
+6. **Ask a table questions with SQL**: SELECT, WHERE, ORDER BY and AVG on a
    table of Irish animated films, then into pandas.
-4. **A small web page**: a Web cell whose JavaScript box makes a button
+7. **A small web page**: a Web cell whose JavaScript box makes a button
    work, and a JavaScript cell to try JavaScript on its own.
+8. **A small game**: a ball that moves, to show the loop alone, then a game
+   in about a hundred lines: drops fall, and a bucket catches them. The numbers
+   to change are at its top. Nothing moves until Start is pressed. The arrow
+   keys go to the game only while it is focused, which a line round it shows;
+   clicking elsewhere stops it, and Clear takes the page away. For a reader
+   whose computer reduces motion, the drops fall slowly and don't speed up.
 
-To come: **Explore with a slider** (`interact()`), **Files and modules**,
-**Maths with sympy**, **Make a game loop**.
+Each opens as the student's own copy, ends with something to try, and runs from
+top to bottom without an error. The same browser check runs every starter.
 
-Each opens as the student's own copy. The same browser check runs every starter.
+An example that comes with files has them packed inside, as Download or Share
+packs a notebook's. It opens in a folder named after it, the files put back at
+the paths its code uses. Started again, it makes a second folder rather than
+asking about names already there: each copy has its own files, so a module
+changed in one doesn't change the other. In the repository the packed files are
+kept as plain text, not base64, so they can be read and edited where they are.
 
 ## The Reference
 
@@ -1572,7 +1599,7 @@ before the launch.
 
 The first version, December 2026. Built and tested:
 
-- the band under the mark, the Tour, the examples, the not-here page;
+- the band under the mark, the Tour, eight examples, the not-here page;
 - all five kinds of cell, with Run, Run all, Stop, and Python's chip with Restart Python;
 - Python: shared names, the last line shown, live print(), display(), tables,
   plots, input(), Stop that keeps names, errors with hints, libraries loaded on
@@ -1611,7 +1638,6 @@ The first version, December 2026. Built and tested:
 Not built yet, in the order they are planned:
 
 1. Web cells that use the folder's files.
-2. Examples five to eight: sliders, files and modules, sympy, a game loop.
 3. A notice for a changed module.
 4. An automated accessibility check (axe).
 
