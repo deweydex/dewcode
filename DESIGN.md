@@ -233,8 +233,8 @@ folders first, then notebooks, then files, each by name.
   `../Week 2/marks.csv`) and **Copy full path** (`/work/Week 2/marks.csv`),
   each showing the path it copies. Then a folder: New notebook here, New folder here, Add files here…, Rename, Move
   to…, Delete. A notebook: Rename, Duplicate, Move to…, Download or share…,
-  Delete (the bar's ⋯ shows the same). A file: Download, Rename, Move to…,
-  Delete. Rename shows F2 and Delete shows Del, the tree's keys.
+  Delete (the bar's ⋯ shows the same). A file: Open as a
+  notebook (a `.py`), Download, Rename, Move to…, Delete. Rename shows F2 and Delete shows Del, the tree's keys.
 - **The notebook on show** is marked, has a download arrow, **Download or share**,
   and unfolds to its headings (`#` to `###` in its text cells, not inside
   code), which hang off a short rust line. Choosing a heading scrolls to it,
@@ -779,6 +779,12 @@ says so.
 | A file that shows nothing says why; input() and Stop work | `test_a_file_that_prints_nothing_says_why_and_input_and_stop_work` |
 | A heading goes to its line, and Find switches back to the same place | `test_the_heading_and_the_cursor_carry_across` |
 | At laptop widths the bar's buttons stay clear of Find | `test_the_bars_buttons_stay_clear_of_find` |
+
+### Opening a File
+
+| Criterion | Checked by |
+|---|---|
+| A `.py` file opens as a notebook of its own beside it, and stays as it is; no other file is offered it | `test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is` |
 
 ### Offline and Installing
 
