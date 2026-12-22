@@ -1866,7 +1866,7 @@ export function settingsPanel(rerender) {
     el("h3", {}, "Page"),
     segmented("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], "Theme"),
     swatches(),
-    select("font", [["serif", "Literata, a serif (default)"], ["atkinson", "Atkinson Hyperlegible"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
+    select("font", [["serif", "Literata, a serif (default)"], ["atkinson", "Atkinson Hyperlegible"], ["lexend", "Lexend"], ["dyslexic", "OpenDyslexic"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
     segmented("contrast", [["normal", "Normal"], ["high", "High"]], "Contrast"),
     range("textSize", 16, 24, 1, "Text size", "px"),
     select("columns", [[60, "60 characters"], [72, "72 characters"], [80, "80 characters (default)"], [88, "88 characters"], [100, "100 characters"]], "Line length"),

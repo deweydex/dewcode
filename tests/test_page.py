@@ -266,6 +266,29 @@ def test_the_page_is_set_in_characters(page):
     assert page.errors == []
 
 
+def test_every_font_loads_and_keeps_the_bar_on_screen(page):
+    new_notebook(page)
+    add_cell(page, "text", "# A heading long enough to reach the kind at the top right of its cell")
+    page.keyboard.press("Escape")
+    fonts = {"lexend": "Lexend", "dyslexic": "OpenDyslexic", "atkinson": "Atkinson Next", "serif": "Literata"}
+    page.locator(".masthead-settings button").click()
+    for value, family in fonts.items():
+        page.get_by_label("Font", exact=True).select_option(value)
+        assert page.evaluate("f => document.fonts.load(`700 20px '${f}'`).then(l => l.length)", family) == 1, family
+        for width in (1440, 1280, 1024):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.wait_for_timeout(100)
+            seen = page.evaluate("""() => {
+              const words = document.createRange();
+              words.selectNodeContents(document.querySelector('.cell-prose h1'));
+              const corner = document.querySelector('.cell-corner').getBoundingClientRect();
+              const under = [...words.getClientRects()].some(r => r.right > corner.left + 2 && r.top < corner.bottom - 2);
+              return { over: document.documentElement.scrollWidth - innerWidth, under };
+            }""")
+            assert seen == {"over": 0, "under": False}, (value, width)
+    assert page.errors == []
+
+
 def test_give_feedback_offers_three_doors_and_closes_with_escape(page):
     new_notebook(page)
     button = column(page).get_by_role("button", name="Give feedback")

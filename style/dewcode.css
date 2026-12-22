@@ -21,6 +21,18 @@
 @font-face { font-family: "Atkinson Mono"; src: url("fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Atkinson Mono"; src: url("fonts/atkinson-hyperlegible-mono-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "Atkinson Mono"; src: url("fonts/atkinson-hyperlegible-mono-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+/* Two choices in Settings, fetched only when chosen. Lexend has no italic, so
+   the browser slants it. OpenDyslexic's letters are large for their size:
+   size-adjust brings them to the height of Literata's. They are also far
+   wider, so buttons, tabs and the bar use a smaller cut of the same files,
+   which keeps every button on screen. */
+@font-face { font-family: "Lexend"; src: url("fonts/lexend-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Lexend"; src: url("fonts/lexend-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "OpenDyslexic"; src: url("fonts/opendyslexic-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 90%; }
+@font-face { font-family: "OpenDyslexic"; src: url("fonts/opendyslexic-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; size-adjust: 90%; }
+@font-face { font-family: "OpenDyslexic"; src: url("fonts/opendyslexic-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; size-adjust: 90%; }
+@font-face { font-family: "OpenDyslexic Small"; src: url("fonts/opendyslexic-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 77%; }
+@font-face { font-family: "OpenDyslexic Small"; src: url("fonts/opendyslexic-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; size-adjust: 77%; }
 
 /* ---------- Values ---------- */
 
@@ -112,6 +124,10 @@
 :root[data-cursor="medium"] { --cursor-width: 3px; }
 :root[data-cursor="thick"] { --cursor-width: 5px; }
 :root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; --prose-char: 0.4em; }
+:root[data-font="lexend"] { --font-body: "Lexend", system-ui, sans-serif; --line: 1.6; --prose-char: 0.46em; }
+:root[data-font="dyslexic"] { --font-body: "OpenDyslexic", system-ui, sans-serif; --line: 1.7; --prose-char: 0.68em; }
+:root[data-font="dyslexic"] :is(.masthead, .view-switch, .sidebar [role="tablist"], .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
+:root[data-font="dyslexic"] :is(.nb-name, .cell-prose h1) { font-size: 1.6rem; }
 :root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; --prose-char: 0.632em; }
 :root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; --prose-char: 0.44em; }
 
@@ -510,6 +526,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell[data-kind="text"] .cell-editor { background: transparent; border-style: dashed; }
 .cell[data-kind="text"].rendered .cell-editor { display: none; }
 .cell-prose { padding: 0.35rem 0.1rem 0.2rem; border-radius: var(--radius); }
+/* Writing goes round the kind and ⋯ at the cell's top right, where code fades under them. */
+.cell[data-kind="text"] .cell-prose::before { content: ""; float: right; width: 7.2rem; height: 1.5rem; }
 .cell-prose > :first-child { margin-top: 0; }
 .cell-prose > :last-child { margin-bottom: 0; }
 .cell-prose h1 { font-size: 1.9rem; letter-spacing: -0.02em; margin: 0.3em 0 0.4em; }
