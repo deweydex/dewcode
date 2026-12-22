@@ -1212,7 +1212,8 @@ both kept in the site rather than fetched, so every computer shows the same
 letters and they work offline. Literata is a serif drawn for reading at
 length on screens; the page's line height rises to 1.65 for it. Atkinson
 Hyperlegible Next, the earlier default, is a choice in Settings, and so are
-Lexend and OpenDyslexic, which a browser fetches only once chosen. Which font
+Lexend and OpenDyslexic. Their files (380 KB) are among those kept for offline
+use, after the page has loaded, so they never delay it. Which font
 is easiest to read differs from person to person, so Settings makes no claim
 for either. OpenDyslexic's letters are far wider than the others', so the bar,
 tabs and buttons use a smaller cut of it, and every button stays on screen

@@ -21,7 +21,7 @@
 @font-face { font-family: "Atkinson Mono"; src: url("fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Atkinson Mono"; src: url("fonts/atkinson-hyperlegible-mono-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "Atkinson Mono"; src: url("fonts/atkinson-hyperlegible-mono-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
-/* Two choices in Settings, fetched only when chosen. Lexend has no italic, so
+/* Two choices in Settings, which no page waits for unless chosen. Lexend has no italic, so
    the browser slants it. OpenDyslexic's letters are large for their size:
    size-adjust brings them to the height of Literata's. They are also far
    wider, so buttons, tabs and the bar use a smaller cut of the same files,
