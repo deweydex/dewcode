@@ -21,10 +21,11 @@ import { here } from "./offline.js";
 import * as work from "./work.js";
 
 let handle = null;
-let now = { kind: "none", name: "", left: [], error: "" };
+let now = { kind: "none", name: "", left: [], held: [], error: "" };
 let pending = false;       // My work has something the folder doesn't yet, and no pass has begun on it
 let page = null;           // the notebook on show, lent by main.js: { id, busy(), unsaved(), flush(), reopen() }
 let timer = null;
+let again = null;          // the next try, after something couldn't be written
 let queued = null;         // "push" or "look": the pass to make next
 let passing = null;
 let sending = false;       // the pass being made began with something to send
@@ -49,7 +50,7 @@ function set(change) { now = { ...now, ...change }; tell(); }
 // Where the notebook is saved, under its title; null while it is on its way.
 export function savedWords() {
   if (now.kind === "none") return `Saved ${here()}`;
-  if (now.kind === "on") return pending || passing ? null : `Saved in your ${now.name} folder`;
+  if (now.kind === "on" && !now.held.some((h) => h.what === "save" && h.id === page?.id)) return pending || passing ? null : `Saved in your ${now.name} folder`;
   return `Saved ${here()}, not yet in your ${now.name} folder`;
 }
 
@@ -121,7 +122,8 @@ function stop() {
   clearTimeout(timer);
   observer?.disconnect();
   observer = null;
-  set({ kind: "none", name: "", left: [], error: "" });
+  clearTimeout(again);
+  set({ kind: "none", name: "", left: [], held: [], error: "" });
 }
 
 // ------------------------------------------------------------------ when
@@ -202,6 +204,7 @@ async function pass(looking, { onStep, first = false } = {}) {
   if (!known || !handle || !(await handle.isSameEntry(known.handle))) { queued = null; setTimeout(recall, 0); return null; }
   const held = (id) => page?.id === id && (page.busy() || page.unsaved());
   let seen = null;
+  let kept = [];
   sending = pending;
   for (let tries = 0; tries < 6; tries++) {
     pending = false;
@@ -218,9 +221,11 @@ async function pass(looking, { onStep, first = false } = {}) {
     const sent = await push(handle, { looked: looking, onStep, onWrote: (...paths) => { for (const p of paths) wrote.set(p, Date.now()); } });
     if (sent.again && !looking) { looking = true; continue; }
     if (sent.again || seen?.again) setTimeout(() => soon("look", 0), 3000);
+    kept = sent.held;
     break;
   }
-  set({ kind: "on", error: "", ...(seen ? { left: seen.left } : {}) });
+  set({ kind: "on", error: "", held: kept, ...(seen ? { left: seen.left } : {}) });
+  if (kept.length) tryAgain();
   return seen;
 }
 
@@ -246,6 +251,11 @@ function reopen(ids) {
   if (words) say(words);
 }
 
+function tryAgain() {
+  clearTimeout(again);
+  again = setTimeout(() => { if (now.kind === "trouble" || now.held.length) soon("look", 0); }, 8000);
+}
+
 async function stumble(err) {
   pending = true;
   if (!handle) return null;
@@ -253,7 +263,7 @@ async function stumble(err) {
   let there = true;
   try { for await (const name of handle.keys()) { void name; break; } } catch (e) { there = e.name !== "NotFoundError"; }
   console.warn("dewcode could not keep the folder up to date:", err);
-  set({ kind: there ? "trouble" : "missing", error: err?.message || String(err) });
-  setTimeout(() => { if (now.kind === "trouble") soon("look", 0); }, 8000);
+  set({ kind: there ? "trouble" : "missing", held: [], error: err?.message || String(err) });
+  if (there) tryAgain();
   return null;
 }

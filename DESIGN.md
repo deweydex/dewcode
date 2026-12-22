@@ -758,6 +758,7 @@ says so.
 | A folder with work in it comes into My work, nothing on either side is replaced, and what isn't shown is counted and never touched | `test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced` |
 | Renaming a folder takes along the files dewcode doesn't show, and a change made there a moment before | `test_a_renamed_folder_takes_along_what_is_not_shown` |
 | A folder arriving as another takes its name leaves one of each | `test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each` |
+| A folder with a file in it open in another program keeps its old name on the computer, whole, until the file is closed; a file open there is written, moved or deleted then; the page says so once, and everything else goes on | `test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed`, `test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed` |
 | A file that arrives, or changes, as its folder is deleted or it is moved here is still in My work, where it was put | `test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work` |
 | Code reads and writes the files in the folder | `test_code_reads_and_writes_the_folder` |
 | A change, a move, a new file or a deletion in the folder shows in My work, and Put back writes the file again | `test_a_change_in_the_folder_shows_here` |
@@ -1000,6 +1001,11 @@ carried across.
   written over, moved or deleted; if the folder's has changed since, it is
   read first. A failed write is tried again three times, then every few
   seconds, and the page says the work is saved in the browser meanwhile.
+- *Open in another program:* Word and Excel on Windows let nothing else write,
+  move or delete a file they have open. That one thing waits and the rest goes;
+  a line under My work names it and says it will be done once the file is
+  closed, without a notice at each try. A folder is renamed whole or not at
+  all: until then the computer has the old name and My work the new one.
 - *In:* when dewcode opens, when the student comes back to the page, and as it
   happens where the browser can watch a folder (`FileSystemObserver`, version
   133 on). A file gone from one place and the same bytes new in another is the

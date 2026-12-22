@@ -241,6 +241,84 @@ def test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each(folder):
     assert page.errors == []
 
 
+# Another program has these files open, as Word and Excel do on Windows: they
+# can be read there, and not written, moved or deleted. window.letGo() closes them.
+HELD_OPEN = """async (paths) => {
+  let held = await Promise.all(paths.map(async (p) => (await disk.dir(p)).getFileHandle(p.split('/').pop())));
+  window.letGo = () => { held = []; };
+  const refuse = async (handle) => { for (const h of held) if (handle && await h.isSameEntry(handle)) throw new DOMException('in use', 'NoModificationAllowedError'); };
+  const { move, createWritable } = FileSystemFileHandle.prototype;
+  const { removeEntry } = FileSystemDirectoryHandle.prototype;
+  FileSystemFileHandle.prototype.move = async function (...a) { await refuse(this); return move.apply(this, a); };
+  FileSystemFileHandle.prototype.createWritable = async function (...a) { await refuse(this); return createWritable.apply(this, a); };
+  FileSystemDirectoryHandle.prototype.removeEntry = async function (name, ...a) { await refuse(await this.getFileHandle(name).catch(() => null)); return removeEntry.call(this, name, ...a); };
+}"""
+
+
+def test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed(folder):
+    page = folder
+    start(page)
+    write(page, "Week 3/essay.docx", "words")
+    write(page, "Week 3/a first.csv", "a")
+    write(page, "Week 3/marks.csv", "name,mark")
+    look(page)
+    expect(item(page, "Week 3")).to_be_visible()
+    before = files(page)
+    page.evaluate(HELD_OPEN, ["Week 3/essay.docx"])
+    row_menu(page, "Week 3", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week 03")
+    page.keyboard.press("Enter")
+    line = page.locator(".work-folder")
+    expect(line).to_contain_text("Week 03 is still called Week 3", timeout=10_000)
+    # Nothing is left half done, however often it tries, and it says so once.
+    page.evaluate("""() => { window.said = 0; new MutationObserver(() => { window.said++; }).observe(document.querySelector('.work-folder'), { childList: true, subtree: true, characterData: true }); }""")
+    for _ in range(4):
+        look(page)
+        page.wait_for_timeout(600)
+    assert files(page) == before
+    assert page.evaluate("window.said") == 0
+    expect(page.locator(".toast")).to_have_count(0)
+    expect(page.locator(".tree-row .tree-name", has_text="Week")).to_have_text(["Week 03"])
+    # What can go meanwhile, goes.
+    add_cell(page, "python", "x = 1")
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    # Closed there, the folder takes its name, with everything in it.
+    page.evaluate("letGo()")
+    look(page)
+    wait_files(page, "Lab.ipynb", "Week 03/", "Week 03/a first.csv", "Week 03/essay.docx", "Week 03/marks.csv")
+    expect(line).to_have_text("In your dewcode folder")
+    assert page.errors == []
+
+
+def test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed(folder):
+    page = folder
+    start(page)
+    add_cell(page, "python", "x = 1")
+    write(page, "marks.csv", "name,mark")
+    look(page)
+    expect(item(page, "marks.csv")).to_be_visible()
+    wait_text(page, "Lab.ipynb", "x = 1")
+    saved(page)
+    page.evaluate(HELD_OPEN, ["Lab.ipynb", "marks.csv"])
+    row_menu(page, "marks.csv", "Delete")
+    line = page.locator(".work-folder")
+    expect(line).to_contain_text("marks.csv is still in your dewcode folder", timeout=10_000)
+    set_code(page, page.locator(".cm-content").first, "x = 2")
+    # Saved, and not said to be in the folder until it is.
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder", timeout=10_000)
+    expect(line).to_contain_text("So too for 1 more")
+    assert files(page) == ["Lab.ipynb", "marks.csv"]
+    page.evaluate("letGo()")
+    look(page)
+    wait_files(page, "Lab.ipynb")
+    wait_text(page, "Lab.ipynb", "x = 2")
+    saved(page)
+    expect(item(page, "marks.csv")).to_have_count(0)
+    assert page.errors == []
+
+
 # Do something here at the moment dewcode reads a file of this name in the folder.
 AS_IT_IS_READ = """([name, does]) => {
   const read = FileSystemFileHandle.prototype.getFile;

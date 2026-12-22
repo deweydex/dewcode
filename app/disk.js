@@ -115,6 +115,9 @@ async function whatIsAt(root, path) {
   }
 }
 
+// Something changed while it was being looked at or written: it is looked at again.
+export class Changed extends Error { constructor() { super("changed meanwhile"); this.name = "Changed"; } }
+
 // The browser writes beside the file and swaps the two when it closes, which
 // a virus scanner or a syncing app can stop for a moment by holding the file:
 // so it is tried again before it is called a failure.
@@ -143,35 +146,61 @@ async function putFile(root, path, bytes) {
 }
 
 async function moveFile(root, from, to) {
-  const handle = await (await dirAt(root, dirOf(from))).getFileHandle(baseOf(from));
+  const capitals = fold(from) === fold(to); // alone changed: the same file, to Windows and a Mac
+  const old = await dirAt(root, dirOf(from));
+  const handle = await old.getFileHandle(baseOf(from));
   const dir = await dirAt(root, dirOf(to), true);
   try {
-    // A change of capitals alone is the same file to Windows and a Mac.
-    if (fold(from) === fold(to)) await handle.move(dir, `${baseOf(to)}.moving`);
+    if (capitals) await handle.move(dir, `${baseOf(to)}.moving`);
     await handle.move(dir, baseOf(to));
   } catch (err) {
     if (err.name === "NotAllowedError") throw err;
     const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-    if (fold(from) === fold(to)) await handle.remove?.();
+    if (capitals) await handle.remove?.();
     await putFile(root, to, bytes);
-    if (fold(from) !== fold(to)) await (await dirAt(root, dirOf(from))).removeEntry(baseOf(from));
+    // One that can't be taken from where it was hasn't moved, and isn't left
+    // in both. (A virus scanner may be reading the new copy just then.)
+    if (!capitals) try { await old.removeEntry(baseOf(from)); } catch (e) {
+      for (const wait of [0, 200, 600]) { await pause(wait); if (await dir.removeEntry(baseOf(to)).then(() => true, () => false)) break; }
+      throw e;
+    }
   }
   return statOf(root, to);
 }
 
 // A folder can't be renamed in place, so what it holds moves, the files
-// dewcode doesn't show among it.
+// dewcode doesn't show among it: all of it or none. A file open in another
+// program may not move, and a folder left half in each place would be taken
+// for two, and for one more with every try.
 async function moveDir(root, from, to) {
-  if (fold(from) === fold(to)) { await moveDir(root, from, `${to} (moving)`); await moveDir(root, `${to} (moving)`, to); return; }
-  const dir = await dirAt(root, from);
-  await dirAt(root, to, true);
-  const names = [];
-  for await (const [name, handle] of dir.entries()) names.push([name, handle.kind]);
-  for (const [name, kind] of names) {
-    if (kind === "directory") await moveDir(root, join(from, name), join(to, name));
-    else await moveFile(root, join(from, name), join(to, name));
+  if (fold(from) === fold(to)) {
+    const between = `${to} (moving)`;
+    await moveDir(root, from, between);
+    try { await moveDir(root, between, to); } catch (err) { await moveBack(root, between, from); throw err; }
+    return;
   }
+  try { await moveInside(root, from, to); } catch (err) { if (!missing(err)) await moveBack(root, to, from); throw err; }
+}
+
+async function insideOf(root, path) {
+  const inside = [];
+  for await (const [name, handle] of (await dirAt(root, path)).entries()) inside.push([name, handle.kind]);
+  return inside;
+}
+
+async function moveInside(root, from, to) {
+  const inside = await insideOf(root, from);
+  await dirAt(root, to, true);
+  for (const [name, kind] of inside) await (kind === "directory" ? moveInside : moveFile)(root, join(from, name), join(to, name));
   await (await dirAt(root, dirOf(from))).removeEntry(baseOf(from));
+}
+
+// As much of it as will go.
+async function moveBack(root, from, to) {
+  for (const [name, kind] of await insideOf(root, from).catch(() => [])) {
+    await (kind === "directory" ? moveBack : moveFile)(root, join(from, name), join(to, name)).catch(() => {});
+  }
+  await dirAt(root, dirOf(from)).then((dir) => dir.removeEntry(baseOf(from))).catch(() => {});
 }
 
 // Everything in the folder: { entries: Map(path -> { path, dir, handle, mtime,
@@ -512,24 +541,30 @@ export async function pull(root, { held = () => false } = {}) {
   return out;
 }
 
-// Something changed while it was being looked at: the pass starts again.
-export class Changed extends Error { constructor() { super("changed meanwhile"); this.name = "Changed"; } }
-
 // ------------------------------------------------------------------ push
 
 // What changed in My work, out to the folder. Before a file is written over,
 // moved or deleted it is looked at, and left alone if the folder's has changed
-// since the two agreed: { again: true } then asks for a pull.
+// since the two agreed: { again: true } then asks for a pull. What can't be
+// done because another program has the file open is in held, and the rest goes.
 export async function push(root, { looked = false, onStep = () => {}, onWrote = () => {} } = {}) {
   const items = new Map((await allItems()).map((i) => [i.id, i]));
   const base = new Map((await diskRecords()).filter((b) => b.id !== FOLDER).map((b) => [b.id, b]));
   const live = (item) => !!item && !item.deleted;
-  const out = { again: false, wrote: 0 };
+  const out = { again: false, wrote: 0, held: [] };
   const save = async (...records) => { for (const r of records) base.set(r.id, r); await writeDisk({ put: records }); };
   const forget = async (id) => { base.delete(id); await writeDisk({ drop: [id] }); };
   const agrees = async (b) => { const s = await statOf(root, b.path); return !!s && s.mtime === b.mtime && s.size === b.size; };
   const parentOf = (item) => (item.parent && live(items.get(item.parent)) ? item.parent : null);
   const pathFor = (parent) => (parent ? base.get(parent)?.path : "");
+  // The browser's name for a file held open differs from one computer to the
+  // next, so it is any refusal but the ones that stop everything: no
+  // permission, no room, no folder.
+  const heldUp = (err, what) => {
+    if (err instanceof Changed) out.again = true;
+    else if (!(err instanceof DOMException) || missing(err) || ["NotAllowedError", "QuotaExceededError"].includes(err.name)) throw err;
+    else out.held.push(what);
+  };
 
   // A free path in the folder for an item, numbered where another item or a
   // file that isn't shown has the name. One a deleted folder still holds is
@@ -560,7 +595,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
     if (await statOf(root, b.path)) {
       if (!(await agrees(b))) { out.again = true; continue; }
       onWrote(b.path);
-      await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path));
+      try { await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path)); } catch (err) { heldUp(err, { what: "delete", was: b.path }); continue; }
       out.wrote++;
     }
     await forget(b.id);
@@ -587,7 +622,10 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       const inside = [...base.values()].filter((x) => x.path.startsWith(`${b.path}/`));
       const unread = new Set();
       for (const x of inside) if (!x.dir && !(await agrees(x))) { unread.add(x.id); out.again = true; }
-      try { await moveDir(root, b.path, path); } catch (err) { if (!missing(err)) throw err; await forget(item.id); out.again = true; continue; }
+      try { await moveDir(root, b.path, path); } catch (err) {
+        if (missing(err)) { await forget(item.id); out.again = true; } else heldUp(err, { what: "move", was: b.path, to: path, dir: true });
+        continue;
+      }
       const moved = [{ ...b, path, name: item.name, parent }];
       for (const x of inside) {
         const to = path + x.path.slice(b.path.length);
@@ -617,7 +655,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       if (path === null) { out.again = true; continue; }
       if (b && path !== b.path) {
         onWrote(b.path, path);
-        b = { ...b, ...(await moveFile(root, b.path, path)), path, name, parent };
+        try { b = { ...b, ...(await moveFile(root, b.path, path)), path, name, parent }; } catch (err) { heldUp(err, { what: "move", was: b.path, to: path }); continue; }
         await save(b);
         out.wrote++;
       } else if (b) { b = { ...b, name, parent }; await save(b); }
@@ -628,7 +666,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
     const hash = await hashOf(bytes);
     if (hash !== b.hash) {
       onWrote(b.path);
-      b = { ...b, ...(await putFile(root, b.path, bytes)), hash };
+      try { b = { ...b, ...(await putFile(root, b.path, bytes)), hash }; } catch (err) { heldUp(err, { what: "save", was: b.path, id: item.id }); continue; }
       out.wrote++;
     }
     await save({ ...b, updated: item.updated });
@@ -640,7 +678,9 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
   for (const b of [...base.values()].filter((x) => x.dir && !live(items.get(x.id))).sort((x, y) => depth(y.path) - depth(x.path))) {
     if ([...base.values()].some((r) => r.path.startsWith(`${b.path}/`))) { out.again = true; continue; }
     onWrote(b.path);
-    try { await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path)); } catch (err) { if (!missing(err) && err.name !== "InvalidModificationError") throw err; }
+    try { await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path)); } catch (err) {
+      if (!missing(err) && err.name !== "InvalidModificationError") { heldUp(err, { what: "delete", was: b.path, dir: true }); continue; }
+    }
     await forget(b.id);
     out.wrote++;
   }
