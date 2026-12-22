@@ -20,6 +20,7 @@ const PATHS = {
   run: "M7 5v14l11-7z",
   "run-all": "M4 5v14l8-7zM13 5v14l8-7z",
   stop: "M6 6h12v12H6z",
+  pause: "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z",
   restart: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4",
   keep: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",
   download: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",

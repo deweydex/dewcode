@@ -10,6 +10,7 @@
 //                   #/help, its old address, goes there
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
+//   #/features      what dewcode can do, with a clip of each thing
 //   #/teach         for a teacher, or whoever looks after a school's computers
 //   #/about         who made dewcode, where work is kept, licences
 //                   (#/about/privacy opens it at that section)
@@ -28,6 +29,7 @@ import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
 import { PAGES, frame, goToSection, words } from "./pages.js";
 import { aboutPage } from "./about.js";
+import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
 import { startFolder, lendPage, onNotice, whereKept } from "./folder.js";
@@ -40,6 +42,7 @@ let open = null;
 let starters = [];
 let library = null;
 let intro = null;
+let leavePage = null; // what a page about dewcode has to put away when it is left
 let pending = null;   // what Find asked to do once a page has opened: { hash, then }
 
 const base = new URL("..", import.meta.url);
@@ -106,7 +109,9 @@ function renderPage(id, section, { title, lede, body, sections }) {
     mastheadEnd.replaceChildren();
     library.show(`#/${id}`);
     document.title = `${title} · dewcode`;
-    main.replaceChildren(frame(id, { lede, body: body(), sections }));
+    const made = body();
+    leavePage = made.leave;
+    main.replaceChildren(frame(id, { lede, body: made.body || made, sections }));
   }
   goToSection(main, section);
 }
@@ -114,11 +119,13 @@ function renderPage(id, section, { title, lede, body, sections }) {
 // Each page's title is its name in PAGES. The Reference has Copy but not
 // Insert: Insert lives in a notebook's sidebar.
 const PAGE_BODIES = {
+  features: { body: () => featuresPage({ go, starters }),
+    lede: "Each feature of dewcode has a clip, which is a short film with no sound. Most features also have a link to the Tour, a notebook where you can practise. A notebook is a page made of boxes for code and notes." },
   reference: { sections: false, body: () => referenceView({ language: "python" }),
-    lede: "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the panel on the right, where Insert puts an example straight into a cell." },
+    lede: "Short notes on Python, SQL, JavaScript, HTML and CSS, each with an example. When you have a notebook open, press Reference at the top of the page to see the notes beside your notebook. Beside your notebook, an Insert button puts an example into your cell." },
   teach: { body: () => words("teach"),
-    lede: "What dewcode keeps and where, what a school's network must allow, and how notebooks go out to a class and come back." },
-  about: { body: aboutPage, lede: "A place to write, run and explore code. Who made it, where work is kept, and what it is built on." },
+    lede: "For teachers, and for people who look after a school's computers. You can read what dewcode stores, what a school's network must allow, and how to give notebooks to a class and collect students' work." },
+  about: { body: aboutPage, lede: "dewcode is a place to write, run and explore code. You can read who made dewcode, where your work is saved, and what dewcode is built with." },
 };
 
 // The notebook opened or changed last in this browser. On a first visit, with
@@ -144,6 +151,7 @@ async function route({ replaced = false } = {}) {
   document.body.classList.remove("on-notebook");
   const hash = location.hash.replace(/^#\/?/, "");
   const [head, ...rest] = hash.split("/");
+  if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
   const arg = rest.join("/");
   window.scrollTo(0, 0);
 

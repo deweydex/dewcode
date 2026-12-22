@@ -53,6 +53,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(r.url);
   let answer;
   if (url.pathname.includes("/pyodide/")) answer = fromPython(r);
+  // The clips on the features page come straight from the site and aren't
+  // kept: a video is asked for in pieces, and a piece can't be.
+  else if (/\/clips\/[^/]+\.(webm|mp4)$/.test(url.pathname)) answer = fetch(r);
   else if (url.origin === self.location.origin) answer = fromSite(r, event);
   else answer = fetch(coepCredentialless && r.mode === "no-cors" ? new Request(r, { credentials: "omit" }) : r);
   event.respondWith(answer.then(isolate));

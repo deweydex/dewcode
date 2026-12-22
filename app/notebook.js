@@ -1905,6 +1905,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     openSetting,
     openReference,
     goTo,
+    headings: () => outlineNow().map((h) => h.text),
     // For the cell in the band under the mark (app/firstcell.js).
     draw: (container, output) => appendOutput(container, output),
     // For the folder on the computer (app/folder.js): whether code is running,

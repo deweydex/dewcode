@@ -108,6 +108,7 @@ and beside the column of notebooks and files.
 | `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
+| `#/features` | What dewcode can do | Each feature in a few sentences, with a clip of it and somewhere to try it |
 | `#/teach` | Teach with dewcode | What is stored and where, what a school's network must allow, giving a notebook to a class, handing in, shared computers, what it can't do. `#/teach/network` can be sent to whoever looks after the network |
 | `#/about` | About dewcode | What it is and who made it, where work is kept, installing and offline, privacy, licences, reporting a problem. `#/about/privacy` opens it at that section |
 | anything else | Not here | Says so, and links to your newest notebook |
@@ -190,13 +191,12 @@ anything in My work?
 - **A first visit** (nothing yet) has a cell to try: two lines that say hello
   to Sam, a sentence asking the reader to put their own name there, and Run.
   Someone who has never seen code changes one word, presses one button and
-  sees it answer, before reading how anything works. **Carry on in a notebook
-  of my own** takes what they typed along. Under it are the four facts people
-  ask first: free, nothing to install, no accounts, no AI; and where work is
-  kept.
+  sees it answer, before reading how anything works. **Carry on in my
+  own notebook** takes what they typed along. Under it are the facts people
+  ask first: free, no signing up, nothing to install; and where work is kept.
 - **"I want to"** is a list in the reader's words: write some code, learn how
-  this works, open work from my teacher, start from an example, look something
-  up, keep my work in a folder, teach with dewcode. It is beside the cell on a first visit, and is
+  dewcode works, open work from my teacher, start from an example, look something
+  up, see what dewcode can do, keep my work in a folder, teach with dewcode. It is beside the cell on a first visit, and is
   the whole of the band after that, in two columns. Nothing in it is marked as
   the one to choose: a tint read as already chosen. What does not apply is
   left out (a folder, where the browser can't, or once there is one).
@@ -219,7 +219,8 @@ the list alone.
 
 ### The Pages About dewcode
 
-Some pages are to be read and are not notebooks: the Reference, Teach and About. They
+Some pages are to be read and are not notebooks: What dewcode can do, the
+Reference, Teach and About. They
 share one frame (`app/pages.js`): a row of links to each other and
 back to the notebook, a title and a sentence on what the page is for, a list
 of its sections, then the page. Each section has an address
@@ -245,6 +246,29 @@ claim on it is something the code does. The amounts (10 MB, 8,000 characters,
 30 days, 50 MB) are checked against the code by a test, and the same test
 fails if dewcode starts to ask another site for anything; when something else
 on it changes, the page changes with it.
+
+**What dewcode can do** (`app/features.js`) walks through the features,
+grouped by what a student is trying to do. Each has a heading, a few plain
+sentences, a clip of it, and somewhere to try it: its section of the Tour, Show
+me, which opens the menu it is in, or an example. The words say everything the
+clip shows, so the page is whole for someone who can't see the clips, is
+offline, or would rather read.
+
+- **The clips are of the real app**, made by one command,
+  `python tools/record_clips.py`, which drives dewcode a step at a time with
+  its pointer and keys drawn in. When the app changes, run it again. There
+  is one set, in the light theme, dimmed a little on a dark page: a dark set as
+  well would double what the repository carries and the time to record them.
+- **WebM, with MP4 for a browser that can't play it, and not GIF.** The clip of
+  running a cell is 38 KB as WebM and 182 KB as a GIF with under half the
+  pixels and 64 colours, and a GIF can't be paused.
+- **Nothing is fetched until it is wanted**: a still as its place comes near,
+  and a video when it plays. A clip plays when the reader reaches it, one at a
+  time, twice, and then rests on its still. Each has Pause and Play, and a box
+  at the top stops them playing by themselves; it starts unticked for someone
+  whose device asks for less motion or less data.
+- **The clips are not kept for offline use.** They would be most of what the
+  site weighs, and the page says why they don't play.
 
 Every address outside dewcode is named once, in `app/config.js`:
 
@@ -829,6 +853,10 @@ says so.
 | Criterion | Checked by |
 |---|---|
 | About says who made dewcode, and links to the source, dewlab, the author and the licence | `test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author` |
+| Every feature on What dewcode can do has its clip, and all the clips together stay under 5 MB | `test_every_feature_has_its_clip_and_they_are_light` |
+| A clip plays when it is reached, one at a time, and can be paused | `test_a_clip_plays_when_it_is_reached_and_can_be_paused` |
+| For someone who asked for less motion, no clip plays until they press Play | `test_nothing_moves_for_someone_who_asked_for_less_motion_until_they_press_play` |
+| Each feature leads to somewhere to try it | `test_each_feature_leads_to_somewhere_to_try_it` |
 | What Teach with dewcode says of amounts and addresses is what the code does | `test_teach_with_dewcode_says_what_the_code_does` |
 | The pages about dewcode lead to each other, and each section's address opens its page there | `test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
@@ -1711,6 +1739,7 @@ app/
   intro.js                the band the mark opens and folds: where to go in dewcode
   firstcell.js            the cell to try in it, on a first visit
   pages.js                the frame the pages about dewcode share, and their words
+  features.js             What dewcode can do: the features in words, and their clips
   about.js                About's part that lives: offline and installing, as they stand here
   library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Install, Give feedback; Settings in the bar
   actions.js              every action: its word, the words students use, whose it is, where it lives, its key; menus, Find and Show me draw from it
@@ -1744,6 +1773,7 @@ style/                    the stylesheet, its fonts and the site icon
 notebooks/tour.ipynb      the Tour
 starters/                 the examples, and index.json listing them
 vendor-src/               CodeMirror, marked and KaTeX, bundled with esbuild into vendor/
+clips/                    the clips on What dewcode can do, made by tools/record_clips.py
 tools/fetch_pyodide.py    a trimmed Pyodide for the tests
 tests/                    the browser tests
 ```

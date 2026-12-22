@@ -139,8 +139,7 @@ def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
     pages.goto("#/tour")
     expect(pages.locator(".cell").first).to_be_visible()
     pages.goto("#/about")
-    expect(pages.locator(".offline-state")).to_have_text(
-        "dewcode's pages are kept in this browser. Open a notebook to keep Python too.")
+    expect(pages.locator(".offline-state")).to_contain_text("Python will be saved too")
 
 
 def test_a_new_release_is_served_at_once_though_the_browser_may_keep_files(keeping_pages):

@@ -57,7 +57,6 @@ SHARP = 1.5               # pixels in the film per CSS pixel, so text stays clea
 RATE = 20                 # frames a second, while something moves
 # Narrower cells (a setting any reader has) fit a whole cell in the frame.
 SETTINGS = {"columns": 60}
-THEMES = {"light": "", "dark": "-dark"}      # each clip is filmed in both: name.webm, name-dark.webm
 
 CLIPS = {}
 
@@ -370,7 +369,7 @@ def take_a_suggestion(page):
     offered = page.locator(".cm-tooltip-autocomplete")
     take = film(page, *corner(page.locator(".nb-name"), left=44, top=44))
     take.look(0.4)
-    take.type('films = pd.read_csv("', then=0)
+    take.type('films = pd.read_csv("f', then=0)
     offered.wait_for()
     take.look(0.9)
     take.still()
@@ -462,7 +461,7 @@ def see_the_names(page):
     take.look(0.5)
     take.pan(x=WINDOW[0] - FRAME[0])
     take.click(page.get_by_role("button", name="Variables"), wait=lambda: page.locator(".sidebar").wait_for(), then=1)
-    take.pan(x=take.x - 60, seconds=0.2)
+    take.click(second.locator(".cm-content"), then=0.2, seconds=0.4)
     take.press("Shift+Enter", wait=ran(page, second), then=2)
     take.still()
     return take
@@ -479,6 +478,7 @@ def ask_a_table(page):
     wait = ran(page, first)
     first.locator(".run-button").click()
     wait()
+    second.evaluate("c => c.scrollIntoView({ block: 'start' })")   # room under it for the answer
     caret_at_end(page, second)
     take = film(page, *corner(second, left=20, top=40))
     take.look(0.4)
@@ -607,10 +607,7 @@ def open_a_handout(page):
     take = film(page, 0, 50)
     take.look(0.5)
     take.click(page.get_by_role("button", name="New notebook, folder or files"), then=0.4)
-    choice = page.get_by_role("menuitem", name="Open a notebook or .zip…")
-    if not choice.count():
-        choice = page.get_by_role("menuitem", name="Add files…")
-    take.move(choice, 0.4)
+    take.move(page.get_by_role("menuitem", name="Add files…"), 0.4)
     take.press_down()
     with page.expect_file_chooser() as chooser:
         take.let_go()
@@ -730,8 +727,7 @@ def change_how_it_looks(page):
     panel.get_by_role("group", name="Theme").wait_for()
     take = film(page, WINDOW[0] - FRAME[0], 60)
     take.look(0.6)
-    other = "Light" if page.theme == "dark" else "Dark"
-    take.click(panel.get_by_role("group", name="Theme").get_by_role("button", name=other), then=1)
+    take.click(panel.get_by_role("group", name="Theme").get_by_role("button", name="Dark"), then=1)
     take.still()
     take.click(panel.get_by_role("group", name="Accent colour").get_by_role("button").nth(2), then=0.7, seconds=0.4)
     size = panel.get_by_role("slider", name="Text size")
@@ -767,7 +763,6 @@ def develop(name, take, sheet=None):
 def main():
     args = argparse.ArgumentParser(description="Record the clips on dewcode's features page.")
     args.add_argument("names", nargs="*", help=f"which clips (all, if none are named): {', '.join(CLIPS)}")
-    args.add_argument("--theme", choices=THEMES, help="only in this theme")
     args.add_argument("--sheet", type=Path, help="a folder for a picture of each clip's frames")
     given = args.parse_args()
     unknown = [n for n in given.names if n not in CLIPS]
@@ -783,12 +778,18 @@ def main():
         if chromium_path():
             launch["executable_path"] = chromium_path()
         browser = p.chromium.launch(**launch)
+        failed = []
         for name in given.names or CLIPS:
-            for theme in [given.theme] if given.theme else THEMES:
-                shoot(browser, f"http://127.0.0.1:{server.server_address[1]}/", name, theme, given.sheet)
+            try:
+                shoot(browser, f"http://127.0.0.1:{server.server_address[1]}/", name, given.sheet)
+            except Exception as error:  # the others are still worth having: say which at the end
+                failed.append(f"{name}: {str(error).splitlines()[0]}")
+                print("FAILED", failed[-1], flush=True)
         browser.close()
     server.shutdown()
     print(f"clips/: {sum(f.stat().st_size for f in OUT.iterdir()) / 1024 / 1024:.2f} MB")
+    if failed:
+        sys.exit("Not recorded:\n  " + "\n  ".join(failed))
 
 
 class Server(ThreadingHTTPServer):
@@ -796,22 +797,21 @@ class Server(ThreadingHTTPServer):
         """A page closed while Python was still arriving: nothing is wrong."""
 
 
-def shoot(browser, url, name, theme, sheet):
-    """One clip in one theme, in a browser of its own: no work in it, and
+def shoot(browser, url, name, sheet):
+    """One clip, in a browser of its own: no work in it, and
     nothing remembered but what keeps the band under the mark and the one-time
     offers out of the film."""
     context = browser.new_context(base_url=url, viewport={"width": WINDOW[0], "height": WINDOW[1]}, device_scale_factor=SHARP,
-                                  color_scheme=theme, reduced_motion="reduce", service_workers="block", accept_downloads=True)
-    kept = {"dewcode:install-asked": "clips", "dewcode:intro": "folded", "dewcode:settings": json.dumps({**SETTINGS, "theme": theme})}
-    context.add_init_script("try { for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); } catch { /* a cell's own frame keeps nothing */ }" % json.dumps(kept))
+                                  color_scheme="light", reduced_motion="reduce", service_workers="block", accept_downloads=True)
+    kept = {"dewcode:install-asked": "clips", "dewcode:intro": "folded", "dewcode:settings": json.dumps({**SETTINGS, "theme": "light"})}
+    context.add_init_script(f"try {{ for (const [k, v] of Object.entries({json.dumps(kept)})) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }} catch {{ /* a cell's own frame keeps nothing */ }}")
     page = context.new_page()
-    page.theme = theme
     with tempfile.TemporaryDirectory() as pictures:
         page.folder = Path(pictures)
         take = CLIPS[name](page)
-        develop(name + THEMES[theme], take, sheet)
-    sizes = [round((OUT / f"{name}{THEMES[theme]}{end}").stat().st_size / 1024) for end in (".webm", ".mp4", ".webp")]
-    print(f"{name}, {theme}: {take.seconds:.1f} s, {len(take.pictures)} pictures; {sizes[0]} KB webm, {sizes[1]} KB mp4, {sizes[2]} KB still", flush=True)
+        develop(name, take, sheet)
+    sizes = [round((OUT / f"{name}{end}").stat().st_size / 1024) for end in (".webm", ".mp4", ".webp")]
+    print(f"{name}: {take.seconds:.1f} s, {len(take.pictures)} pictures; {sizes[0]} KB webm, {sizes[1]} KB mp4, {sizes[2]} KB still", flush=True)
     context.close()
 
 

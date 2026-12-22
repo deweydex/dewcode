@@ -11,6 +11,7 @@ import { LINKS, PYODIDE_URL } from "./config.js";
 import { here, installed } from "./offline.js";
 
 export const PAGES = [
+  { id: "features", name: "What dewcode can do" },
   { id: "reference", name: "Reference" },
   { id: "teach", name: "Teach with dewcode" },
   { id: "about", name: "About dewcode" },
@@ -49,7 +50,7 @@ export function frame(id, { lede, body, sections = true }) {
       ...PAGES.map((p) => el("a", { href: `#/${p.id}`, "aria-current": p.id === id ? "page" : undefined }, p.name))),
     el("h1", { tabindex: "-1" }, name),
     lede ? el("p", { class: "lede" }, lede) : "",
-    heads.length ? el("nav", { class: "page-contents", "aria-label": "On this page" },
+    heads.length ? el("nav", { class: "page-contents", "aria-label": "Sections" },
       el("ul", {}, heads.map((h) => el("li", {}, el("a", { href: `#/${id}/${h.id}` }, h.textContent))))) : "",
     inside);
 }

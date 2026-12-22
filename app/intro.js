@@ -24,10 +24,11 @@ const KEY = "dewcode:intro";
 // app/actions.js. when: only while it applies.
 const WANTS = [
   { words: "write some code", to: "#/new" },
-  { words: "learn how this works", to: "#/tour" },
+  { words: "learn how dewcode works", to: "#/tour" },
   { words: "open work from my teacher", does: "add-files" },
   { words: "start from an example", does: "example" },
   { words: "look something up", to: "#/reference" },
+  { words: "see what dewcode can do", to: "#/features" },
   { words: "keep my work in a folder", does: "keep-folder", when: () => canUseFolder() && !inUse() },
   { words: "teach with dewcode", to: "#/teach" },
 ];
