@@ -91,6 +91,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let widgetCalls = 0;
   let file = null;                  // { cells, editor } while File view is up
   let pythonUsed = false;           // since Python last started, so a file run knows whether to start it again
+  let changedModules = {};          // modules whose file has changed since Python read them: name -> { file, gone }
+  const noticeAt = new Map();       // each of those a cell has used -> the cell that used it last
 
   // ------------------------------------------------------------ the engine
 
@@ -101,9 +103,10 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
-    onRestart: () => { forgetWidgets(); ipynbChanged = false; pythonUsed = false; },
+    onRestart: () => { forgetWidgets(); noticeAt.clear(); modulesChanged({}); ipynbChanged = false; pythonUsed = false; },
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(changes),
+    onModules: (changed) => modulesChanged(changed),
   });
   work.usePython(engine, own ? nb : null);
   let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
@@ -398,6 +401,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     // changes it) and ⋯. Light on other cells, full strength on this one.
     const kindButton = el("button", { type: "button", class: "cell-kind", "aria-haspopup": "menu", "aria-label": `${kind.label} cell: change its kind`, "data-tip": "Change the kind of cell", onclick: (e) => kindMenu(cell, e.currentTarget) }, kind.label);
     const corner = el("div", { class: "cell-corner" });
+    const notice = el("div", { class: "module-notice", "aria-live": "polite" });
     const output = el("div", { class: "output", "aria-live": "polite" });
     const meta = el("span", { class: "run-meta" }, countEl, stateEl);
     const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the cell showed", onclick: () => { clearCell(cell); scheduleSave(); } }, "Clear");
@@ -427,7 +431,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
     const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
     body.append(codeStub);
-    const view = { root, corner, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
+    const view = { root, corner, foot, notice, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
     // Right-click on a cell's corner, foot or margin, or the menu key there,
     // opens its ⋯. In code and output the browser's own menu stays, for copy
     // and paste.
@@ -469,13 +473,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === view.prose) { e.preventDefault(); editText(cell); } });
       body.append(view.prose);
     }
-    body.append(...(foot ? [foot] : []), output, outputStub);
+    body.append(...(foot ? [foot, notice] : []), output, outputStub);
     root.addEventListener("focusin", () => setCurrent(cell));
     views.set(cell.id, view);
     applyHidden(cell);
     if (cell.kind === "text") { if (cell.source.trim()) renderText(cell); }
     else renderOutputs(cell);
     showCount(cell);
+    showModules(cell);
     return view;
   }
 
@@ -746,6 +751,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function buildFile() {
     const host = el("div", { class: "cell-editor" });
+    const notice = el("div", { class: "module-notice", "aria-live": "polite" });
     const output = el("div", { class: "output", "aria-live": "polite" });
     const stateEl = el("span", { class: "run-state" });
     const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the file showed", onclick: () => clearCell(fileCell) }, "Clear");
@@ -756,8 +762,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       clearButton);
     const skips = el("p", { class: "file-skips" });
     const root = el("section", { class: "cell current file-cell", "data-kind": "python", "aria-label": "The notebook as one Python file" },
-      el("div", { class: "cell-body" }, host, foot, skips, output));
-    const view = { root, host, foot, skips, output, stateEl, countEl: el("span"), clearButton, editors: [] };
+      el("div", { class: "cell-body" }, host, foot, skips, notice, output));
+    const view = { root, host, foot, skips, notice, output, stateEl, countEl: el("span"), clearButton, editors: [] };
     views.set(fileCell.id, view);
     showCount(fileCell);
     return view;
@@ -870,6 +876,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const view = views.get(fileCell.id);
     const text = fileCell.source;
     forgetWidgets(fileCell);
+    modulesUsed(fileCell, []);
     fileCell.outputs = [];
     view.output.replaceChildren();
     view.root.classList.remove("failed");
@@ -885,6 +892,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
         result = await engine.runFile({ code: text, filename: fileName(), own: ownIpynb() }, {
           onOutput: (o) => collect(fileCell, o),
           onInput: (prompt, answer) => askInput(fileCell, prompt, answer),
+          onModules: (used) => modulesUsed(fileCell, used),
         });
       }
     } finally {
@@ -967,6 +975,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     views.delete(cell.id);
     webFrames.delete(cell.id);
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     if (current === cell) current = null;
     layout();
     scheduleSave();
@@ -1059,6 +1068,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     views.delete(cell.id);
     webFrames.delete(cell.id);
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     cell.kind = kind;
     if (kind === "web" && cell.css == null) cell.css = "";
     if (!KINDS[kind].runs) { delete cell.hideCode; delete cell.hideOutput; }
@@ -1091,6 +1101,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function clearCell(cell) {
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     Object.assign(cell, { outputs: [], count: null, ms: null, ok: undefined, stale: false });
     renderOutputs(cell);
     showCount(cell);
@@ -1111,6 +1122,17 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     stopAll = true;
     await restart();
     await runAll();
+  }
+
+  // Restart, and the cells again from the first to this one: Python reads every
+  // file as it now is, and has the names this cell needs when it gets to it.
+  async function restartAndRunTo(cell) {
+    stopAll = true;
+    // The button is about to go: the keyboard stays with the cell.
+    const { foot, codeStub } = views.get(cell.id);
+    (cell.hideCode ? codeStub : foot.querySelector(".run-button")).focus();
+    await restart();
+    await runRange(0, nb.cells.indexOf(cell));
   }
 
   // What this notebook's page can do, for its menus, Find and Show me.
@@ -1365,6 +1387,75 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     return box;
   }
 
+  // ------------------------------------------------------------ a changed module
+
+  // Python reads a module's file once, so a file changed since then is an old
+  // version at work, which Python never says. It is said here, under the last
+  // cell to use the module: one notice for each, which moves to the next cell
+  // that uses it, so it is where the student is looking and in one place only.
+  // It goes when Python restarts, when the file is what Python read once more,
+  // and when its cell is cleared.
+  function modulesChanged(changed) {
+    changedModules = changed;
+    for (const name of noticeAt.keys()) if (!changed[name]) noticeAt.delete(name);
+    showNotices();
+  }
+
+  function modulesUsed(cell, used) {
+    for (const [name, at] of noticeAt) if (at === cell) noticeAt.delete(name);
+    for (const name of used) noticeAt.set(name, cell);
+    showNotices();
+  }
+
+  function showNotices() {
+    for (const cell of nb.cells) showModules(cell);
+    showModules(fileCell);
+  }
+
+  function showModules(cell) {
+    const notice = views.get(cell.id)?.notice;
+    if (!notice) return;
+    const names = [...noticeAt].filter(([, at]) => at === cell).map(([name]) => name).sort();
+    // Drawn again only when it says something else, so a screen reader
+    // doesn't hear it twice.
+    const says = JSON.stringify(names.map((name) => changedModules[name]));
+    if (notice.dataset.says === says) return;
+    notice.dataset.says = says;
+    const list = (files) => files.flatMap((file, i) => [i === 0 ? "" : i === files.length - 1 ? " and " : ", ", el("code", {}, file)]);
+    const files = (gone) => names.map((name) => changedModules[name]).filter((m) => m.gone === gone).map((m) => m.file);
+    const old = files(false);
+    const lost = files(true);
+    const run = cell === fileCell ? "this run" : "this cell";
+    const box = el("div", {});
+    if (old.length) {
+      const [has, them, version] = old.length === 1 ? ["has", "it", "version"] : ["have", "them", "versions"];
+      box.append(el("p", {}, ...list(old), ` ${has} changed since Python read ${them}, so ${run} used the old ${version}. `,
+        el("span", { class: "why" }, "Python reads a file once, the first time it is imported, and keeps that copy until it restarts.")));
+    }
+    if (lost.length) box.append(goneNotice(lost, list, run));
+    if (old.length) {
+      box.append(cell === fileCell
+        ? el("button", { type: "button", onclick: () => runFile() }, icon("restart"), "Run the file")
+        : el("button", { type: "button", "data-tip": "Start Python afresh, then run each cell from the top down to this one", onclick: () => restartAndRunTo(cell) }, icon("restart"), "Restart and run to here"));
+    }
+    notice.replaceChildren(...(names.length ? [box] : []));
+  }
+
+  // A module whose file was moved, renamed or deleted works until Python
+  // restarts. A button to restart would only take the working copy away, so
+  // there is none: the words say where the file went.
+  function goneNotice(files, list, run) {
+    const [copy, them] = files.length === 1 ? ["copy", "it"] : ["copies", "them"];
+    const p = el("p", {}, "Python can't find ", ...list(files), ` now. ${run[0].toUpperCase()}${run.slice(1)} used the ${copy} it read before, and importing ${them} will fail once Python restarts.`);
+    for (const file of files) {
+      const base = file.split("/").pop();
+      const [there, ...others] = base === "__init__.py" ? [] : work.named(base).filter((i) => i.kind === "file");
+      if (there && !others.length) p.append(" ", el("code", {}, base), " is in ", el("code", {}, `${work.folderPath(there.parent)}/`), ".");
+      else if (!there && [...work.all().values()].some((i) => i.deleted && i.name === base)) p.append(" ", el("code", {}, base), " is in Recently deleted, where Put back returns it.");
+    }
+    return p;
+  }
+
   function renderDisplay(data) {
     if (data["text/html"]) { const d = el("div", { class: "rich" }); d.innerHTML = sanitize(data["text/html"]); return d; }
     for (const mime of ["image/png", "image/jpeg"]) {
@@ -1471,7 +1562,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       syncStop();
       root.setAttribute("aria-busy", "true");
       try {
-        await engine.callWidget(spec.id, values(), { onOutput: receive, onInput: (prompt, answer) => askInput(cell, prompt, answer) });
+        await engine.callWidget(spec.id, values(), { onOutput: receive, onInput: (prompt, answer) => askInput(cell, prompt, answer), onModules: (used) => modulesUsed(cell, used) });
       } finally {
         busy = false;
         widgetCalls--;
@@ -1538,6 +1629,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     syncStop();
     const view = views.get(cell.id);
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     cell.outputs = [];
     view.output.replaceChildren();
     view.root.classList.remove("failed");
@@ -1552,6 +1644,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
         const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb() }, {
           onOutput: (o) => collect(cell, o),
           onInput: (prompt, answer) => askInput(cell, prompt, answer),
+          onModules: (used) => modulesUsed(cell, used),
         });
         ok = result.ok; ms = result.ms;
       }

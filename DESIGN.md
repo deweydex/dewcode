@@ -721,6 +721,15 @@ says so.
 | What code writes and deletes is kept (deleted to Recently deleted), a .py beside the notebook imports, and Python starts again from what was kept | `test_what_code_writes_and_deletes_is_kept_and_imports_from_its_folder` |
 | Code runs in its notebook's folder and sees the whole tree, notebooks as .ipynb; its own .ipynb reads as it now stands and can't be written | `test_code_runs_in_its_notebooks_folder_and_sees_the_tree` |
 | A move in the column reaches Python at once, and moving the notebook moves where its code runs | `test_a_move_in_the_column_reaches_python_at_once` |
+| Renaming the folder a notebook is in keeps its files beside its code | `test_renaming_the_folder_a_notebook_is_in_keeps_its_files_beside_its_code` |
+| A cell that uses a module changed since Python read it is told, however it was imported: by name, by `from`, under another name, through the notebook's own functions and classes, or through another module | `test_a_cell_that_uses_a_changed_module_is_told_however_it_was_imported`, `test_a_module_that_another_module_imports_is_named_too`, `test_a_package_and_its_parts_are_told_apart` |
+| A name missing from an old version is explained, not only refused | `test_a_function_added_since_and_not_found_is_explained` |
+| A file changed and changed back, a renamed folder, a failed import since fixed and a file never imported are not called changed | `test_a_file_changed_and_changed_back_has_not_changed`, `test_a_file_deleted_or_moved_is_gone_and_a_renamed_folder_is_not`, `test_a_failed_import_says_nothing_once_the_file_is_fixed`, `test_files_never_imported_and_other_libraries_are_left_alone` |
+| There is one notice for a changed module, under the cell that used it last; its button starts Python again and runs down to that cell | `test_the_notice_is_where_a_module_was_used_last_and_its_button_puts_it_right` |
+| The notice goes with a restart, a `reload()`, Clear, or when the file is as it was | `test_the_notice_goes_with_a_restart_or_when_the_file_is_as_it_was`, `test_reading_a_module_again_in_code_ends_it` |
+| A module deleted or moved after import says where its file is, and offers no restart | `test_a_module_deleted_or_moved_after_import_says_where_it_is_and_offers_no_restart` |
+| A module changed in the folder on the computer is caught; an `interact()` control is told too, and Run the file reads the file as it is | `test_a_module_changed_in_the_folder_on_the_computer_is_caught`, `test_controls_are_told_and_run_the_file_reads_the_module_as_it_is` |
+| A run reads no module file that is as it was | `test_a_run_reads_no_file_that_is_as_it_was` |
 
 ### SQL, Text, JavaScript and Web Cells
 
@@ -1011,6 +1020,41 @@ a cell not yet run; an `IndentationError`; a SQL `no such table`). These hints
 are carried across from dewlab's tools, where they are tested. A
 `FileNotFoundError` gets the account of where Python looked, from the page
 (see Paths, Taught by the Interface).
+
+### A Module That Has Changed
+
+Python reads a module's file once, at its first import, and keeps that copy
+until it restarts. So a student who changes `tools.py` and runs `import tools`
+again gets the old answers, with nothing said. dewcode says it, in a line
+between Run and the output: which file has changed, that this cell used the old
+version, and why (*Python reads a file once, the first time it is imported, and
+keeps that copy until it restarts*).
+
+- **What counts as changed** is the contents: what Python read against what an
+  import would read now (`python/dewcode_modules.py`). So a change is caught in
+  one place wherever it came from: the column, the folder on the computer,
+  code, an editor. A file changed back, or a folder renamed with its files the
+  same, hasn't changed. An imported file is read again only when its time or
+  size is new, so a run stays quick.
+- **Which cells are told:** those that import the module or name something that
+  came from it, themselves or through the notebook's own functions, or another
+  module that imports it. A change alone says nothing until a cell uses it.
+- **Where it shows, and when it goes:** once for each module, under the cell
+  that used it last, so it is where the student is working and never repeated
+  down the page. It goes at a restart, when the file is as it was, when code
+  reads it again, and when its cell is cleared. It isn't kept with the notebook.
+- **The button** is **Restart and run to here**. Restart alone is always right
+  but forgets every name, so the student's next Run would be a `NameError`;
+  running from the top down to this cell brings the names back, made by the new
+  version. `importlib.reload()` was turned down: a function taken with `from
+  tools import f`, and every object already made, would keep the old code while
+  the page said all was well. In File view the button is Run the file, which
+  starts afresh anyway.
+- **A file deleted, moved or renamed** is said differently, with where it is
+  now and no button: a restart would take away the only copy that works.
+
+A student who writes `importlib.reload()` gets what Python gives: the notice
+goes, and a name taken earlier with `from` is still the old one.
 
 ## Files
 
@@ -1658,6 +1702,7 @@ app/
   ui.js                   elements, icons, menus, notices
 engine/worker.js          Python, in a Web Worker
 python/dewcode_runtime.py what Python cells run inside: display, errors, SQL, variables
+python/dewcode_modules.py which imported modules have changed since Python read them, testable without a browser
 python/dewcode_widgets.py interact(): the controls' rules, testable without a browser
 style/                    the stylesheet, its fonts and the site icon
 notebooks/tour.ipynb      the Tour
@@ -1761,13 +1806,13 @@ The first version, December 2026. Built and tested:
 - Web cells that use the files in My work, by the paths their code names;
 - File view: the notebook as one Python file, edited there and run whole;
 - My work in a folder on the computer, in Chrome and Edge;
+- a notice under a cell that used an old version of a changed module;
 - the installable app: one service worker for isolation and keeping dewcode,
   Python kept once a notebook opens, a manifest and icons, and Install.
 
 Not built yet, in the order they are planned:
 
-1. A notice for a changed module.
-2. An automated accessibility check (axe).
+1. An automated accessibility check (axe).
 
 Set aside: the offline zip, since dewcode installs and works offline, and a
 notice for a private window.

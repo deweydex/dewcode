@@ -5,14 +5,16 @@
  * stays responsive while a cell works and Stop can interrupt it.
  *
  * Messages in:  init, run, widget, change, complete
- * Messages out: status, stream, display, note, error, input, done, reply, fatal
+ * Messages out: status, stream, display, note, error, input, modules, done, reply, fatal
  *
  * The student's work is copied in at init, under /work (app/work.js), and
  * held in memory. Code runs in the open notebook's folder, which is first on
  * sys.path, so open("data.csv") and import helper find what sits beside the
  * notebook. The notebook's own .ipynb is read-only to code. After each cell
  * and each widget call, done carries what the code changed, so the page can
- * keep it; change carries what the student changed in the column.
+ * keep it; change carries what the student changed in the column. modules says
+ * which imported modules have changed since Python read them: before and after
+ * each cell, and after each change (python/dewcode_modules.py finds them).
  *
  * input() and Stop need memory shared with the page (SharedArrayBuffer), which
  * browsers give only to a cross-origin-isolated page. When the page is not
@@ -118,12 +120,24 @@ function place(cwd, readonly) {
   if (readonly) { try { FS.chmod(readonly, 0o444); } catch { /* not there yet */ } }
 }
 
+// The file system won't move the folder code is standing in, so for that, code
+// steps out first and in again under the new name.
+function move(from, to) {
+  const FS = pyodide.FS;
+  const at = FS.cwd();
+  const inside = at === from || at.startsWith(`${from}/`);
+  FS.mkdirTree(parentOf(to));
+  if (inside) FS.chdir(WORK);
+  try { FS.rename(from, to); } catch (err) { if (inside) FS.chdir(at); throw err; }
+  if (inside) FS.chdir(to + at.slice(from.length));
+}
+
 // One step the page asks for: { op: mkdir | write | move | remove | place }.
 function step(s) {
   const FS = pyodide.FS;
   if (s.op === "mkdir") FS.mkdirTree(s.path);
   else if (s.op === "write") writeFile(s.path, new Uint8Array(s.bytes), s.readonly);
-  else if (s.op === "move") { FS.mkdirTree(parentOf(s.to)); FS.rename(s.from, s.to); }
+  else if (s.op === "move") move(s.from, s.to);
   else if (s.op === "remove") removeTree(s.path);
   else if (s.op === "place") place(s.cwd, s.readonly);
 }
@@ -264,6 +278,7 @@ _dewcode_place`);
       try { step(s); } catch (err) { errors.push(`${s.op} ${s.path || s.from}: ${err.message || err}`); }
     }
     snapshot = scan();
+    runtime?.tell_modules();
     post({ type: "reply", ask: msg.ask, value: errors });
   },
 

@@ -9,6 +9,10 @@
 //   engine.restart();   // forget every name and table
 //   await engine.change(steps);   // the student changed the tree in the column
 //
+// onModules(changed) hears which modules have changed since Python read them,
+// { name: { file, gone } }, as soon as that is known; a run's own onModules
+// hears which of them its code used.
+//
 // files() gives the student's work for Python to start with (app/work.js
 // pythonFiles); it is asked again at every start, so a restart begins from
 // what the store holds. onChanges(changes) hears what each cell's code
@@ -17,16 +21,17 @@
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
 const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
-const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_runtime.py"]
+const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_modules.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 export class Engine {
-  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {} } = {}) {
+  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {}, onModules = () => {} } = {}) {
     this.onStatus = onStatus;
     this.onVariables = onVariables;
     this.onRestart = onRestart;
     this.files = files;
     this.onChanges = onChanges;
+    this.onModules = onModules;
     this.worker = null;
     this.ready = null;
     // Everything sent to Python and not yet done, by id: cells and widget
@@ -88,6 +93,10 @@ export class Engine {
         if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
         this.onVariables(msg.vars || []);
         this.finish(msg.id, { ok: msg.ok, ms: msg.ms });
+        return;
+      case "modules":
+        this.onModules(msg.changed);
+        this.runs.get(msg.id)?.handlers.onModules?.(msg.used || []);
         return;
       case "input":
         this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));

@@ -25,6 +25,7 @@ import sys
 import traceback
 import types
 
+import dewcode_modules as modules
 import dewcode_widgets as widgets
 from pyodide.code import eval_code_async
 
@@ -33,6 +34,7 @@ _read_input = None    # read_input(prompt) -> str | None, set by setup()
 _file = None          # the name of the file running, while File view's Run the file does
 _files = set()        # every such name, so an error in one shows its lines
 _stoppable = None     # stoppable(on): Stop reaches Python only while on, set by setup()
+_told = False         # whether the page was last told of a changed module
 
 # The student's names. Every Python cell runs in this one namespace, so a name
 # one cell makes is there for the next, and Restart begins a new one.
@@ -52,6 +54,7 @@ def setup(emit, read_input, stoppable=None) -> None:
     builtins.display = display
     _install_ipython()
     _prepare_matplotlib()
+    modules.install()
     widgets.setup(send=_send, display=display, report=_report, show_figures=_show_figures)
     widgets.install()
 
@@ -263,6 +266,38 @@ def _stop_allowed():
             _stoppable(False)
 
 
+# ---------------------------------------------------------------- a changed module
+
+def tell_modules(what=None) -> None:
+    """Tell the page which imported modules have changed since Python read them,
+    and which of those `what` uses: a cell's code, or an interact() function.
+
+    Nothing is sent while nothing has changed, which is nearly always.
+    """
+    global _told
+    with contextlib.suppress(Exception):   # a slip in here must not cost a student their result
+        changed = modules.changed()
+        if changed or _told:
+            used = sorted(modules.used_by(what, user_ns) & changed.keys()) if what is not None else None
+            _send("modules", {"changed": changed, "used": used})
+        _told = bool(changed)
+
+
+@contextlib.contextmanager
+def _telling_modules(what):
+    """Told before the code runs, so that Stop is there for a long run on an old
+    version; and again after, since the code may have changed a file itself, or
+    read one again."""
+    tell_modules(what)
+    try:
+        yield
+    finally:
+        if isinstance(what, str):
+            with contextlib.suppress(Exception):
+                modules.remember(what, user_ns)
+        tell_modules(what)
+
+
 async def run_file(code: str, filename: str) -> bool:
     """Run a whole notebook as one Python file. True when it finished without an error.
 
@@ -275,7 +310,7 @@ async def run_file(code: str, filename: str) -> bool:
     _file = filename
     user_ns["__file__"] = os.path.join(os.getcwd(), filename)
     try:
-        with _stop_allowed():
+        with _telling_modules(code), _stop_allowed():
             await eval_code_async(code, globals=user_ns, filename=filename, return_mode="none")
     except BaseException as exc:
         _show_figures()
@@ -293,7 +328,7 @@ async def run_cell(code: str, filename: str) -> bool:
     """Run a Python cell. True when it finished without an error."""
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     try:
-        with _stop_allowed():
+        with _telling_modules(code), _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
     except BaseException as exc:
         _show_figures()
@@ -325,7 +360,7 @@ async def run_aside(code: str, filename: str) -> bool:
 def call_widget(widget_id: int, values_json: str) -> bool:
     """Run an interact() function again with its controls' new values."""
     try:
-        with _stop_allowed():
+        with _telling_modules(widgets.function_of(widget_id)), _stop_allowed():
             return widgets.call(widget_id, values_json)
     finally:
         _flush_stdout()
@@ -422,8 +457,9 @@ def hint_for(exc: BaseException) -> str:
         return ("Python couldn't read this line. Look for a missing bracket, quote mark or colon, "
                 "on this line or the one before.")
     if isinstance(exc, ModuleNotFoundError):
-        return ("That library isn't available in the browser. A pure-Python package can be "
-                "installed first: run  import micropip; await micropip.install('its-name')")
+        return ("Python found nothing of that name to import. A .py file of your own has to be in the folder "
+                "this notebook's code runs in. A pure-Python library can be installed first: "
+                "run  import micropip; await micropip.install('its-name')")
     if isinstance(exc, ZeroDivisionError):
         return "A number was divided by zero somewhere on this line."
     if isinstance(exc, KeyError) and type(exc).__module__ == "builtins":
@@ -501,6 +537,7 @@ def restart_state() -> None:
     db = sqlite3.connect(":memory:")
     user_ns["db"] = db
     widgets.forget()
+    modules.forget()
 
 
 __all__ = [
@@ -515,5 +552,6 @@ __all__ = [
     "run_file",
     "run_sql",
     "setup",
+    "tell_modules",
     "variables",
 ]
