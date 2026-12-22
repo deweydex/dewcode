@@ -23,7 +23,7 @@ import * as work from "./work.js";
 let handle = null;
 let now = { kind: "none", name: "", left: [], error: "" };
 let pending = false;       // My work has something the folder doesn't yet, and no pass has begun on it
-let page = null;           // the notebook on show, lent by main.js: { id, busy(), unsaved(), flush(), reopen() }
+let page = null;           // the pages that are open, lent by main.js: { held(id), unsaved(), flush(), reopen(ids) }
 let timer = null;
 let queued = null;         // "push" or "look": the pass to make next
 let passing = null;
@@ -200,7 +200,7 @@ async function pass(looking, { onStep, first = false } = {}) {
   // Another tab may have let the folder go, or chosen another.
   const known = await diskRecord(FOLDER);
   if (!known || !handle || !(await handle.isSameEntry(known.handle))) { queued = null; setTimeout(recall, 0); return null; }
-  const held = (id) => page?.id === id && (page.busy() || page.unsaved());
+  const held = (id) => !!page?.held(id);
   let seen = null;
   sending = pending;
   for (let tries = 0; tries < 6; tries++) {
@@ -239,10 +239,9 @@ function report(seen, first) {
   }
 }
 
-// The notebook on show was changed in the folder: it opens again as it is now.
+// A notebook that is open was changed in the folder: it opens again as it is now.
 function reopen(ids) {
-  if (!page || !ids.includes(page.id)) return;
-  const words = page.reopen();
+  const words = page?.reopen(ids);
   if (words) say(words);
 }
 

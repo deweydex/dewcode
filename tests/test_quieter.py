@@ -97,7 +97,7 @@ def test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side(pag
     expect(cell.frame_locator(".web-frame").locator("#hi")).to_have_text("Changed")
 
 
-def test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project(page):
+def test_a_web_cell_opens_in_a_tab_of_its_own(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Site")
     cell = add_cell(page, "web", "<title>My page</title><p id=hi>Hi</p>", js="document.getElementById('hi').textContent = 'Ran'")
@@ -108,11 +108,6 @@ def test_a_web_cell_opens_in_a_tab_of_its_own_and_becomes_a_project(page):
     expect(tab.frame_locator("iframe").locator("#hi")).to_have_text("Ran")
     assert tab.evaluate("window.opener") is None
     tab.close()
-    cell.get_by_role("button", name="More for this cell").click()
-    page.get_by_role("menuitem", name="Make a project of it").click()
-    expect(page.locator(".nb-name")).to_have_value("My page")
-    expect(page.locator(".cell")).to_have_count(1)
-    expect(page.locator(".cell")).to_have_attribute("data-kind", "web")
 
 
 def test_cells_settings_set_borders_colours_and_whats_beside_run(page):

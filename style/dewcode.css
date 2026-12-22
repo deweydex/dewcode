@@ -356,6 +356,47 @@ button, .button { white-space: nowrap; }
 .name-note[hidden] { display: none; }
 
 
+/* A file's page (app/filepage.js): the notebook's title and measure, with the
+ * file's words, table or picture under it. */
+.bar-back {
+  display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.1rem; padding: 0 0.85em 0 0.6em; border-radius: var(--radius); font-size: 0.85rem;
+  background: var(--accent-wash); color: var(--accent); font-weight: 700; text-decoration: none; flex: none;
+}
+.bar-back > [aria-hidden] { font-size: 1.25em; line-height: 1; margin-top: -0.12em; }
+.bar-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
+/* With no Variables beside it, Reference stays by Settings, where it was. */
+.masthead-end:has(> :only-child) { margin-left: auto; }
+:root[data-contrast="high"] .bar-back { outline: 1px solid var(--accent); }
+.file-body { margin: 0.9rem 0 0 var(--gutter); }
+.file-body .cell-editor .cm-editor { min-height: 8rem; }
+.file-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 0.9rem; padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--accent-wash); font-size: 0.9rem; }
+.file-page .file-size { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--pencil); }
+.file-reading { margin: 0.9rem 0 0 var(--gutter); border: 1px solid var(--rule); border-radius: var(--radius); }
+.file-reading-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.2rem 0.3rem 0.2rem 0.75rem; font-size: 0.8rem; color: var(--pencil); border-bottom: 1px solid var(--rule); }
+.file-reading pre { margin: 0; padding: 0.5rem 0.75rem; font-size: var(--code-size); line-height: var(--code-line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-reading pre code { font-size: 1em; }
+/* The table scrolls in a box of its own, so its headings stay in sight. */
+.file-table { overflow: auto; max-height: calc(100vh - var(--bar) - 6rem); border: 1px solid var(--rule); border-radius: var(--radius); }
+.file-table table { border-collapse: separate; border-spacing: 0; font-size: 0.85rem; min-width: 100%; }
+.file-table th, .file-table td { border-bottom: 1px solid var(--rule); padding: 0.3rem 0.8rem; text-align: left; vertical-align: top; max-width: 24rem; white-space: pre-wrap; overflow-wrap: break-word; }
+.file-table th { position: sticky; top: 0; background: var(--paper-sunk); font-weight: 700; }
+.file-table .number { text-align: right; font-variant-numeric: tabular-nums; }
+.file-table tbody tr:last-child td { border-bottom: 0; }
+/* A picture on a chequered ground, so that clear parts of it show as clear. */
+.file-picture img {
+  display: block; max-width: 100%; border-radius: 2px;
+  background: repeating-conic-gradient(#fff 0% 25%, #ececec 0% 50%) 0 0 / 16px 16px;
+}
+/* The page an .html file makes, under its text, which scrolls in a box of its
+ * own so that both are in sight. */
+.makes-page .cell-editor .cm-editor { max-height: 45vh; }
+.makes-page .cell-editor .cm-scroller { overflow: auto; }
+.file-made { margin-top: 1rem; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 1.9rem; font-size: 0.85rem; color: var(--pencil); }
+.page-where { flex: 1 1 auto; overflow-wrap: anywhere; }
+.file-made .output { padding-top: 0.2rem; }
+.file-play audio, .file-play video { max-width: 100%; width: 100%; }
+
 /* ---------- Home ---------- */
 
 .page { width: min(100% - 2.5rem, 46rem); margin: 0 auto; padding: 2.5rem 0 3rem; }
@@ -1145,6 +1186,9 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .examples .ruled li { min-height: 2.6rem; padding: 0.15rem 0; }
 .ask-list { margin: 0 0 0.75rem; padding-left: 1.1rem; }
 .ask-list li { margin: 0.2rem 0; }
+.ask-label { display: block; font-size: 0.9rem; margin-bottom: 0.3rem; }
+.ask-name { width: 100%; font: inherit; font-family: var(--font-code); font-size: 0.95rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.4em 0.6em; }
+.ask-name[aria-invalid="true"] { border-color: var(--error); }
 .ask-option { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
 .move-list { list-style: none; margin: 0 0 1rem; padding: 0.3rem 0; max-height: 50vh; overflow-y: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .move-list li { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0 0.2rem calc(var(--level) * 1.1rem); }

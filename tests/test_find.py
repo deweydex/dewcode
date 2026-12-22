@@ -35,20 +35,20 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     expect(option(results, "Start").locator(".find-detail")).to_have_text("My work")
     page.keyboard.press("Enter")
     expect(page.locator(".nb-name")).to_have_value("Start")
-    # A file comes with its folder; Enter shows it in the column.
+    # A file comes with its folder; Enter opens it.
     results = find(page, "marks")
     file = option(results, "marks.csv")
     expect(file).to_have_attribute("aria-selected", "true")
     expect(file.locator(".find-detail")).to_have_text("Week 2/")
     page.keyboard.press("Enter")
-    expect(item(page, "marks.csv")).to_be_focused()
+    expect(page.get_by_role("textbox", name="File's name")).to_have_value("marks.csv")
     expect(results).to_be_hidden()
     # A line of another notebook's cell opens that notebook with the line chosen.
     results = find(page, "total = 42")
     line = option(results, "total = 42")
     expect(line.locator(".find-detail")).to_have_text("Lab, cell 1")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     editor = page.locator(".cell").first.locator(".cm-content")
     expect(editor).to_be_focused()
     assert page.evaluate("getSelection().toString()") == "total = 42"
