@@ -25,7 +25,8 @@ import { applySettings, loadSettings } from "./settings.js";
 import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
 import { startTips } from "./tips.js";
-import { startOffline, keepForOffline, installed, here } from "./offline.js";
+import { startOffline, keepForOffline, installed } from "./offline.js";
+import { startFolder, lendPage, onNotice, whereKept } from "./folder.js";
 import { findView } from "./find.js";
 
 const main = document.getElementById("main");
@@ -74,7 +75,7 @@ async function makeOwnCopy(notebook) {
   copy.created = copy.updated = Date.now();
   await saveNotebook(copy);
   location.hash = `#/n/${copy.id}`;
-  toast(`This is your own copy now. It saves itself ${here()}.`);
+  toast(`This is your own copy now. It saves itself ${whereKept()}.`);
 }
 
 function showNotFound(text) {
@@ -113,8 +114,8 @@ async function newest({ tour = false } = {}) {
   return `#/n/${nb.id}`;
 }
 
-async function route() {
-  open?.dispose();
+async function route({ replaced = false } = {}) {
+  open?.dispose({ replaced });
   open = null;
   document.body.classList.remove("on-notebook");
   const hash = location.hash.replace(/^#\/?/, "");
@@ -217,5 +218,21 @@ await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle") });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
 bar.insertBefore(findView({ library, current: () => open, go }), document.getElementById("masthead-install"));
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => route());
+// The folder on the computer, if the student chose one: what it needs of the
+// notebook on show, and the page again when that notebook changed there.
+lendPage({
+  get id() { return open?.own() ? open.notebook.id : null; },
+  busy: () => !!open?.busy(),
+  unsaved: () => !!open?.unsaved(),
+  flush: async () => { await open?.flush(); },
+  reopen() {
+    const { name } = open.notebook;
+    const at = window.scrollY;
+    route({ replaced: true }).then(() => window.scrollTo(0, at));
+    return `${name} was changed in your folder, so it has opened again as it is now.`;
+  },
+});
+onNotice((words) => toast(words, { timeout: 0 }));
+startFolder();
 route();

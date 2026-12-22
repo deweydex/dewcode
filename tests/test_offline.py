@@ -254,6 +254,9 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
 
 
 def test_a_first_save_offers_install_once(page):
+    # Where the browser can keep work in a folder, that is offered instead
+    # (test_real_folder.py).
+    page.add_init_script("delete window.showDirectoryPicker;")
     new_notebook(page)
     page.evaluate("localStorage.removeItem('dewcode:install-asked')")
     add_cell(page, "text", "Some notes")

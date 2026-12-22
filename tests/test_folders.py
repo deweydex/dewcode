@@ -29,7 +29,7 @@ def named_notebook(page, name):
     new_notebook(page)
     page.locator(".nb-name").fill(name)
     expect(item(page, name)).to_be_visible()
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:text('Saved in ')")
 
 
 def new_folder(page, name, inside=None):
@@ -52,7 +52,7 @@ def notebook_here(page, folder, name):
     wait_for_notebook(page)
     page.locator(".nb-name").fill(name)
     expect(tree(page).locator("[aria-current=page] > .tree-row .tree-name")).to_have_text(name)
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:text('Saved in ')")
 
 
 def add_files(page, files, folder=None):
@@ -242,7 +242,7 @@ def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
     new_notebook(page)
     page.locator(".nb-name").fill("Lab")
     add_cell(page, "python", "rows = open('data.csv').read()")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:text('Saved in ')")
     data = tmp_path / "data.csv"
     data.write_text("a\n1\n")
     add_files(page, [str(data)])

@@ -102,6 +102,8 @@ export const ACTIONS = [
     also: "upload import directory folder from computer copy in" },
   { id: "open-notebook", word: "Open a notebook or .zip…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
     also: "import ipynb jupyter colab py upload notebook zip unzip extract handout starter teacher" },
+  { id: "keep-folder", word: "Keep in a folder…", owner: "work", where: "The foot of the column", place: { control: "keep-folder" },
+    also: "onedrive google drive dropbox documents computer disk real folder save files reconnect another computer sync" },
   { id: "download-all", word: "Download all", owner: "work", where: "The foot of the column", place: { control: "download-all" },
     also: "backup back up everything save all keep zip export my work wiped lab computer" },
 

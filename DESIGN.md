@@ -74,7 +74,8 @@ connection.
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, an `.html` snapshot | Each has its reader: Jupyter, Python, another student, paper, a course page |
 | Several notebooks | One tree of folders, notebooks and files in a column on the left, My work, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other; a course's weeks and their data sit together, as they will on a computer later |
 | A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
-| Files | In the same tree as the notebooks, which Python sees as `/work`; code runs in its notebook's folder | One place for everything, and paths that mean what they will mean in Jupyter or on a computer. A real folder on the computer (Chrome and Edge) is a later option |
+| Files | In the same tree as the notebooks, which Python sees as `/work`; code runs in its notebook's folder | One place for everything, and paths that mean what they will mean in Jupyter or on a computer |
+| A folder on the computer | In Chrome and Edge on a laptop or desktop, My work can be a folder the student chooses, in OneDrive or another place that saves files; the browser keeps its own copy to work from | The files outlive a wiped browser, open on another computer and in other programs, and a student sees that a notebook is a file. Working from the browser's copy means dewcode opens at once, and a folder out of reach never stops the work |
 | Paths | Taught by the interface: wherever the page shows a place it shows the path code would use, relative to the notebook first | A tree a student only clicks through teaches nothing about paths, and then `FileNotFoundError` arrives without warning. Relative paths work in Python, a web page, Jupyter and on a website alike |
 | Finding | One field in the bar, Ctrl K (⌘K on a Mac) from anywhere, over the student's work and dewcode's own words; a slash makes it a path | A course's notebooks soon outgrow a tree read by eye, and a student asks "how do I save?" in words no button uses. Paths typed into it are answered by the tree, so the field is somewhere to practise them |
 | Offline | An installable app, and a downloadable zip | The app for most people; the zip for a room with no internet at all |
@@ -934,8 +935,77 @@ notebook run at `/work` itself.
 - **Another tab** hears of each change and redraws its column; its Python
   keeps its own copy, and the last to save a notebook wins.
 
-A real folder on the computer, which dewcode would read and write directly
-(Chrome and Edge only), is a later option.
+### A Folder on the Computer
+
+In Chrome and Edge on a laptop or desktop, a student can keep My work in a
+folder of their own, and from then on the two are the same: a change in dewcode
+is in the folder within a second or so, and a change to a file there shows in
+dewcode. Firefox, Safari and phones give a page no such folder, so there
+nothing about it is offered.
+
+**What the student sees.** After the first notebook saves, a small notice
+offers it, once; **Keep in a folder…** at the column's foot always does, and so
+does an empty My work, for someone arriving at a second computer. All three
+open one window that goes from the explanation to the end:
+
+1. *The guide.* Where to put the folder (OneDrive, or another place that saves
+   your files so you can open them on any of your computers; Documents, for
+   someone with one computer), three steps, and that a Word document or a PDF
+   in the folder stays there but isn't shown. It stays open behind the
+   browser's window.
+2. *The browser's window*, opening at Documents, then its question about
+   changing files.
+3. *A question, only if the folder isn't empty.* With notebooks in it: use it,
+   and they come into My work beside what is here. With only other things in
+   it: choose again, or use it anyway.
+4. *Copying*, with how far it has got.
+5. *Done*: how many went, and what to know for next time.
+
+Closing the browser's window goes back to the guide and says nothing has
+changed. After that My work keeps its name, with *In your dewcode folder* under
+it, so that messages and the Tour read the same for everyone, and *Saved in your
+dewcode folder* stands under a notebook's title once it is there. A page is
+told a folder's name and never where it is, so dewcode can't say *in OneDrive*.
+**Your folder…** at the foot says how things stand, chooses another, or stops
+using it, which deletes nothing on either side.
+
+**Coming back.** Installed, dewcode opens straight into the folder. In a tab the
+browser wants a press first: **Reconnect your dewcode folder**, at the top of the
+column. Until then the work goes on, saved in the browser, and catches up.
+
+**How the two are kept the same** (`app/disk.js`; `app/folder.js` says when). The
+store stays the copy the page works from. A third store, `disk`, holds for each
+item what the folder had when the two last agreed: its path, size, time and
+SHA-256. Comparing each side with that says which has changed, and only that is
+carried across.
+
+- *Out:* after every write to the store. A file is looked at before it is
+  written over, moved or deleted; if the folder's has changed since, it is
+  read first. A failed write is tried again three times, then every few
+  seconds, and the page says the work is saved in the browser meanwhile.
+- *In:* when dewcode opens, when the student comes back to the page, and as it
+  happens where the browser can watch a folder (`FileSystemObserver`, version
+  133 on). A file gone from one place and the same bytes new in another is the
+  same notebook, moved or renamed. A notebook on show opens again as it now
+  is; one that is running, or being typed in, waits.
+- *Both changed:* both are kept, the folder's as *Lab (other copy)*, and a
+  notice says which is which. When a folder is first chosen and a name is in
+  both, the folder's keeps the name, since other computers know it by that.
+- *Deleting* here deletes the file; the copy in Recently deleted stays 30 days.
+  Something deleted in the folder goes to Recently deleted here, unless it has
+  been changed here since. A file code writes over is replaced, as Python does
+  anywhere: no copy is kept.
+- *Left out:* files of a kind dewcode has no use for, and any over 50 MB. They
+  are not read, changed or deleted; *2 files not shown*, under the tree, names
+  them. Renaming a folder takes them along. Deleting one leaves them, and so
+  the folder, on the computer.
+- *Names* Windows refuses (*What is 2?*) are kept in My work and written as near
+  as can be (*What is 2-.ipynb*).
+- *Two tabs* take turns (a Web Lock) and tell each other.
+
+The tests hand dewcode a folder in the browser's private file system, which
+answers the same calls. They can't press the buttons in the browser's own
+window, or stand in for a syncing program.
 
 ## Saving, Keeping and Sharing
 
@@ -1036,8 +1106,8 @@ elsewhere keeps its outputs until a cell is run. Anything dewcode cannot run (a
 `%%bash` cell, say) arrives as a Python cell with a notice listing what will
 not work.
 
-Reading a real folder on the computer in place, so that a change in dewcode is
-a change on the disk (Chrome and Edge only), comes later.
+This copies a folder in. To work in a folder on the computer itself, see A
+Folder on the Computer.
 
 ### Download All
 
@@ -1412,6 +1482,9 @@ app/
   intro.js                what dewcode is: the band the mark folds open and shut
   library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Install, Give feedback; Settings in the bar
   actions.js              every action: its word, the words students use, whose it is, where it lives, its key; menus, Find and Show me draw from it
+  folder.js               My work in a folder on the computer: which, how it stands, when to look at it
+  disk.js                 keeping that folder and the store the same
+  keep.js                 what the student sees of it: the guide, Your folder, the lines in the column
   work.js                 the tree: paths, names, changes, and keeping it and Python's /work in step
   notebook.js             a notebook: cells, its buttons in the bar, sidebar
   download.js             Download or share: the window, its forms and the name a file goes by
@@ -1531,12 +1604,13 @@ The first version, December 2026. Built and tested:
 - maths in text cells (KaTeX, kept in the site) and from Python, and pictures
   pasted or dropped into text cells, kept as Jupyter keeps them;
 - File view: the notebook as one Python file, edited there and run whole;
+- My work in a folder on the computer, in Chrome and Edge;
 - the installable app: one service worker for isolation and keeping dewcode,
   Python kept once a notebook opens, a manifest and icons, and Install.
 
 Not built yet, in the order they are planned:
 
-1. A real folder on the computer, and OPFS; files are in IndexedDB for now.
+1. Web cells that use the folder's files.
 2. Examples five to eight: sliders, files and modules, sympy, a game loop.
 3. A notice for a changed module.
 4. An automated accessibility check (axe).

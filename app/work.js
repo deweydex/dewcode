@@ -310,7 +310,7 @@ export function joinPlans(...plans) {
 // ------------------------------------------------------------------ carrying a plan out
 
 const encoder = new TextEncoder();
-function bytesOf(item, body) {
+export function bytesOf(item, body) {
   if (item.kind === "notebook") return encoder.encode(JSON.stringify(toIpynb({ name: item.name, cells: body?.cells || [] }), null, 1));
   return body instanceof Uint8Array ? body : new Uint8Array(body || 0);
 }
@@ -440,7 +440,7 @@ export function markOpened(id) {
     const item = items.get(id);
     if (!item) return;
     const record = { ...item, opened: Date.now() };
-    await write({ items: [record] });
+    await write({ items: [record], quiet: true });
     items = new Map(items).set(id, record);
     changed();
   });

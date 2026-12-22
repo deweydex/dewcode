@@ -1034,6 +1034,31 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .library-sub { color: var(--pencil); font-size: 0.75rem; white-space: nowrap; }
 .library-empty { color: var(--pencil); font-size: 0.82rem; padding: 0.3rem 0.5rem; }
 
+/* My work in a folder on the computer (app/keep.js): which folder, under the
+   heading; what in it isn't shown, under the tree; and the window that sets
+   it up. */
+.work-folder { padding: 0 0.5rem 0.5rem; font-size: 0.82rem; }
+.work-folder[data-kind="on"] { padding: 0 0 0.3rem; margin-top: -0.5rem; }
+.work-folder p { color: var(--pencil); margin: 0.35rem 0 0; }
+.work-folder .icon { width: 1rem; height: 1rem; flex: none; }
+.work-folder button.primary { width: 100%; justify-content: center; }
+.work-folder-name { color: var(--pencil); font-size: 0.8rem; padding: 0.15rem 0.5rem; max-width: 100%; }
+.work-folder-name span { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.left-line { align-self: flex-start; color: var(--pencil); font-size: 0.78rem; margin: 0.3rem 0 0.6rem; padding: 0.15rem 0.5rem; }
+.left-line[hidden], .work-folder[hidden] { display: none; }
+.left-list { max-height: 14rem; overflow-y: auto; }
+dialog.keep { width: min(35rem, 92vw); max-width: none; max-height: 94vh; padding-bottom: 0; }
+/* On a short screen the words scroll and the buttons stay. */
+dialog.keep .dialog-actions { position: sticky; bottom: 0; background: var(--paper); padding: 0.6rem 0 1.1rem; }
+dialog.keep h2:focus { outline: none; }
+dialog.keep h3 { font-size: 0.95rem; margin: 1rem 0 0.35rem; }
+dialog.keep ul, dialog.keep ol { margin: 0 0 0.75rem; padding-left: 1.3rem; }
+dialog.keep li { margin: 0.3rem 0; }
+dialog.keep progress { width: 100%; accent-color: var(--accent); }
+.keep-note { color: var(--pencil); font-size: 0.85rem; }
+.keep-said { font-weight: 600; font-size: 0.9rem; }
+.keep-said:empty { display: none; }
+
 /* Recent: the three notebooks opened last, each with the folder it is in. */
 .recent { border-bottom: 1px solid var(--rule); padding: 0.3rem 0 0.5rem; }
 .library-subhead { font-size: 0.75rem; font-weight: 700; color: var(--pencil); padding: 0.5rem 0.5rem 0.2rem; margin: 0; }
