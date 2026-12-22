@@ -175,10 +175,13 @@ panel's buttons.
 ### What dewcode Is, Under the Mark
 
 Pressing the mark opens a band between the bar and the notebook, and pressing
-it again (or its Fold button) folds it away. It never leaves the page. It opens
-by itself on a first visit; after that the browser remembers whether it was last
-open or folded. Choosing New notebook, Open a file or an example folds it, so
-the notebook is what shows. In it:
+it again (or its Fold button) folds it away. It never leaves the page. On a
+first visit it opens by itself at the plain address and over the Tour, where a
+reader has come to see what dewcode is. A link to one notebook (an example, a
+share link) shows that notebook, with the band folded above it: whoever sent
+the link has said what it is for. Once a reader has opened or folded it, the
+browser remembers which. Choosing New notebook, Add files… or an example folds
+it, so the notebook is what shows. In it:
 
 1. **The name and what it is**: "A place to write, run and explore code".
 2. **About**, three lines: the languages, with notes and results beside the
@@ -187,8 +190,8 @@ the notebook is what shows. In it:
    exploring.
 3. **How notebooks work**: a cell drawn small (the code with its kind at the
    top right, Run and its number, what it printed) and two sentences.
-4. **New notebook**, **Open a file**, and **Install dewcode** when the browser
-   offers it.
+4. **New notebook**, **Add files…** (the same as in the +), and **Install
+   dewcode** when the browser offers it.
 5. **Start from an example**, one line each, with what it teaches.
 6. **More about dewcode**, folded: what you can do, where your work is kept,
    offline and installing (with what this browser has kept), how to report a
@@ -214,11 +217,14 @@ Left of the page, on every page, one tree: **My work**, the folder Python
 calls `/work`. Folders, notebooks and files, at any depth; inside a folder,
 folders first, then notebooks, then files, each by name.
 
-- **The + at its head**: New notebook, New folder, Add files…, Add a
-  folder…, and Open a notebook or .zip… (a `.ipynb`, `.py` or `.zip` from the
-  computer; see [Bringing Work In](#bringing-work-in)). What it makes goes in
+- **The + at its head**: what dewcode makes (New notebook, New folder, Start
+  from an example…), then what comes from the computer (Add files…, which takes
+  notebooks and .zip files too, and Add a folder…; see
+  [Bringing Work In](#bringing-work-in)). What it makes goes in
   the folder of the notebook on show, or at the top on any other page; a
   folder or a .zip from the computer, a handout as a rule, goes at the top.
+  Start from an example… lists the examples with a line on each; the one
+  chosen opens as a copy beside the notebook on show.
 - **Recent**, above the tree: the three notebooks opened last, each with the
   folder it is in. Hidden while there are three notebooks or fewer, when the
   tree shows them all anyway.
@@ -352,6 +358,9 @@ It finds, in this order, each group with a few at most:
    with the line chosen.
 8. **Recently deleted**, with where it was and when; choosing one puts it back.
 
+After **Do** (below) come **Examples**, by their names and what they teach;
+choosing one opens a copy of it.
+
 Between headings and settings, a ninth group, **Do**: the actions that apply
 now, from the list in A Place for Every Control, found by their word or by the
 words students use instead (*upload*, *restart kernel*, *dark*). Each says
@@ -415,7 +424,7 @@ when they cannot see it. The rules:
 | Hide code, Hide output | Collapse, fold |
 | Clear (a cell); Clear all outputs (the notebook) | Clear output |
 | Help (which opens the Tour) | |
-| Add files | Upload |
+| Add files (notebooks and .zip files too) | Upload, Open, Import |
 
 The words students use instead, and Jupyter's and Colab's, are kept as each
 action's other words, so Find knows them without the page using them.
@@ -563,8 +572,8 @@ JupyterLab's own `source_hidden` and `outputs_hidden`.
 Keys: Shift+Enter runs and moves to the next cell; Ctrl/Cmd+Enter runs and
 stays; Ctrl/Cmd+F finds and replaces in the cell; Tab indents; Ctrl+Space
 suggests names in Python and Enter takes one; Esc closes a suggestion list or
-finishes a text cell; the arrows move a cell from its grip. The ⋯ menu's
-**Keys** lists them.
+finishes a text cell; the arrows move a cell from its grip. **Keys**, in Help,
+lists them.
 
 Python cells complete names as the student types, from the live session, so a
 DataFrame's columns complete after the cell that made it has run. Pausing on a
@@ -682,7 +691,7 @@ says so.
 |---|---|
 | Work saves itself and is listed in the column | `test_work_saves_itself_and_is_listed_in_the_column` |
 | An edit made just before a reload is kept, every time in forty | `test_an_edit_just_before_a_reload_is_kept` |
-| .ipynb and .py copies open again with every kind of cell | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
+| An .ipynb copy added opens again with every kind of cell; so does a .py copy, from its own menu | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
 | A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
 | The `.html` copy shows the notebook and its outputs, names each cell's kind, holds no script, and its link opens the notebook in dewcode | `test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back` |
 | Every cell of the Tour runs | `test_every_tour_cell_runs` |
@@ -718,6 +727,10 @@ says so.
 | Deleting goes to Recently deleted, whole, with Undo; Put back and Delete now | `test_deleting_goes_to_recently_deleted_with_undo_and_put_back` |
 | The tree answers the keyboard: arrows, Home and End, Enter, type-ahead; one row in the Tab order | `test_the_tree_answers_the_keyboard` |
 | Adding a file with a name already there asks; a .ipynb added is a notebook | `test_adding_a_file_with_a_name_already_there_asks` |
+| One notebook added on its own opens, under the name it had here; several things are added without leaving the page, and a notice says what and where; an .ipynb that can't be read is kept as a file and said | `test_one_notebook_added_opens_and_several_things_are_added_and_said` |
+| Add files here… in a folder's menu puts a .zip in that folder; from the + it goes at the top | `test_a_folders_own_add_files_puts_a_zip_in_that_folder` |
+| Files dropped on the page are added to My work, not typed into the cell under them | `test_files_dropped_on_the_page_are_added_and_not_typed_into_a_cell` |
+| Start from an example… in the + lists every example, and Find offers each by name; the one chosen opens beside the notebook on show | `test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_show` |
 | Moving a file that code names warns first | `test_moving_a_file_that_code_names_warns_first` |
 | The column's edge drags and moves by keyboard, and its width is kept and drawn from the start, with no jump | `test_the_column_is_as_wide_as_it_is_dragged_and_stays_so` |
 | The line above the title shows where code runs and follows a move; Copy path shows and copies the path from the notebook, and the full path | `test_the_page_shows_where_code_runs_and_the_menu_copies_paths` |
@@ -734,7 +747,7 @@ says so.
 | A notebook with its files packed inside opens here with the files back at the paths its code uses | `test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here` |
 | A notebook that uses no files is offered alone first; a file name written by the student is used; the last form chosen is chosen first next time | `test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_kept` |
 | The whole folder goes as one .zip, pictures byte for byte | `test_the_whole_folder_goes_as_one_zip` |
-| A .zip opens as a plain folder, what the computer made for itself left out; opened again, it asks, and Keep both is Week 3 2 | `test_a_zip_opens_as_a_plain_folder_and_opening_it_again_asks` |
+| A .zip becomes a plain folder, what the computer made for itself left out; added again, it asks, and Keep both is Week 3 2 | `test_a_zip_becomes_a_plain_folder_and_adding_it_again_asks` |
 | A .zip of loose files becomes a folder named for the .zip | `test_a_zip_of_loose_files_is_named_for_the_zip` |
 | Add a folder… copies a folder from the computer in, with what it holds | `test_a_folder_from_the_computer_is_copied_in_with_what_it_holds` |
 | Download all keeps My work as one .zip, empty folders included, and that .zip brings it all back | `test_download_all_keeps_my_work_and_brings_it_back` |
@@ -746,6 +759,7 @@ says so.
 | The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
+| A link to an example shows the example on a first visit, with the band folded | `test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit` |
 | Where the title starts further left, the bar's buttons keep clear of the corner | `test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corner` |
 | On a narrow window the bar keeps to one line, its icons named by their tooltips | `test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are` |
 | A cell's corner covers the code only where the code reaches it | `test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it` |
@@ -1080,31 +1094,42 @@ A teacher hands out a folder: a notebook, a `data` folder, a helper module,
 usually as a `.zip` on the course site. It comes into dewcode as a plain folder
 of the student's own, the same as one they made, with nothing that remembers
 where it came from: no teacher's copy, no link back, no locked files. Starting
-over is opening the .zip again.
+over is adding the .zip again.
 
-- **Open a notebook or .zip…** in the +, the welcome page's **Open a file**,
-  or a .zip dragged onto the column. A .zip becomes a folder at the top of My
-  work, or inside the folder it was dropped on, and opens with its first level
+**Add files…** is the one way in, whatever the files are: in the +, in the band
+under the mark, as **Add files here…** in a folder's menu, or files dropped
+anywhere on the page. A student doesn't have to know which kind of file needs
+which door.
+
+- **One notebook on its own opens**, since that is what it was added for. It
+  goes beside the notebook on show, under the name it had here: *Sam Okafor -
+  Week 3 - Lab.ipynb* and *Lab (1).ipynb* are both *Lab*, and a file renamed on
+  the computer keeps its new name.
+- **Several things** are added without leaving the page, and a notice says what
+  came and where: *Added 2 notebooks and 1 file to Week 3.*
+- **A .zip** becomes a folder at the top of My work, or inside the folder it
+  was dropped on or whose menu was used, and opens with its first level
   showing. A .zip holding one folder becomes that folder (*Week 3.zip* holding
   *Week 3/* is one *Week 3*, not *Week 3/Week 3*); a .zip of loose files
   becomes a folder named for the .zip.
-- **Add a folder…** in the +, or a folder dragged onto the column, copies a
+- **Add a folder…** in the +, or a folder dropped on the page, copies a
   folder from the computer in, with everything it holds, the same way.
-- **Opened again**, a folder of that name already there is the usual question:
+- **Added again**, a folder of that name already there is the usual question:
   Replace it (the old one goes to Recently deleted, whole), Keep both
   (*Week 3 2*), or Cancel.
 - **What the computer made for itself is left out**: names starting with a dot
   (`.DS_Store`, `.git`, `.ipynb_checkpoints`), `__MACOSX`, `Thumbs.db` and
-  `desktop.ini`. The notice says how many: *Opened Week 3: 1 notebook and 2
-  files. Left out 3 hidden files the computer made for itself.*
-- Inside, an `.ipynb` is a notebook and anything else a file, kept byte for
-  byte. A `.py` stays a file, since a module beside a notebook is what it
-  usually is; **Open a notebook** opens one on its own as a notebook.
+  `desktop.ini`. The notice says how many: *Added Week 3 to My work: 1 notebook
+  and 2 files. Left out 3 hidden files the computer made for itself.*
+- An `.ipynb` is a notebook and anything else a file, kept byte for byte. A
+  `.py` stays a file, since a module beside a notebook is what it usually is;
+  its own menu opens it as a notebook. An `.ipynb` that can't be read as one (a
+  sign-in page saved under its name, say) is kept as a file, and the notice
+  says so.
 
-**Open a notebook** brings in `.ipynb` and `.py` on their own. An `.ipynb` from
-elsewhere keeps its outputs until a cell is run. Anything dewcode cannot run (a
-`%%bash` cell, say) arrives as a Python cell with a notice listing what will
-not work.
+An `.ipynb` from elsewhere keeps its outputs until a cell is run. Anything
+dewcode cannot run (a `%%bash` cell, say) arrives as a Python cell with a
+notice listing what will not work.
 
 This copies a folder in. To work in a folder on the computer itself, see A
 Folder on the Computer.
@@ -1115,7 +1140,7 @@ At the column's foot, **Download all** gives one .zip of the whole of My work,
 named *Sam Okafor - My work - 2026-12-20.zip*: every folder, every notebook as
 an .ipynb beside its files, empty folders kept, the notebook on show as it is
 this moment. It is the answer to a lab computer that wipes the browser at
-logout, and to a browser cleared by accident. Opened in dewcode on any
+logout, and to a browser cleared by accident. Added in dewcode on any
 computer, that .zip brings all of My work back as it was, with no *My work*
 folder around it; each folder already there is asked about as above.
 
@@ -1372,7 +1397,7 @@ is short, with cells to run and change:
 18. Examples to start from.
 19. Questions, errors and ideas: Give feedback.
 20. What is different here: turtle, the web, threads, plots as pictures, Stop.
-21. Keys: the two that run a cell; the rest are under Keys in the ⋯ menu.
+21. Keys: the two that run a cell; the rest are under Keys, in Help.
 
 Its section on text cells shows maths, and says how pictures go in.
 
@@ -1382,7 +1407,8 @@ fails if any cell errors where it should not, or if the cell tagged
 
 ### Starters
 
-Six to eight notebooks, under the mark. The first four are written:
+Six to eight notebooks, under the mark, in the + as Start from an example…, and
+in Find by name. The first four are written:
 
 1. **Hello, Python**: printing, names, `input()`, a loop.
 2. **A chart from a table**: a made-up class survey in pandas, questions, a bar
@@ -1580,10 +1606,11 @@ The first version, December 2026. Built and tested:
 - saving in the browser, the column, Duplicate, Delete;
 - Download or share: the notebook and the files its code uses as a .zip, with
   its files packed inside, alone, the whole folder, an .html page, print or PDF,
-  .py, a share link; the likeliest first, named for the teacher's pile; Open a
-  file, which unpacks packed files;
-- bringing work in: a .zip or a folder from the computer as a plain folder of
-  the student's own; Download all, one .zip of My work that brings it back,
+  .py, a share link; only those that apply, the likeliest first, named for the
+  teacher's pile;
+- bringing work in by one door, Add files…: a notebook opens, with any files
+  packed in it, and a .zip or a folder from the computer becomes a plain folder
+  of the student's own; Download all, one .zip of My work that brings it back,
   with a line that turns rust after a week of changes;
 - the panel on the right: Variables and Reference, each opened from its own
   button in the bar, and Settings, from the bar's right end beside them;

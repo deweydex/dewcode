@@ -147,6 +147,7 @@ async function route({ replaced = false } = {}) {
     if (!entry) { showNotFound("That example isn't one of dewcode's."); return; }
     const nb = await fetchNotebook(`starters/${entry.file}`);
     nb.name = entry.title;
+    nb.parent = library.here();
     await saveNotebook(nb);
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
@@ -215,9 +216,9 @@ applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadStarters();
-library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle") });
+library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), starters });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
-bar.insertBefore(findView({ library, current: () => open, go }), document.getElementById("masthead-install"));
+bar.insertBefore(findView({ library, current: () => open, go, starters }), document.getElementById("masthead-install"));
 window.addEventListener("hashchange", () => route());
 // The folder on the computer, if the student chose one: what it needs of the
 // notebook on show, and the page again when that notebook changed there.

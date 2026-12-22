@@ -740,7 +740,10 @@ dialog {
   border: 1px solid var(--rule-strong); border-radius: 10px; padding: 1.25rem 1.4rem; max-width: min(34rem, 92vw);
   background: var(--paper); color: var(--ink);
 }
-dialog::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+/* Dark in both themes: ink is light at night, and would lighten the page behind a window. */
+dialog::backdrop { background: rgb(20 28 50 / 0.38); }
+:root[data-theme="dark"] dialog::backdrop { background: rgb(4 7 14 / 0.6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) dialog::backdrop { background: rgb(4 7 14 / 0.6); } }
 dialog h2 { margin-bottom: 0.75rem; }
 /* Download or share: the forms as a list of choices, each with what it is
    for under its name; the files a form carries; then the name it goes by. */
@@ -1119,6 +1122,13 @@ dialog.ask p { margin: 0 0 0.75rem; }
 .move-list { list-style: none; margin: 0 0 1rem; padding: 0.3rem 0; max-height: 50vh; overflow-y: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .move-list li { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0 0.2rem calc(var(--level) * 1.1rem); }
 .move-list label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.ask-choices { margin: 0 0 1rem; }
+.ask-choices dt { font-weight: 600; }
+.ask-choices dd { margin: 0 0 0.5rem; color: var(--pencil); font-size: 0.92rem; }
+dialog.examples { width: min(40rem, 94vw); max-width: none; }
+.examples .ruled { margin-bottom: 1rem; }
+.examples .ruled .title { white-space: normal; }
+.examples .ruled .desc { flex: 1.6; }
 .move-list .icon { width: 1rem; height: 1rem; color: var(--pencil); }
 .move-list input:disabled + label { color: var(--pencil); }
 

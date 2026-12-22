@@ -91,17 +91,18 @@ export const ACTIONS = [
   { id: "delete-cell", word: "Delete", owner: "cell", where: "This cell's ⋯", place: { menu: "cell", group: 4 }, danger: true,
     also: "remove cell trash erase" },
 
-  // My work: the + by its heading.
+  // My work: the + by its heading. What makes something new, then what brings
+  // something in.
   { id: "new-notebook", word: "New notebook", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "create new file blank start" },
   { id: "new-folder", word: "New folder", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "create directory organise organize" },
-  { id: "add-files", word: "Add files…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
-    also: "upload import data csv image file" },
-  { id: "add-folder", word: "Add a folder…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+  { id: "example", word: "Start from an example…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+    also: "examples starter template sample demo new notebook ideas" },
+  { id: "add-files", word: "Add files…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
+    also: "upload import open a file notebook ipynb jupyter colab py python zip unzip extract handout starter teacher moodle data csv image picture" },
+  { id: "add-folder", word: "Add a folder…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
     also: "upload import directory folder from computer copy in" },
-  { id: "open-notebook", word: "Open a notebook or .zip…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
-    also: "import ipynb jupyter colab py upload notebook zip unzip extract handout starter teacher" },
   { id: "keep-folder", word: "Keep in a folder…", owner: "work", where: "The foot of the column", place: { control: "keep-folder" },
     also: "onedrive google drive dropbox documents computer disk real folder save files reconnect another computer sync" },
   { id: "download-all", word: "Download all", owner: "work", where: "The foot of the column", place: { control: "download-all" },

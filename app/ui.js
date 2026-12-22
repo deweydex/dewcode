@@ -102,6 +102,20 @@ export function menu(anchor, items, { align = "right" } = {}) {
   setTimeout(() => document.addEventListener("pointerdown", onClick), 0);
 }
 
+// A dialog with a few buttons; it answers with the value of the one chosen,
+// or the last button's on Escape.
+export function ask({ title, body = [], buttons, labelled = "ask-title" }) {
+  return new Promise((resolve) => {
+    const dialog = el("dialog", { "aria-labelledby": labelled, class: "ask" },
+      el("h2", { id: labelled }, title), ...body,
+      el("div", { class: "dialog-actions" }, ...buttons.map((b, i) => el("button", { type: "button", class: b.className || (i === 0 ? "primary" : undefined),
+        onclick: () => { dialog.returnValue = b.value; dialog.close(); } }, b.label))));
+    dialog.addEventListener("close", () => { dialog.remove(); resolve(dialog.returnValue || buttons[buttons.length - 1].value); });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 export function toast(text, { action, onAction, timeout = 6000 } = {}) {
   document.querySelector(".toast")?.remove();
   const box = el("div", { class: "toast", role: "status" }, text);

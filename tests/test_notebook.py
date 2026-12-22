@@ -6,6 +6,7 @@ import zipfile
 from conftest import needs_python
 from helpers import PYTHON_START, add_cell, download_as, new_notebook, open_settings, output, run, wait_for_notebook
 from playwright.sync_api import expect
+from test_folders import add_files, row_menu
 
 
 @needs_python
@@ -196,8 +197,9 @@ def test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser(page, tmp_
                     js="document.getElementById('p').textContent = 'From the script';")
     for form, suffix in (("one file", ".html"), ("three files", ".zip")):
         cell.get_by_role("button", name="More for this cell").click()
+        page.get_by_role("menuitem", name="Download the page…").click()
         with page.expect_download() as info:
-            page.get_by_role("menuitem", name=f"Download the page as {form}").click()
+            page.get_by_role("dialog", name="Download the page").get_by_role("button", name=form).click()
         assert info.value.suggested_filename == f"my-site-page-1{suffix}"
         path = tmp_path / f"page{suffix}"
         info.value.save_as(path)
@@ -258,14 +260,19 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
     add_cell(page, "web", "<p>hi</p>", css="p { color: red; }", js="console.log('hi')")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     for suffix in (".ipynb", ".py"):
-        path = tmp_path / f"copy{suffix}"
-        download_as(page, f"alone ({suffix})").save_as(path)
+        copy = download_as(page, f"alone ({suffix})")
+        path = tmp_path / copy.suggested_filename
+        copy.save_as(path)
         if suffix == ".ipynb":
             data = json.loads(path.read_text())
             assert [c["cell_type"] for c in data["cells"]] == ["code", "markdown", "markdown", "markdown", "markdown"]
             assert data["cells"][2]["metadata"]["dewcode"]["kind"] == "sql"
         before = page.evaluate("location.hash")
-        page.locator("#open-file").set_input_files(str(path))
+        add_files(page, [str(path)])
+        if suffix == ".py":     # added, a .py is a file: its own menu opens it as a notebook
+            row_menu(page, path.name, "Open as a notebook")
+        else:                   # the first is still there, so it asks
+            page.get_by_role("dialog").get_by_role("button", name="Keep both").click()
         page.wait_for_function("h => location.hash !== h", arg=before)
         wait_for_notebook(page)
         page.wait_for_selector(".cell")
@@ -298,6 +305,7 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     expect(page.get_by_role("heading", name="Results")).to_be_visible()
     expect(page.locator(".cell[data-kind=javascript] .output")).to_have_text("5")
     expect(page.locator(".cell[data-kind=javascript] .tok-keyword").first).to_have_text("var")
+    expect(page.locator(".cell .kind")).to_have_text(["Text", "JavaScript", "Web"])
     assert page.locator(".cell[data-kind=web] iframe").get_attribute("sandbox") == ""
     page.get_by_role("link", name="Open in dewcode to run it").click()
     page.wait_for_selector(".cell")
@@ -305,7 +313,6 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     expect(page.locator(".cell")).to_have_count(3)
     assert page.errors == []
 
-    expect(page.locator(".cell .kind")).to_have_text(["Text", "JavaScript", "Web"])
 
 def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
     new_notebook(page)

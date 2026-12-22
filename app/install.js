@@ -47,7 +47,7 @@ function showSteps(anchor) {
     el("p", { class: "install-steps" }, howToInstall().steps),
     el("p", {}, "It opens in a window of its own and works without the internet. " + (howToInstall().shares
       ? "It shares its notebooks with this page."
-      : "It keeps notebooks of its own: to bring these over, use Download all here, then open the .zip in the app.")),
+      : "It keeps notebooks of its own: to bring these over, use Download all here, then Add files… in the app.")),
     el("div", { class: "dialog-actions" }, close));
   box.anchor = anchor;
   const r = anchor.getBoundingClientRect();
