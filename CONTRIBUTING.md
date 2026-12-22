@@ -19,6 +19,8 @@ python3 tools/fetch_pyodide.py          # a trimmed Pyodide for the tests, ~35 M
 
 ```bash
 ruff check .
+npm ci --prefix tools/lint              # once: the JavaScript check's own tools
+npm run lint --prefix tools/lint
 DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest -n 4
 ```
 

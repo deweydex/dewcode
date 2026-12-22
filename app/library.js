@@ -111,7 +111,6 @@ export function libraryView({ root, toggle }) {
   let opened = readSet(OPENED);
   let focusId = null;      // the row Tab comes back to
   let renaming = null;     // the row being renamed: the tree waits to redraw
-  let waiting = false;
   let uploadTo = null;
   let openTo;              // where Open a notebook… puts it; unset, beside the notebook on show (the intro's Open a file)
   let currentWasLive = false;
@@ -210,7 +209,7 @@ export function libraryView({ root, toggle }) {
   });
 
   function render() {
-    if (renaming) { waiting = true; return; }
+    if (renaming) return;
     const focused = document.activeElement?.closest?.("[role=treeitem]");
     const refocus = focused && root.contains(focused) ? focused.dataset.id : null;
     renderShown();
@@ -900,7 +899,7 @@ export function libraryView({ root, toggle }) {
     const dot = item.kind === "file" ? item.name.lastIndexOf(".") : -1;
     input.setSelectionRange(0, dot > 0 ? dot : item.name.length);
     let settled = false;
-    const end = () => { settled = true; renaming = null; waiting = false; render(); focusRow(id); };
+    const end = () => { settled = true; renaming = null; render(); focusRow(id); };
     const settle = async (save) => {
       if (settled) return;
       const value = input.value.trim();

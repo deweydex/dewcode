@@ -162,7 +162,7 @@ function failed(chosen, err) {
 // ------------------------------------------------------------------ your folder
 
 export function openFolder({ said = "" } = {}) {
-  const { kind, name } = state();
+  const { kind, name, held } = state();
   if (kind === "none") { openGuide({ said }); return; }
   const how = {
     on: `My work is kept in this folder. Each change here is saved there, and a change to a file there shows here.`,
@@ -174,6 +174,7 @@ export function openFolder({ said = "" } = {}) {
     title: `Your ${name} folder`,
     body: [
       el("p", {}, how),
+      kind === "on" && held.length ? el("p", {}, heldWords(held, name)) : null,
       kind === "trouble" && state().error ? el("p", { class: "keep-note" }, `The browser said: ${state().error}`) : null,
       el("ul", {},
         el("li", {}, strong("On another computer: "), "open dewcode there, press ", strong("Keep in a folder…"), ", and choose this same folder."),
@@ -198,18 +199,38 @@ function confirmLeave() {
   });
 }
 
+// What couldn't be done in the folder because another program has a file open,
+// and when it will be: closing the file is all the student need do.
+function heldWords([{ what, was, to, dir }, ...more], folder) {
+  const open = dir ? "a file in it seems to be open in another program" : "it seems to be open in another program";
+  const [from, name] = [was, to || was].map((path) => path.slice(path.lastIndexOf("/") + 1));
+  const words = {
+    move: from === name
+      ? `${name} hasn't moved in your ${folder} folder yet: ${open}. It will be moved once the file is closed.`
+      : `${name} is still called ${from} in your ${folder} folder: ${open}. It will be renamed once the file is closed.`,
+    delete: `${name} is still in your ${folder} folder: ${open}. It will be deleted once the file is closed.`,
+    save: `${name} isn't up to date in your ${folder} folder: ${open}. It will be saved there once the file is closed.`,
+  }[what];
+  return `${words}${more.length ? ` So too for ${more.length} more.` : ""}`;
+}
+
 // ------------------------------------------------------------------ in the column
 
 // Under the heading: which folder My work is in, or what to press when it is
 // out of reach.
 export function folderLine() {
   const line = el("div", { class: "work-folder", role: "status", hidden: "" });
+  let shown = "";
   line.update = () => {
-    const { kind, name } = state();
+    const { kind, name, held } = state();
+    // Each try tells of itself; the line is drawn again, and read out by a
+    // screen reader, only when it says something else.
+    const words = kind === "on" && held.length ? heldWords(held, name) : "";
+    if (shown === (shown = [kind, name, words, here()].join("|"))) return;
     line.hidden = kind === "none";
     line.dataset.kind = kind;
     if (kind === "none") { line.replaceChildren(); return; }
-    if (kind === "on") line.replaceChildren(el("button", { type: "button", class: "quiet work-folder-name", "data-tip": "About this folder", onclick: () => openFolder() }, icon("folder"), el("span", {}, `In your ${name} folder`)));
+    if (kind === "on") line.replaceChildren(el("button", { type: "button", class: "quiet work-folder-name", "data-tip": "About this folder", onclick: () => openFolder() }, icon("folder"), el("span", {}, `In your ${name} folder`)), ...(words ? [el("p", {}, words)] : []));
     else if (kind === "ask") line.replaceChildren(
       el("button", { type: "button", class: "primary", onclick: () => reconnect() }, icon("folder"), `Reconnect your ${name} folder`),
       el("p", {}, `Until then your work is saved ${here()}.`));

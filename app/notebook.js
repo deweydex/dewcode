@@ -1934,4 +1934,4 @@ addEventListener("message", async (e) => {
     send({ id: current, kind: "done", ok: false });
   }
 });
-<\/script>`;
+</script>`;
