@@ -492,16 +492,16 @@ export async function pull(root, { held = () => false } = {}) {
   if (patched.size || dropped.length) {
     await work.ready();
     await work.run(() => {
-      // Changed here while the folder was being read: look again.
-      for (const id of [...patched.keys(), ...dropped]) {
-        const mine = work.get(id);
-        if (mine && (mine.updated !== seen.get(id)?.updated || held(id) && fresh.includes(id))) throw new Changed();
-      }
-      // A name taken here in the meantime would leave two of it.
-      for (const p of patched.values()) {
-        if (p.deleted) continue;
-        const other = work.clash(p.name, p.kind, p.parent, { except: p.id });
-        if (other && !patched.has(other.id) && !dropped.includes(other.id)) throw new Changed();
+      // Changed here while the folder was being read: look again. So too for
+      // what is around a thing that comes in: put into a folder since deleted
+      // it would be out of sight, and beside a name since taken, one of two.
+      const as = (item) => JSON.stringify([item?.name, item?.parent ?? null, item?.updated, item?.deleted ?? null]);
+      const moved = (id) => as(work.get(id)) !== as(seen.get(id));
+      for (const id of [...patched.keys(), ...dropped]) if (moved(id) || held(id) && fresh.includes(id)) throw new Changed();
+      for (const item of patched.values()) {
+        if (item.deleted) continue;
+        const other = work.clash(item.name, item.kind, item.parent, { except: item.id });
+        if (other && moved(other.id) || item.parent && !patched.has(item.parent) && moved(item.parent)) throw new Changed();
       }
       const patches = [...patched.values()].map((p) => (work.get(p.id)?.opened ? { ...p, opened: work.get(p.id).opened } : p));
       return { patches, contents, drop: dropped, fresh };

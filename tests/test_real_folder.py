@@ -241,6 +241,43 @@ def test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each(folder):
     assert page.errors == []
 
 
+# Do something here at the moment dewcode reads a file of this name in the folder.
+AS_IT_IS_READ = """([name, does]) => {
+  const read = FileSystemFileHandle.prototype.getFile;
+  FileSystemFileHandle.prototype.getFile = async function () {
+    if (this.name === name) {
+      FileSystemFileHandle.prototype.getFile = read;
+      const work = await import('/app/work.js');
+      const named = (name) => [...work.all().values()].find((i) => i.name === name && !i.deleted).id;
+      await work.run(() => new Function('work', 'named', `return ${does}`)(work, named));
+    }
+    return read.call(this);
+  };
+}"""
+
+
+def test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work(folder):
+    page = folder
+    start(page)
+    new_folder(page, "Week 1")
+    wait_files(page, "Lab.ipynb", "Week 1/")
+    write(page, "Week 1/marks.csv", "name,mark")
+    page.evaluate(AS_IT_IS_READ, ["marks.csv", "work.planDelete(named('Week 1'))"])
+    look(page)
+    until(page, "async () => (await import('/app/work.js')).liveInside(null).some((i) => i.name === 'marks.csv')")
+    open_row(page, "Week 1")
+    expect(item(page, "marks.csv")).to_be_visible()
+    assert files(page) == ["Lab.ipynb", "Week 1/", "Week 1/marks.csv"]
+    # Changed on the computer as it is moved here: the change and the move both hold.
+    write(page, "Week 1/marks.csv", "name,mark\nAoife,71")
+    page.evaluate(AS_IT_IS_READ, ["marks.csv", "work.planMove(named('marks.csv'), null)"])
+    look(page)
+    wait_files(page, "Lab.ipynb", "Week 1/", "marks.csv")
+    wait_text(page, "marks.csv", "Aoife")
+    expect(item(page, "marks.csv")).to_have_attribute("aria-level", "1")
+    assert page.errors == []
+
+
 @needs_python
 def test_code_reads_and_writes_the_folder(folder):
     page = folder
