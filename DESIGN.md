@@ -862,6 +862,7 @@ says so.
 | Line endings and the mark at the start are kept, an older encoding is only for reading, and a file that isn't text says what it is | `test_a_file_is_never_damaged_by_being_opened` |
 | A very long file shows its beginning and can't be typed in | `test_a_very_long_file_shows_its_beginning_and_says_so` |
 | What code writes into the open file shows; typed over at the same moment, both are kept | `test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_is_kept` |
+| A change in the folder on the computer shows in the open file, and the notebook behind it opens as it is now | `test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file` |
 | Two tabs with one file keep what each wrote | `test_two_tabs_with_one_file_keep_what_each_wrote` |
 | New file… asks for a name with an ending and opens it ready to write | `test_new_file_asks_for_a_name_with_its_ending_and_opens_ready_to_write` |
 | The title renames a file, asks before breaking a path, and a new ending changes how it shows | `test_a_files_title_renames_it_and_its_ending_says_what_it_is` |

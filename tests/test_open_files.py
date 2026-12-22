@@ -9,6 +9,7 @@ import zlib
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
 from playwright.sync_api import expect
+from test_real_folder import STAND_IN, ipynb, look, start, wait_text, write
 
 
 def tree(page):
@@ -315,6 +316,31 @@ def test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_i
     run(page, cell)
     assert "typed here" in output(cell)
     assert "from code" in output(cell)
+    assert page.errors == []
+
+
+def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
+    page.add_init_script(STAND_IN)
+    start(page)
+    add_cell(page, "python", "x = 1")
+    write(page, "notes.txt", "from the folder\r\n")
+    look(page)
+    open_file(page, "notes.txt")
+    expect(words(page, "notes.txt")).to_contain_text("from the folder")
+    set_code(page, words(page, "notes.txt"), "from the page\n")
+    wait_text(page, "notes.txt", "from the page")
+    write(page, "notes.txt", "the folder again\r\n")
+    look(page)
+    expect(words(page, "notes.txt")).to_contain_text("the folder again")
+    # The notebook waiting behind the file changed there too: it says so, the
+    # file stays, and going back opens the notebook as it is now.
+    wait_text(page, "Lab.ipynb", "x = 1")
+    write(page, "Lab.ipynb", ipynb("x = 2"))
+    look(page)
+    expect(page.locator(".toast", has_text="Lab was changed in your folder")).to_be_visible()
+    expect(title(page)).to_have_value("notes.txt")
+    back(page)
+    expect(page.locator(".cell .cm-content")).to_have_text("x = 2")
     assert page.errors == []
 
 
