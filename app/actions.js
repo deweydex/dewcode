@@ -17,6 +17,7 @@ const MOD = MAC ? "⌘" : "Ctrl ";
 
 export const OWNERS = [
   ["notebook", "This notebook"],
+  ["file", "This file"],
   ["cell", "This cell"],
   ["python", "Python"],
   ["work", "My work"],
@@ -49,6 +50,26 @@ export const ACTIONS = [
   { id: "delete", word: "Delete", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 4 }, danger: true,
     also: "remove trash bin erase" },
 
+  // This file: one that isn't a notebook. Its row's menu, and the bar's ⋯ while it is open.
+  { id: "back-to-notebook", word: "Back to the notebook", owner: "file", where: "The bar", place: { control: "back-to-notebook" },
+    also: "return close file go back notebook" },
+  { id: "file-as", word: "Show its text", owner: "file", where: "By the file's name", place: { control: "file-as" },
+    also: "table text view source picture page switch" },
+  { id: "file-path", word: "Copy path", owner: "file", where: "This file's ⋯, and every row's", place: { menu: "file", group: 1 },
+    also: "path where location address folder relative" },
+  { id: "file-full-path", word: "Copy full path", owner: "file", where: "This file's ⋯, and every row's", place: { menu: "file", group: 1 },
+    also: "path absolute work location" },
+  { id: "file-as-notebook", word: "Open as a notebook", owner: "file", where: "A .py file's ⋯", place: { menu: "file", group: 2 },
+    also: "cells convert py script percent" },
+  { id: "file-rename", word: "Rename", owner: "file", where: "This file's ⋯, or click its title", place: { menu: "file", group: 2 },
+    also: "title name call retitle ending" },
+  { id: "file-move", word: "Move to…", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 2 },
+    also: "folder put organise organize" },
+  { id: "file-download", word: "Download", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 2 },
+    also: "save keep export send" },
+  { id: "file-delete", word: "Delete", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 3 }, danger: true,
+    also: "remove trash bin erase" },
+
   // Python: Stop in the bar while code runs, the rest in its chip.
   { id: "stop", word: "Stop", owner: "python", where: "The bar, while code runs", place: { control: "stop" },
     also: "interrupt halt cancel break kill" },
@@ -74,10 +95,8 @@ export const ACTIONS = [
     also: "preview website html browser window" },
   { id: "make-project", word: "Make a project of it", owner: "cell", where: "A Web cell's ⋯", place: { menu: "cell", group: 2 },
     also: "website files folder html css js" },
-  { id: "download-html", word: "Download the page as one file (.html)", owner: "cell", where: "A Web cell's ⋯", place: { menu: "cell", group: 2 },
-    also: "save web page html" },
-  { id: "download-zip", word: "Download the page as three files (.zip)", owner: "cell", where: "A Web cell's ⋯", place: { menu: "cell", group: 2 },
-    also: "save web page zip css js" },
+  { id: "download-page", word: "Download the page…", owner: "cell", where: "A Web cell's ⋯", place: { menu: "cell", group: 2 },
+    also: "save web page html css js zip website index" },
   { id: "copy-code", word: "Copy the code", owner: "cell", where: "This cell's ⋯", place: { menu: "cell", group: 3 },
     also: "clipboard copy" },
   { id: "add-below", word: "Add a cell below…", owner: "cell", where: "This cell's ⋯, or the line between cells", place: { menu: "cell", group: 3 },
@@ -91,17 +110,20 @@ export const ACTIONS = [
   { id: "delete-cell", word: "Delete", owner: "cell", where: "This cell's ⋯", place: { menu: "cell", group: 4 }, danger: true,
     also: "remove cell trash erase" },
 
-  // My work: the + by its heading.
+  // My work: the + by its heading. What makes something new, then what brings
+  // something in.
   { id: "new-notebook", word: "New notebook", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "create new file blank start" },
+  { id: "new-file", word: "New file…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+    also: "create text python module py csv html css js json txt blank" },
   { id: "new-folder", word: "New folder", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
     also: "create directory organise organize" },
-  { id: "add-files", word: "Add files…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
-    also: "upload import data csv image file" },
-  { id: "add-folder", word: "Add a folder…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+  { id: "example", word: "Start from an example…", owner: "work", where: "The + by My work", place: { menu: "add", group: 1 },
+    also: "examples starter template sample demo new notebook ideas" },
+  { id: "add-files", word: "Add files…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
+    also: "upload import open a file notebook ipynb jupyter colab py python zip unzip extract handout starter teacher moodle data csv image picture" },
+  { id: "add-folder", word: "Add a folder…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
     also: "upload import directory folder from computer copy in" },
-  { id: "open-notebook", word: "Open a notebook or .zip…", owner: "work", where: "The + by My work", place: { menu: "add", group: 2 },
-    also: "import ipynb jupyter colab py upload notebook zip unzip extract handout starter teacher" },
   { id: "keep-folder", word: "Keep in a folder…", owner: "work", where: "The foot of the column", place: { control: "keep-folder" },
     also: "onedrive google drive dropbox documents computer disk real folder save files reconnect another computer sync" },
   { id: "download-all", word: "Download all", owner: "work", where: "The foot of the column", place: { control: "download-all" },
@@ -124,8 +146,14 @@ export const ACTIONS = [
     also: "search look for command palette" },
   { id: "feedback", word: "Give feedback", owner: "help", where: "The foot of the column", place: { control: "feedback" },
     also: "bug report problem suggest github issue" },
-  { id: "about", word: "About dewcode", owner: "help", where: "The mark at the top left", place: { control: "about" },
-    also: "about what is dewcode credits" },
+  { id: "features", word: "What dewcode can do", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },
+    also: "features what can it do demo video clips gifs walkthrough showcase" },
+  { id: "teach", word: "Teach with dewcode", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },
+    also: "teacher school class network allow firewall hand in shared computers it department" },
+  { id: "about", word: "About dewcode", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },
+    also: "about what is dewcode credits licence license privacy offline" },
+  { id: "start", word: "Where to go in dewcode", owner: "help", where: "The mark at the top left", place: { control: "start" },
+    also: "home start front page welcome intro first cell menu logo" },
 ];
 
 export const action = (id) => ACTIONS.find((a) => a.id === id);

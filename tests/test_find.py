@@ -2,8 +2,10 @@
 student's notebooks, folders and files (each with its path), their headings
 and lines, settings, the Reference, the Tour and Recently deleted."""
 
+import json
 import re
 
+from conftest import ROOT
 from helpers import add_cell
 from playwright.sync_api import expect
 from test_folders import item, named_notebook, row_menu
@@ -33,20 +35,20 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     expect(option(results, "Start").locator(".find-detail")).to_have_text("My work")
     page.keyboard.press("Enter")
     expect(page.locator(".nb-name")).to_have_value("Start")
-    # A file comes with its folder; Enter shows it in the column.
+    # A file comes with its folder; Enter opens it.
     results = find(page, "marks")
     file = option(results, "marks.csv")
     expect(file).to_have_attribute("aria-selected", "true")
     expect(file.locator(".find-detail")).to_have_text("Week 2/")
     page.keyboard.press("Enter")
-    expect(item(page, "marks.csv")).to_be_focused()
+    expect(page.get_by_role("textbox", name="File's name")).to_have_value("marks.csv")
     expect(results).to_be_hidden()
     # A line of another notebook's cell opens that notebook with the line chosen.
     results = find(page, "total = 42")
     line = option(results, "total = 42")
     expect(line.locator(".find-detail")).to_have_text("Lab, cell 1")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     editor = page.locator(".cell").first.locator(".cm-content")
     expect(editor).to_be_focused()
     assert page.evaluate("getSelection().toString()") == "total = 42"
@@ -126,6 +128,20 @@ def test_headings_settings_reference_and_answers(page):
     results = find(page, "how do I save")
     expect(results.locator(".find-answer")).to_contain_text("saves itself")
     expect(results.locator(".find-answer .find-detail")).to_have_text("Download or share…")
+    assert page.errors == []
+
+
+def test_an_example_is_found_by_its_name_and_opens_as_a_notebook(page):
+    named_notebook(page, "Lab")
+    starter = json.loads((ROOT / "starters" / "index.json").read_text())[-1]
+    results = find(page, starter["title"])
+    expect(option(results, starter["title"])).to_be_visible()
+    # Typing "example" lists them all.
+    page.get_by_role("combobox").fill("example")
+    expect(results.locator(".find-example")).to_have_count(len(list((ROOT / "starters").glob("*.ipynb"))))
+    option(results, starter["title"]).click()
+    expect(page.locator(".nb-name")).to_have_value(starter["title"])
+    expect(page).to_have_url(re.compile("#/n/"))   # a notebook of the student's own
     assert page.errors == []
 
 

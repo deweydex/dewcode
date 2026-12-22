@@ -2,11 +2,12 @@
 // work, which is the folder Python calls /work. Folders, notebooks and files,
 // at any depth; above them the notebooks opened last, and below them what was
 // deleted in the last 30 days. At its foot, dewcode's own corner: Help (the
-// Tour, Keys and Find), Settings, Install and Give feedback. The notebook on
-// show unfolds to its headings, and the heading being read is marked.
+// Tour, Keys and Find), Settings, Install and Give feedback. The notebook or
+// file on show unfolds to its headings, and the heading being read is marked.
 //
-// main.js makes it once and tells it which page is showing. notebook.js fills
-// in the headings, marks the one being read, and is told when one is chosen.
+// main.js makes it once and tells it which page is showing. notebook.js (and
+// filepage.js, for a file) fills in the headings, marks the one being read,
+// and is told when one is chosen.
 // Every change to the tree goes through app/work.js, which keeps the store and
 // the open notebook's Python in step.
 //
@@ -19,7 +20,7 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
-import { el, icon, menu, download, toast, slug, openKeys, ago } from "./ui.js";
+import { el, icon, menu, download, toast, ask, slug, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { getContent, blankNotebook } from "./store.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
@@ -28,6 +29,7 @@ import { LINKS } from "./config.js";
 import { unzip } from "./zip.js";
 import { folderZip, handInName } from "./handin.js";
 import { loadSettings } from "./settings.js";
+import { readWords, kindOf, endingOf } from "./textfile.js";
 import { JUNK } from "./disk.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
 import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
@@ -46,10 +48,10 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } };
 
-export function libraryView({ root, toggle }) {
+// starters: the examples, as starters/index.json lists them.
+export function libraryView({ root, toggle, starters = [] }) {
   const wide = matchMedia(WIDE);
-  const upload = el("input", { type: "file", multiple: "", hidden: "", "aria-label": "Add files" });
-  const opener = el("input", { type: "file", id: "open-file", accept: ".ipynb,.py,.zip,application/x-ipynb+json,text/x-python,application/zip", hidden: "", "aria-label": "Open a notebook or .zip" });
+  const upload = el("input", { type: "file", id: "add-files", multiple: "", hidden: "", "aria-label": "Add files" });
   const folderPicker = el("input", { type: "file", id: "add-folder", webkitdirectory: "", multiple: "", hidden: "", "aria-label": "Add a folder" });
   const addButton = el("button", { type: "button", class: "quiet library-add", "aria-label": "New notebook, folder or files", "data-tip": "New notebook, folder or files",
     "aria-haspopup": "menu", onclick: () => menu(addButton, menuFrom("add", addHandlers(here()))) }, icon("new"));
@@ -60,7 +62,7 @@ export function libraryView({ root, toggle }) {
   const recentList = el("ul", { class: "recent-list", "aria-labelledby": "recent-title" });
   const recentBox = el("div", { class: "recent", hidden: "" }, recentTitle, recentList);
   const tree = el("ul", { class: "work-tree", role: "tree", "aria-labelledby": "work-title" });
-  const workHead = el("div", { class: "library-head" }, workTitle, addButton, upload, opener, folderPicker);
+  const workHead = el("div", { class: "library-head" }, workTitle, addButton, upload, folderPicker);
 
   // Help is a small menu: the Tour, Keys and Find. Settings, at the bar's
   // right end over the panel it opens, opens the panel at Settings, so a
@@ -104,6 +106,7 @@ export function libraryView({ root, toggle }) {
 
   let route = "";
   let shown = null;        // { name } of a shared notebook, which has no place in the tree
+  let from = null;         // while a file is on show, the notebook it was opened from: { id, name, hash }
   let name = "";           // the notebook on show, as its title now reads
   let headings = [];
   let marked = -1;
@@ -111,18 +114,29 @@ export function libraryView({ root, toggle }) {
   let opened = readSet(OPENED);
   let focusId = null;      // the row Tab comes back to
   let renaming = null;     // the row being renamed: the tree waits to redraw
-  let waiting = false;
-  let uploadTo = null;
-  let openTo;              // where Open a notebook… puts it; unset, beside the notebook on show (the intro's Open a file)
+  let uploadTo = null;     // the folder what is chosen goes in,
+  let apartTo = null;      // and the one a .zip or a folder goes in, as a folder of its own
   let currentWasLive = false;
   let reveal = false;      // open the folders the notebook on show is in, once it is known
 
-  const currentId = () => (route.startsWith("#/n/") ? route.slice(4) : null);
-  // Where something new goes: the folder of the notebook on show, or the top.
+  // The notebook or file on show, if it is one in the tree.
+  const currentId = () => (/^#\/[nf]\//.test(route) ? route.slice(4) : null);
+  // Where something new goes: the folder of what is on show, or the top.
   const here = () => { const item = work.get(currentId()); return item && work.isLive(item) ? item.parent : null; };
   // Paths are given from the folder code runs in: the notebook on show's, or
-  // My work's for the Tour and a shared notebook, whose code runs there.
-  const runsIn = () => { const item = work.get(currentId()); return item && work.isLive(item) ? { folder: item.parent, name: name || item.name } : { folder: null, name: "My work" }; };
+  // My work's for the Tour and a shared notebook, whose code runs there. With
+  // a file on show it is the notebook the file was opened from, since a module
+  // or a table is read by that notebook's code; a web page finds its files
+  // from its own folder.
+  const runsIn = () => {
+    const item = work.get(currentId());
+    if (!work.isLive(item)) return { folder: null, name: "My work" };
+    if (item.kind === "notebook") return { folder: item.parent, name: name || item.name };
+    if (/^(html?|css|js|svg)$/.test(endingOf(item.name))) return { folder: item.parent, name: item.name };
+    if (!from) return { folder: item.parent, name: work.folderName(item.parent) };
+    const notebook = work.get(from.id);
+    return work.isLive(notebook) ? { folder: notebook.parent, name: notebook.name } : { folder: null, name: "My work" };
+  };
 
   // ---------------------------------------------------------------- folding the column
 
@@ -214,7 +228,7 @@ export function libraryView({ root, toggle }) {
   });
 
   function render() {
-    if (renaming) { waiting = true; return; }
+    if (renaming) return;
     const focused = document.activeElement?.closest?.("[role=treeitem]");
     const refocus = focused && root.contains(focused) ? focused.dataset.id : null;
     renderShown();
@@ -226,7 +240,9 @@ export function libraryView({ root, toggle }) {
     const id = currentId();
     if (id && work.all().size) {
       const live = work.isLive(work.get(id));
-      if (currentWasLive && !live) location.hash = "#/";
+      // Unless the reader is already on the way somewhere else: an empty
+      // notebook is dropped as they leave it (notebook.js).
+      if (currentWasLive && !live && location.hash === route) location.hash = from && (!from.id || work.isLive(work.get(from.id))) ? from.hash : "#/";
       currentWasLive = live;
     }
   }
@@ -252,7 +268,7 @@ export function libraryView({ root, toggle }) {
   }
 
   function renderTree() {
-    // The folders the notebook on show is in open when it opens; after that
+    // The folders the page on show is in open when it opens; after that
     // they stay as the student leaves them.
     const id = currentId();
     if (reveal && work.get(id)) {
@@ -338,16 +354,22 @@ export function libraryView({ root, toggle }) {
   }
 
   function outlineOf(level, label) {
-    return el("ul", { role: "group", class: "rail-outline", style: `--level: ${level - 2}`, "aria-label": `Headings in ${label || "this notebook"}` },
+    return el("ul", { role: "group", class: "rail-outline", style: `--level: ${level - 2}`, "aria-label": `Headings in ${label || "this page"}` },
       ...headings.map((h, i) => el("li", { role: "treeitem", class: `tree-item kind-heading level-${h.level}`, "data-id": `heading-${i}`, "data-kind": "heading", "data-index": String(i),
         "aria-level": String(level), tabindex: "-1", "aria-current": i === marked ? "location" : undefined }, el("span", { class: "heading-text" }, h.text))));
   }
 
   function fileRow(item, level) {
+    const isCurrent = item.id === currentId();
+    const unfolds = isCurrent && headings.length > 0;
     const line = el("div", { class: "tree-row", draggable: "true" },
-      el("span", { class: "twisty", "aria-hidden": "true" }), icon("file"), pathTip(nameSpan(item, item.name), item.id),
+      el("span", { class: "twisty", "aria-hidden": "true" }, unfolds ? icon("chevron") : null), icon("file"),
+      pathTip(el("a", { href: `#/f/${item.id}`, tabindex: "-1", class: "tree-name", id: `name-${item.id}` }, item.name), item.id),
       el("span", { class: "library-sub file-size" }, formatSize(item.size || 0)), moreButton(item, item.name));
-    return rowItem(item, level, "file", line, { "aria-labelledby": `name-${item.id}` });
+    const li = rowItem(item, level, "file", line, { "aria-labelledby": `name-${item.id}`, "aria-current": isCurrent ? "page" : undefined, "aria-expanded": unfolds ? String(!headingsFolded) : undefined });
+    if (isCurrent) li.classList.add("current");
+    if (unfolds && !headingsFolded) li.append(outlineOf(level + 1, item.name));
+    return li;
   }
 
   function trashRow(trash) {
@@ -435,7 +457,7 @@ export function libraryView({ root, toggle }) {
 
   function setOpen(row, open) {
     const id = row.dataset.id;
-    if (row.dataset.kind === "notebook") headingsFolded = !open;
+    if (row.dataset.kind === "notebook" || row.dataset.kind === "file") headingsFolded = !open;
     else { if (open) opened.add(id); else opened.delete(id); keep(OPENED, JSON.stringify([...opened])); }
     focusId = id;
     if (row.closest("[role=tree]") === shownTree) renderShown(); else renderTree();
@@ -446,32 +468,27 @@ export function libraryView({ root, toggle }) {
     const kind = row.dataset.kind;
     const id = row.dataset.id;
     if (kind === "folder" || kind === "trash") setOpen(row, row.getAttribute("aria-expanded") !== "true");
-    else if (kind === "notebook") {
+    else if (kind === "notebook" || kind === "file") {
       const href = row.querySelector("a")?.getAttribute("href");
       if (href && location.hash !== href) location.hash = href;
       else if (e?.type === "click" && row.hasAttribute("aria-expanded") && e.target.closest(".twisty")) setOpen(row, row.getAttribute("aria-expanded") !== "true");
     } else if (kind === "heading") library.onHeading?.(Number(row.dataset.index));
-    else if (kind === "file" || kind === "deleted") openMenu(id, row.querySelector(".library-more") || row);
+    else if (kind === "deleted") openMenu(id, row.querySelector(".library-more") || row);
   }
 
   // A click anywhere on a row does what Enter does; a link inside it is left
-  // to the browser, so a notebook can open in a new tab.
+  // to the browser, so a notebook or a file can open in a new tab.
   function onTreeClick(e) {
     const row = e.target.closest("[role=treeitem]");
     if (!row || e.target.closest("button") || e.target.closest(".tree-rename")) return;
     if (row.querySelector(":scope > .tree-row") && !row.querySelector(":scope > .tree-row").contains(e.target)) return;
     const link = e.target.closest("a[href]");
     focusId = row.dataset.id;
-    if (link) { if (row.dataset.kind === "notebook" && location.hash === link.getAttribute("href") && e.target.closest(".twisty")) e.preventDefault(); else return; }
-    if (row.dataset.kind === "file") { focusRow(row.dataset.id); return; }
+    if (link) { if (location.hash === link.getAttribute("href") && e.target.closest(".twisty")) e.preventDefault(); else return; }
     activate(row, e);
   }
   tree.addEventListener("click", onTreeClick);
   shownTree.addEventListener("click", onTreeClick);
-  tree.addEventListener("dblclick", (e) => {
-    const row = e.target.closest("[role=treeitem][data-kind=file]");
-    if (row && !e.target.closest("button")) downloadItem(row.dataset.id);
-  });
   tree.addEventListener("contextmenu", (e) => {
     const row = e.target.closest("[role=treeitem]");
     if (!row || !["folder", "notebook", "file", "deleted"].includes(row.dataset.kind) || e.target.closest(".tree-rename")) return;
@@ -485,12 +502,13 @@ export function libraryView({ root, toggle }) {
   function addHandlers(folder) {
     return {
       "new-notebook": { run: () => newNotebook(folder) },
+      "new-file": { run: () => newFile(folder) },
       "new-folder": { run: () => newFolder(folder) },
-      "add-files": { run: () => { uploadTo = folder; upload.click(); } },
+      example: { run: () => chooseExample(), when: () => starters.length > 0 },
       // A folder or a .zip from the computer is a handout, a week of its own,
       // so it goes at the top, not inside the folder of the notebook on show.
-      "add-folder": { run: () => { uploadTo = null; folderPicker.click(); } },
-      "open-notebook": { run: () => { openTo = folder; opener.click(); } },
+      "add-files": { run: () => { uploadTo = folder; apartTo = null; upload.click(); } },
+      "add-folder": { run: () => { apartTo = null; folderPicker.click(); } },
     };
   }
 
@@ -499,6 +517,9 @@ export function libraryView({ root, toggle }) {
       tour: { run: () => { location.hash = "#/tour"; } },
       keys: { run: () => openKeys() },
       find: { run: () => document.querySelector(".find")?.focusField?.() },
+      features: { run: () => { location.hash = "#/features"; } },
+      teach: { run: () => { location.hash = "#/teach"; } },
+      about: { run: () => { location.hash = "#/about"; } },
     };
   }
 
@@ -522,6 +543,20 @@ export function libraryView({ root, toggle }) {
     };
   }
 
+  // A file's row menu, and the bar's ⋯ while it is open.
+  function fileHandlers(id) {
+    const paths = pathHandlers(id);
+    return {
+      "file-path": paths["copy-path"],
+      "file-full-path": paths["copy-full-path"],
+      "file-as-notebook": { run: () => openAsNotebook(id), when: () => /\.py$/i.test(work.get(id)?.name || "") },
+      "file-rename": { run: () => startRename(id), key: "F2" },
+      "file-move": { run: () => chooseMove(id) },
+      "file-download": { run: () => downloadItem(id) },
+      "file-delete": { run: () => remove(id), key: "Del" },
+    };
+  }
+
   // Download or share… is the notebook page's window; for another notebook,
   // that notebook opens first.
   function downloadOrShare(id) {
@@ -540,8 +575,9 @@ export function libraryView({ root, toggle }) {
       items = [
         ...pathItems(id),
         ["New notebook here", () => newNotebook(id)],
+        ["New file here…", () => newFile(id)],
         ["New folder here", () => newFolder(id)],
-        ["Add files here…", () => { uploadTo = id; upload.click(); }],
+        ["Add files here…", () => { uploadTo = id; apartTo = id; upload.click(); }],
         null,
         { label: wordOf("rename"), run: () => startRename(id), key: "F2" },
         { label: wordOf("move"), run: () => chooseMove(id) },
@@ -550,16 +586,7 @@ export function libraryView({ root, toggle }) {
       ];
     } else if (item.kind === "notebook") {
       items = menuFrom("notebook", notebookHandlers(id));
-    } else {
-      items = [
-        ...pathItems(id),
-        ["Download", () => downloadItem(id)],
-        { label: wordOf("rename"), run: () => startRename(id), key: "F2" },
-        { label: wordOf("move"), run: () => chooseMove(id) },
-        null,
-        { label: wordOf("delete"), run: () => remove(id), danger: true, key: "Del" },
-      ];
-    }
+    } else items = menuFrom("file", fileHandlers(id));
     menu(anchor, items, { align: "left" });
   }
 
@@ -594,6 +621,50 @@ export function libraryView({ root, toggle }) {
     location.hash = `#/n/${nb.id}`;
   }
 
+  // A file by name, ending and all: the ending says what it is, to dewcode and
+  // to every other program. It opens empty, ready to be written in.
+  async function newFile(folder) {
+    const input = el("input", { type: "text", id: "new-file-name", class: "ask-name", autocomplete: "off", spellcheck: "false", "aria-describedby": "new-file-hint new-file-problem" });
+    const problem = el("p", { class: "name-note", id: "new-file-problem", role: "alert", hidden: "" });
+    const why = () => {
+      const wanted = input.value.trim();
+      const ending = endingOf(wanted);
+      const kind = ending === "ipynb" ? "notebook" : "file";
+      const taken = work.nameProblem(kind === "notebook" ? wanted.slice(0, -6) : wanted, { parent: folder, kind });
+      if (taken) return taken;
+      if (!ending) return `Give it an ending, which says what it is: ${wanted.replace(/\.+$/, "") || "notes"}.txt, for one.`;
+      if (kind === "file" && !kindOf(wanted).text) return `A .${ending} file isn't written by hand. Bring one from your computer with Add files.`;
+      return null;
+    };
+    const say = (words) => { problem.textContent = words || ""; problem.hidden = !words; if (words) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); };
+    input.addEventListener("input", () => say(null));
+    const answer = await ask({
+      title: "New file",
+      body: [
+        el("p", {}, "In ", el("code", {}, `${work.folderPath(folder)}/`)),
+        el("label", { for: "new-file-name", class: "ask-label" }, "Its name, with its ending"),
+        input, problem,
+        el("p", { class: "setting-note", id: "new-file-hint" }, "The ending says what it is: .py for Python your notebooks can import, .csv for a table, .txt or .md for words, .html, .css and .js for a web page."),
+      ],
+      buttons: [{ label: "Make it", value: "make", when: () => { const words = why(); say(words); if (words) input.focus(); return !words; } }, { label: "Cancel", value: "no" }],
+      onOpen: (dialog) => {
+        input.focus();
+        input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); dialog.querySelector(".dialog-actions button").click(); } });
+      },
+    });
+    if (answer !== "make") return;
+    const wanted = input.value.trim();
+    if (endingOf(wanted) === "ipynb") {
+      const nb = blankNotebook(wanted.slice(0, -6), [], folder);
+      await work.saveNotebook(nb);
+      location.hash = `#/n/${nb.id}`;
+      return;
+    }
+    const { item } = await work.run(() => work.planNewFile(folder, work.freeName(wanted, "file", folder), new Uint8Array()));
+    pending = item.id;
+    location.hash = `#/f/${item.id}`;
+  }
+
   async function newFolder(folder) {
     const plan = await work.run(() => work.planNewFolder(folder));
     if (folder) { opened.add(folder); keep(OPENED, JSON.stringify([...opened])); }
@@ -610,83 +681,141 @@ export function libraryView({ root, toggle }) {
     focusRow(nb.id);
   }
 
-  upload.addEventListener("change", async () => {
-    const files = [...upload.files];
-    upload.value = "";
-    await addFiles(files, uploadTo);
-  });
-
-  opener.addEventListener("change", async () => {
-    const file = opener.files[0];
-    opener.value = "";
-    if (!file) return;
-    if (/\.zip$/i.test(file.name)) {
-      openTo = undefined;
-      try { await bringIn(await unzip(file), { name: file.name.replace(/\.zip$/i, ""), folder: null }); } catch (err) { toast(`${file.name} couldn't be opened: ${err.message}.`, { timeout: 0 }); }
-      return;
-    }
+  // A .py file's cells as a notebook of its own, beside it: its # %% marks
+  // become cells, and a file without them is one cell. The file stays as it is.
+  async function openAsNotebook(id) {
+    const item = work.get(id);
     try {
-      const text = await file.text();
-      const base = file.name.replace(/\.(ipynb|py)$/i, "");
-      const { notebook, notes, files = [] } = /\.py$/i.test(file.name) ? fromPy(text, base) : fromIpynb(text, base);
-      notebook.parent = openTo === undefined ? here() : openTo;
-      openTo = undefined;
+      await library.flushFile?.();
+      const { notebook } = fromPy(readWords(await getContent(id) || new Uint8Array())?.text ?? "", item.name.replace(/\.py$/i, ""));
+      notebook.parent = item.parent;
       await work.saveNotebook(notebook);
-      if (files.length) await unpackBeside(work.get(notebook.id)?.parent ?? null, files);
       location.hash = `#/n/${notebook.id}`;
-      if (notes.length) setTimeout(() => toast(notes.join(" "), { timeout: 10000 }), 300);
-    } catch (err) {
-      toast(`That file couldn't be opened: ${err.message}`, { timeout: 0 });
-    }
-  });
-
-  // Files into a folder. A .ipynb becomes a notebook, and any files packed
-  // inside it go back beside it; anything else, a .py included, stays a file
-  // that code can open or import. A name already there is a question:
-  // Replace it, Keep both, or Cancel.
-  async function addFiles(files, folder) {
-    const entries = [];
-    try {
-      for (const file of files) entries.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), folder });
-    } catch (err) { toast(`That file couldn't be added: ${err.message}`, { timeout: 0 }); return; }
-    await addEntries(entries);
+    } catch (err) { toast(`${item.name} couldn't be opened as a notebook: ${err.message}`, { timeout: 0 }); }
   }
 
-  // entries: [{ name, bytes, folder }].
-  async function addEntries(entries) {
-    let always = null;
-    let added = 0;
-    const folders = new Set();
+  // The examples, a line on each. Choosing one makes a copy of it beside the
+  // notebook on show, as New notebook makes one.
+  function chooseExample() {
+    const dialog = el("dialog", { class: "ask examples", "aria-labelledby": "examples-title" },
+      el("h2", { id: "examples-title" }, "Start from an example"),
+      el("p", {}, "Each opens as your own copy, ready to run and change."),
+      el("ul", { class: "ruled" }, ...starters.map((s) => el("li", {},
+        el("a", { class: "title", href: `#/start/${s.file}`, onclick: () => dialog.close() }, s.title), el("span", { class: "desc" }, s.description)))),
+      el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Cancel")));
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  upload.addEventListener("change", async () => {
+    const things = [...upload.files].map((file) => ({ file }));
+    upload.value = "";
+    await addThings(things, uploadTo, apartTo);
+  });
+
+  // What was chosen in Add files…, or dropped from the computer:
+  // [{ file, entry? }], entry being what a drop says of a folder. A .zip or a
+  // folder becomes a folder of its own, in `apart`; the rest go in `folder`.
+  // One notebook on its own opens, since that is what it was added for.
+  // Otherwise the page stays as it is, and one notice says what was added,
+  // and where.
+  async function addThings(things, folder, apart) {
+    const said = [];
+    const loose = [];
+    let failed = false;
+    const couldNot = (name, err) => { failed = true; said.push(`${name} couldn't be added: ${err.message.replace(/\.$/, "")}.`); };
+    for (const { file, entry } of things) {
+      const name = entry?.name || file.name;
+      try {
+        if (entry?.isDirectory) said.push(await bringIn(await readTree(entry), { name, folder: apart }));
+        else if (/\.zip$/i.test(name)) said.push(await bringIn(await unzip(file), { name: name.replace(/\.zip$/i, ""), folder: apart }));
+        else loose.push({ name, bytes: new Uint8Array(await file.arrayBuffer()), folder });
+      } catch (err) { couldNot(name, err); }
+    }
+    let notes = [];
     try {
-      for (let i = 0; i < entries.length; i++) {
-        const { bytes, folder } = entries[i];
-        let kind = "file";
-        let fileName = entries[i].name;
-        let notebook = null;
-        let packed = [];
-        if (/\.ipynb$/i.test(fileName)) {
-          try { ({ notebook, files: packed } = fromIpynb(new TextDecoder().decode(bytes), fileName.slice(0, -6))); kind = "notebook"; fileName = fileName.slice(0, -6); } catch { /* kept as a file */ }
-        }
-        const other = work.clash(fileName, kind, folder);
-        let choice = "add";
-        if (other) {
-          choice = always || await askSameName({ other, folder, verb: "add", rest: entries.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
-          if (choice === "cancel") continue;
-        }
-        await work.run(() => {
-          const name = choice === "both" ? work.freeName(fileName, kind, folder) : fileName;
-          const made = kind === "notebook" ? work.planNewNotebook({ ...notebook, name, parent: folder }) : work.planNewFile(folder, name, bytes);
-          return choice === "replace" ? work.joinPlans(work.planDelete(other.id), made) : made;
-        });
-        added++;
-        folders.add(folder);
-        if (packed?.length) entries.push(...await besideAt(folder, packed));
+      const alone = things.length === 1;
+      const { made, packed, notes: found } = await addEntries(loose, { alone });
+      notes = found;
+      for (const at of new Set([...made, ...packed].map((i) => i.parent))) if (at) opened.add(at);
+      if (made.length) { keep(OPENED, JSON.stringify([...opened])); renderTree(); }
+      if (alone && made[0]?.kind === "notebook") {
+        location.hash = `#/n/${made[0].id}`;
+        if (packed.length) said.push(`${made[0].name} came with ${count(packed.length, "file")} packed inside, now back where its code looks for ${packed.length === 1 ? "it" : "them"}.`);
+      } else if (made.length) said.push(`Added ${made.length === 1 ? work.pyName(made[0]) : amounts([...made, ...packed])} to ${work.folderName(folder)}.`);
+    } catch (err) { couldNot(loose.length === 1 ? loose[0].name : "Some of those", err); }
+    const words = [...said, ...notes].filter(Boolean).join(" ");
+    if (words) toast(words, { timeout: failed ? 0 : notes.length ? 10000 : undefined });
+  }
+
+  // 2 notebooks and 1 file.
+  const amounts = (items) => {
+    const notebooks = items.filter((i) => i.kind === "notebook").length;
+    const files = items.filter((i) => i.kind === "file").length;
+    return [notebooks && count(notebooks, "notebook"), files && count(files, "file")].filter(Boolean).join(" and ");
+  };
+
+  // A notebook from an .ipynb's bytes, or null and a note when it can't be
+  // read as one: it is kept, as a file.
+  function readNotebook(bytes, fileName, notes) {
+    try { return fromIpynb(new TextDecoder().decode(bytes), fileName.slice(0, -6)); } catch {
+      notes.push(`${fileName} can't be read as a notebook, so it is there as a file.`);
+      return null;
+    }
+  }
+
+  // The name for a notebook added on its own. Download or share names a file
+  // for a teacher's pile (Sam Okafor - Week 3 - Lab), and a browser numbers a
+  // second download (Lab (1)): it is still Lab. A file someone has renamed
+  // keeps its new name.
+  function ownName(stem, inside) {
+    const plain = stem.replace(/ ?\(\d+\)$/, "");
+    const written = handInName([inside], "");
+    return plain === written || plain.endsWith(` - ${written}`) ? inside : stem;
+  }
+
+  // Each into its folder: [{ name, bytes, folder }]. A .ipynb becomes a
+  // notebook, and any files packed inside it go back beside it; anything
+  // else, a .py included, stays a file that code can open or import. A name
+  // already there is a question: Replace it, Keep both, or Cancel. Gives what
+  // was made, what came packed inside it, and anything to say about them.
+  async function addEntries(given, { alone = false } = {}) {
+    const entries = [...given];
+    const made = [];
+    const packed = [];
+    const notes = [];
+    let always = null;
+    for (let i = 0; i < entries.length; i++) {
+      const { bytes, folder } = entries[i];
+      let { name } = entries[i];
+      let kind = "file";
+      const found = [];
+      const read = /\.ipynb$/i.test(name) ? readNotebook(bytes, name, found) : null;
+      if (read) {
+        kind = "notebook";
+        name = name.slice(0, -6);
+        if (alone) name = ownName(name, read.notebook.name);
+        found.push(...read.notes.map((note) => (alone ? note : `${name}: ${note}`)));
       }
-    } catch (err) { toast(`That file couldn't be added: ${err.message}`, { timeout: 0 }); }
-    for (const folder of folders) if (folder) opened.add(folder);
-    if (added) { keep(OPENED, JSON.stringify([...opened])); renderTree(); }
-    const where = folders.size === 1 ? work.folderName([...folders][0]) : "My work";
-    if (added) toast(`Added ${added === 1 ? "1 file" : `${added} files`} to ${where}.`);
+      const other = work.clash(name, kind, folder);
+      let choice = "add";
+      if (other) {
+        choice = always || await askSameName({ other, folder, verb: "add", rest: entries.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
+        if (choice === "cancel") continue;
+      }
+      let item = null;
+      await work.run(() => {
+        const free = choice === "both" ? work.freeName(name, kind, folder) : name;
+        const plan = read ? work.planNewNotebook({ ...read.notebook, name: free, parent: folder }) : work.planNewFile(folder, free, bytes);
+        item = plan.item;
+        return choice === "replace" ? work.joinPlans(work.planDelete(other.id), plan) : plan;
+      });
+      (i < given.length ? made : packed).push(item);
+      notes.push(...found);
+      if (read?.files.length) entries.push(...await besideAt(folder, read.files));
+    }
+    return { made, packed, notes };
   }
 
   // Files packed inside a notebook, as entries at the paths its code uses
@@ -709,8 +838,6 @@ export function libraryView({ root, toggle }) {
     return out;
   }
 
-  async function unpackBeside(folder, files) { await addEntries(await besideAt(folder, files)); }
-
   // ---------------------------------------------------------------- bringing work in, and keeping it all
 
   folderPicker.addEventListener("change", async () => {
@@ -725,24 +852,10 @@ export function libraryView({ root, toggle }) {
         // inside can be larger than the work.
         entries.push(path.split("/").some(JUNK) ? { path } : { path, bytes: new Uint8Array(await file.arrayBuffer()) });
       }
-      await bringIn(entries, { name: (files[0].webkitRelativePath || "Folder").split("/")[0], folder: uploadTo });
+      const words = await bringIn(entries, { name: (files[0].webkitRelativePath || "Folder").split("/")[0], folder: apartTo });
+      if (words) toast(words);
     } catch (err) { toast(`That folder couldn't be added: ${err.message}.`, { timeout: 0 }); }
   });
-
-  // Dropped on the column: a folder or a .zip comes in as a folder; anything
-  // else is added as files are.
-  async function dropIn(entries, files, folder) {
-    if (!entries.some(Boolean)) { await addFiles(files, folder); return; }
-    const loose = [];
-    try {
-      for (const [i, entry] of entries.entries()) {
-        if (entry?.isDirectory) await bringIn(await readTree(entry), { name: entry.name, folder });
-        else if (/\.zip$/i.test(files[i]?.name || entry?.name || "")) await bringIn(await unzip(files[i] || await fileOf(entry)), { name: (entry?.name || files[i].name).replace(/\.zip$/i, ""), folder });
-        else if (files[i]) loose.push(files[i]);
-      }
-    } catch (err) { toast(`That couldn't be added: ${err.message}.`, { timeout: 0 }); }
-    if (loose.length) await addFiles(loose, folder);
-  }
 
   const fileOf = (entry) => new Promise((done, fail) => entry.file(done, fail));
 
@@ -769,7 +882,7 @@ export function libraryView({ root, toggle }) {
   // own name first. A .zip of loose files has none, so it is called `name`.
   // A .zip from Download all, whose one folder is My work, brings what it
   // holds back into the folder, not a My work inside it. A name already there
-  // is the same question as for files.
+  // is the same question as for files. Gives the words that say what came in.
   async function bringIn(entries, { name, folder }) {
     let left = 0;
     const clean = [];
@@ -779,7 +892,7 @@ export function libraryView({ root, toggle }) {
       if (parts.some(JUNK)) { if (!e.dir) left++; continue; }
       clean.push({ parts, bytes: e.bytes, dir: !!e.dir });
     }
-    if (!clean.some((e) => !e.dir)) { toast(`${name} has no files in it to open.`); return; }
+    if (!clean.some((e) => !e.dir)) return `${name} has no files in it to add.`;
     const firsts = new Set(clean.map((e) => e.parts[0]));
     const oneFolder = firsts.size === 1 && clean.every((e) => e.dir || e.parts.length > 1);
     let units;
@@ -796,15 +909,16 @@ export function libraryView({ root, toggle }) {
     else units = [{ name, list: clean.map((e) => ({ ...e, parts: [name, ...e.parts] })) }];
 
     let always = null;
-    let notebooks = 0;
-    let files = 0;
+    const came = [];     // the notebooks and files, for the count
+    const notes = [];
     let first = null;
     for (let i = 0; i < units.length; i++) {
       const unit = units[i];
       // A file on its own at the top of My work, from Download all.
       if (unit.list.length === 1 && !unit.list[0].dir && unit.list[0].parts.length === 1) {
-        await addEntries([{ name: unit.name, bytes: unit.list[0].bytes, folder }]);
-        files++;
+        const { made, notes: found } = await addEntries([{ name: unit.name, bytes: unit.list[0].bytes, folder }]);
+        came.push(...made);
+        notes.push(...found);
         continue;
       }
       let top = unit.name;
@@ -835,32 +949,28 @@ export function libraryView({ root, toggle }) {
       await work.run(() => work.joinPlans(...unit.list.filter((e) => !e.dir).map((e) => {
         const parent = ids.get(e.parts.slice(0, -1).join("/"));
         const fileName = e.parts[e.parts.length - 1];
-        if (/\.ipynb$/i.test(fileName)) {
-          try {
-            const { notebook } = fromIpynb(new TextDecoder().decode(e.bytes), fileName.slice(0, -6));
-            notebooks++;
-            return work.planNewNotebook({ ...notebook, name: fileName.slice(0, -6), parent });
-          } catch { /* kept as a file */ }
-        }
-        files++;
-        return work.planNewFile(parent, fileName, e.bytes);
+        const read = /\.ipynb$/i.test(fileName) ? readNotebook(e.bytes, fileName, notes) : null;
+        const plan = read ? work.planNewNotebook({ ...read.notebook, name: fileName.slice(0, -6), parent }) : work.planNewFile(parent, fileName, e.bytes);
+        came.push(plan.item);
+        return plan;
       })));
       first ??= ids.get(unit.name);
       opened.add(ids.get(unit.name));
     }
-    if (!notebooks && !files) return;
+    if (!came.length) return "";
     if (folder) opened.add(folder);
     keep(OPENED, JSON.stringify([...opened]));
     renderTree();
     if (first && units.length === 1) focusRow(first);
-    const what = [notebooks && count(notebooks, "notebook"), files && count(files, "file")].filter(Boolean).join(" and ");
-    const where = units.length === 1 && first ? work.get(first)?.name : work.folderName(folder);
-    toast(`Opened ${where}: ${what}.${left ? ` Left out ${count(left, "hidden file")} the computer made for itself.` : ""}`);
+    const words = units.length === 1 && first ? `Added ${work.get(first).name} to ${work.folderName(folder)}: ${amounts(came)}.` : `Added ${amounts(came)} to ${work.folderName(folder)}.`;
+    if (left) notes.unshift(`Left out ${count(left, "hidden file")} the computer made for itself.`);
+    return [words, ...notes].join(" ");
   }
 
   // My work, all of it, as one .zip named for the day. The notebook on show
   // goes as it is on the page.
   async function downloadAll() {
+    await library.flushFile?.();
     if (!work.liveInside(null).length) { toast("My work is empty, so there is nothing to download yet."); return; }
     try {
       const blob = await folderZip(null, library.notebookOnShow?.() || null);
@@ -868,7 +978,7 @@ export function libraryView({ root, toggle }) {
       download(blob, file);
       keep(ALL_KEY, String(Date.now()));
       showAllLine();
-      toast(`Downloaded ${file}. Open it in dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
+      toast(`Downloaded ${file}. Add it to dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
     } catch (err) { toast(`My work couldn't be downloaded: ${err.message}.`, { timeout: 0 }); }
   }
 
@@ -882,6 +992,7 @@ export function libraryView({ root, toggle }) {
   }
 
   async function downloadItem(id) {
+    await library.flushFile?.();
     const item = work.get(id);
     const body = await getContent(id);
     if (item.kind === "notebook") download(new Blob([JSON.stringify(toIpynb({ name: item.name, cells: body?.cells || [] }), null, 1)], { type: "application/x-ipynb+json" }), `${slug(item.name) || "notebook"}.ipynb`);
@@ -905,7 +1016,7 @@ export function libraryView({ root, toggle }) {
     const dot = item.kind === "file" ? item.name.lastIndexOf(".") : -1;
     input.setSelectionRange(0, dot > 0 ? dot : item.name.length);
     let settled = false;
-    const end = () => { settled = true; renaming = null; waiting = false; render(); focusRow(id); };
+    const end = () => { settled = true; renaming = null; render(); focusRow(id); };
     const settle = async (save) => {
       if (settled) return;
       const value = input.value.trim();
@@ -917,7 +1028,7 @@ export function libraryView({ root, toggle }) {
         return;
       }
       end();
-      await change(work.planRename(id, value), "Rename");
+      await renameTo(id, value);
     };
     input.addEventListener("keydown", (e) => {
       e.stopPropagation();
@@ -930,6 +1041,22 @@ export function libraryView({ root, toggle }) {
       if (settled || document.activeElement === input) return;
       if (work.nameProblem(input.value, { parent: item.parent, kind: item.kind, except: id })) settle(false); else settle(true);
     }, 0));
+  }
+
+  // A file given the ending .ipynb becomes the notebook it holds.
+  async function renameTo(id, value) {
+    const item = work.get(id);
+    if (item.kind !== "file" || !/\.ipynb$/i.test(value)) return change(work.planRename(id, value), "Rename");
+    await library.flushFile?.();
+    try {
+      const { notebook } = fromIpynb(readWords(await getContent(id)).text, value.slice(0, -6));
+      const plan = work.joinPlans({ drop: [id] }, work.planNewNotebook({ ...notebook, name: value.slice(0, -6), parent: item.parent }));
+      const open = currentId() === id;
+      if (open) currentWasLive = false;
+      await work.run(plan);
+      if (open) location.hash = `#/n/${notebook.id}`;
+      return true;
+    } catch { toast(`${item.name} doesn't hold a notebook, so its name can't end in .ipynb.`); return false; }
   }
 
   // A change that could leave code looking in the wrong place: the paths it
@@ -1000,7 +1127,7 @@ export function libraryView({ root, toggle }) {
       const types = [...e.dataTransfer.types];
       if (!types.includes(DRAG) && !types.includes("Files")) return;
       const folder = zone === workHead ? null : dropFolder(e.target);
-      if (folder === undefined) return;
+      if (folder === undefined) { if (!types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "none"; } return; }
       e.preventDefault();
       e.dataTransfer.dropEffect = types.includes(DRAG) ? "move" : "copy";
       markDrop(folder);
@@ -1013,10 +1140,43 @@ export function libraryView({ root, toggle }) {
       e.preventDefault();
       const id = e.dataTransfer.getData(DRAG) || dragged;
       if (id) moveTo(id, folder);
-      // What was dropped is read now: the browser forgets it once the event ends.
-      else if (e.dataTransfer.files.length) dropIn([...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()), [...e.dataTransfer.files], folder);
+      // On a folder, everything goes in that folder, a .zip's own folder too.
+      else if (e.dataTransfer.files.length) addThings(dropped(e.dataTransfer), folder, folder);
     });
   }
+
+  // What was dropped, taken at once: the browser forgets it when the event ends.
+  const dropped = (data) => [...data.items].filter((i) => i.kind === "file").map((i) => ({ entry: i.webkitGetAsEntry?.(), file: i.getAsFile() }));
+
+  // Dropped anywhere else on the page, files go where Add files… in the +
+  // puts them. Left alone, the browser would leave dewcode to show the file,
+  // and a cell would take its text as code. A picture dropped on the words of
+  // a text cell is that cell's (editor.js). Something dragged from the page
+  // itself, such as a plot, isn't from the computer.
+  let ours = false;
+  document.addEventListener("dragstart", () => { ours = true; }, true);
+  document.addEventListener("dragend", () => { ours = false; }, true);
+  const elsewhere = (e) => {
+    if (ours || !e.dataTransfer?.types.includes("Files") || tree.contains(e.target) || workHead.contains(e.target)) return false;
+    const picture = [...e.dataTransfer.items].some((i) => i.type.startsWith("image/"));
+    return !(picture && e.target.closest?.(".cell[data-kind=text] .cm-editor"));
+  };
+  document.addEventListener("dragover", (e) => {
+    if (!elsewhere(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const asking = !!document.querySelector("dialog[open]");
+    e.dataTransfer.dropEffect = asking ? "none" : "copy";
+    if (!asking) markDrop(here());
+  }, true);
+  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) markDrop(undefined); });
+  document.addEventListener("drop", (e) => {
+    if (!elsewhere(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    markDrop(undefined);
+    if (!document.querySelector("dialog[open]")) addThings(dropped(e.dataTransfer), here(), null);
+  }, true);
 
   // ---------------------------------------------------------------- deleting
 
@@ -1079,20 +1239,6 @@ export function libraryView({ root, toggle }) {
   }
 
   // ---------------------------------------------------------------- questions
-
-  // A dialog with a few buttons; it answers with the value of the one chosen,
-  // or the last button's on Escape.
-  function ask({ title, body = [], buttons, labelled = "ask-title" }) {
-    return new Promise((resolve) => {
-      const dialog = el("dialog", { "aria-labelledby": labelled, class: "ask" },
-        el("h2", { id: labelled }, title), ...body,
-        el("div", { class: "dialog-actions" }, ...buttons.map((b, i) => el("button", { type: "button", class: b.className || (i === 0 ? "primary" : undefined),
-          onclick: () => { dialog.returnValue = b.value; dialog.close(); } }, b.label))));
-      dialog.addEventListener("close", () => { dialog.remove(); resolve(dialog.returnValue || buttons[buttons.length - 1].value); });
-      document.body.append(dialog);
-      dialog.showModal();
-    });
-  }
 
   async function askSameName({ other, folder, verb, rest = 0 }) {
     const label = other.name;
@@ -1197,9 +1343,10 @@ export function libraryView({ root, toggle }) {
   const library = {
     onHeading: null,
     onKeep: null,
-    // A new page: which address it is, and for a shared notebook its name.
-    show(to, { shared = null } = {}) {
-      route = to; shown = shared; name = ""; headings = []; marked = -1; headingsFolded = false;
+    // A new page: which address it is, for a shared notebook its name, and for
+    // a file the notebook it was opened from.
+    show(to, { shared = null, from: before = null } = {}) {
+      route = to; shown = shared; from = before; name = ""; headings = []; marked = -1; headingsFolded = false;
       currentWasLive = false;
       reveal = true;
       focusId = null;
@@ -1208,8 +1355,14 @@ export function libraryView({ root, toggle }) {
       library.onHeading = null;
       render();
     },
-    // Where a new notebook goes: beside the one on show.
+    // Where a new notebook goes: beside what is on show.
     here,
+    // Where the files packed inside an example go (main.js saves them).
+    besideAt,
+    // The folder paths are given from, and what to call it.
+    runsIn,
+    // The notebook a file was opened from has gone.
+    forgetFrom() { from = null; },
     // Move something, asking what the column's own moves ask.
     move: (id, folder) => moveTo(id, folder),
     // From Find: show something in the column, or put it back from Recently deleted.
@@ -1221,7 +1374,13 @@ export function libraryView({ root, toggle }) {
       ...menuFrom("help", helpHandlers()).filter((i) => i?.id !== "find"),
       { id: "feedback", label: wordOf("feedback"), run: () => feedback(anchor) },
     ],
-    // The bar's ⋯ draws a notebook's row menu from these.
+    // The bar's ⋯ draws a notebook's row menu from these, and a file's from fileHandlers.
+    fileHandlers: (id) => fileHandlers(id),
+    // Renaming from a page's title: asks about paths it would break, as the
+    // column does. True if it was renamed.
+    rename: (id, to) => renameTo(id, to),
+    // The file page lends this, so what is typed is saved before it is read.
+    flushFile: null,
     pathHandlers: (id) => pathHandlers(id),
     duplicate: (id) => copyNotebook(id),
     chooseMove: (id) => chooseMove(id),
@@ -1235,7 +1394,7 @@ export function libraryView({ root, toggle }) {
     takePending(id) {
       const was = pending;
       if (was === "settings" || was === id) pending = null;
-      return was === "settings" ? "settings" : was === id ? "download" : null;
+      return was === "settings" ? "settings" : was === id ? (route.startsWith("#/f/") ? "write" : "download") : null;
     },
     giveFeedback: (anchor) => feedback(anchor),
     setName(text) {
@@ -1268,7 +1427,7 @@ export function libraryView({ root, toggle }) {
       settings: { run: () => openSettings() },
       feedback: { run: () => { unfold(); feedback(feedbackButton); } },
       "download-all": { run: () => downloadAll() },
-      about: { run: () => document.querySelector(".wordmark")?.click() },
+      start: { run: () => document.querySelector(".wordmark")?.click() },
       "keep-folder": { run: () => keepFolder(), when: () => canUseFolder(), word: () => keepWord() },
     }),
     openMenu(name) {
@@ -1278,7 +1437,7 @@ export function libraryView({ root, toggle }) {
       return false;
     },
     control(name) {
-      if (name === "about") return document.querySelector(".wordmark");
+      if (name === "start") return document.querySelector(".wordmark");
       unfold();
       return { settings: settingsButton, feedback: feedbackButton, "download-all": allButton, "keep-folder": keepButton }[name] || null;
     },

@@ -32,7 +32,7 @@ CSS takes a colour as a name like `teal`, a hex code like `#2a7f62`, or `rgb(42,
 ```
 
 ### Pictures
-`<img>` shows a picture; `alt` describes it for anyone who can't see it. It has no closing tag.
+`<img>` shows a picture; `alt` describes it for anyone who can't see it. It has no closing tag. `src` is a web address, or the path of a picture in My work: `<img src="cat.png" alt="A cat">`.
 ```html
 <img src="https://picsum.photos/300/200" alt="A random photo" width="300">
 ```

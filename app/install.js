@@ -16,9 +16,9 @@ export function howToInstall() {
   const ua = navigator.userAgent;
   const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios) return { can: true, shares: false, steps: "In Safari, press Share, then Add to Home Screen." };
-  if (/Firefox\//.test(ua)) return { can: false, steps: "Firefox can't install apps, but it keeps dewcode for use offline once a notebook has opened. To install dewcode, open it in Chrome, Edge or Safari." };
+  if (/Firefox\//.test(ua)) return { can: false, steps: "Firefox can't install apps. Firefox can still keep dewcode for use without the internet, after you open a notebook once. To install dewcode, open dewcode in Chrome, Edge or Safari." };
   if (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return { can: true, shares: false, steps: "In Safari, choose File, then Add to Dock." };
-  return { can: true, shares: true, steps: "Press the install button at the right of the address bar or, if there isn't one, Install in the browser's menu." };
+  return { can: true, shares: true, steps: "Press the install button at the right of the address bar. If you can't see an install button, open the browser's menu and choose Install." };
 }
 
 // Not once dewcode is installed on this computer, from the app or from a tab.
@@ -45,9 +45,9 @@ function showSteps(anchor) {
   box = el("div", { class: "feedback", role: "dialog", "aria-labelledby": "install-title" },
     el("h2", { id: "install-title" }, "Install dewcode"),
     el("p", { class: "install-steps" }, howToInstall().steps),
-    el("p", {}, "It opens in a window of its own and works without the internet. " + (howToInstall().shares
-      ? "It shares its notebooks with this page."
-      : "It keeps notebooks of its own: to bring these over, use Download all here, then open the .zip in the app.")),
+    el("p", {}, "The installed dewcode opens in a separate window and works without the internet. " + (howToInstall().shares
+      ? "You will find the same notebooks in the installed dewcode and in the browser."
+      : "The installed dewcode starts with no notebooks. To move your notebooks, press Download all in the browser, then add the .zip file with Add files… in the installed dewcode.")),
     el("div", { class: "dialog-actions" }, close));
   box.anchor = anchor;
   const r = anchor.getBoundingClientRect();
@@ -96,7 +96,7 @@ export function offerInstallOnce() {
   });
   notice.append(
     el("h2", { id: "install-notice-title" }, "Your notebooks live in this browser"),
-    el("p", {}, "Installed, dewcode opens in a window of its own, works without the internet, and asks the browser to keep your notebooks."),
+    el("p", {}, "The installed dewcode opens in a separate window, works without the internet, and asks the browser to keep your notebooks."),
     el("div", { class: "dialog-actions" }, later, install));
   document.body.append(notice);
 }

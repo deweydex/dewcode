@@ -96,7 +96,7 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
     expect(cell.locator(".output")).to_have_text("shown")
 
     page.goto("/")
-    page.locator("#open-file").set_input_files(str(path))
+    page.locator("#add-files").set_input_files(str(path))
     expect(page.get_by_role("button", name="Show code (2 lines)")).to_be_visible()
 
 

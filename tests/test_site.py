@@ -1,19 +1,44 @@
 """Around the notebook: About, links, addresses, settings. No Python needed."""
 
+import re
+
 from conftest import ROOT
+from playwright.sync_api import expect
 
 
-def test_about_links_to_the_source_dewlab_and_the_author(page):
-    """About is written by the author, and links to their site and GitHub."""
+def test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author(page):
     page.goto("#/about")
-    page.wait_for_selector("#intro .intro-more[open]")
-    links = {a.inner_text(): a.get_attribute("href") for a in page.locator("#intro a[data-link]").all()}
+    about = page.locator("main")
+    expect(about.get_by_role("heading", level=1)).to_have_text("About dewcode")
+    links = {a.inner_text(): a.get_attribute("href") for a in about.locator("a[data-link]").all()}
     assert links["The source code"] == "https://github.com/deweydex/dewcode"
     assert links["Report a problem or suggest a change"] == "https://github.com/deweydex/dewcode/issues/new"
     assert links["dewlab"] == "https://deweydex.github.io/dewlab/"
     assert links["Joshua Aaron"] == "https://deweydex.github.io/"
-    assert links["My website"] == "https://deweydex.github.io/"
-    assert links["My GitHub"] == "https://github.com/deweydex"
+    assert links["Mozilla Public License 2.0"] == "https://github.com/deweydex/dewcode/blob/main/LICENSE"
+
+
+def test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section(page):
+    page.goto("#/about")
+    links = page.get_by_role("navigation", name="Pages about dewcode")
+    pages = [a.get_attribute("href") for a in links.get_by_role("link").all() if a.get_attribute("href") != "#/"]
+    assert len(pages) > 1
+    for address in pages:
+        links.locator(f"a[href='{address}']").click()
+        expect(links.locator("[aria-current=page]")).to_have_attribute("href", address)
+        name = links.locator("[aria-current=page]").inner_text()
+        expect(page.locator("main").get_by_role("heading", level=1)).to_have_text(name)
+        # Each section in its list, and each link from one page into another,
+        # lands on a heading that is there.
+        for to in page.locator("main a[href^='#/']").evaluate_all("as => as.map(a => a.getAttribute('href'))"):
+            _, head, *section = to.split("/")
+            if f"#/{head}" == address and section:
+                page.evaluate("h => { location.hash = h; }", to)
+                expect(page.locator(f"main h2[id='{section[0]}']")).to_be_focused()
+    # A link to a section opens the page there.
+    page.goto("#/about/privacy")
+    expect(page.locator("main h2#privacy")).to_be_in_viewport()
+    assert page.errors == []
 
 
 def test_every_address_outside_dewcode_is_named_in_config_only():
@@ -24,6 +49,25 @@ def test_every_address_outside_dewcode_is_named_in_config_only():
         text = path.read_text()
         for host in ("github.com/deweydex", "deweydex.github.io", "cdn.jsdelivr.net"):
             assert host not in text, f"{path.name} names {host}; put it in app/config.js"
+
+
+def test_teach_with_dewcode_says_what_the_code_does():
+    """The amounts and addresses a school relies on are the ones in the code."""
+    html = (ROOT / "index.html").read_text()
+    teach = html.split('<template id="teach-template">')[1].split("</template>")[0]
+
+    def number(path, pattern):
+        return int(re.search(pattern, (ROOT / path).read_text()).group(1))
+    assert f"{number('app/formats.js', r'PACK_LIMIT = (\d+) \* 1024 \* 1024')} MB at most" in teach
+    assert f"over {number('app/download.js', r'SHARE_WARN_LENGTH = (\d+)'):,} characters" in teach
+    assert f"for {number('app/work.js', r'KEEP_DAYS = (\d+)')} days" in teach
+    assert f"over {number('app/disk.js', r'BIGGEST = (\d+) \* 1024 \* 1024')} MB" in teach
+    # dewcode itself asks one other site for things, where Python is, which the
+    # page takes from config.js. A new one would have to be on the list too.
+    code = [*(ROOT / "app").glob("*.js"), *(ROOT / "engine").glob("*.js"), *(ROOT / "python").glob("*.py"), ROOT / "sw.js"]
+    text = "\n".join(line for path in code if path.name != "config.js" for line in path.read_text().splitlines() if not re.match(r"\s*(//|\*|#)", line))
+    assert set(re.findall(r"https://([\w.-]+)", text)) <= {"www.w3.org"}
+    assert "data-python" in teach
 
 
 def test_unknown_addresses_say_so(page):

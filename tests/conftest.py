@@ -6,6 +6,10 @@ for students. It serves Pyodide from a local copy rather than the CDN, so the
 tests don't depend on the network: set DEWCODE_PYODIDE_DIR to a folder holding
 Pyodide's core files and the preloaded packages (tools/fetch_pyodide.py makes
 one). Without it, the tests that run Python are skipped.
+
+A test that fails leaves what its pages showed in test-results/, which CI
+keeps with the run: a picture of each page, and beside it the page's address,
+what a screen reader finds on it, and what the browser logged.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ from __future__ import annotations
 import functools
 import os
 import re
+import shutil
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,6 +26,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
+RESULTS = ROOT / "test-results"
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -88,6 +94,17 @@ def browser():
         b.close()
 
 
+def refuse_async_waits(pg):
+    """wait_for_function takes an async function's promise as true and never
+    waits, so a test using one checks nothing. helpers.until waits for it."""
+    wait = pg.wait_for_function
+
+    def sync_only(expression, **how):
+        assert not re.match(r"\s*\(?\s*async\b", expression), "wait_for_function can't wait for an async function: use helpers.until"
+        return wait(expression, **how)
+    pg.wait_for_function = sync_only
+
+
 @pytest.fixture
 def page(browser, site_url):
     context = browser.new_context(base_url=site_url, accept_downloads=True)
@@ -96,11 +113,47 @@ def page(browser, site_url):
     # column's foot in every test; the test of it clears this.
     context.add_init_script("try { localStorage.setItem('dewcode:install-asked', 'tests'); } catch (e) {}")
     pg = context.new_page()
+    refuse_async_waits(pg)
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.errors = errors
+    pg.logged = []
+    pg.on("console", lambda m: pg.logged.append(f"{m.type}: {m.text}"))
     yield pg
     context.close()
+
+
+# ---------------------------------------------------------------- when a test fails
+
+def pytest_sessionstart(session):
+    if not hasattr(session.config, "workerinput"):  # once, not in each of xdist's workers
+        shutil.rmtree(RESULTS, ignore_errors=True)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    # The test has failed and its fixtures are not yet undone: whatever pages
+    # it opened, in whatever windows, are still as it left them.
+    if report.when == "call" and report.failed and "browser" in item.funcargs:
+        keep_what_it_showed(item.name, item.funcargs["browser"])
+    return report
+
+
+def keep_what_it_showed(test: str, browser):
+    folder = RESULTS / re.sub(r"[^\w-]+", "-", test)[:100].strip("-")
+    pages = [p for context in browser.contexts for p in context.pages]
+    for n, pg in enumerate(pages, 1):
+        folder.mkdir(parents=True, exist_ok=True)
+        said = [pg.url]
+        # A page too busy to answer still leaves its address and its log.
+        try:
+            pg.screenshot(path=folder / f"{n}.png", timeout=10_000)
+            said.append(pg.locator("body").aria_snapshot(timeout=10_000))
+        except Exception as e:
+            said.append(f"No picture: {e}")
+        said += ["Errors on the page:", *getattr(pg, "errors", []), "Logged by the browser:", *getattr(pg, "logged", [])]
+        (folder / f"{n}.txt").write_text("\n\n".join(said), encoding="utf-8")
 
 
 needs_python = pytest.mark.skipif(not PYODIDE_DIR, reason="set DEWCODE_PYODIDE_DIR to a local Pyodide to run Python")

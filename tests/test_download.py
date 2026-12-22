@@ -62,7 +62,7 @@ def test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here(page, tmp_
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     download = download_as(page, "packed inside (.ipynb)")
     assert download.suggested_filename == "Week 3 - Lab.ipynb"
-    path = tmp_path / "packed.ipynb"
+    path = tmp_path / download.suggested_filename
     download.save_as(path)
     first = json.loads(path.read_text())["cells"][0]
     assert first["cell_type"] == "markdown" and "../Week 2/marks.csv" in first["attachments"]
@@ -73,9 +73,10 @@ def test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here(page, tmp_
     row_menu(page, "Week 2", "Delete")
     expect(item(page, "Week 2")).to_have_count(0)
     before = page.evaluate("location.hash")
-    page.locator("#open-file").set_input_files(str(path))
+    add_files(page, [str(path)])
+    # Week 3 - Lab.ipynb is Lab, and Week 3, where the notebook on show is, has a Lab.
+    page.get_by_role("dialog", name="Week 3 already has a notebook called Lab").get_by_role("button", name="Keep both").click()
     page.wait_for_function("h => location.hash !== h", arg=before)
-    # Opened beside the Lab on show, so with a number added.
     expect(page.locator(".nb-name")).to_have_value("Lab 2")
     expect(page.locator(".cell")).to_have_count(1)   # the packing cell is not a cell here
     open_row(page, "Week 2")
@@ -88,8 +89,11 @@ def test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_
     add_cell(page, "python", "print('no files here')")
     dialog = window(page)
     expect(dialog.get_by_role("radio", name="Essay alone (.ipynb)")).to_be_checked()
-    expect(dialog.get_by_role("radio", name="Essay and the files it uses (.zip)")).to_be_disabled()
-    expect(dialog.locator(".handin-files-box")).to_be_hidden()
+    # Only the forms that apply are offered, with a line for someone asked for a .zip.
+    expect(dialog.get_by_role("radio", name="Essay and the files it uses (.zip)")).to_have_count(0)
+    expect(dialog.locator("input:disabled")).to_have_count(0)
+    expect(dialog.locator(".handin-files-box")).to_have_count(0)
+    expect(dialog.locator(".handin-no-files")).to_contain_text("Essay")
     expect(dialog.get_by_label("File name")).to_have_value("Essay.ipynb")
     # A name the student writes is the one used.
     download = download_as(page, "(.html)", file_name="Essay for marking")
@@ -97,6 +101,38 @@ def test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_
     dialog = window(page)
     expect(dialog.get_by_role("radio", name="A page to read (.html)")).to_be_checked()
     expect(dialog.get_by_label("File name")).to_have_value("Essay.html")
+    assert page.errors == []
+
+
+def test_a_notebook_sent_alone_for_want_of_files_does_not_leave_out_the_next_ones(page, tmp_path):
+    lab_beside_week_2(page, tmp_path)
+    add_cell(page, "python", "print('no files here')")
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    download_as(page, "alone (.ipynb)")
+    add_cell(page, "python", 'marks = open("../Week 2/marks.csv").read()')
+    dialog = window(page)
+    expect(dialog.get_by_role("radio", name="Lab and the files it uses (.zip)")).to_be_checked()
+    # Chosen with the files in sight, alone is a choice, and is kept.
+    download_as(page, "alone (.ipynb)")
+    expect(window(page).get_by_role("radio", name="Lab alone (.ipynb)")).to_be_checked()
+    assert page.errors == []
+
+
+def test_on_a_laptop_the_download_button_is_in_sight_and_stays_put(page, tmp_path):
+    page.set_viewport_size({"width": 1366, "height": 650})
+    lab_beside_week_2(page, tmp_path)
+    add_cell(page, "python", 'marks = open("../Week 2/marks.csv").read()\nopen("notes.txt")')
+    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    dialog = window(page)
+    button = dialog.get_by_role("button", name="Download", exact=True)
+    expect(button).to_be_in_viewport(ratio=1)
+    at = button.bounding_box()
+    for form in dialog.get_by_role("radio").all():
+        form.check()
+        assert button.bounding_box() == at
+    # What Copy a link says is in sight too.
+    dialog.get_by_role("button", name="Copy a link").click()
+    expect(dialog.get_by_role("status")).to_be_in_viewport(ratio=1)
     assert page.errors == []
 
 

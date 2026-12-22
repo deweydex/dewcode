@@ -20,6 +20,7 @@ const PATHS = {
   run: "M7 5v14l11-7z",
   "run-all": "M4 5v14l8-7zM13 5v14l8-7z",
   stop: "M6 6h12v12H6z",
+  pause: "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z",
   restart: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4",
   keep: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",
   download: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",
@@ -90,7 +91,14 @@ export function menu(anchor, items, { align = "right" } = {}) {
   box.style.top = `${rect.bottom + window.scrollY + 4}px`;
   box.style.left = `${Math.max(8, (align === "left" ? rect.left : rect.right - 208) + window.scrollX)}px`;
   document.body.append(box);
-  box.querySelector("button:not([disabled])")?.focus();
+  // Near the foot of the window it opens upwards, or as far up as it must to
+  // be seen whole.
+  const height = box.offsetHeight;
+  if (rect.bottom + 4 + height > innerHeight - 8) {
+    const up = rect.top - 4 - height;
+    box.style.top = `${Math.max(8, up >= 8 ? up : innerHeight - 8 - height) + window.scrollY}px`;
+  }
+  box.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
   const onKey = (e) => {
     const buttons = [...box.querySelectorAll("button:not([disabled])")];
     const i = buttons.indexOf(document.activeElement);
@@ -103,6 +111,22 @@ export function menu(anchor, items, { align = "right" } = {}) {
   function close() { box.remove(); document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onClick); }
   document.addEventListener("keydown", onKey);
   setTimeout(() => document.addEventListener("pointerdown", onClick), 0);
+}
+
+// A dialog with a few buttons; it answers with the value of the one chosen,
+// or the last button's on Escape. A button's when() can say no, which keeps
+// the dialog open.
+export function ask({ title, body = [], buttons, labelled = "ask-title", onOpen = () => {} }) {
+  return new Promise((resolve) => {
+    const dialog = el("dialog", { "aria-labelledby": labelled, class: "ask" },
+      el("h2", { id: labelled }, title), ...body,
+      el("div", { class: "dialog-actions" }, ...buttons.map((b, i) => el("button", { type: "button", class: b.className || (i === 0 ? "primary" : undefined),
+        onclick: () => { if (b.when && !b.when()) return; dialog.returnValue = b.value; dialog.close(); } }, b.label))));
+    dialog.addEventListener("close", () => { dialog.remove(); resolve(dialog.returnValue || buttons[buttons.length - 1].value); });
+    document.body.append(dialog);
+    dialog.showModal();
+    onOpen(dialog);
+  });
 }
 
 // Where notices are put. It is on the page from the start, since a screen

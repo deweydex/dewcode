@@ -5,7 +5,9 @@ import json
 
 import pytest
 from conftest import ROOT, needs_python
-from helpers import PYTHON_START
+from helpers import PYTHON_START, wait_for_notebook
+from playwright.sync_api import expect
+from test_folders import item, tree
 
 STARTERS = [s["file"] for s in json.loads((ROOT / "starters" / "index.json").read_text())]
 
@@ -60,3 +62,33 @@ def test_every_example_cell_runs(page, starter):
     page.wait_for_selector(".cell")
     # The "your turn" cells are empty on purpose: an empty cell runs and shows nothing.
     assert run_everything(page) == []
+
+
+def files_packed_in(starter):
+    cells = json.loads((ROOT / "starters" / starter["file"]).read_text())["cells"]
+    return [path for c in cells if c["metadata"].get("dewcode", {}).get("packed") for path in c["attachments"]]
+
+
+def test_an_example_that_comes_with_files_gets_a_folder_of_its_own_each_time(page):
+    """Started again it makes a second folder, and asks nothing: a student who
+    changed the first one's files keeps them, and the second starts afresh."""
+    starters = json.loads((ROOT / "starters" / "index.json").read_text())
+    starter, files = next((s, files) for s in starters if (files := files_packed_in(s)))
+    page.goto("#/new")
+    wait_for_notebook(page)
+    for folder in (starter["title"], f"{starter['title']} 2"):
+        page.goto(f"#/start/{starter['file']}")
+        page.wait_for_url("**/#/n/*")
+        wait_for_notebook(page)
+        expect(page.locator(".nb-name")).to_have_value(starter["title"])
+        # Beside the notebook, at the paths its code uses, folders included.
+        for path in files:
+            *folders, name = path.split("/")
+            here = tree(page).get_by_role("treeitem", name=folder, exact=True).first
+            for inside in folders:
+                here = here.get_by_role("treeitem", name=inside, exact=True)
+                here.locator(":scope > .tree-row .tree-name").click()
+            expect(here.get_by_role("treeitem", name=name, exact=True)).to_have_count(1)
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(item(page, files[0])).to_have_count(2)
+    assert page.errors == []

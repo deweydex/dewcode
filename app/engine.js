@@ -9,6 +9,10 @@
 //   engine.restart();   // forget every name and table
 //   await engine.change(steps);   // the student changed the tree in the column
 //
+// onModules(changed) hears which modules have changed since Python read them,
+// { name: { file, gone } }, as soon as that is known; a run's own onModules
+// hears which of them its code used.
+//
 // files() gives the student's work for Python to start with (app/work.js
 // pythonFiles); it is asked again at every start, so a restart begins from
 // what the store holds. onChanges(changes) hears what each cell's code
@@ -17,16 +21,17 @@
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
 const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
-const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_runtime.py"]
+const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_modules.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 export class Engine {
-  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {} } = {}) {
+  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {}, onModules = () => {} } = {}) {
     this.onStatus = onStatus;
     this.onVariables = onVariables;
     this.onRestart = onRestart;
     this.files = files;
     this.onChanges = onChanges;
+    this.onModules = onModules;
     this.worker = null;
     this.ready = null;
     // Everything sent to Python and not yet done, by id: cells and widget
@@ -41,7 +46,10 @@ export class Engine {
     if (this.ready) return this.ready;
     this.worker = new Worker(WORKER_URL);
     this.worker.onmessage = (e) => this.receive(e.data);
-    this.worker.onerror = (e) => this.onStatus(`Python stopped: ${e.message || "unknown error"}`, "error");
+    this.worker.onerror = (e) => {
+      this.onStatus(`Python stopped: ${e.message || "unknown error"}`, "error");
+      this.readyReject?.(new Error(e.message || "Python stopped"));  // if it was still starting
+    };
     if (this.isolated) {
       // Byte 0 is Python's Stop flag; the number at byte 4 says which run
       // Stop was pressed for.
@@ -86,6 +94,10 @@ export class Engine {
         this.onVariables(msg.vars || []);
         this.finish(msg.id, { ok: msg.ok, ms: msg.ms });
         return;
+      case "modules":
+        this.onModules(msg.changed);
+        this.runs.get(msg.id)?.handlers.onModules?.(msg.used || []);
+        return;
       case "input":
         this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));
         return;
@@ -112,9 +124,10 @@ export class Engine {
   }
 
   // own: { path, bytes }, the notebook's .ipynb as it now stands, when it has
-  // changed since Python last had it.
-  run({ kind, code, number, own = null }, handlers) {
-    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own }, handlers);
+  // changed since Python last had it. aside: in names of its own, which the
+  // notebook's cells never see.
+  run({ kind, code, number, own = null, aside = false }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own, aside }, handlers);
   }
 
   // The whole notebook as one Python file, under the name it would have.

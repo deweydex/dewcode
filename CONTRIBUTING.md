@@ -19,6 +19,8 @@ python3 tools/fetch_pyodide.py          # a trimmed Pyodide for the tests, ~35 M
 
 ```bash
 ruff check .
+npm ci --prefix tools/lint              # once: the JavaScript check's own tools
+npm run lint --prefix tools/lint
 DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest -n 4
 ```
 
@@ -29,7 +31,8 @@ rest still run. CI runs everything on every pull request.
 
 `DESIGN.md` has a map of the files under "How It Is Built". In short: the page
 is `index.html` and `app/`, Python runs in `engine/worker.js`,
-`python/dewcode_runtime.py` and `python/dewcode_widgets.py` (for `interact()`),
+`python/dewcode_runtime.py`, `python/dewcode_widgets.py` (for `interact()`) and
+`python/dewcode_modules.py` (for modules that have changed),
 the look is `style/dewcode.css`, and the Help
 notebook and examples are `.ipynb` files in `notebooks/` and `starters/`.
 

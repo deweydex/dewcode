@@ -139,8 +139,7 @@ def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
     pages.goto("#/tour")
     expect(pages.locator(".cell").first).to_be_visible()
     pages.goto("#/about")
-    expect(pages.locator(".offline-state")).to_have_text(
-        "dewcode's pages are kept in this browser. Open a notebook to keep Python too.")
+    expect(pages.locator(".offline-state")).to_contain_text("Python will be saved too")
 
 
 def test_a_new_release_is_served_at_once_though_the_browser_may_keep_files(keeping_pages):
@@ -174,7 +173,7 @@ def test_python_runs_offline_once_a_notebook_has_opened(pages):
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_have_text("3", timeout=PYTHON_START)
     pages.goto("#/about")
-    expect(pages.locator(".offline-state")).to_have_text("Ready offline: dewcode and Python are kept in this browser.")
+    expect(pages.locator(".offline-state")).to_contain_text("without the internet now")
 
 
 def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(page):
@@ -201,7 +200,7 @@ def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(pag
     expect(bar).to_be_hidden()  # an offer is good for one prompt
 
     page.goto("#/about")
-    expect(page.locator("#intro .install-button")).to_be_hidden()
+    expect(page.locator("main .install-button")).to_be_hidden()
     expect(page.locator(".offline-slot")).to_contain_text("To install")
 
 
@@ -245,8 +244,8 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
     expect(page.locator(".saved-note")).to_have_text("Saved on this computer")
     expect(page.locator(".library-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
     page.goto("#/about")
-    expect(page.locator(".offline-slot")).to_contain_text("You're using dewcode as an installed app.")
-    expect(page.locator("#about-where")).to_have_text("Your work stays on this computer until you download or share it.")
+    expect(page.locator(".offline-slot")).to_contain_text("installed app")
+    assert "browser" not in page.locator("main h2#where + ul").inner_text()
     page.goto("#/tour")
     expect(page.locator(".cell").first).to_be_visible()
     expect(page.locator("#cells")).to_contain_text("removing dewcode from this computer may remove them")

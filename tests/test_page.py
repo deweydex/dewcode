@@ -2,8 +2,14 @@
 what dewcode is folded under the mark, and dewcode's own tooltips. No Python
 needed. Folders, moving and deleting are in test_folders.py."""
 
-from helpers import add_cell, new_notebook
+import json
+
+from conftest import ROOT
+from helpers import add_cell, new_notebook, wait_for_notebook
 from playwright.sync_api import expect
+from test_folders import add_menu, expect_inside, named_notebook, new_folder, notebook_here
+
+STARTERS = json.loads((ROOT / "starters" / "index.json").read_text())
 
 
 def column(page):
@@ -163,17 +169,24 @@ def test_files_added_in_the_column_are_kept_without_python(page):
     assert page.errors == []
 
 
-def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook(page):
+def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(page):
     page.goto("")
     intro = page.locator("#intro")
-    mark = page.get_by_role("button", name="About dewcode")
+    mark = page.get_by_role("button", name="Where to go in dewcode")
     expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
     expect(mark).to_have_attribute("aria-expanded", "true")
-    page.goto("#/new")
+    expect(page.locator(".nb-name")).to_have_value("Tour")
+    # Going to a notebook folds it, wherever that was chosen.
+    add_menu(page, "New notebook")
     page.wait_for_selector(".empty-notebook")
+    expect(intro).to_be_hidden()
     add_cell(page, "python", "x = 1")
     here = page.evaluate("location.hash")
 
+    mark.click()
+    expect(intro).to_be_visible()
+    page.reload()
+    expect(intro).to_be_visible()  # it stays open once opened
     mark.click()
     expect(intro).to_be_hidden()
     page.reload()
@@ -185,18 +198,44 @@ def test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebo
     assert page.evaluate("location.hash") == here
     expect(page.locator(".cell")).to_have_count(1)
 
-    # Starting from an example folds it away, so the notebook is what shows.
-    example = intro.locator(".intro-examples a").first
+    # An example chosen from it folds it away, so the notebook is what shows.
+    intro.get_by_role("button", name="start from an example").click()
+    example = page.get_by_role("dialog").locator(".ruled a, .ruled button").first
     title = example.inner_text()
     example.click()
     expect(intro).to_be_hidden()
     expect(page.locator(".nb-name")).to_have_value(title)  # the example has opened
+    assert page.errors == []
 
-    # An About address opens it with everything in it.
-    page.goto("#/about")
-    expect(intro).to_be_visible()
-    expect(intro.locator("details.intro-more")).to_have_attribute("open", "")
-    expect(page.locator(".cell").first).to_be_visible()
+
+def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
+    # A teacher's link to an example, or a share link, is about that notebook:
+    # what dewcode is stays folded above it.
+    page.goto(f"#/start/{STARTERS[0]['file']}")
+    wait_for_notebook(page)
+    expect(page.locator(".nb-name")).to_have_value(STARTERS[0]["title"])
+    expect(page.locator("#intro")).to_be_hidden()
+    expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
+    assert page.errors == []
+
+
+def test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_show(page):
+    named_notebook(page, "Start")
+    new_folder(page, "Week 1")
+    notebook_here(page, "Week 1", "Notes")
+    first, last = STARTERS[0], STARTERS[-1]
+    add_menu(page, "Start from an example…")
+    window = page.get_by_role("dialog", name="Start from an example")
+    expect(window.get_by_role("link")).to_have_count(len(STARTERS))
+    window.get_by_role("link", name=first["title"]).click()
+    expect(page.locator(".nb-name")).to_have_value(first["title"])
+    expect(window).to_have_count(0)
+    expect_inside(page, "Week 1", sorted([first["title"], "Notes"]))
+    # Find offers each by name.
+    page.keyboard.press("Control+k")
+    page.get_by_role("combobox").fill(last["title"])
+    page.get_by_role("group", name="Examples").get_by_role("option").first.click()
+    expect(page.locator(".nb-name")).to_have_value(last["title"])
     assert page.errors == []
 
 

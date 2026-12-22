@@ -5,16 +5,18 @@ import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
-import { framePage, onePage, threeFiles, pageTitle } from "./webpage.js";
-import { zip } from "./zip.js";
+import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
+import { filledIn, oneFolderIn, PAGE_MOST } from "./pagefiles.js";
+import { pathIn } from "./addresses.js";
+import { pageZip } from "./handin.js";
 import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
-import { newCell, newId, blankNotebook } from "./store.js";
+import { newCell } from "./store.js";
 import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
-import { el, icon, menu, toast, download, slug } from "./ui.js";
+import { el, icon, menu, toast, ask, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { offerOnce } from "./keep.js";
@@ -85,10 +87,13 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let stopAll = false;
   let variables = [];
   let disposed = false;
+  let resting = false;              // a file is on show in this page's place (rest, below)
   const widgets = new Map();        // interact() widget id -> its controls, while Python has it
   let widgetCalls = 0;
   let file = null;                  // { cells, editor } while File view is up
   let pythonUsed = false;           // since Python last started, so a file run knows whether to start it again
+  let changedModules = {};          // modules whose file has changed since Python read them: name -> { file, gone }
+  const noticeAt = new Map();       // each of those a cell has used -> the cell that used it last
 
   // ------------------------------------------------------------ the engine
 
@@ -99,9 +104,10 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
-    onRestart: () => { forgetWidgets(); ipynbChanged = false; pythonUsed = false; },
+    onRestart: () => { forgetWidgets(); noticeAt.clear(); modulesChanged({}); ipynbChanged = false; pythonUsed = false; },
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(changes),
+    onModules: (changed) => modulesChanged(changed),
   });
   work.usePython(engine, own ? nb : null);
   let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
@@ -144,9 +150,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   nameInput.addEventListener("blur", () => {
     if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
   });
-  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords() || "" : "");
+  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords(notebook.id) || "" : "");
   // Kept in a folder on the computer, it is saved once it is there.
-  const showSaved = () => { if (own && !unsaved && !saving && savedWords()) savedNote.textContent = savedWords(); };
+  const showSaved = () => { if (own && !unsaved && !saving && savedWords(notebook.id)) savedNote.textContent = savedWords(notebook.id); };
   const offFolder = onFolderChange(() => showSaved());
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
@@ -167,11 +173,13 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (item.name !== savedName) {
       savedName = nb.name = item.name;
       if (document.activeElement !== nameInput) nameInput.value = item.name;
-      document.title = `${nb.name} · dewcode`;
-      library?.setName(nb.name);
+      if (!resting) sayName();
     }
   });
-  document.title = `${nb.name} · dewcode`;
+  function sayName() {
+    document.title = `${nb.name} · dewcode`;
+    library?.setName(nb.name);
+  }
 
   // ------------------------------------------------------------ the notebook's buttons, in the bar
 
@@ -215,11 +223,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // Run all, Python's chip and ⋯: one group, which on a wide window starts
   // where the notebook's title starts (alignBar, below).
   const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, pythonChip, moreButton);
-  masthead.replaceChildren(barTools, statusLine);
   // Install sits left of the panel's buttons, outside the panel's width.
   const installSlot = document.getElementById("masthead-install");
-  installSlot?.replaceChildren(installBarButton());
-  mastheadEnd.replaceChildren(panelButtons[0], panelButtons[1]);
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
@@ -229,12 +234,30 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const handle = sidebarHandle(sidebar);
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, handle, sidebar, announcer);
   main.replaceChildren(workbench);
-  if (library) {
-    library.setName(nb.name);
+  takeBar();
+
+  // The bar, the column and the browser's tab are this notebook's while it is
+  // on show, and again when it comes back from a file (wake, below).
+  function takeBar() {
+    barTools.replaceChildren(runAllButton, stopButton, pythonChip, moreButton);
+    masthead.replaceChildren(barTools, statusLine);
+    installSlot?.replaceChildren(installBarButton());
+    mastheadEnd.replaceChildren(panelButtons[0], panelButtons[1]);
+    sayName();
+    if (!library) return;
     library.onKeep = () => openKeepDialog();
     library.notebookOnShow = () => (mode === "own" && !deleted ? nb : null);
     library.onHeading = (i) => goToHeading(i);
     library.onSettings = () => { openPanel("settings"); focusTab(); };
+  }
+  function leaveBar() {
+    // A dialog or menu left open would sit over the next page and block it.
+    for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
+    document.querySelector(".menu")?.remove();
+    barTools.style.marginLeft = "";
+    if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.notebookOnShow = null; library.settingsShown(false); }
+    mastheadEnd.replaceChildren();
+    installSlot?.replaceChildren();
   }
 
   if (mode !== "own") {
@@ -299,6 +322,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (data.dcweb !== 1) return;
     for (const [id, frame] of webFrames) {
       if (e.source !== frame.contentWindow) continue;
+      if (data.kind === "size" && resting) continue;  // hidden, a page has no size
       if (data.kind === "size") frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
       // What the page prints, and its errors, show under it, as a
       // JavaScript cell's do. They belong to this run of the page only.
@@ -307,6 +331,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
         if (!output) continue;
         if (data.kind === "log") appendOutput(output, { type: "stream", name: data.name, text: data.text });
         else appendOutput(output, { type: "error", ename: "Error", text: data.text, hint: "" });
+      } else if (data.kind === "missing" || data.kind === "link") {
+        const output = views.get(id)?.output;
+        if (output) sayUnder(output, data, frame.tooBig);
       }
     }
   }
@@ -322,11 +349,52 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     });
   }
 
-  function renderWeb(cell, view) {
+  // The page, with the files it uses in it. What a cell above has just written
+  // is in My work first, so its picture is there to show.
+  async function renderWeb(cell, view) {
+    await work.settled();
+    const page = await filledIn(cell, folderHere(), { blank: true });
+    if (disposed) return;
     const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "Web cell page" });
-    frame.srcdoc = framePage(cell);
-    view.output.replaceChildren(frame);
+    frame.srcdoc = framePage(page);
+    frame.tooBig = page.tooBig;
+    view.output.replaceChildren(frame, ...leftOut(page));
     webFrames.set(cell.id, frame);
+  }
+
+  // What a page names and couldn't be given, said under it.
+  function leftOut(page) {
+    const said = page.missing.map(missingOnPage);
+    if (page.tooBig.length) {
+      const names = page.tooBig.map((i) => i.name).join(", ");
+      said.push(el("p", { class: "note" }, `Left out: ${names}. A page shown here can carry ${PAGE_MOST / 1024 / 1024} MB of files. Download the page as separate files and ${page.tooBig.length === 1 ? "it goes" : "they go"} too.`));
+    }
+    return said;
+  }
+
+  // What a page asks for as it runs: a file its JavaScript names, or a link
+  // pressed. One too big to give it has been named already.
+  function sayUnder(container, { kind, path, to }, tooBig) {
+    if (kind === "missing" && typeof path === "string") {
+      if (tooBig.includes(work.resolve(path, folderHere()))) return;
+      if (![...container.querySelectorAll("[data-path]")].some((box) => box.dataset.path === path)) container.append(missingOnPage({ path, folder: folderHere() }));
+      return;
+    }
+    if (typeof to !== "string") return;
+    const said = linkNote(to);
+    const last = container.querySelector(".link-note");
+    if (last) last.replaceWith(said); else container.append(said);
+  }
+
+  function linkNote(to) {
+    const path = pathIn(to);
+    if (path === null) {
+      const web = /^(https?:)?\/\//i.test(to);
+      return el("p", { class: "note link-note" }, "That link goes to ", web ? el("a", { href: to, target: "_blank", rel: "noopener" }, to) : to, ", outside this page, and can't be shown inside it.");
+    }
+    const there = work.resolve(path, folderHere())?.kind === "file";
+    return el("p", { class: "note link-note" }, "That link goes to ", el("code", {}, path), ". A Web cell shows one page, so links between pages don't work here. ",
+      there ? "They do once you download the page as separate files, which takes that file too." : `There is no ${path} in My work, either.`);
   }
 
   // ------------------------------------------------------------ cells
@@ -352,6 +420,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     // changes it) and ⋯. Light on other cells, full strength on this one.
     const kindButton = el("button", { type: "button", class: "cell-kind", "aria-haspopup": "menu", "aria-label": `${kind.label} cell: change its kind`, "data-tip": "Change the kind of cell", onclick: (e) => kindMenu(cell, e.currentTarget) }, kind.label);
     const corner = el("div", { class: "cell-corner" });
+    const notice = el("div", { class: "module-notice", "aria-live": "polite" });
     const output = el("div", { class: "output", "aria-live": "polite" });
     const meta = el("span", { class: "run-meta" }, countEl, stateEl);
     const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the cell showed", onclick: () => { clearCell(cell); scheduleSave(); } }, "Clear");
@@ -381,7 +450,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
     const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
     body.append(codeStub);
-    const view = { root, corner, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
+    const view = { root, corner, foot, notice, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
     // Right-click on a cell's corner, foot or margin, or the menu key there,
     // opens its ⋯. In code and output the browser's own menu stays, for copy
     // and paste.
@@ -423,13 +492,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === view.prose) { e.preventDefault(); editText(cell); } });
       body.append(view.prose);
     }
-    body.append(...(foot ? [foot] : []), output, outputStub);
+    body.append(...(foot ? [foot, notice] : []), output, outputStub);
     root.addEventListener("focusin", () => setCurrent(cell));
     views.set(cell.id, view);
     applyHidden(cell);
     if (cell.kind === "text") { if (cell.source.trim()) renderText(cell); }
     else renderOutputs(cell);
     showCount(cell);
+    showModules(cell);
     return view;
   }
 
@@ -702,6 +772,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function buildFile() {
     const host = el("div", { class: "cell-editor" });
+    const notice = el("div", { class: "module-notice", "aria-live": "polite" });
     const output = el("div", { class: "output", "aria-live": "polite" });
     const stateEl = el("span", { class: "run-state" });
     const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the file showed", onclick: () => clearCell(fileCell) }, "Clear");
@@ -712,8 +783,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       clearButton);
     const skips = el("p", { class: "file-skips" });
     const root = el("section", { class: "cell current file-cell", "data-kind": "python", "aria-label": "The notebook as one Python file" },
-      el("div", { class: "cell-body" }, host, foot, skips, output));
-    const view = { root, host, foot, skips, output, stateEl, countEl: el("span"), clearButton, editors: [] };
+      el("div", { class: "cell-body" }, host, foot, skips, notice, output));
+    const view = { root, host, foot, skips, notice, output, stateEl, countEl: el("span"), clearButton, editors: [] };
     views.set(fileCell.id, view);
     showCount(fileCell);
     return view;
@@ -826,6 +897,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const view = views.get(fileCell.id);
     const text = fileCell.source;
     forgetWidgets(fileCell);
+    modulesUsed(fileCell, []);
     fileCell.outputs = [];
     view.output.replaceChildren();
     view.root.classList.remove("failed");
@@ -841,6 +913,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
         result = await engine.runFile({ code: text, filename: fileName(), own: ownIpynb() }, {
           onOutput: (o) => collect(fileCell, o),
           onInput: (prompt, answer) => askInput(fileCell, prompt, answer),
+          onModules: (used) => modulesUsed(fileCell, used),
         });
       }
     } finally {
@@ -863,6 +936,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (!library) return;
     clearTimeout(outlineTimer);
     outlineTimer = setTimeout(() => {
+      if (resting) return;
       outline = outlineNow();
       library.setHeadings(outline.map(({ level, text }) => ({ level, text })));
       markReading();
@@ -895,6 +969,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // The heading being read: the last one above a line a little under the bar.
   let readingFrame = 0;
   function markReading() {
+    if (resting) return;
     if (!library || !outline.length) { library?.mark(-1); return; }
     const line = barBottom() + 48;
     let at = -1;
@@ -923,6 +998,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     views.delete(cell.id);
     webFrames.delete(cell.id);
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     if (current === cell) current = null;
     layout();
     scheduleSave();
@@ -1015,6 +1091,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     views.delete(cell.id);
     webFrames.delete(cell.id);
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     cell.kind = kind;
     if (kind === "web" && cell.css == null) cell.css = "";
     if (!KINDS[kind].runs) { delete cell.hideCode; delete cell.hideOutput; }
@@ -1047,6 +1124,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function clearCell(cell) {
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     Object.assign(cell, { outputs: [], count: null, ms: null, ok: undefined, stale: false });
     renderOutputs(cell);
     showCount(cell);
@@ -1069,6 +1147,17 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     await runAll();
   }
 
+  // Restart, and the cells again from the first to this one: Python reads every
+  // file as it now is, and has the names this cell needs when it gets to it.
+  async function restartAndRunTo(cell) {
+    stopAll = true;
+    // The button is about to go: the keyboard stays with the cell.
+    const { foot, codeStub } = views.get(cell.id);
+    (cell.hideCode ? codeStub : foot.querySelector(".run-button")).focus();
+    await restart();
+    await runRange(0, nb.cells.indexOf(cell));
+  }
+
   // What this notebook's page can do, for its menus, Find and Show me.
   function notebookHandlers() {
     const own = mode === "own" && library && work.get(nb.id);
@@ -1088,7 +1177,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       delete: own ? { run: () => library.remove(nb.id) } : null,
       stop: { run: () => { stopAll = true; engine.stop(); }, when: () => busy },
       restart: { run: () => restart() },
-      "restart-run-all": { run: () => restartAndRunAll(), when: cells },
+      "restart-run-all": { run: () => restartAndRunAll(), when: () => cells() && !resting },
       variables: { run: () => openPanel("variables") },
       reference: { run: () => openPanel("reference") },
     };
@@ -1114,8 +1203,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
       "open-page": { run: () => openPage(cell), when: web },
       "make-project": { run: () => makeProject(cell), when: web },
-      "download-html": { run: () => downloadPage(cell, "one"), when: web },
-      "download-zip": { run: () => downloadPage(cell, "three"), when: web },
+      "download-page": { run: () => askPageForm(cell), when: web },
       "copy-code": { run: () => copyCode(cell) },
       "add-below": { run: () => setTimeout(() => menu(more() || pythonChip, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
       "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
@@ -1156,41 +1244,85 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   // The page full size in a tab of its own. It runs in a sandboxed frame, as
-  // in the cell, so its script cannot reach dewcode or your notebooks.
-  function openPage(cell) {
+  // in the cell, so its script cannot reach dewcode or your notebooks. What it
+  // couldn't be given, and where a link goes, is said along the tab's foot.
+  async function openPage(cell) {
     const title = pageTitle(cell, nb.name);
     const tab = window.open("", "_blank");
     if (!tab) { toast("The new tab was blocked. Allow pop-ups for dewcode, or download the page instead."); return; }
     tab.opener = null;
+    const page = await filledIn(cell, folderHere(), { blank: true });
+    if (tab.closed) return;
     const doc = tab.document;
     doc.open();
-    doc.write("<!doctype html><meta charset=\"utf-8\"><style>html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100%}</style>");
+    doc.write(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column}
+iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color:#1b2440;background:#f1f4f9;border-top:1px solid #d3ddec;padding:0 1rem;max-height:40%;overflow:auto}
+#said:empty{display:none}#said button{display:none}#said p{margin:.5rem 0}</style>`);
     doc.close();
     doc.title = title;
     const frame = doc.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts allow-modals allow-forms");
     frame.setAttribute("title", title);
-    frame.srcdoc = onePage(cell, title);
-    doc.body.append(frame);
+    frame.srcdoc = framePage(page, title);
+    const said = doc.createElement("div");
+    said.id = "said";
+    said.setAttribute("role", "status");
+    said.append(...leftOut(page));
+    doc.body.append(frame, said);
+    tab.addEventListener("message", (e) => {
+      if (e.source === frame.contentWindow && e.data?.dcweb === 1 && (e.data.kind === "missing" || e.data.kind === "link")) sayUnder(said, e.data, page.tooBig);
+    });
   }
 
-  // A notebook of its own for the page, named after it, holding a copy of the cell.
+  // The page as real files: a folder named after it, beside this notebook,
+  // with index.html, style.css and script.js in it, and index.html opened. The
+  // files the page uses stay where they are, and its paths go to them.
   async function makeProject(cell) {
     const title = pageTitle(cell, nb.name);
-    const copy = { ...structuredClone(cell), id: newId(), outputs: [], count: null, ms: null, ok: undefined, stale: false, ran: false };
-    const project = blankNotebook(title, [copy], own ? work.get(nb.id)?.parent ?? null : null);
-    try { await work.saveNotebook(project); } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
-    location.hash = `#/n/${project.id}`;
+    const name = title.replace(/[\\/:*?"<>|\s]+/g, " ").replace(/^[. ]+|[. ]+$/g, "").slice(0, 60).trim() || "Website";
+    const encoder = new TextEncoder();
+    let index;
+    try {
+      await work.settled();
+      const folder = work.planNewFolder(folderHere(), name);
+      const page = oneFolderIn(cell, folderHere());
+      // The page gets its title in its head, so a cell that names it needs it there only.
+      if (!/<html[\s>]/i.test(page.source)) page.source = page.source.replace(/<title[^>]*>[\s\S]*?<\/title>\s*/i, "");
+      const files = siteFiles(page, title).map((f) => work.planNewFile(folder.item.id, f.name, encoder.encode(f.text)));
+      index = files[0].item.id;
+      await work.commit(work.joinPlans(folder, ...files));
+    } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
+    location.hash = `#/f/${index}`;
   }
 
-  // A Web cell's page as files that open in any browser and can go
-  // on a website: one index.html with everything inside, or index.html,
-  // style.css and script.js together in a .zip.
+  // Download the page…: as one file or as three, chosen with one press.
+  async function askPageForm(cell) {
+    const form = await ask({
+      title: "Download the page",
+      body: [el("dl", { class: "ask-choices" },
+        el("dt", {}, "One file (.html)"), el("dd", {}, "The page, with everything it uses inside it. It opens in any browser, and is easy to send."),
+        el("dt", {}, "Separate files (.zip)"), el("dd", {}, "index.html, style.css and script.js, with any files the page uses, the way a website is kept."))],
+      buttons: [{ label: "One file", value: "one" }, { label: "Separate files", value: "three" }, { label: "Cancel", value: "" }],
+    });
+    if (form) downloadPage(cell, form);
+  }
+
+  // A Web cell's page as files that open in any browser and can go on a
+  // website: one index.html with everything inside, or index.html, style.css,
+  // script.js and the files it uses in a .zip.
   async function downloadPage(cell, form) {
     const base = `${slug(nb.name) || "notebook"}-page-${cellNumber(cell)}`;
     const title = pageTitle(cell, nb.name);
-    if (form === "one") download(new Blob([onePage(cell, title)], { type: "text/html" }), `${base}.html`);
-    else download(await zip(threeFiles(cell, title)), `${base}.zip`);
+    await work.settled();
+    if (form === "one") {
+      const page = await filledIn(cell, folderHere());
+      download(new Blob([onePage(page, title)], { type: "text/html" }), `${base}.html`);
+      if (page.tooBig.length) toast(`Too large to go inside the page: ${page.tooBig.map((i) => i.name).join(", ")}. Separate files take everything.`, { timeout: 0 });
+      return;
+    }
+    const { blob, index } = await pageZip(cell, folderHere(), title);
+    download(blob, `${base}.zip`);
+    if (index.includes("/")) toast(`Once it is unzipped, the page is ${index}, since its code uses files outside its own folder.`);
   }
 
   // ------------------------------------------------------------ output
@@ -1230,18 +1362,37 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function missingFile(o) {
     if (o.ename && o.ename !== "FileNotFoundError") return null;
     const m = /No such file or directory: (['"])(.+?)\1/.exec(o.evalue || o.text || "");
-    if (!m) return null;
-    const wanted = m[2];
+    return m ? whereItIs(m[2]) : null;
+  }
+
+  // The same for a file a page names: from is the stylesheet or page in My
+  // work that names it, if not the cell, and part and line where.
+  function missingOnPage({ path, folder, from = null, part = null, line = null }) {
+    const who = from ? work.relativePath(from.id, folderHere()) : null;
+    const box = el("div", { class: "error", role: "alert", "data-path": path });
+    const item = work.resolve(path, folder);
+    if (item?.kind === "file") {
+      box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path),
+        ", a name its JavaScript put together as it ran. A page here is given only the files named in full in its code: write the whole name in quotes somewhere in the JavaScript, in a list for example, and run it again.")));
+    } else if (item) {
+      box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path), `, which is a ${item.kind}. A page can use files.`)));
+    } else box.append(whereItIs(path, { folder, who: who || "The page", from: who || whoRuns(), counts: "a website" }) || el("p", {}, path));
+    if (part) box.querySelector("p").append(` It is named in ${from ? who : `the ${part}`}, line ${line}.`);
+    return box;
+  }
+
+  function whereItIs(wanted, { folder = folderHere(), who = whoRuns(), from = who, counts = "Python" } = {}) {
     const cut = wanted.lastIndexOf("/") + 1;
     const base = wanted.slice(cut);
     if (!base) return null;
-    const folder = folderHere();
     const looked = work.joinPath(work.folderPath(folder), wanted.slice(0, cut));
     const into = work.folderAt(wanted.slice(0, cut), folder);
     const found = work.named(base).filter((i) => i.kind !== "folder" && !(into !== undefined && i.parent === into && work.pyName(i) === base));
     const box = el("div", { class: "missing" });
     const code = (text) => el("code", {}, text);
-    const said = el("p", {}, `${whoRuns()} looked for `, code(base), " in ", code(looked));
+    // C:\Users\Sam\cat.png is a place on one computer, not in My work.
+    const outside = /^[a-z]:\//i.test(wanted);
+    const said = el("p", {}, `${who} looked for `, code(base), " in ", code(outside ? wanted.slice(0, cut) : looked), outside ? ", a folder on one computer that code here can't reach" : "");
     box.append(said);
     if (!found.length) {
       said.append(`, and there is nothing called ${base} in My work. Add it with + at the top of the column, or drag it there from your computer.`);
@@ -1250,8 +1401,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const copy = (path) => el("button", { type: "button", class: "quiet", onclick: async (e) => {
       try { await navigator.clipboard.writeText(path); e.currentTarget.textContent = "Copied"; } catch { e.currentTarget.textContent = "Select and copy"; }
     } }, "Copy that path");
-    const pathFrom = (item) => [`From ${whoRuns()}, its path is `, code(`"${work.relativePath(item.id, folder)}"`), "."];
-    const capitals = (item) => (work.pyName(item) === base ? [] : [` Its name is `, code(work.pyName(item)), ": the capitals differ, and Python counts them."]);
+    const pathFrom = (item) => [`From ${from}, its path is `, code(`"${work.relativePath(item.id, folder)}"`), "."];
+    const capitals = (item) => (work.pyName(item) === base ? [] : [` Its name is `, code(work.pyName(item)), `: the capitals differ, and ${counts} counts them.`]);
     if (found.length === 1) {
       const item = found[0];
       said.append(", but it is in ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item));
@@ -1269,6 +1420,75 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     said.append(`. There are ${found.length} things called ${base} elsewhere in My work:`);
     box.append(el("ul", {}, ...found.slice(0, 5).map((item) => el("li", {}, "In ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item), " ", copy(work.relativePath(item.id, folder))))));
     return box;
+  }
+
+  // ------------------------------------------------------------ a changed module
+
+  // Python reads a module's file once, so a file changed since then is an old
+  // version at work, which Python never says. It is said here, under the last
+  // cell to use the module: one notice for each, which moves to the next cell
+  // that uses it, so it is where the student is looking and in one place only.
+  // It goes when Python restarts, when the file is what Python read once more,
+  // and when its cell is cleared.
+  function modulesChanged(changed) {
+    changedModules = changed;
+    for (const name of noticeAt.keys()) if (!changed[name]) noticeAt.delete(name);
+    showNotices();
+  }
+
+  function modulesUsed(cell, used) {
+    for (const [name, at] of noticeAt) if (at === cell) noticeAt.delete(name);
+    for (const name of used) noticeAt.set(name, cell);
+    showNotices();
+  }
+
+  function showNotices() {
+    for (const cell of nb.cells) showModules(cell);
+    showModules(fileCell);
+  }
+
+  function showModules(cell) {
+    const notice = views.get(cell.id)?.notice;
+    if (!notice) return;
+    const names = [...noticeAt].filter(([, at]) => at === cell).map(([name]) => name).sort();
+    // Drawn again only when it says something else, so a screen reader
+    // doesn't hear it twice.
+    const says = JSON.stringify(names.map((name) => changedModules[name]));
+    if (notice.dataset.says === says) return;
+    notice.dataset.says = says;
+    const list = (files) => files.flatMap((file, i) => [i === 0 ? "" : i === files.length - 1 ? " and " : ", ", el("code", {}, file)]);
+    const files = (gone) => names.map((name) => changedModules[name]).filter((m) => m.gone === gone).map((m) => m.file);
+    const old = files(false);
+    const lost = files(true);
+    const run = cell === fileCell ? "this run" : "this cell";
+    const box = el("div", {});
+    if (old.length) {
+      const [has, them, version] = old.length === 1 ? ["has", "it", "version"] : ["have", "them", "versions"];
+      box.append(el("p", {}, ...list(old), ` ${has} changed since Python read ${them}, so ${run} used the old ${version}. `,
+        el("span", { class: "why" }, "Python reads a file once, the first time it is imported, and keeps that copy until it restarts.")));
+    }
+    if (lost.length) box.append(goneNotice(lost, list, run));
+    if (old.length) {
+      box.append(cell === fileCell
+        ? el("button", { type: "button", onclick: () => runFile() }, icon("restart"), "Run the file")
+        : el("button", { type: "button", "data-tip": "Start Python afresh, then run each cell from the top down to this one", onclick: () => restartAndRunTo(cell) }, icon("restart"), "Restart and run to here"));
+    }
+    notice.replaceChildren(...(names.length ? [box] : []));
+  }
+
+  // A module whose file was moved, renamed or deleted works until Python
+  // restarts. A button to restart would only take the working copy away, so
+  // there is none: the words say where the file went.
+  function goneNotice(files, list, run) {
+    const [copy, them] = files.length === 1 ? ["copy", "it"] : ["copies", "them"];
+    const p = el("p", {}, "Python can't find ", ...list(files), ` now. ${run[0].toUpperCase()}${run.slice(1)} used the ${copy} it read before, and importing ${them} will fail once Python restarts.`);
+    for (const file of files) {
+      const base = file.split("/").pop();
+      const [there, ...others] = base === "__init__.py" ? [] : work.named(base).filter((i) => i.kind === "file");
+      if (there && !others.length) p.append(" ", el("code", {}, base), " is in ", el("code", {}, `${work.folderPath(there.parent)}/`), ".");
+      else if (!there && [...work.all().values()].some((i) => i.deleted && i.name === base)) p.append(" ", el("code", {}, base), " is in Recently deleted, where Put back returns it.");
+    }
+    return p;
   }
 
   function renderDisplay(data) {
@@ -1377,7 +1597,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       syncStop();
       root.setAttribute("aria-busy", "true");
       try {
-        await engine.callWidget(spec.id, values(), { onOutput: receive, onInput: (prompt, answer) => askInput(cell, prompt, answer) });
+        await engine.callWidget(spec.id, values(), { onOutput: receive, onInput: (prompt, answer) => askInput(cell, prompt, answer), onModules: (used) => modulesUsed(cell, used) });
       } finally {
         busy = false;
         widgetCalls--;
@@ -1425,23 +1645,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const had = document.activeElement === runAllButton || document.activeElement === stopButton;
     stopButton.hidden = !busy;
     runAllButton.hidden = busy;
-    if (had) (busy ? stopButton : runAllButton).focus();
+    if (had) (busy ? stopButton : resting ? pythonChip : runAllButton).focus();
   }
 
   function askInput(cell, prompt, answer) {
-    const view = views.get(cell.id);
-    const field = el("input", { type: "text", "aria-label": prompt || "Your answer", autocomplete: "off" });
-    const row = el("div", { class: "input-row" }, el("span", { class: "stream" }, prompt), field,
-      el("button", { type: "button", class: "primary", onclick: () => send() }, "Enter"));
-    const send = () => {
-      const value = field.value;
-      row.remove();
+    askIn(views.get(cell.id).output, prompt, (value) => {
       collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
       answer(value);
-    };
-    field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
-    view.output.append(row);
-    field.focus();
+    });
   }
 
   // ------------------------------------------------------------ running
@@ -1453,6 +1664,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     syncStop();
     const view = views.get(cell.id);
     forgetWidgets(cell);
+    modulesUsed(cell, []);
     cell.outputs = [];
     view.output.replaceChildren();
     view.root.classList.remove("failed");
@@ -1460,13 +1672,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     let ms = 0;
     const started = performance.now();
     try {
-      if (cell.kind === "web") { renderWeb(cell, view); }
+      if (cell.kind === "web") { await renderWeb(cell, view); }
       else if (cell.kind === "javascript") { ok = await runJavaScript(cell, (o) => collect(cell, o)); ms = Math.round(performance.now() - started); }
       else {
         pythonUsed = true;
         const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb() }, {
           onOutput: (o) => collect(cell, o),
           onInput: (prompt, answer) => askInput(cell, prompt, answer),
+          onModules: (used) => modulesUsed(cell, used),
         });
         ok = result.ok; ms = result.ms;
       }
@@ -1544,7 +1757,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function showPressed() {
     for (const b of panelButtons) b.setAttribute("aria-expanded", String(!sidebar.hidden && b.dataset.panel === activeTab));
-    library?.settingsShown(!sidebar.hidden && activeTab === "settings");
+    if (!resting) library?.settingsShown(!sidebar.hidden && activeTab === "settings");
   }
 
   function openPanel(id) {
@@ -1553,7 +1766,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   function renderSidebar() {
-    if (sidebar.hidden) return;
+    if (sidebar.hidden || resting) return;
     // The panel is drawn again when a setting is chosen in it: the keyboard
     // stays on the control it was on.
     const controls = () => [...sidebar.querySelectorAll("button, input, select, summary, a")];
@@ -1638,7 +1851,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // What Find and Show me reach on this page: the notebook's actions, and
   // the cell being worked on's.
-  const unprovide = provide("page", {
+  const doings = {
     handlers: () => ({ ...notebookHandlers(), ...(current ? cellHandlers(current) : {}) }),
     openMenu(name) {
       if (name === "notebook") { notebookMenu(moreButton); return true; }
@@ -1656,14 +1869,19 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       return { "run-all": runAllButton, "file-view": viewSwitch.children[file ? 0 : 1], stop: stopButton, variables: panelButtons[0], reference: panelButtons[1],
         "run-cell": view?.root.querySelector(".run-button"), clear: view?.clearButton }[name] || null;
     },
-  });
+  };
+  let unprovide = provide("page", doings);
+  let at = 0;   // how far down the page was when it stepped aside for a file
 
   // ------------------------------------------------------------ start
 
   // Asked for from the column before this page was up.
-  const asked = library?.takePending?.(nb.id);
-  if (asked === "settings") setTimeout(() => openPanel("settings"), 0);
-  else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
+  function doAsked() {
+    const asked = library?.takePending?.(nb.id);
+    if (asked === "settings") setTimeout(() => openPanel("settings"), 0);
+    else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
+  }
+  doAsked();
 
   layout();
   if (nb.cells.length) setCurrent(nb.cells[0]);
@@ -1687,7 +1905,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     // The title's words, not its box, which reaches a little to their left.
     const style = getComputedStyle(nameInput);
     const edge = nameInput.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
-    const shift = wide.matches && nameInput.isConnected ? edge - masthead.getBoundingClientRect().left : 0;
+    const shift = wide.matches && nameInput.isConnected && !resting ? edge - masthead.getBoundingClientRect().left : 0;
     barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
   };
   const onResize = () => {
@@ -1740,22 +1958,56 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     openSetting,
     openReference,
     goTo,
+    headings: () => outlineNow().map((h) => h.text),
+    // For the cell in the band under the mark (app/firstcell.js).
+    draw: (container, output) => appendOutput(container, output),
     // For the folder on the computer (app/folder.js): whether code is running,
     // whether something typed is still to be saved, and saving it now.
     own: () => own && !deleted,
     busy: () => running || widgetCalls > 0,
     unsaved: () => own && !deleted && (unsaved || saving > 0),
     flush: async () => { if (own && unsaved && !deleted) await save(); },
+    // A file opened from the column shows in this page's place. The notebook
+    // isn't left: it waits, hidden, with its Python alive, its outputs and
+    // its place, and comes back as it was. While it waits, its Stop and its
+    // Python's chip are in the file's bar (lent()), and Python hears of every
+    // change to the file (app/work.js).
+    rest() {
+      at = window.scrollY;
+      leaveBar();
+      unprovide();
+      resting = true;
+      sidebar.replaceChildren();
+      sidebar.id = "";
+      if (unsaved) save();
+      workbench.hidden = true;
+    },
+    wake() {
+      resting = false;
+      for (const other of [...main.children]) if (other !== workbench) other.remove();
+      workbench.hidden = false;
+      sidebar.id = "sidebar";
+      takeBar();
+      unprovide = provide("page", doings);
+      showPressed();
+      renderSidebar();
+      if (library) { library.setHeadings(outlineNow().map(({ level, text }) => ({ level, text }))); scheduleOutline(); }
+      for (const view of views.values()) for (const editor of view.editors) editor.requestMeasure();
+      onResize();
+      window.scrollTo(0, at);
+      doAsked();
+    },
+    lent: () => ({ name: nb.name, folder: folderHere(), tools: [stopButton, pythonChip], status: statusLine, handlers: () => {
+      const { stop, restart: again } = notebookHandlers();
+      return { stop, restart: again };
+    }, openMenu: () => { pythonMenu(pythonChip); return true; }, stop: stopButton }),
     // replaced: the notebook in the store is newer than the one on the page.
     dispose({ replaced = false } = {}) {
       if (disposed) return;
       disposed = true;
       resized.disconnect();
       wide.removeEventListener("change", onResize);
-      barTools.style.marginLeft = "";
-      // A dialog or menu left open would sit over the next page and block it.
-      for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
-      document.querySelector(".menu")?.remove();
+      if (!resting) leaveBar();
       // A new notebook left as it was made, empty and unnamed, isn't kept:
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a
@@ -1776,14 +2028,23 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       offWork();
       offFolder();
       work.usePython(null);
-      if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.notebookOnShow = null; library.settingsShown(false); }
       unprovide();
-      mastheadEnd.replaceChildren();
-      installSlot?.replaceChildren();
+      if (resting) workbench.remove();
       for (const view of views.values()) view.editors.forEach((v) => v.destroy());
       engine.terminate();
     },
   };
+}
+
+// What input() asked, under the cell that asked it, with a box for the answer.
+export function askIn(output, prompt, answered) {
+  const field = el("input", { type: "text", "aria-label": prompt || "Your answer", autocomplete: "off" });
+  const row = el("div", { class: "input-row" }, el("span", { class: "stream" }, prompt), field,
+    el("button", { type: "button", class: "primary", onclick: () => send() }, "Enter"));
+  const send = () => { row.remove(); answered(field.value); };
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+  output.append(row);
+  field.focus();
 }
 
 // The edge between the notebook and the sidebar. Drag it, or focus it and use
@@ -1791,7 +2052,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 const SIDEBAR_MIN = 256;
 const sidebarMax = () => Math.max(SIDEBAR_MIN, Math.round(window.innerWidth * 0.6));
 
-function sidebarHandle(sidebar) {
+export function sidebarHandle(sidebar) {
   const handle = el("div", { class: "sidebar-handle", role: "separator", tabindex: "0", hidden: "",
     "aria-orientation": "vertical", "aria-controls": "sidebar", "aria-label": "Sidebar width",
     "data-tip": "Drag to change the sidebar's width" });
@@ -1954,4 +2215,4 @@ addEventListener("message", async (e) => {
     send({ id: current, kind: "done", ok: false });
   }
 });
-<\/script>`;
+</script>`;

@@ -113,8 +113,9 @@ export function startOffline() {
 // A sentence for the About page on where things stand in this browser.
 export function offlineSummary() {
   const state = offlineState();
-  if (!navigator.serviceWorker) return "This browser can't keep dewcode for use offline (a private window often can't).";
-  if (state?.python === PYODIDE_URL) return `Ready offline: dewcode and Python are kept ${here()}.`;
-  if (state?.site) return `dewcode's pages are kept ${here()}. Open a notebook to keep Python too.`;
-  return "Not kept yet. Stay on the page a moment while it saves a copy.";
+  const kept = installed() ? "on the computer" : "in the browser";
+  if (!navigator.serviceWorker) return "Your browser can't keep a copy of dewcode, so you need the internet to use dewcode. Private windows often can't keep a copy.";
+  if (state?.python === PYODIDE_URL) return `You can use dewcode without the internet now. dewcode and Python are saved ${kept}.`;
+  if (state?.site) return `The pages of dewcode are saved ${kept}. Open a notebook once while you have the internet, and Python will be saved too.`;
+  return `dewcode is not saved ${kept} yet. Please keep the page open for a moment while the browser saves a copy.`;
 }

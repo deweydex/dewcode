@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from playwright.sync_api import expect
 
 PYTHON_START = 180_000  # ms: Pyodide and pandas take a while on a cold machine
@@ -17,7 +19,7 @@ def new_notebook(page):
     # A first visit opens what dewcode is above the notebook. Fold it, so the
     # cells start at the top of the page (the browser remembers it folded).
     if page.locator("#intro").is_visible():
-        page.get_by_role("button", name="About dewcode").click()
+        page.get_by_role("button", name="Where to go in dewcode").click()
 
 
 def wait_for_notebook(page):
@@ -101,3 +103,16 @@ def download_as(page, form, file_name=None):
         dialog.get_by_role("button", name="Download", exact=True).click()
     expect(dialog).to_be_hidden()
     return info.value
+
+
+def until(page, script, arg=None, timeout=10_000):
+    """Wait until an async function in the page gives something true.
+
+    page.wait_for_function asks an async function only once: it waits for that
+    one promise and then ends, whatever it gave, so conftest.py refuses them.
+    """
+    end = time.monotonic() + timeout / 1000
+    while not (last := page.evaluate(script, arg)):
+        assert time.monotonic() < end, f"waited {timeout / 1000:g} s for {script} with {arg}, and the last answer was {last!r}"
+        page.wait_for_timeout(50)
+    return last

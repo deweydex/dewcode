@@ -1,0 +1,13 @@
+{
+  "name": "dewcode-lint",
+  "private": true,
+  "description": "Checks dewcode's JavaScript. Run `npm ci --prefix tools/lint` once, then `npm run lint --prefix tools/lint`. Nothing here is served.",
+  "scripts": {
+    "lint": "cd ../.. && eslint -c tools/lint/eslint.config.mjs --max-warnings 0 ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0"
+  }
+}
