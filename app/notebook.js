@@ -150,9 +150,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   nameInput.addEventListener("blur", () => {
     if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
   });
-  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords() || "" : "");
+  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords(notebook.id) || "" : "");
   // Kept in a folder on the computer, it is saved once it is there.
-  const showSaved = () => { if (own && !unsaved && !saving && savedWords()) savedNote.textContent = savedWords(); };
+  const showSaved = () => { if (own && !unsaved && !saving && savedWords(notebook.id)) savedNote.textContent = savedWords(notebook.id); };
   const offFolder = onFolderChange(() => showSaved());
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
@@ -2190,4 +2190,4 @@ addEventListener("message", async (e) => {
     send({ id: current, kind: "done", ok: false });
   }
 });
-<\/script>`;
+</script>`;

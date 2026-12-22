@@ -278,7 +278,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
   function saySaved(words = null) {
     if (words) { savedNote.textContent = words; return; }
     if (unsaved || saving) return;
-    if (savedWords()) savedNote.textContent = savedWords();
+    if (savedWords(id)) savedNote.textContent = savedWords(id);
   }
 
   // ------------------------------------------------------------ changed from elsewhere

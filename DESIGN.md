@@ -867,6 +867,27 @@ says so.
 | On a narrow window the bar keeps to one line, its icons named by their tooltips | `test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are` |
 | A cell's corner covers the code only where the code reaches it | `test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it` |
 
+### Work Kept in a Folder on the Computer
+
+| Criterion | Checked by |
+|---|---|
+| Choosing a folder copies My work into it, and each change after that follows; closing the browser's window changes nothing | `test_the_guide_the_copy_and_every_change_after_it` |
+| A folder with work in it comes into My work, nothing on either side is replaced, and what isn't shown is counted and never touched | `test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced` |
+| Renaming a folder takes along the files dewcode doesn't show, and a change made there a moment before | `test_a_renamed_folder_takes_along_what_is_not_shown` |
+| A folder arriving as another takes its name leaves one of each | `test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each` |
+| A folder with a file in it open in another program keeps its old name on the computer, whole, until the file is closed; a file open there is written, moved or deleted then; the page says so once, and everything else goes on | `test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed`, `test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed` |
+| A folder is renamed or moved whole though a file in it goes meanwhile, as the passing files of Word do | `test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile` |
+| A file another program saves in the moment dewcode is renaming it, or the folder it is in, is read, not lost or written over | `test_a_file_saved_elsewhere_as_dewcode_renames_it_is_read` |
+| A file another program saves in the moment dewcode is writing it, or a new one of its name, is kept beside dewcode's as "(other copy)" | `test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too` |
+| A file that arrives, or changes, as its folder is deleted or it is moved here is still in My work, where it was put | `test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work` |
+| Code reads and writes the files in the folder | `test_code_reads_and_writes_the_folder` |
+| A change, a move, a new file or a deletion in the folder shows in My work, and Put back writes the file again | `test_a_change_in_the_folder_shows_here` |
+| A notebook seen half copied is that notebook once it arrives; one broken by another program is written again, and the broken one kept | `test_a_notebook_seen_half_copied_is_the_notebook_once_it_arrives` |
+| With the folder out of reach the work goes on; changed on both sides, both are kept | `test_out_of_reach_the_work_goes_on_and_both_changes_are_kept` |
+| Choosing another folder, or stopping, leaves the files where they are | `test_changing_and_stopping_leave_the_files_alone` |
+| Two tabs share the folder | `test_two_tabs_share_the_folder` |
+| A first save offers a folder once; a browser that can't give a page one offers nothing | `test_a_first_save_offers_a_folder_once`, `test_a_browser_without_folders_offers_none` |
+
 ### File View
 
 | Criterion | Checked by |
@@ -1252,6 +1273,11 @@ carried across.
   written over, moved or deleted; if the folder's has changed since, it is
   read first. A failed write is tried again three times, then every few
   seconds, and the page says the work is saved in the browser meanwhile.
+- *Open in another program:* Word and Excel on Windows let nothing else write,
+  move or delete a file they have open. That one thing waits and the rest goes;
+  a line under My work names it and says it will be done once the file is
+  closed, without a notice at each try. A folder is renamed whole or not at
+  all: until then the computer has the old name and My work the new one.
 - *In:* when dewcode opens, when the student comes back to the page, and as it
   happens where the browser can watch a folder (`FileSystemObserver`, version
   133 on). A file gone from one place and the same bytes new in another is the

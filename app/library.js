@@ -114,7 +114,6 @@ export function libraryView({ root, toggle, starters = [] }) {
   let opened = readSet(OPENED);
   let focusId = null;      // the row Tab comes back to
   let renaming = null;     // the row being renamed: the tree waits to redraw
-  let waiting = false;
   let uploadTo = null;     // the folder what is chosen goes in,
   let apartTo = null;      // and the one a .zip or a folder goes in, as a folder of its own
   let currentWasLive = false;
@@ -225,7 +224,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   });
 
   function render() {
-    if (renaming) { waiting = true; return; }
+    if (renaming) return;
     const focused = document.activeElement?.closest?.("[role=treeitem]");
     const refocus = focused && root.contains(focused) ? focused.dataset.id : null;
     renderShown();
@@ -1009,7 +1008,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     const dot = item.kind === "file" ? item.name.lastIndexOf(".") : -1;
     input.setSelectionRange(0, dot > 0 ? dot : item.name.length);
     let settled = false;
-    const end = () => { settled = true; renaming = null; waiting = false; render(); focusRow(id); };
+    const end = () => { settled = true; renaming = null; render(); focusRow(id); };
     const settle = async (save) => {
       if (settled) return;
       const value = input.value.trim();

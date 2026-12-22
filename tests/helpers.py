@@ -108,8 +108,8 @@ def download_as(page, form, file_name=None):
 def until(page, script, arg=None, timeout=10_000):
     """Wait until an async function in the page gives something true.
 
-    page.wait_for_function doesn't wait for a promise: it takes the promise
-    itself as true and goes straight on, so conftest.py refuses async ones.
+    page.wait_for_function asks an async function only once: it waits for that
+    one promise and then ends, whatever it gave, so conftest.py refuses them.
     """
     end = time.monotonic() + timeout / 1000
     while not (last := page.evaluate(script, arg)):
