@@ -184,7 +184,11 @@ async function moveDir(root, from, to) {
     try { await moveDir(root, between, to); } catch (err) { await moveBack(root, between, from); throw err; }
     return;
   }
-  try { await moveInside(root, from, to); } catch (err) { if (!missing(err)) await moveBack(root, to, from); throw err; }
+  try { await moveInside(root, from, to); } catch (err) {
+    if (missing(err) && !(await whatIsAt(root, from).catch(() => null))) throw err; // the folder itself has gone
+    await moveBack(root, to, from);
+    throw missing(err) ? new Changed() : err;
+  }
 }
 
 async function insideOf(root, path) {
@@ -196,7 +200,12 @@ async function insideOf(root, path) {
 async function moveInside(root, from, to) {
   const inside = await insideOf(root, from);
   await dirAt(root, to, true);
-  for (const [name, kind] of inside) await (kind === "directory" ? moveInside : moveFile)(root, join(from, name), join(to, name));
+  for (const [name, kind] of inside) {
+    try { await (kind === "directory" ? moveInside : moveFile)(root, join(from, name), join(to, name)); } catch (err) {
+      // Another program's passing file, gone since: there is nothing to move.
+      if (!missing(err) || await whatIsAt(root, join(from, name))) throw err;
+    }
+  }
   await (await dirAt(root, dirOf(from))).removeEntry(baseOf(from));
 }
 

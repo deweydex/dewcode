@@ -352,6 +352,40 @@ def test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too(folder):
     assert page.errors == []
 
 
+def test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile(folder):
+    page = folder
+    start(page)
+    write(page, "Week 3/a.txt", "a")
+    write(page, "Week 3/b.txt", "b")
+    write(page, "Week 3/Notes/c.txt", "c")
+    look(page)
+    expect(item(page, "Week 3")).to_be_visible()
+    # As the first of them is moved, another program deletes the next.
+    page.evaluate("""() => {
+      const { move } = FileSystemFileHandle.prototype;
+      let first = true;
+      FileSystemFileHandle.prototype.move = async function (...a) {
+        if (first) {
+          first = false;
+          const week = await disk.dir('Week 3/x');
+          await week.removeEntry(this.name === 'a.txt' ? 'b.txt' : 'a.txt');
+        }
+        return move.apply(this, a);
+      };
+    }""")
+    row_menu(page, "Week 3", "Rename")
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("Week 03")
+    page.keyboard.press("Enter")
+    until(page, """async () => {
+      const all = await disk.list();
+      return all.length === 5 && all.includes('Week 03/Notes/c.txt') && all.every((p) => !p.startsWith('Week 3/'));
+    }""")
+    page.wait_for_timeout(1500)  # and stays so
+    assert len(page.evaluate("disk.list()")) == 5, page.evaluate("disk.list()")
+    assert page.errors == []
+
+
 # Do something here at the moment dewcode reads a file of this name in the folder.
 AS_IT_IS_READ = """([name, does]) => {
   const read = FileSystemFileHandle.prototype.getFile;
