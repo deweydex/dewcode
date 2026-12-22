@@ -24,7 +24,7 @@ import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
 import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
-import { saveNotebook, ready as workReady, all as allWork, notebooks, markOpened, onChange, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
+import { saveNotebook, ready as workReady, notebooks, markOpened, onChange, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
@@ -139,17 +139,12 @@ const PAGE_BODIES = {
   about: { body: aboutPage, lede: "Who made dewcode, where your work is saved, and what happens to your information." },
 };
 
-// The notebook opened or changed last in this browser. Until there has been
-// something in My work, the Tour, under the band with the cell to try
-// (intro.js); after that, a new notebook when there is none.
+// The notebook opened or changed last in this browser, or the Tour when there
+// is none: on a first visit, under the band with the cell to try (intro.js).
 async function newest() {
   await workReady().catch(() => {});
   const list = notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
-  if (list.length) return `#/n/${list[0].id}`;
-  if (!allWork().size) return "#/tour";
-  const nb = blankNotebook();
-  await saveNotebook(nb).catch(() => {});
-  return `#/n/${nb.id}`;
+  return list.length ? `#/n/${list[0].id}` : "#/tour";
 }
 
 async function route({ replaced = false } = {}) {

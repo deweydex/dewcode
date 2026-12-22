@@ -101,7 +101,7 @@ and beside the column of notebooks and files.
 
 | Address | Page | What it is for |
 |---|---|---|
-| `#/` | Your newest notebook | The one you last changed; until there has been something in My work, the Tour; after that, with none left, a new one |
+| `#/` | Your newest notebook | The one you last changed, or the Tour when there are none |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
 | `#/f/<id>` | A file | Any other file in My work, to read or change ([Opening a File](#opening-a-file)) |
@@ -894,7 +894,7 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| The plain address opens the Tour until there is something in My work, then the newest notebook; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
+| The plain address opens the newest notebook, or the Tour when there are none; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
 | A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
 | Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from Help at the foot, which marks Help, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
 | Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
