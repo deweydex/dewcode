@@ -283,7 +283,7 @@ def test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed(folder
     for _ in range(4):
         look(page)
         page.wait_for_timeout(600)
-    assert files(page) == before
+    wait_files(page, *before)  # each try moves what it can, then puts it back
     assert page.evaluate("window.said") == 0
     expect(page.locator(".toast")).to_have_count(0)
     expect(page.locator(".tree-row .tree-name", has_text="Week")).to_have_text(["Week 03"])
