@@ -495,7 +495,6 @@ def test_a_change_in_the_folder_shows_here(folder):
     write(page, "Lab.ipynb", ipynb("x = 'from another computer'"))
     look(page)
     expect(page.locator("#cells .cm-content").first).to_contain_text("from another computer")
-    expect(page.locator("#main .saved-note")).to_contain_text("Changed somewhere else just now")
     # Files and folders appear, and a renamed notebook is still that notebook.
     write(page, "Week 4/data.csv", "a,b\n")
     page.evaluate("disk.rename('Lab.ipynb', 'Week 4/Lab one.ipynb')")
@@ -505,6 +504,8 @@ def test_a_change_in_the_folder_shows_here(folder):
     expect(item(page, "Lab one")).to_be_visible()
     expect(page.get_by_label("Notebook name")).to_have_value("Lab one")
     assert page.evaluate("location.hash") == address
+    # The line that says why it changed outlasts the folder's own "Saved in…".
+    expect(page.locator("#main .saved-note")).to_contain_text("Changed somewhere else just now")
     # Deleted there: in Recently deleted here, and back in the folder with Put back.
     page.evaluate("disk.remove('Week 4/data.csv')")
     look(page)

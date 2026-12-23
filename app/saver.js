@@ -10,6 +10,7 @@ import { toast } from "./ui.js";
 
 const PAUSE = 500;    // after the last change
 const AGAIN = 5000;   // after a save that failed
+const NEWS = 60000;   // how long the line under the title says it was changed elsewhere
 
 const waiting = new Map();   // id -> the saver of something typed and not yet in the store
 
@@ -19,26 +20,40 @@ const waiting = new Map();   // id -> the saver of something typed and not yet i
 // write(body): puts it in the store; the promise fails if it couldn't.
 // atOnce(body): the same as the window closes, in this task, with no time to wait.
 // holds(): what a page that opens the same thing again needs to go on with it.
-// say(words): the line under the title. done(): it is all in the store.
-export function saver({ id, name, body, write, atOnce, holds, say, done }) {
+// say(words): the line under the title, and saved(): what it says once saved,
+// or null while that is still on its way to the folder on the computer.
+// done(): it is all in the store.
+export function saver({ id, name, body, write, atOnce, holds, say, saved, done }) {
   let timer = null;
   let typed = false;       // something was, since the last save began
   let writing = null;      // the save that is on its way
   let closeNotice = null;  // while saves are failing: closes the notice that says so
+  let news = null;         // while the line under the title is about a change from elsewhere: its timer
   let over = false;
 
   const self = {
     body, holds, changed, flush, stop,
     pending: () => !over && (typed || !!writing),
     failing: () => !!closeNotice,
-    closing,
+    closing, saySaved,
+    // Changed somewhere else, and shown: the line says so for a while, or
+    // until something is typed.
+    sayNews(words) {
+      say(words);
+      clearTimeout(news);
+      news = setTimeout(() => { news = null; saySaved(); }, NEWS);
+    },
   };
+
+  function saySaved() { if (!news && !self.pending() && saved()) say(saved()); }
 
   function changed() {
     if (over) return;
     typed = true;
     if (waiting.get(id) !== self) waiting.get(id)?.stop();   // a page left behind: this one goes on from it
     waiting.set(id, self);
+    clearTimeout(news);
+    news = null;
     if (closeNotice) return;   // it is being tried again as it is
     say("Saving…");
     clearTimeout(timer);
@@ -83,6 +98,7 @@ export function saver({ id, name, body, write, atOnce, holds, say, done }) {
 
   function settled() {
     forget();
+    saySaved();
     done();
   }
 

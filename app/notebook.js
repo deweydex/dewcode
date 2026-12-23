@@ -156,8 +156,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   });
   const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords(notebook.id) || "" : "");
   // Kept in a folder on the computer, it is saved once it is there.
-  const showSaved = () => { if (own && !keeper.pending() && savedWords(notebook.id)) savedNote.textContent = savedWords(notebook.id); };
-  const offFolder = onFolderChange(() => showSaved());
+  const offFolder = onFolderChange(() => keeper.saySaved());
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
   const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
@@ -278,7 +277,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const mark = newId();
   const newName = () => (nb.name === savedName ? null : nb.name);
   const keeper = saver({
-    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells, format: 1 }), holds: () => nb, say: (words) => { savedNote.textContent = words; },
+    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells, format: 1 }), holds: () => nb,
+    say: (words) => { savedNote.textContent = words; }, saved: () => savedWords(nb.id),
     write: async (body) => {
       const name = newName();
       nb.written = await work.save(nb.id, body, { known: nb.written, by: mark, name });
@@ -288,7 +288,6 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     done: () => {
       if (disposed) return;
       offerOnce();
-      showSaved();
       look();
     },
   });
@@ -332,7 +331,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     else if (focused && current && document.activeElement === document.body) focusCell(current);
     if (!resting) window.scrollTo(0, at);
     ipynbChanged = true;
-    savedNote.textContent = "Changed somewhere else just now, and shown as it is.";
+    keeper.sayNews("Changed somewhere else just now, and shown as it is.");
   }
 
   // ------------------------------------------------------------ JavaScript cells

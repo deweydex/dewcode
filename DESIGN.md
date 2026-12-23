@@ -1419,7 +1419,7 @@ the same promises.
   window closes. The notice goes once the work is saved.
 - **When something else has written it** (another tab, code, the folder on the
   computer), the page shows the change where the student is and says so under
-  the title. In a notebook only the cells that changed are drawn again, and
+  the title, for a minute or until something is typed. In a notebook only the cells that changed are drawn again, and
   Python keeps its names. Each writing of a notebook or a file has a name of its
   own, kept with it, and a page knows the name of the one it is showing.
 - **When both have changed,** both are kept: what was typed here under the name,

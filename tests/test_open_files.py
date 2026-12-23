@@ -333,6 +333,7 @@ def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
     write(page, "notes.txt", "the folder again\r\n")
     look(page)
     expect(words(page, "notes.txt")).to_contain_text("the folder again")
+    expect(page.locator(".file-page .saved-note")).to_contain_text("Changed somewhere else just now")
     # The notebook waiting behind the file changed there too: the file stays,
     # and going back shows the notebook as it is now.
     wait_text(page, "Lab.ipynb", "x = 1")

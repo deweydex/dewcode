@@ -182,7 +182,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     else if (kind.view === "picture") body.replaceChildren(...pictureView());
     else if (kind.view === "sound" || kind.view === "film") body.replaceChildren(playView());
     else body.replaceChildren(...otherView());
-    saySaved();
+    keeper.saySaved();
   }
 
   function setView(way, { focus = false } = {}) {
@@ -239,19 +239,17 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   const kept = (bytes) => { base = bytes; words = readWords(bytes) || words; };
   const mark = newId();
   const keeper = saver({
-    id, name: () => name, body: typed, holds: () => ({ bytes: typed(), written }), say: (now) => { savedNote.textContent = now; },
+    id, name: () => name, body: typed, holds: () => ({ bytes: typed(), written }),
+    say: (now) => { savedNote.textContent = now; }, saved: () => savedWords(id),
     write: async (bytes) => { written = await work.save(id, bytes, { known: written, by: mark }); kept(bytes); },
     atOnce: async (bytes) => { written = await work.saveAtOnce(id, bytes, { by: mark }); kept(bytes); },
     done: () => {
       if (disposed) return;
       made?.draw();
       showReading();
-      saySaved();
       look();
     },
   });
-
-  function saySaved() { if (!keeper.pending() && savedWords(id)) savedNote.textContent = savedWords(id); }
 
   // ------------------------------------------------------------ changed from elsewhere
 
@@ -304,7 +302,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       showReading();
       made?.draw();
     } else draw();
-    savedNote.textContent = `Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`;
+    keeper.sayNews(`Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`);
   }
 
   // ------------------------------------------------------------ a table
@@ -485,7 +483,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
   };
   const showWhere = () => { whereLine.firstChild.textContent = `${work.folderPath(work.get(id)?.parent ?? null)}/`; };
-  const offFolder = onFolderChange(() => saySaved());
+  const offFolder = onFolderChange(() => keeper.saySaved());
   const resized = new ResizeObserver(() => requestAnimationFrame(alignBar));
   document.title = `${name} · dewcode`;
   installSlot?.replaceChildren(installBarButton());
