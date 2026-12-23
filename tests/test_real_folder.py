@@ -139,6 +139,9 @@ def test_the_guide_the_copy_and_every_change_after_it(folder):
     expect(item(page, "What is 2?")).to_be_visible()
     row_menu(page, "Week 3", "Delete")
     wait_files(page)
+    # Nothing is left, so the Tour shows: no notebook is made to fill the gap.
+    expect(page.locator(".nb-name")).to_have_value("Tour")
+    assert files(page) == []
     page.get_by_role("button", name="Undo").click()
     wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
     assert page.errors == []
@@ -280,7 +283,7 @@ def test_a_folder_with_a_file_open_elsewhere_is_renamed_once_it_is_closed(folder
     for _ in range(4):
         look(page)
         page.wait_for_timeout(600)
-    assert files(page) == before
+    wait_files(page, *before)  # each try moves what it can, then puts it back
     assert page.evaluate("window.said") == 0
     expect(page.locator(".toast")).to_have_count(0)
     expect(page.locator(".tree-row .tree-name", has_text="Week")).to_have_text(["Week 03"])
@@ -309,7 +312,7 @@ def test_a_file_open_elsewhere_is_written_and_deleted_once_it_is_closed(folder):
     row_menu(page, "marks.csv", "Delete")
     line = page.locator(".work-folder")
     expect(line).to_contain_text("marks.csv is still in your dewcode folder", timeout=10_000)
-    set_code(page, page.locator(".cm-content").first, "x = 2")
+    set_code(page, page.locator("#cells .cm-content").first, "x = 2")
     # Saved, and not said to be in the folder until it is.
     expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder", timeout=10_000)
     expect(line).to_contain_text("So too for 1 more")
@@ -342,7 +345,7 @@ def test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too(folder):
       };
     }""")
     page.evaluate("t => { window.first = ['Lab.ipynb', t]; }", ipynb("x = 'there'"))
-    set_code(page, page.locator(".cm-content").first, "x = 'here'")
+    set_code(page, page.locator("#cells .cm-content").first, "x = 'here'")
     wait_files(page, "Lab.ipynb", "Lab (other copy).ipynb")
     wait_text(page, "Lab.ipynb", "'here'")
     wait_text(page, "Lab (other copy).ipynb", "'there'")
@@ -491,7 +494,7 @@ def test_a_change_in_the_folder_shows_here(folder):
     # Changed by another program: the notebook on show opens again as it is now.
     write(page, "Lab.ipynb", ipynb("x = 'from another computer'"))
     look(page)
-    expect(page.locator(".cm-content").first).to_contain_text("from another computer")
+    expect(page.locator("#cells .cm-content").first).to_contain_text("from another computer")
     expect(page.locator(".toast")).to_contain_text("Lab was changed in your folder")
     # Files and folders appear, and a renamed notebook is still that notebook.
     write(page, "Week 4/data.csv", "a,b\n")
@@ -545,7 +548,7 @@ def test_out_of_reach_the_work_goes_on_and_both_changes_are_kept(folder):
     page.reload()
     wait_for_notebook(page)
     expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder")
-    set_code(page, page.locator(".cm-content").first, "x = 'here'")
+    set_code(page, page.locator("#cells .cm-content").first, "x = 'here'")
     page.wait_for_timeout(900)
     assert "here" not in page.evaluate("disk.read('Lab.ipynb')")
     write(page, "Lab.ipynb", ipynb("x = 'there'"))

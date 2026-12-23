@@ -60,6 +60,15 @@ export function introView({ root, toggle, carryOn }) {
       return row;
     }));
   }
+  // The Tour is the page under the band on a first visit, but little more than
+  // its name shows: an arrow points down to it, and goes there when pressed.
+  const down = root.querySelector(".intro-down");
+  down.addEventListener("click", () => {
+    const main = document.getElementById("main");
+    main.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    main.focus({ preventScroll: true });
+  });
+
   const installButton = root.querySelector(".intro-install");
   installButton.addEventListener("click", () => startInstall(installButton));
   const showInstall = () => { installButton.hidden = !worthOffering(); };
@@ -110,7 +119,7 @@ export function introView({ root, toggle, carryOn }) {
   return {
     // The notebook on show, whose Python runs the first cell; null on a page
     // without one.
-    notebook: (open) => cell.use(open),
+    notebook: (open) => { cell.use(open); down.hidden = !open || !location.hash.startsWith("#/tour"); },
   };
 }
 

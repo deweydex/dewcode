@@ -101,7 +101,7 @@ and beside the column of notebooks and files.
 
 | Address | Page | What it is for |
 |---|---|---|
-| `#/` | Your newest notebook | The one you last changed; on a first visit, the Tour; after that, with none yet, a new one |
+| `#/` | Your newest notebook | The one you last changed, or the Tour when there are none |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
 | `#/f/<id>` | A file | Any other file in My work, to read or change ([Opening a File](#opening-a-file)) |
@@ -201,7 +201,11 @@ anything in My work?
   to Sam, a sentence asking the reader to put their own name there, and Run.
   Someone who has never seen code changes one word, presses one button and
   sees it answer, before reading how anything works. **Carry on in my
-  own notebook** takes what they typed along. Under it are the facts people
+  own notebook** takes what they typed along. Below it an arrow points down to
+  the Tour, which is the page under the band: only its name shows above the
+  fold on a laptop, so without the arrow nobody would know there was more. The
+  arrow moves three times and then rests, stays still for anyone who has asked
+  for less motion, and goes to the Tour when pressed. Under it are the facts people
   ask first: free, no signing up, nothing to install; and where work is kept.
 - **"I want to"** is a list in the reader's words: write some code, learn how
   dewcode works, open work from my teacher, start from an example, look something
@@ -815,6 +819,7 @@ says so.
 |---|---|
 | SQL cells share one database with Python's `db`; a missing table gets a hint | `test_sql_cells_share_one_database_with_python` |
 | Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
+| A notebook from someone else runs nothing until Run, whatever its notes and saved outputs hold: eleven ways that HTML can carry code | `test_a_notebook_from_someone_else_runs_nothing` |
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
 | Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
 | A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
@@ -889,7 +894,7 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| The plain address opens the Tour on a first visit, then the newest notebook or a new one; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
+| The plain address opens the newest notebook, or the Tour when there are none; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
 | A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
 | Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from Help at the foot, which marks Help, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
 | Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
@@ -938,6 +943,7 @@ says so.
 | What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
 | The mark opens and folds the ways around dewcode without leaving the notebook; first visit open, then remembered; going to a notebook or an example folds it | `test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook` |
 | On a first visit there is a cell to try: Run pressed before Python is ready waits for it, none of its names reach the notebook, and what was typed goes along to a notebook of the student's own; after that the band is the list alone | `test_the_cell_on_a_first_visit_runs_and_carries_on_in_a_notebook` |
+| The Tour is under the band until there is something in My work, and the arrow goes down to it | `test_the_tour_is_under_the_band_until_there_is_something_in_my_work` |
 | A link to an example shows the example on a first visit, with the band folded | `test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
