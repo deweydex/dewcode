@@ -27,6 +27,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
 RESULTS = ROOT / "test-results"
+# What .github/workflows/pages.yml publishes. A file left out of its list is
+# missing for the tests too, as it would be for a student.
+PUBLISHED = re.search(r"cp -r (.+) _site/", (ROOT / ".github" / "workflows" / "pages.yml").read_text())[1].split()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -44,6 +47,8 @@ class Handler(SimpleHTTPRequestHandler):
         clean = path.split("?", 1)[0].split("#", 1)[0]
         if clean.startswith("/pyodide/") and PYODIDE_DIR:
             return str(Path(PYODIDE_DIR) / clean[len("/pyodide/"):])
+        if clean.strip("/") and clean.split("/")[1] not in PUBLISHED:
+            return str(ROOT / "not published")  # no such file, so a 404
         return super().translate_path(path)
 
     def do_GET(self):
