@@ -73,7 +73,7 @@ function laidOut(ids, folder) {
 // The notebook and the files chosen, in one .zip.
 export async function notebookZip(nb, files) {
   const ids = [nb.id, ...files.map((f) => f.item.id)];
-  const bytes = await work.bytesFor(ids, nb);
+  const bytes = await work.bytesFor(ids);
   const { pathOf } = laidOut(ids);
   return zip(ids.map((id) => ({ name: pathOf(id), bytes: bytes.get(id) })));
 }
@@ -117,9 +117,9 @@ export function notebookAlone(nb) {
 
 // A whole folder, as it stands: each notebook an .ipynb beside its files,
 // empty folders kept.
-export async function folderZip(folder, nb) {
+export async function folderZip(folder) {
   const inside = work.liveInside(folder);
-  const bytes = await work.bytesFor(inside.filter((i) => i.kind !== "folder").map((i) => i.id), nb);
+  const bytes = await work.bytesFor(inside.filter((i) => i.kind !== "folder").map((i) => i.id));
   const name = work.folderName(folder);
   const entries = inside.map((i) => (i.kind === "folder"
     ? { name: `${name}/${work.relativePath(i.id, folder)}/`, bytes: new Uint8Array() }

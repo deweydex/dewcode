@@ -22,13 +22,14 @@
 import { installRow } from "./install.js";
 import { el, icon, menu, download, toast, ask, slug, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
-import { getContent, blankNotebook } from "./store.js";
+import { blankNotebook } from "./store.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import * as work from "./work.js";
 import { LINKS } from "./config.js";
 import { unzip } from "./zip.js";
 import { folderZip, handInName } from "./handin.js";
 import { loadSettings } from "./settings.js";
+import { contentOf } from "./saver.js";
 import { readWords, kindOf, endingOf } from "./textfile.js";
 import { JUNK } from "./disk.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
@@ -680,7 +681,7 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   async function copyNotebook(id) {
     const item = work.get(id);
-    const body = await getContent(id);
+    const body = await contentOf(id);
     const nb = blankNotebook(`${item.name} copy`, structuredClone(body?.cells || []), item.parent);
     await work.saveNotebook(nb);
     toast(`Duplicated ${item.name} as ${nb.name}.`);
@@ -692,8 +693,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   async function openAsNotebook(id) {
     const item = work.get(id);
     try {
-      await library.flushFile?.();
-      const { notebook } = fromPy(readWords(await getContent(id) || new Uint8Array())?.text ?? "", item.name.replace(/\.py$/i, ""));
+      const { notebook } = fromPy(readWords(await contentOf(id) || new Uint8Array())?.text ?? "", item.name.replace(/\.py$/i, ""));
       notebook.parent = item.parent;
       await work.saveNotebook(notebook);
       location.hash = `#/n/${notebook.id}`;
@@ -973,13 +973,11 @@ export function libraryView({ root, toggle, starters = [] }) {
     return [words, ...notes].join(" ");
   }
 
-  // My work, all of it, as one .zip named for the day. The notebook on show
-  // goes as it is on the page.
+  // My work, all of it, as one .zip named for the day.
   async function downloadAll() {
-    await library.flushFile?.();
     if (!work.liveInside(null).length) { toast("My work is empty, so there is nothing to download yet."); return; }
     try {
-      const blob = await folderZip(null, library.notebookOnShow?.() || null);
+      const blob = await folderZip(null);
       const file = handInName([loadSettings().yourName, "My work", new Date().toISOString().slice(0, 10)], ".zip");
       download(blob, file);
       keep(ALL_KEY, String(Date.now()));
@@ -998,9 +996,8 @@ export function libraryView({ root, toggle, starters = [] }) {
   }
 
   async function downloadItem(id) {
-    await library.flushFile?.();
     const item = work.get(id);
-    const body = await getContent(id);
+    const body = await contentOf(id);
     if (item.kind === "notebook") download(new Blob([JSON.stringify(toIpynb({ name: item.name, cells: body?.cells || [] }), null, 1)], { type: "application/x-ipynb+json" }), `${slug(item.name) || "notebook"}.ipynb`);
     else download(new Blob([body || new Uint8Array()]), item.name);
   }
@@ -1053,9 +1050,8 @@ export function libraryView({ root, toggle, starters = [] }) {
   async function renameTo(id, value) {
     const item = work.get(id);
     if (item.kind !== "file" || !/\.ipynb$/i.test(value)) return change(work.planRename(id, value), "Rename");
-    await library.flushFile?.();
     try {
-      const { notebook } = fromIpynb(readWords(await getContent(id)).text, value.slice(0, -6));
+      const { notebook } = fromIpynb(readWords(await contentOf(id)).text, value.slice(0, -6));
       const plan = work.joinPlans({ drop: [id] }, work.planNewNotebook({ ...notebook, name: value.slice(0, -6), parent: item.parent }));
       const open = currentId() === id;
       if (open) currentWasLive = false;
@@ -1385,15 +1381,11 @@ export function libraryView({ root, toggle, starters = [] }) {
     // Renaming from a page's title: asks about paths it would break, as the
     // column does. True if it was renamed.
     rename: (id, to) => renameTo(id, to),
-    // The file page lends this, so what is typed is saved before it is read.
-    flushFile: null,
     pathHandlers: (id) => pathHandlers(id),
     duplicate: (id) => copyNotebook(id),
     chooseMove: (id) => chooseMove(id),
     remove: (id) => remove(id),
     onSettings: null,
-    // The notebook page lends the notebook as it is, for Download all.
-    notebookOnShow: null,
     settingsShown: (on) => settingsButton.setAttribute("aria-expanded", String(on)),
     // What a notebook's page should do once it is up: open Settings, or
     // Download or share… for that notebook.

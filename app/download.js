@@ -49,7 +49,7 @@ export async function openDownloadDialog(nb, { own }) {
       make: async () => notebookAlone(nb) },
     { id: "folder", applies: own, label: `The whole of ${folderName} (.zip)`, ending: ".zip", whole: true,
       note: "Every notebook and file in it, those its code does not use as well.",
-      make: () => folderZip(folder, nb) },
+      make: () => folderZip(folder) },
     { id: "page", label: "A page to read (.html)", ending: ".html",
       note: "The notebook as it is, outputs and all, for reading in any browser.",
       make: async () => {

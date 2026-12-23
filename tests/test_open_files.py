@@ -333,12 +333,11 @@ def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
     write(page, "notes.txt", "the folder again\r\n")
     look(page)
     expect(words(page, "notes.txt")).to_contain_text("the folder again")
-    # The notebook waiting behind the file changed there too: it says so, the
-    # file stays, and going back opens the notebook as it is now.
+    # The notebook waiting behind the file changed there too: the file stays,
+    # and going back shows the notebook as it is now.
     wait_text(page, "Lab.ipynb", "x = 1")
     write(page, "Lab.ipynb", ipynb("x = 2"))
     look(page)
-    expect(page.locator(".toast", has_text="Lab was changed in your folder")).to_be_visible()
     expect(title(page)).to_have_value("notes.txt")
     back(page)
     expect(page.locator(".cell .cm-content")).to_have_text("x = 2")

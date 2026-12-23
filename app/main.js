@@ -24,7 +24,7 @@ import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
 import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
-import { saveNotebook, ready as workReady, notebooks, markOpened, onChange, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
+import { saveNotebook, ready as workReady, notebooks, markOpened, onChange, onBothKept, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
@@ -35,8 +35,9 @@ import { aboutPage } from "./about.js";
 import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
-import { startFolder, lendPage, onNotice, whereKept } from "./folder.js";
+import { startFolder, lendBusy, onNotice, whereKept } from "./folder.js";
 import { findView } from "./find.js";
+import { left } from "./saver.js";
 
 const main = document.getElementById("main");
 const masthead = document.getElementById("masthead-slot");
@@ -99,8 +100,8 @@ async function carryOn(code) {
   go(`#/n/${nb.id}`, () => document.querySelector("#cells .cm-content")?.focus());
 }
 
-function letRestGo(how) {
-  resting?.page.dispose(how);
+function letRestGo() {
+  resting?.page.dispose();
   resting = null;
 }
 
@@ -147,7 +148,7 @@ async function newest() {
   return list.length ? `#/n/${list[0].id}` : "#/tour";
 }
 
-async function route({ replaced = false } = {}) {
+async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [head, ...rest] = hash.split("/");
   if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
@@ -155,11 +156,11 @@ async function route({ replaced = false } = {}) {
   // A notebook left for a file isn't over: it waits behind the file, so its
   // names and outputs are there when the student comes back.
   let saved = null;
-  if (open?.rest && head === "f" && !replaced) {
+  if (open?.rest && head === "f") {
     const lent = open.lent();
     open.rest();
     resting = { page: open, hash: shownAt, id: open.own() ? open.notebook.id : null, name: lent.name };
-  } else saved = open?.dispose({ replaced });
+  } else saved = open?.dispose();
   open = null;
   intro.notebook(null);
   document.body.classList.remove("on-notebook");
@@ -200,7 +201,7 @@ async function route({ replaced = false } = {}) {
   }
   if (head === "f") { await showFile(arg, here, saved); return; }
   document.body.classList.add("on-notebook");
-  if (resting?.hash === here && !replaced) {
+  if (resting?.hash === here) {
     // Back from a file. What was typed in it is saved first, so that the next
     // cell run here has it.
     await saved;
@@ -219,8 +220,10 @@ async function route({ replaced = false } = {}) {
   keepForOffline({ python: true });
   let nb = null;
   let mode = "own";
+  let unsaved = null;
   if (head === "n") {
-    nb = await getNotebook(arg).catch(() => null);
+    unsaved = await left(arg);
+    nb = unsaved || await getNotebook(arg).catch(() => null);
     if (!nb) { showNotFound(installed() ? "There's no notebook at this address on this computer." : "There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
     markOpened(arg);
   } else if (head === "tour") {
@@ -237,7 +240,7 @@ async function route({ replaced = false } = {}) {
   }
   if (location.hash !== here) return;  // moved on while it loaded
   library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
-  open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, library, onCopy: makeOwnCopy });
+  open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, unsaved: !!unsaved, library, onCopy: makeOwnCopy });
   intro.notebook(open);
   shownAt = here;
   doPending(here);
@@ -249,12 +252,13 @@ async function showFile(id, here, saved) {
   const item = workItem(id);
   if (location.hash !== here) return;
   if (item?.kind === "notebook" && isLive(item)) { location.replace(`#/n/${id}`); return; }
-  const bytes = isLive(item) ? await getContent(id).catch(() => null) : null;
+  const unsaved = await left(id);
+  const bytes = unsaved?.bytes || (isLive(item) ? await getContent(id).catch(() => null) : null);
   if (location.hash !== here) return;
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
   library.show(here, { from });
-  open = openFile({ main, masthead, mastheadEnd, item: workItem(id), bytes, library, notebook: from });
+  open = openFile({ main, masthead, mastheadEnd, item: workItem(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
   shownAt = here;
   doPending(here);
 }
@@ -319,29 +323,10 @@ onChange(() => queueMicrotask(() => {
   letRestGo();
   open?.notebookGone?.();
 }));
-// The folder on the computer, if the student chose one: what it needs of the
-// pages that are open, and the notebook again when it changed there. (A file
-// on show hears of its own changes through the tree: filepage.js.)
-const openPages = () => [open, resting?.page].filter(Boolean);
-const idOf = (page) => (page.file ? page.file.id : page.own() ? page.notebook.id : null);
-lendPage({
-  held: (id) => openPages().some((page) => idOf(page) === id && (page.busy?.() || page.unsaved())),
-  unsaved: () => openPages().some((page) => page.unsaved()),
-  flush: async () => { for (const page of openPages()) await page.flush(); },
-  reopen(ids) {
-    if (resting?.id && ids.includes(resting.id)) {
-      const { name } = resting;
-      letRestGo({ replaced: true });
-      open?.notebookGone?.({ again: true });
-      return `${name} was changed in your folder. It opens as it is now when you go back to it, with Python started again.`;
-    }
-    if (!open?.notebook || !open.own() || !ids.includes(open.notebook.id)) return null;
-    const { name } = open.notebook;
-    const at = window.scrollY;
-    route({ replaced: true }).then(() => window.scrollTo(0, at));
-    return `${name} was changed in your folder, so it has opened again as it is now.`;
-  },
-});
+// Something was written in two places at once, a tab or code being one of them.
+onBothKept(({ name, other }) => toast(`${name} was changed somewhere else while you were writing in it. Both are kept: ${name} is yours, and ${other} is the other one.`, { timeout: 0 }));
+// The folder on the computer waits for a notebook whose code is running.
+lendBusy((id) => [open, resting?.page].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
 onNotice((words) => toast(words, { timeout: 0 }));
 startFolder();
 route();

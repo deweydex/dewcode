@@ -491,11 +491,11 @@ def test_a_change_in_the_folder_shows_here(folder):
     wait_text(page, "Lab.ipynb", "x = 1")
     saved(page)
     address = page.evaluate("location.hash")
-    # Changed by another program: the notebook on show opens again as it is now.
+    # Changed by another program: the notebook on show follows, where it is.
     write(page, "Lab.ipynb", ipynb("x = 'from another computer'"))
     look(page)
     expect(page.locator("#cells .cm-content").first).to_contain_text("from another computer")
-    expect(page.locator(".toast")).to_contain_text("Lab was changed in your folder")
+    expect(page.locator("#main .saved-note")).to_contain_text("Changed somewhere else just now")
     # Files and folders appear, and a renamed notebook is still that notebook.
     write(page, "Week 4/data.csv", "a,b\n")
     page.evaluate("disk.rename('Lab.ipynb', 'Week 4/Lab one.ipynb')")

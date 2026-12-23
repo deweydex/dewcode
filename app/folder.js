@@ -19,11 +19,12 @@ import { onWrite, diskRecord, writeDisk } from "./store.js";
 import { look, pull, push, Changed, FOLDER } from "./disk.js";
 import { here } from "./offline.js";
 import * as work from "./work.js";
+import { isWaiting, anyWaiting, flushAll } from "./saver.js";
 
 let handle = null;
 let now = { kind: "none", name: "", left: [], held: [], error: "" };
 let pending = false;       // My work has something the folder doesn't yet, and no pass has begun on it
-let page = null;           // the pages that are open, lent by main.js: { held(id), unsaved(), flush(), reopen(ids) }
+let busy = () => false;    // whether a notebook's code is running, lent by main.js
 let timer = null;
 let again = null;          // the next try, after something couldn't be written
 let queued = null;         // "push" or "look": the pass to make next
@@ -41,7 +42,7 @@ export const inUse = () => now.kind !== "none";
 export function onFolderChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 // Told what a student should hear: a sentence, once.
 export function onNotice(fn) { notices.add(fn); }
-export function lendPage(lent) { page = lent; }
+export function lendBusy(fn) { busy = fn; }
 
 const tell = () => { for (const fn of listeners) fn(now); };
 const say = (words) => { for (const fn of notices) fn(words); };
@@ -149,18 +150,17 @@ export async function startFolder() {
   });
   channel?.addEventListener("message", (e) => {
     if (e.data?.type === "folder") recall();
-    if (e.data?.type === "reopened") reopen(e.data.ids);
     if (e.data?.type === "left" && inUse()) set({ left: e.data.left });
   });
   document.addEventListener("visibilitychange", () => {
     if (now.kind !== "on" && now.kind !== "trouble" && now.kind !== "missing") return;
-    if (document.visibilityState === "hidden") { page?.flush?.().catch(() => {}); if (pending) soon("push", 0); } else soon("look", 0);
+    if (document.visibilityState === "hidden") { flushAll(); if (pending) soon("push", 0); } else soon("look", 0);
   });
   window.addEventListener("focus", () => { if (["on", "trouble", "missing"].includes(now.kind)) soon("look", 100); });
   // Closed a moment after typing, the last change would be in the browser
   // and not in the folder, which on a shared computer may be the only copy
   // the student sees again: the browser asks them to wait.
-  window.addEventListener("beforeunload", (e) => { if (now.kind === "on" && (pending || sending || page?.unsaved?.())) e.preventDefault(); });
+  window.addEventListener("beforeunload", (e) => { if (now.kind === "on" && (pending || sending || anyWaiting())) e.preventDefault(); });
   await recall();
 }
 
@@ -202,14 +202,14 @@ async function pass(looking, { onStep, first = false } = {}) {
   // Another tab may have let the folder go, or chosen another.
   const known = await diskRecord(FOLDER);
   if (!known || !handle || !(await handle.isSameEntry(known.handle))) { queued = null; setTimeout(recall, 0); return null; }
-  const held = (id) => !!page?.held(id);
+  const held = (id) => busy(id) || isWaiting(id);
   let seen = null;
   let kept = [];
   sending = pending;
   for (let tries = 0; tries < 6; tries++) {
     pending = false;
     if (looking) {
-      await page?.flush?.();
+      await flushAll();
       pending = false;
       try { seen = await pull(handle, { held }); } catch (err) {
         if (!(err instanceof Changed)) throw err;
@@ -231,7 +231,6 @@ async function pass(looking, { onStep, first = false } = {}) {
 
 function report(seen, first) {
   channel?.postMessage({ type: "left", left: seen.left });
-  if (seen.reopened.length) { channel?.postMessage({ type: "reopened", ids: seen.reopened }); reopen(seen.reopened); }
   const more = (list) => (list.length > 1 ? ` The same was done for ${list.length - 1} more.` : "");
   if (seen.both.length) {
     const [{ kept, other }] = seen.both;
@@ -242,12 +241,6 @@ function report(seen, first) {
   } else if (seen.removed) {
     say(`${seen.removed === 1 ? "Something was" : `${seen.removed} things were`} removed from your ${now.name} folder. ${seen.removed === 1 ? "It is" : "They are"} in Recently deleted.`);
   }
-}
-
-// A notebook that is open was changed in the folder: it opens again as it is now.
-function reopen(ids) {
-  const words = page?.reopen(ids);
-  if (words) say(words);
 }
 
 function tryAgain() {
