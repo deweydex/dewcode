@@ -452,14 +452,16 @@ def move_a_slider(page):
 def see_the_names(page):
     open_work(page, notebook("Marks", ["python", 'marks = {"Aoife": 72, "Cian": 58}\ntop = max(marks.values())'], ["python", 'marks["Sam"] = 81\ntop = max(marks.values())']))
     fold_column(page)
+    # A window as narrow as the frame, so that the code and the panel are both whole in it.
+    page.set_viewport_size({"width": FRAME[0], "height": WINDOW[1]})
+    page.add_style_tag(content=".small-screen-note { display: none !important } .sidebar { width: 17rem !important }")
     first, second = cell(page, 0), cell(page, 1)
     wait = ran(page, first)
     first.locator(".run-button").click()
     wait()
     caret_at_end(page, second)
-    take = film(page, *corner(first, left=20, top=70))
+    take = film(page, 0, 0)
     take.look(0.5)
-    take.pan(x=WINDOW[0] - FRAME[0])
     take.click(page.get_by_role("button", name="Variables"), wait=lambda: page.locator(".sidebar").wait_for(), then=1)
     take.click(second.locator(".cm-content"), then=0.2, seconds=0.4)
     take.press("Shift+Enter", wait=ran(page, second), then=2)
@@ -474,6 +476,7 @@ def see_the_names(page):
 def ask_a_table(page):
     open_work(page, notebook("Films", ["sql", FILMS_SQL], ["sql", ""]))
     fold_column(page)
+    page.add_style_tag(content="main { padding-bottom: 24rem }")   # so the second cell can go to the top, with room for its answer
     first, second = cell(page, 0), cell(page, 1)
     wait = ran(page, first)
     first.locator(".run-button").click()

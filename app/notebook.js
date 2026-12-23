@@ -739,11 +739,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const keep = cellsRoot.querySelector(".read-only-note");
     const parts = [titleBlock];
     if (keep) parts.push(keep);
-    // What is taken out and put back loses the keyboard, so it is given back.
+    // What is already in its place isn't touched: a web page that is taken out
+    // and put back starts again, and the window can lose its place. A cell
+    // that moves loses the keyboard, so it is given back.
     const held = cellsRoot.contains(document.activeElement) ? document.activeElement : null;
     const draw = () => {
-      cellsRoot.replaceChildren(...parts);
-      if (held?.isConnected) held.focus({ preventScroll: true });
+      for (const child of [...cellsRoot.children]) if (!parts.includes(child)) child.remove();
+      parts.forEach((part, i) => { if (cellsRoot.children[i] !== part) cellsRoot.insertBefore(part, cellsRoot.children[i] || null); });
+      if (held?.isConnected && held !== document.activeElement) held.focus({ preventScroll: true });
     };
     if (file) {
       parts.push(views.get(fileCell.id).root);

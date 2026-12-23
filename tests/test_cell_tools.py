@@ -162,6 +162,25 @@ def test_a_small_screen_gets_a_note_that_can_be_closed(page):
     page.set_viewport_size({"width": 1200, "height": 800})
 
 
+def test_a_web_page_keeps_running_while_cells_come_and_go_around_it(page):
+    new_notebook(page)
+    web = add_cell(page, "web", "<button>0</button>", js="const b = document.querySelector('button'); b.onclick = () => { b.textContent = Number(b.textContent) + 1; };")
+    web.locator(".run-button").click()
+    count = web.locator("iframe.web-frame").content_frame.get_by_role("button")
+    count.click()
+    expect(count).to_have_text("1")
+    below = add_cell(page, "javascript", "2 + 2")
+    below.locator(".cm-content").click()
+    page.keyboard.press("Shift+Enter")  # which adds a cell at the end
+    expect(page.locator("#cells .cell")).to_have_count(3)
+    below.locator(".cell-grip").press("ArrowDown")  # past the new one
+    page.locator("#cells .cell").nth(1).locator(".cell-more").click()
+    page.get_by_role("menuitem", name="Delete").click()
+    expect(page.locator("#cells .cell")).to_have_count(2)
+    count.click()
+    expect(count).to_have_text("2")
+
+
 def seam_words(seam):
     return [b.inner_text().replace("\u25be", "").strip() for b in seam.locator(".add").all()]
 

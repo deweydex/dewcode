@@ -876,6 +876,7 @@ says so.
 | Variables, Reference and Settings each open their part of the panel, show which is open, and shut it | `test_each_panel_button_opens_its_part_and_shuts_it_again` |
 | Clear all outputs empties every cell and can be undone; Keys lists the keys | `test_the_notebook_menu_clears_every_output_and_can_bring_them_back` |
 | Restart and run all runs every cell in order from a fresh Python | `test_restart_and_run_all_runs_every_cell_from_a_fresh_start` |
+| A web page that is running keeps running while cells are added, moved and deleted around it | `test_a_web_page_keeps_running_while_cells_come_and_go_around_it` |
 
 ### The Site
 

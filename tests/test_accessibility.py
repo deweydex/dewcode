@@ -180,10 +180,13 @@ def find_and_do(page, words):
 
 @needs_python
 def test_a_notebook_is_made_run_and_downloaded_by_keyboard_alone(page):
+    # On a slow connection, where the Tour hasn't come yet.
+    page.add_init_script("const get = window.fetch; window.fetch = (what, ...how) => String(what).includes('tour.ipynb') ? new Promise(() => {}) : get(what, ...how);")
     page.goto("")
     expect(page.locator("#intro .cm-content")).to_be_visible()
     find_and_do(page, "new notebook")
     page.locator(".empty-notebook").wait_for()
+    expect(page.locator("#main")).to_be_focused()  # the keyboard goes to the page that opened
     tab_to(page, page.get_by_role("button", name="+ Python"))
     page.keyboard.press("Enter")
     page.keyboard.type("print(6 * 7)")
