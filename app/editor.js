@@ -30,7 +30,9 @@ const LANGUAGES = {
   javascript: () => javascript(),
   html: () => html(),
   css: () => css(),
+  json: () => javascript(),
   text: () => markdown(),
+  plain: () => [],
 };
 
 const gutters = new Compartment();
@@ -56,12 +58,14 @@ onSettings((s) => {
 // pasted or dropped in is kept on the cell and named in the words.
 // sections: a pattern for the lines that start a part of the file (File view's
 // # %% lines), which are drawn with a rule over them. label: what a screen
-// reader calls the editor.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete, paths, pictures, sections, label }) {
+// reader calls the editor. indent: what one step in is, where it isn't four
+// spaces. readOnly: words to select and copy, not to change.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete, paths, pictures, sections, label, indent = "    ", readOnly = false }) {
   const s = loadSettings();
+  // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
-    { key: "Shift-Enter", run: () => { keys.runAndNext?.(); return true; } },
-    { key: "Mod-Enter", run: () => { keys.run?.(); return true; } },
+    { key: "Shift-Enter", run: () => { if (!keys.runAndNext) return false; keys.runAndNext(); return true; } },
+    { key: "Mod-Enter", run: () => { if (!keys.run) return false; keys.run(); return true; } },
     { key: "Escape", run: () => { if (keys.escape) { keys.escape(); return true; } return false; } },
   ]));
   const extensions = [
@@ -73,7 +77,8 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     closeBrackets(),
     highlightSelectionMatches(),
     syntaxHighlighting(highlight),
-    indentUnit.of("    "),
+    indentUnit.of(indent),
+    EditorState.readOnly.of(readOnly),
     EditorState.tabSize.of(4),
     gutters.of(gutterExtension(s)),
     activeLine.of(activeExtension(s)),
@@ -87,6 +92,8 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
       if (update.docChanged || update.selectionSet || update.geometryChanged) onLayout?.();
     }),
   ];
+  // In a table with tabs between its cells, Tab types one.
+  if (language === "plain" && indent === "\t") extensions.push(Prec.high(keymap.of([{ key: "Tab", run: (view) => { view.dispatch(view.state.replaceSelection("\t"), { scrollIntoView: true, userEvent: "input.type" }); return true; } }])));
   if (hint) extensions.push(placeholder(hint));
   if (sections) extensions.push(sectionLines(sections));
   const sources = [];
@@ -113,8 +120,14 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
       const line = context.state.doc.lineAt(context.pos);
       let options = [];
       try { options = await complete(text, line.number, context.pos - line.from); } catch { return null; }
-      const dot = word.text.lastIndexOf(".");
-      return { from: dot >= 0 ? word.from + dot + 1 : word.from, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: /^\w*$/ };
+      // Python may answer late, after a wait for it to start: a list then
+      // would open over whatever the reader has gone on to.
+      if (!view.hasFocus) return null;
+      // A name typed in full needs no list, which would take the next Enter.
+      const whole = (typed) => options.some((o) => o.label === typed);
+      const stem = word.text.slice(word.text.lastIndexOf(".") + 1);
+      if (whole(stem) && !context.explicit) return null;
+      return { from: word.to - stem.length, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: (typed) => /^\w*$/.test(typed) && !whole(typed) };
     });
   }
   extensions.push(autocompletion({ override: sources }));
@@ -226,7 +239,7 @@ function stringAt(state, pos) {
 // cell would colour it, without the weight of an editor for each one.
 export function highlightInto(element, code, language) {
   const support = LANGUAGES[language]?.();
-  if (!support) { element.textContent = code; return element; }
+  if (!support?.language) { element.textContent = code; return element; }
   const tree = support.language.parser.parse(code);
   highlightCode(code, tree, highlight, (text, classes) => {
     if (!classes) { element.append(text); return; }

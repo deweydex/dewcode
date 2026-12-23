@@ -4,11 +4,15 @@
 // and who made it, with everything else (installing, offline, the licence)
 // in a fold of its own.
 //
-// It opens by itself on a first visit. After that the browser remembers
-// whether it was last left open or folded.
+// It opens by itself on a first visit, at the plain address and the Tour. A
+// first visit to one notebook (a teacher's link to an example, a share link)
+// shows that notebook. After that the browser remembers whether it was last
+// left open or folded. Going to another page folds it, or it would hide the
+// page just chosen.
 
 import { el, icon } from "./ui.js";
 import { LINKS } from "./config.js";
+import { perform } from "./actions.js";
 import { installOffer, install, onOfflineChange, offlineSummary, installed, hasApp, here } from "./offline.js";
 import { howToInstall } from "./install.js";
 
@@ -25,7 +29,7 @@ export function introView({ root, toggle, starters }) {
   for (const s of starters) {
     examples.append(el("li", {}, el("a", { class: "title", href: `#/start/${s.file}` }, s.title), el("span", { class: "desc" }, s.description)));
   }
-  page.querySelector(".intro-open-file").addEventListener("click", () => document.getElementById("open-file")?.click());
+  page.querySelector(".intro-open-file").addEventListener("click", () => perform("add-files"));
   const installButton = page.querySelector(".install-button");
   installButton.prepend(icon("download"));
   installButton.addEventListener("click", () => install());
@@ -39,7 +43,12 @@ export function introView({ root, toggle, starters }) {
   const fold = el("button", { type: "button", class: "quiet intro-fold", "aria-label": "Fold this away", "data-tip": "Fold this away", "aria-controls": "intro",
     onclick: () => { setOpen(false); toggle.focus(); } }, icon("close"));
   root.replaceChildren(fold, page);
-  // Choosing a notebook to work on folds it away, so the notebook is what shows.
+  // Choosing a page to go to folds it away, here or anywhere else, so that
+  // page is what shows. The plain address and About only pass through on
+  // their way to a notebook.
+  window.addEventListener("hashchange", (e) => {
+    if (!root.hidden && !/^(#\/?(help|about)?)?$/.test(new URL(e.oldURL).hash)) setOpen(false);
+  });
   root.addEventListener("click", (e) => {
     if (e.target.closest(".intro-actions a, .intro-examples a, .intro-open-file")) setOpen(false);
   });
@@ -70,9 +79,9 @@ export function introView({ root, toggle, starters }) {
     if (on) { window.scrollTo({ top: 0 }); root.querySelector(".intro-title").focus({ preventScroll: true }); }
   });
 
-  let first = true;
-  try { first = localStorage.getItem(KEY) === null; } catch { /* storage refused: treat as a first visit */ }
-  setOpen(first || localStorage.getItem(KEY) === "open", { remember: false });
+  let last = null;
+  try { last = localStorage.getItem(KEY); } catch { /* storage refused: treat as a first visit */ }
+  setOpen(last ? last === "open" : /^(#\/?(tour|help)?)?$/.test(location.hash), { remember: false });
 
   return {
     // An About address: open it with the More fold open too.

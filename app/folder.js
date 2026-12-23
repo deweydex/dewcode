@@ -23,7 +23,7 @@ import * as work from "./work.js";
 let handle = null;
 let now = { kind: "none", name: "", left: [], held: [], error: "" };
 let pending = false;       // My work has something the folder doesn't yet, and no pass has begun on it
-let page = null;           // the notebook on show, lent by main.js: { id, busy(), unsaved(), flush(), reopen() }
+let page = null;           // the pages that are open, lent by main.js: { held(id), unsaved(), flush(), reopen(ids) }
 let timer = null;
 let again = null;          // the next try, after something couldn't be written
 let queued = null;         // "push" or "look": the pass to make next
@@ -47,10 +47,10 @@ const tell = () => { for (const fn of listeners) fn(now); };
 const say = (words) => { for (const fn of notices) fn(words); };
 function set(change) { now = { ...now, ...change }; tell(); }
 
-// Where the notebook is saved, under its title; null while it is on its way.
-export function savedWords() {
+// Where a notebook or a file is saved, under its title; null while it is on its way.
+export function savedWords(id) {
   if (now.kind === "none") return `Saved ${here()}`;
-  if (now.kind === "on" && !now.held.some((h) => h.what === "save" && h.id === page?.id)) return pending || passing ? null : `Saved in your ${now.name} folder`;
+  if (now.kind === "on" && !now.held.some((h) => h.what === "save" && h.id === id)) return pending || passing ? null : `Saved in your ${now.name} folder`;
   return `Saved ${here()}, not yet in your ${now.name} folder`;
 }
 
@@ -202,7 +202,7 @@ async function pass(looking, { onStep, first = false } = {}) {
   // Another tab may have let the folder go, or chosen another.
   const known = await diskRecord(FOLDER);
   if (!known || !handle || !(await handle.isSameEntry(known.handle))) { queued = null; setTimeout(recall, 0); return null; }
-  const held = (id) => page?.id === id && (page.busy() || page.unsaved());
+  const held = (id) => !!page?.held(id);
   let seen = null;
   let kept = [];
   sending = pending;
@@ -244,10 +244,9 @@ function report(seen, first) {
   }
 }
 
-// The notebook on show was changed in the folder: it opens again as it is now.
+// A notebook that is open was changed in the folder: it opens again as it is now.
 function reopen(ids) {
-  if (!page || !ids.includes(page.id)) return;
-  const words = page.reopen();
+  const words = page?.reopen(ids);
   if (words) say(words);
 }
 

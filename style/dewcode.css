@@ -356,6 +356,47 @@ button, .button { white-space: nowrap; }
 .name-note[hidden] { display: none; }
 
 
+/* A file's page (app/filepage.js): the notebook's title and measure, with the
+ * file's words, table or picture under it. */
+.bar-back {
+  display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.1rem; padding: 0 0.85em 0 0.6em; border-radius: var(--radius); font-size: 0.85rem;
+  background: var(--accent-wash); color: var(--accent); font-weight: 700; text-decoration: none; flex: none;
+}
+.bar-back > [aria-hidden] { font-size: 1.25em; line-height: 1; margin-top: -0.12em; }
+.bar-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
+/* With no Variables beside it, Reference stays by Settings, where it was. */
+.masthead-end:has(> :only-child) { margin-left: auto; }
+:root[data-contrast="high"] .bar-back { outline: 1px solid var(--accent); }
+.file-body { margin: 0.9rem 0 0 var(--gutter); }
+.file-body .cell-editor .cm-editor { min-height: 8rem; }
+.file-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 0.9rem; padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--accent-wash); font-size: 0.9rem; }
+.file-page .file-size { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--pencil); }
+.file-reading { margin: 0.9rem 0 0 var(--gutter); border: 1px solid var(--rule); border-radius: var(--radius); }
+.file-reading-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.2rem 0.3rem 0.2rem 0.75rem; font-size: 0.8rem; color: var(--pencil); border-bottom: 1px solid var(--rule); }
+.file-reading pre { margin: 0; padding: 0.5rem 0.75rem; font-size: var(--code-size); line-height: var(--code-line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-reading pre code { font-size: 1em; }
+/* The table scrolls in a box of its own, so its headings stay in sight. */
+.file-table { overflow: auto; max-height: calc(100vh - var(--bar) - 6rem); border: 1px solid var(--rule); border-radius: var(--radius); }
+.file-table table { border-collapse: separate; border-spacing: 0; font-size: 0.85rem; min-width: 100%; }
+.file-table th, .file-table td { border-bottom: 1px solid var(--rule); padding: 0.3rem 0.8rem; text-align: left; vertical-align: top; max-width: 24rem; white-space: pre-wrap; overflow-wrap: break-word; }
+.file-table th { position: sticky; top: 0; background: var(--paper-sunk); font-weight: 700; }
+.file-table .number { text-align: right; font-variant-numeric: tabular-nums; }
+.file-table tbody tr:last-child td { border-bottom: 0; }
+/* A picture on a chequered ground, so that clear parts of it show as clear. */
+.file-picture img {
+  display: block; max-width: 100%; border-radius: 2px;
+  background: repeating-conic-gradient(#fff 0% 25%, #ececec 0% 50%) 0 0 / 16px 16px;
+}
+/* The page an .html file makes, under its text, which scrolls in a box of its
+ * own so that both are in sight. */
+.makes-page .cell-editor .cm-editor { max-height: 45vh; }
+.makes-page .cell-editor .cm-scroller { overflow: auto; }
+.file-made { margin-top: 1rem; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 1.9rem; font-size: 0.85rem; color: var(--pencil); }
+.page-where { flex: 1 1 auto; overflow-wrap: anywhere; }
+.file-made .output { padding-top: 0.2rem; }
+.file-play audio, .file-play video { max-width: 100%; width: 100%; }
+
 /* ---------- Home ---------- */
 
 .page { width: min(100% - 2.5rem, 46rem); margin: 0 auto; padding: 2.5rem 0 3rem; }
@@ -580,7 +621,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   :root[data-web-view="split"] .web-pane:first-child { grid-row: auto; }
   :root[data-web-view="split"] .web-pane + .web-pane .web-pane-label { min-height: 1.4rem; }
 }
-.web-frame + .stream, .web-frame + .error { margin-top: 0.4rem; }
+.web-frame ~ .stream, .web-frame ~ .error, .web-frame ~ .note { margin-top: 0.4rem; }
 .web-frame { width: 100%; min-height: 8rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
 
 /* Output */
@@ -595,6 +636,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .output .error .hint { font-family: var(--font-body); margin-top: 0.45rem; font-size: 0.9rem; }
 /* Under a missing file: where Python looked, and where the file is. */
 .output .error .missing { font-family: var(--font-body); margin-top: 0.55rem; padding-top: 0.5rem; border-top: 1px solid color-mix(in srgb, var(--error) 25%, transparent); font-size: 0.9rem; }
+.output .error .missing:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.output .error .missing > :last-child { margin-bottom: 0; }
 .output .error .missing code { font-family: var(--font-code); font-size: 0.92em; overflow-wrap: anywhere; }
 .output .error .missing ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .output .error .missing li + li { margin-top: 0.2rem; }
@@ -604,6 +647,17 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .output .note { color: var(--pencil); font-size: 0.85rem; font-family: var(--font-body); }
 .output .input-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
 .output .input-row input { font: inherit; font-family: var(--font-code); padding: 0.3em 0.5em; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+
+/* A module changed since Python read it: said between Run and the output, in the
+   rust of Changed since it ran. */
+.module-notice > div {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin: 0.35rem 0 0.2rem; padding: 0.45rem 0.75rem;
+  background: color-mix(in srgb, var(--mark) 9%, var(--paper)); border-left: 3px solid var(--mark); border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.88rem; line-height: 1.5;
+}
+.module-notice p { margin: 0; flex: 1 1 20rem; }
+.module-notice code { font-family: var(--font-code); font-size: 0.92em; overflow-wrap: anywhere; }
+.module-notice button { font-size: 0.85rem; padding: 0.25em 0.7em; border: 1px solid var(--rule-strong); background: var(--paper); }
 
 /* interact(): one row per control, name | control | value, ruled off from what
    the function shows below. The value is in the code face so its width holds
@@ -740,16 +794,23 @@ dialog {
   border: 1px solid var(--rule-strong); border-radius: 10px; padding: 1.25rem 1.4rem; max-width: min(34rem, 92vw);
   background: var(--paper); color: var(--ink);
 }
-dialog::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+/* Dark in both themes: ink is light at night, and would lighten the page behind a window. */
+dialog::backdrop { background: rgb(20 28 50 / 0.38); }
+:root[data-theme="dark"] dialog::backdrop { background: rgb(4 7 14 / 0.6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) dialog::backdrop { background: rgb(4 7 14 / 0.6); } }
 dialog h2 { margin-bottom: 0.75rem; }
 /* Download or share: the forms as a list of choices, each with what it is
    for under its name; the files a form carries; then the name it goes by. */
-dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
+dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; padding-bottom: 0; }
+/* Its buttons, and what Copy a link says, stay in sight on a laptop, where the
+   list of files can make it taller than the window. */
+.handin-foot { position: sticky; bottom: 0; background: var(--paper); padding: 0.6rem 0 1.1rem; }
 .handin-forms { border-top: 1px solid var(--rule); margin-bottom: 0.9rem; }
 .handin-form { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; row-gap: 0; padding: 0.35rem 0.3rem; line-height: 1.35; border-bottom: 1px solid var(--rule); }
 .handin-form input { margin: 0.25em 0 0; accent-color: var(--accent); }
 .handin-form label { font-weight: 600; cursor: pointer; }
 .handin-form .handin-note { grid-column: 2; color: var(--pencil); font-size: 0.82rem; }
+/* Packing past 10 MB: the one form that can go out of reach while the window is open. */
 .handin-form:has(input:disabled) label { color: var(--pencil); font-weight: 400; cursor: default; }
 .handin-form:has(input:checked) { background: linear-gradient(90deg, var(--accent-wash), transparent 85%); }
 .link-button { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 0.15em; font: inherit; cursor: pointer; }
@@ -758,6 +819,8 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
 .handin-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; padding: 0.15rem 0; }
 .handin-files code { font-family: var(--font-code); font-size: 0.92em; }
 .handin-how { color: var(--pencil); font-size: 0.85em; }
+.handin-files-box.off, .handin-files-box.off code { color: var(--pencil); }
+.handin-no-files { color: var(--pencil); font-size: 0.85rem; margin: 0 0 0.9rem; }
 .handin-missing code { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--rule-strong); }
 .handin-naming { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.7rem; align-items: center; font-size: 0.88rem; margin-bottom: 0.5rem; }
 .handin-naming input, .setting-text input { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.3em 0.45em; min-width: 0; }
@@ -777,7 +840,7 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; }
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -1114,8 +1177,19 @@ a.tree-name { cursor: pointer; }
 
 /* The column's questions: the same name, a broken path, Move to…. */
 dialog.ask p { margin: 0 0 0.75rem; }
+.ask-choices { margin: 0 0 1rem; }
+.ask-choices dt { font-weight: 600; }
+.ask-choices dd { margin: 0 0 0.5rem; color: var(--pencil); font-size: 0.92rem; }
+dialog.examples { width: min(48rem, 94vw); max-width: none; }
+.examples .ruled { margin-bottom: 1rem; }
+.examples .ruled .title { white-space: normal; }
+.examples .ruled .desc { flex: 1.7; }
+.examples .ruled li { min-height: 2.6rem; padding: 0.15rem 0; }
 .ask-list { margin: 0 0 0.75rem; padding-left: 1.1rem; }
 .ask-list li { margin: 0.2rem 0; }
+.ask-label { display: block; font-size: 0.9rem; margin-bottom: 0.3rem; }
+.ask-name { width: 100%; font: inherit; font-family: var(--font-code); font-size: 0.95rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.4em 0.6em; }
+.ask-name[aria-invalid="true"] { border-color: var(--error); }
 .ask-option { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
 .move-list { list-style: none; margin: 0 0 1rem; padding: 0.3rem 0; max-height: 50vh; overflow-y: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .move-list li { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0 0.2rem calc(var(--level) * 1.1rem); }
@@ -1179,6 +1253,9 @@ dialog.ask p { margin: 0 0 0.75rem; }
 .intro-section { margin-top: 2rem; }
 .intro-section .hint { color: var(--pencil); font-size: 0.9rem; }
 .intro .ruled { border-top-color: var(--rule-strong); }
+/* An example's whole name shows: its last word may be the one that says what it is (SQL). */
+.intro-examples .title { flex: 3; white-space: normal; }
+.intro-examples .desc { flex: 5; }
 .intro-more { margin-top: 1.75rem; border-top: 1px solid var(--rule-strong); }
 .intro-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0 0.2rem; }
 .intro-more > summary::-webkit-details-marker { display: none; }

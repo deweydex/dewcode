@@ -5,21 +5,30 @@
 import * as work from "./work.js";
 import { toIpynb, toPackedIpynb } from "./formats.js";
 import { zip } from "./zip.js";
+import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
+import { filesOnPage, readByScript, lookup } from "./pagefiles.js";
+import { siteFiles } from "./webpage.js";
 
 // A line that writes what it names, rather than reading it.
 const WRITES = /\.(to_csv|to_excel|to_json|to_parquet|to_html|savefig|write_text|write_bytes)\s*\(|\bopen\s*\([^)]*,\s*(mode\s*=\s*)?["'][wax]b?\+?["']|\.open\s*\(\s*(mode\s*=\s*)?["'][wax]/;
 const LOOKS_LIKE_A_FILE = /^[^:<>|*?\n]{1,120}\.[A-Za-z0-9]{1,6}$/;
 
 // The files a notebook's code names, in the order it first names them:
-// [{ item, path, how: "read" | "imported" | "written", cell }], cell counted
-// from 1. missing: what looks like a file in a string but is not there,
-// [{ path, cell }]. folder: where the notebook is, which its code runs in.
-export function filesUsed(cells, folder) {
+// [{ item, path, how: "read" | "imported" | "written" | "used" | "linked", cell }],
+// cell counted from 1; the last two are for a Web cell's page. missing: what
+// looks like a file in a string but is not there, [{ path, cell }]. folder:
+// where the notebook is, which its code runs in.
+export async function filesUsed(cells, folder) {
   const used = new Map();
   const missing = new Map();
-  cells.forEach((cell, i) => {
-    if (cell.kind !== "python") return;
+  for (const [i, cell] of cells.entries()) {
     const n = i + 1;
+    if (cell.kind === "web") {
+      const page = await filesOnPage(cell, folder);
+      for (const { item, how } of page.found) if (!used.has(item.id)) used.set(item.id, { item, path: work.relativePath(item.id, folder), how, cell: n });
+      for (const m of page.missing) if (!missing.has(m.path)) missing.set(m.path, { path: m.path, cell: n });
+    }
+    if (cell.kind !== "python") continue;
     for (const line of cell.source.split("\n")) {
       const imports = line.match(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))/);
       if (imports) {
@@ -41,15 +50,16 @@ export function filesUsed(cells, folder) {
         }
       }
     }
-  });
+  }
   return { used: [...used.values()], missing: [...missing.values()] };
 }
 
 // The folder that holds all of them, and each one's path from just above it,
 // so a .zip unpacks to one folder with every relative path still working.
-function laidOut(ids) {
-  const chain = (id) => { const out = []; for (let at = work.get(id)?.parent ?? null, n = 0; at && n < 200; at = work.get(at)?.parent ?? null, n++) out.unshift(at); return out; };
-  const chains = ids.map(chain);
+// folder, when given, is held too: a page's own, whose files aren't in the tree.
+function laidOut(ids, folder) {
+  const chain = (inner) => { const out = []; for (let at = inner, n = 0; at && n < 200; at = work.get(at)?.parent ?? null, n++) out.unshift(at); return out; };
+  const chains = [...ids.map((id) => work.get(id)?.parent ?? null), ...(folder === undefined ? [] : [folder])].map(chain);
   let common = [];
   if (chains.length) {
     common = chains[0];
@@ -66,6 +76,31 @@ export async function notebookZip(nb, files) {
   const bytes = await work.bytesFor(ids, nb);
   const { pathOf } = laidOut(ids);
   return zip(ids.map((id) => ({ name: pathOf(id), bytes: bytes.get(id) })));
+}
+
+// A Web cell's page as separate files, with the files it uses at the paths its
+// code uses, so it opens in a browser with no dewcode. Where a path climbs
+// (../images/cat.png), the .zip starts from the folder that holds them all and
+// the page is in its own folder there: { blob, index }, index the page's path.
+export async function pageZip(cell, folder, title) {
+  const { found, names } = await filesOnPage(cell, folder);
+  const ids = found.map((f) => f.item.id);
+  const { top } = laidOut(ids, folder);
+  const here = folder === top ? "" : `${work.relativePath(folder, top)}/`;
+  const files = found.map((f) => ({ name: work.relativePath(f.item.id, top), id: f.item.id }));
+  // An address that only dewcode understands, a full /work path or a name with
+  // a bare # or %, is written as a browser needs it.
+  const plain = (address) => {
+    const item = lookup(address, folder)?.item;
+    if (!item || (!pathIn(address).startsWith("/") && work.resolve(pathIn(address), folder) === item)) return null;
+    return work.relativePath(item.id, folder).split("/").map(encodeURIComponent).join("/");
+  };
+  const page = { source: inHtml(cell.source || "", plain), css: inCss(cell.css || "", plain), js: inJs(cell.js || "", plain) };
+  const read = await readByScript(new Map([...names].map(([address, item]) => [plain(address) ?? address, item])));
+  const taken = new Set(files.filter((f) => f.name.startsWith(here)).map((f) => f.name.slice(here.length).toLowerCase()));
+  const parts = siteFiles({ ...page, ...read }, title, taken).map((f) => ({ ...f, name: here + f.name }));
+  const bytes = await work.bytesFor(ids);
+  return { blob: await zip([...parts, ...files.map((f) => ({ name: f.name, bytes: bytes.get(f.id) }))]), index: parts[0].name };
 }
 
 // The notebook with the files chosen packed inside, as one .ipynb.

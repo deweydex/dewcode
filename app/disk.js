@@ -82,11 +82,6 @@ function numbered(name, n) {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? `${name.slice(0, dot)} ${n}${name.slice(dot)}` : `${name} ${n}`;
 }
-function otherCopy(name, kind, n) {
-  const words = n > 1 ? ` (other copy ${n})` : " (other copy)";
-  const dot = kind === "file" ? name.lastIndexOf(".") : -1;
-  return dot > 0 ? `${name.slice(0, dot)}${words}${name.slice(dot)}` : `${name}${words}`;
-}
 
 // ------------------------------------------------------------------ the folder itself
 
@@ -332,7 +327,7 @@ export async function pull(root, { held = () => false } = {}) {
   for (const item of tree.values()) if (!item.deleted) names.set(key(item.parent, work.pyName(item)), item.id);
   const unname = (item) => { const k = key(item.parent, work.pyName(item)); if (names.get(k) === item.id) names.delete(k); };
   const taken = (parent, name, kind) => names.get(key(parent, kind === "notebook" ? `${name}.ipynb` : name));
-  const freeOther = (parent, name, kind) => { for (let n = 1; ; n++) if (!taken(parent, otherCopy(name, kind, n), kind)) return otherCopy(name, kind, n); };
+  const freeOther = (parent, name, kind) => { for (let n = 1; ; n++) if (!taken(parent, work.otherCopy(name, kind, n), kind)) return work.otherCopy(name, kind, n); };
   const record = (id, more) => records.set(id, { ...(records.get(id) || base.get(id) || {}), id, ...more });
   const recordOf = (id) => (records.has(id) ? records.get(id) : base.get(id));
 

@@ -25,6 +25,8 @@ const ask = FileSystemHandle.prototype.queryPermission;
 FileSystemHandle.prototype.queryPermission = async function (how) { return localStorage.getItem('test-lapsed') ? 'prompt' : ask.call(this, how); };
 FileSystemHandle.prototype.requestPermission = async function () { localStorage.removeItem('test-lapsed'); return 'granted'; };
 const { move } = FileSystemFileHandle.prototype;
+// dewcode may move or write a file while a test is looking at it: look again.
+const still = async (look) => { for (;;) try { return await look(); } catch (e) { if (!['NotFoundError', 'NotReadableError'].includes(e.name)) throw e; } };
 window.disk = {
   async dir(path, root = 'dewcode') {
     let d = await (await navigator.storage.getDirectory()).getDirectoryHandle(root, { create: true });
@@ -42,12 +44,9 @@ window.disk = {
   async list(root = 'dewcode') {
     let out;
     const walk = async (d, at) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { out.push(at + n + '/'); await walk(h, at + n + '/'); } else out.push(at + n); } };
-    // A folder that dewcode moves while it is being listed is listed again.
-    for (;;) {
-      out = [];
-      try { await walk(await this.dir('x', root), ''); return out.sort(); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
-    }
+    return still(async () => { out = []; await walk(await this.dir('x', root), ''); return out.sort(); });
   },
+  async texts() { return still(async () => Promise.all((await this.list()).filter((p) => !p.endsWith('/')).map((p) => this.read(p)))); },
 };
 """
 
@@ -351,7 +350,7 @@ def test_a_file_saved_elsewhere_as_dewcode_writes_it_is_kept_too(folder):
     named_notebook(page, "Next")
     add_cell(page, "python", "y = 'here'")
     until(page, """async () => {
-      const all = await Promise.all((await disk.list()).map((f) => disk.read(f)));
+      const all = await disk.texts();
       return ["y = 'here'", "y = 'there'"].every((words) => all.some((text) => text.includes(words)));
     }""")
     assert page.errors == []

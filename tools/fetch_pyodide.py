@@ -4,8 +4,8 @@
 The site loads Pyodide from the CDN that app/config.js names. The tests serve
 it from a local folder instead, so they don't depend on the network (see
 tests/conftest.py). This fetches Pyodide's release archive, keeps the core
-files and the packages dewcode preloads, with everything they depend on, and
-drops the rest: about 35 MB rather than 400.
+files, the packages dewcode preloads and the ones its examples import, with
+everything they depend on, and drops the rest: about 35 MB rather than 400.
 
     python3 tools/fetch_pyodide.py            # into ./pyodide-local/
     DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest
@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG = (ROOT / "app" / "config.js").read_text()
 VERSION = re.search(r'PYODIDE_VERSION = "([^"]+)"', CONFIG).group(1)
 PRELOADED = re.findall(r'"([^"]+)"', re.search(r"PRELOADED = \[([^\]]*)\]", CONFIG).group(1))
+EXAMPLES = ["sympy"]  # libraries an example loads by importing them, so its test can run
 RELEASE = "https://github.com/pyodide/pyodide/releases/download/{v}/pyodide-{v}.tar.bz2"
 CORE = ["pyodide.js", "pyodide.mjs", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]
 
@@ -60,7 +61,7 @@ def main() -> None:
             tar.extractall(tmp, filter="data")
         dist = Path(tmp) / "pyodide"
         lock = json.loads((dist / "pyodide-lock.json").read_text())
-        wanted = resolve(lock, PRELOADED)
+        wanted = resolve(lock, PRELOADED + EXAMPLES)
         if args.out.exists():
             shutil.rmtree(args.out)
         args.out.mkdir(parents=True)
