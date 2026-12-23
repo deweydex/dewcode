@@ -558,7 +558,7 @@ def look_something_up(page):
 @clip("find")
 def find_by_typing(page):
     open_work(page, folder("Week 3"), file("films.csv", FILMS, "Week 3"), notebook("Lab", ["text", "# Films\nUpload your own list, then sort it."], ["python", "print('films')"], inside="Week 3"))
-    take = film(page, WINDOW[0] - FRAME[0], 0)
+    take = film(page, 160, 0)   # where the whole search box fits
     take.look(0.3)
     take.press("ControlOrMeta+K", wait=lambda: page.locator(".find-results").wait_for(), then=0.3)
     take.type("upload", rate=9, then=1.2)
@@ -630,6 +630,7 @@ def open_a_handout(page):
 def get_it_back(page):
     open_work(page, folder("Week 1"), notebook("Lab", ["text", "# Lab 1"], inside="Week 1"), notebook("Essay notes", ["text", "# Essay notes"]), notebook("Lab 2", ["text", "# Lab 2: loops"], ["python", "for n in range(3):\n    print(n)"]), python=False)
     row = page.get_by_role("treeitem", name="Essay notes", exact=True)
+    page.set_viewport_size({"width": 1040, "height": WINDOW[1]})   # so that the message, in the middle, is whole in the frame
     take = film(page, 0, WINDOW[1] - FRAME[1])
     take.pan(y=60, seconds=0.05)
     take.pictures.clear()
