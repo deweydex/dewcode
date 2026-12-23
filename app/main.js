@@ -12,7 +12,10 @@
 //                   #/help, its old address, goes there
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
-//   #/about         the newest notebook, with the whole About open above it
+//   #/features      what dewcode can do, with a clip of each thing
+//   #/teach         for a teacher, or whoever looks after a school's computers
+//   #/about         who made dewcode, where work is kept, licences
+//                   (#/about/privacy opens it at that section)
 //
 // Everything after # stays in the browser, so the site is a set of static
 // files and a share link is never sent to any server.
@@ -20,13 +23,16 @@
 import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
-import { getNotebook, getContent, blankNotebook, newId } from "./store.js";
+import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
 import { saveNotebook, ready as workReady, notebooks, markOpened, onChange, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
 import { libraryView } from "./library.js";
 import { introView } from "./intro.js";
+import { PAGES, frame, goToSection, words } from "./pages.js";
+import { aboutPage } from "./about.js";
+import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
 import { startFolder, lendPage, onNotice, whereKept } from "./folder.js";
@@ -40,6 +46,7 @@ let resting = null;   // while a file is on show, the notebook it was opened fro
 let starters = [];
 let library = null;
 let intro = null;
+let leavePage = null; // what a page about dewcode has to put away when it is left
 let shownAt = "";     // the address of the page on show
 let pending = null;   // what Find asked to do once a page has opened: { hash, then }
 
@@ -83,6 +90,15 @@ async function makeOwnCopy(notebook) {
   toast(`This is your own copy now. It saves itself ${whereKept()}.`);
 }
 
+// What was typed in the band's cell, as the start of a notebook of the
+// student's own, with the cursor in it.
+async function carryOn(code) {
+  await workReady().catch(() => {});
+  const nb = blankNotebook(undefined, [newCell("python", code)]);
+  await saveNotebook(nb).catch(() => {});
+  go(`#/n/${nb.id}`, () => document.querySelector("#cells .cm-content")?.focus());
+}
+
 function letRestGo(how) {
   resting?.page.dispose(how);
   resting = null;
@@ -96,38 +112,45 @@ function showNotFound(text) {
   main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your newest notebook"))));
 }
 
-// The Reference on a page of its own, for reading beside another window. It
-// has Copy but not Insert: Insert lives in a notebook's sidebar.
-function renderReference() {
-  masthead.replaceChildren(el("span", { class: "page-name" }, "Reference"));
-  mastheadEnd.replaceChildren();
-  library.show("#/reference");
-  document.title = "Reference · dewcode";
-  main.replaceChildren(el("div", { class: "reference-page" },
-    el("h1", {}, "Reference"),
-    el("p", { class: "ref-intro" }, "Short notes on Python, SQL, JavaScript, and HTML and CSS, each with an example. In a notebook the same notes are in the sidebar, where Insert puts an example straight into a cell."),
-    referenceView({ language: "python" })));
+// A page about dewcode, in the frame they share (pages.js), at one of its
+// sections if the address names one.
+function renderPage(id, section, { title, lede, body, sections }) {
+  if (main.firstElementChild?.dataset.page !== id) {
+    masthead.replaceChildren(el("span", { class: "page-name" }, title));
+    mastheadEnd.replaceChildren();
+    library.show(`#/${id}`);
+    document.title = `${title} · dewcode`;
+    const made = body();
+    leavePage = made.leave;
+    main.replaceChildren(frame(id, { lede, body: made.body || made, sections }));
+  }
+  goToSection(main, section);
 }
 
-// The notebook opened or changed last in this browser. On a first visit, with
-// none yet and the Tour never opened, the Tour; after that, a new notebook
-// when there is none.
-const TOURED = "dewcode:toured";
-async function newest({ tour = false } = {}) {
+// Each page's title is its name in PAGES. The Reference has Copy but not
+// Insert: Insert lives in a notebook's sidebar.
+const PAGE_BODIES = {
+  features: { body: () => featuresPage({ go, starters }),
+    lede: "A short, silent clip of each feature, and links for trying the feature yourself. Many of the links go to the Tour, a notebook for practising in." },
+  reference: { sections: false, body: () => referenceView({ language: "python" }),
+    lede: "Short notes on Python, SQL, JavaScript, HTML and CSS, each with an example. With a notebook open, press Reference at the top of the page to read the notes beside your work, and Insert to put an example into your cell." },
+  teach: { body: () => words("teach"),
+    lede: "For teachers, and for anyone who looks after a school's computers: what dewcode stores, what a school's network must allow, and how notebooks go out to a class and come back." },
+  about: { body: aboutPage, lede: "Who made dewcode, where your work is saved, and what happens to your information." },
+};
+
+// The notebook opened or changed last in this browser, or the Tour when there
+// is none: on a first visit, under the band with the cell to try (intro.js).
+async function newest() {
   await workReady().catch(() => {});
   const list = notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
-  if (list.length) return `#/n/${list[0].id}`;
-  let toured = true;
-  try { toured = !!localStorage.getItem(TOURED); } catch { /* a browser that keeps nothing: no Tour by itself */ }
-  if (tour && !toured) return "#/tour";
-  const nb = blankNotebook();
-  await saveNotebook(nb).catch(() => {});
-  return `#/n/${nb.id}`;
+  return list.length ? `#/n/${list[0].id}` : "#/tour";
 }
 
 async function route({ replaced = false } = {}) {
   const hash = location.hash.replace(/^#\/?/, "");
   const [head, ...rest] = hash.split("/");
+  if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
   const arg = rest.join("/");
   // A notebook left for a file isn't over: it waits behind the file, so its
   // names and outputs are there when the student comes back.
@@ -138,21 +161,18 @@ async function route({ replaced = false } = {}) {
     resting = { page: open, hash: shownAt, id: open.own() ? open.notebook.id : null, name: lent.name };
   } else saved = open?.dispose({ replaced });
   open = null;
+  intro.notebook(null);
   document.body.classList.remove("on-notebook");
   window.scrollTo(0, 0);
 
   // Several addresses wait on storage, then move on to a notebook's own
   // address; if the reader has gone somewhere else meanwhile, their choice stands.
   const here = location.hash;
-  const toNewest = async (how) => { const to = await newest(how); if (location.hash === here) location.replace(to); };
-  if (head === "") { await toNewest({ tour: true }); return; }
+  const toNewest = async () => { const to = await newest(); if (location.hash === here) location.replace(to); };
+  if (head === "") { await toNewest(); return; }
   if (head === "help") { location.replace("#/tour"); return; }
-  if (head === "about") {
-    intro.openAll();
-    await toNewest();
-    return;
-  }
-  if (head === "reference") { letRestGo(); renderReference(); return; }
+  const page = PAGES.find((p) => p.id === head);
+  if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "new") {
     await workReady().catch(() => {});
     const nb = blankNotebook(undefined, [], library.here());
@@ -191,6 +211,7 @@ async function route({ replaced = false } = {}) {
     shownAt = here;
     if (head === "n") markOpened(arg);
     open.wake();
+    intro.notebook(open);
     doPending(here);
     return;
   }
@@ -207,7 +228,6 @@ async function route({ replaced = false } = {}) {
     if (installed()) inTheApp(nb);
     nb.name = "Tour";
     mode = "tour";
-    try { localStorage.setItem(TOURED, "1"); } catch { /* shown again next time */ }
   } else if (head === "share") {
     try { nb = await fromShareCode(arg); } catch { showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
     mode = "shared";
@@ -218,6 +238,7 @@ async function route({ replaced = false } = {}) {
   if (location.hash !== here) return;  // moved on while it loaded
   library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
   open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, library, onCopy: makeOwnCopy });
+  intro.notebook(open);
   shownAt = here;
   doPending(here);
 }
@@ -280,7 +301,7 @@ applySettings(loadSettings());
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), starters });
-intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), starters });
+intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
 bar.insertBefore(findView({ library, current: () => open, go, starters }), document.getElementById("masthead-install"));
 window.addEventListener("hashchange", () => route());
 // The notebook behind a file was deleted, or its folder was; once its own page

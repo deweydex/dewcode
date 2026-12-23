@@ -46,7 +46,10 @@ export class Engine {
     if (this.ready) return this.ready;
     this.worker = new Worker(WORKER_URL);
     this.worker.onmessage = (e) => this.receive(e.data);
-    this.worker.onerror = (e) => this.onStatus(`Python stopped: ${e.message || "unknown error"}`, "error");
+    this.worker.onerror = (e) => {
+      this.onStatus(`Python stopped: ${e.message || "unknown error"}`, "error");
+      this.readyReject?.(new Error(e.message || "Python stopped"));  // if it was still starting
+    };
     if (this.isolated) {
       // Byte 0 is Python's Stop flag; the number at byte 4 says which run
       // Stop was pressed for.
@@ -121,9 +124,10 @@ export class Engine {
   }
 
   // own: { path, bytes }, the notebook's .ipynb as it now stands, when it has
-  // changed since Python last had it.
-  run({ kind, code, number, own = null }, handlers) {
-    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own }, handlers);
+  // changed since Python last had it. aside: in names of its own, which the
+  // notebook's cells never see.
+  run({ kind, code, number, own = null, aside = false }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own, aside }, handlers);
   }
 
   // The whole notebook as one Python file, under the name it would have.

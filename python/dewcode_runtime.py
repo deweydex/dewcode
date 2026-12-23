@@ -345,6 +345,18 @@ async def run_cell(code: str, filename: str) -> bool:
     return True
 
 
+async def run_aside(code: str, filename: str) -> bool:
+    """Run a cell that isn't the notebook's (the band's under the mark), in
+    names of its own: the notebook's cells see nothing it made, nor it theirs.
+    """
+    global user_ns
+    notebook_ns, user_ns = user_ns, {"__name__": "__main__", "__builtins__": builtins}
+    try:
+        return await run_cell(code, filename)
+    finally:
+        user_ns = notebook_ns
+
+
 def call_widget(widget_id: int, values_json: str) -> bool:
     """Run an interact() function again with its controls' new values."""
     try:

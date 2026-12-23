@@ -8,7 +8,11 @@
 // them. Code that should run belongs in a JavaScript or Web cell, whose frame is
 // sandboxed away from the page.
 
-const DROP = new Set(["SCRIPT", "IFRAME", "FRAME", "OBJECT", "EMBED", "LINK", "META", "BASE", "FORM", "TEMPLATE", "NOSCRIPT"]);
+// In small letters, as both kinds of element are compared: HTML gives its names
+// in capitals, and what is inside an SVG drawing keeps its own. The last four
+// move a drawing, and can give a link an address after it has been checked.
+const DROP = new Set(["script", "iframe", "frame", "object", "embed", "link", "meta", "base", "form", "template", "noscript",
+  "animate", "set", "animatetransform", "animatemotion"]);
 const URL_ATTRS = new Set(["href", "src", "xlink:href", "action", "formaction", "poster", "srcset"]);
 
 function safeUrl(value, attr) {
@@ -23,13 +27,14 @@ export function sanitize(html) {
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT);
   const remove = [];
   for (let el = walker.nextNode(); el; el = walker.nextNode()) {
-    if (DROP.has(el.tagName)) { remove.push(el); continue; }
+    const tag = el.localName.toLowerCase();
+    if (DROP.has(tag)) { remove.push(el); continue; }
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
       if (name.startsWith("on")) el.removeAttribute(attr.name);
       else if (URL_ATTRS.has(name) && !safeUrl(attr.value, name)) el.removeAttribute(attr.name);
     }
-    if (el.tagName === "A" && el.getAttribute("href")) {
+    if (tag === "a" && (el.getAttribute("href") || el.getAttribute("xlink:href"))) {
       el.setAttribute("target", "_blank");
       el.setAttribute("rel", "noopener noreferrer");
     }

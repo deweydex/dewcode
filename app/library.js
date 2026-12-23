@@ -512,6 +512,9 @@ export function libraryView({ root, toggle, starters = [] }) {
       tour: { run: () => { location.hash = "#/tour"; } },
       keys: { run: () => openKeys() },
       find: { run: () => document.querySelector(".find")?.focusField?.() },
+      features: { run: () => { location.hash = "#/features"; } },
+      teach: { run: () => { location.hash = "#/teach"; } },
+      about: { run: () => { location.hash = "#/about"; } },
     };
   }
 
@@ -1419,7 +1422,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       settings: { run: () => openSettings() },
       feedback: { run: () => { unfold(); feedback(feedbackButton); } },
       "download-all": { run: () => downloadAll() },
-      about: { run: () => document.querySelector(".wordmark")?.click() },
+      start: { run: () => document.querySelector(".wordmark")?.click() },
       "keep-folder": { run: () => keepFolder(), when: () => canUseFolder(), word: () => keepWord() },
     }),
     openMenu(name) {
@@ -1429,7 +1432,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       return false;
     },
     control(name) {
-      if (name === "about") return document.querySelector(".wordmark");
+      if (name === "start") return document.querySelector(".wordmark");
       unfold();
       return { settings: settingsButton, feedback: feedbackButton, "download-all": allButton, "keep-folder": keepButton }[name] || null;
     },

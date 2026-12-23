@@ -254,6 +254,7 @@ _dewcode_place`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
     else if (msg.file) ok = await runtime.run_file(msg.code, msg.filename);
+    else if (msg.aside) ok = await runtime.run_aside(msg.code, msg.filename);
     else ok = await runtime.run_cell(msg.code, msg.filename);
     stoppable(false);  // in case a Stop landed while Python was turning it off
     finished(msg, ok, started);

@@ -106,10 +106,10 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
         run(page, add_cell(page, "javascript", code))
     page.get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Clear all outputs").click()
-    expect(page.locator(".output:not(:empty)")).to_have_count(0)
-    expect(page.locator(".cell-count").first).to_have_text("")
+    expect(page.locator("#cells .output:not(:empty)")).to_have_count(0)
+    expect(page.locator("#cells .cell-count").first).to_have_text("")
     page.locator(".toast button", has_text="Undo").click()
-    expect(page.locator(".output:not(:empty)")).to_have_count(2)
+    expect(page.locator("#cells .output:not(:empty)")).to_have_count(2)
 
     page.locator(".library-foot").get_by_role("button", name="Help").click()
     page.get_by_role("menuitem", name="Keys").click()
@@ -144,9 +144,9 @@ def test_restart_and_run_all_runs_every_cell_from_a_fresh_start(page):
     run(page, add_cell(page, "python", "x = 100"))
     page.locator(".python-chip").click()
     page.get_by_role("menuitem", name="Restart and run all").click()
-    expect(page.locator(".cell-count").last).to_have_text("[3]", timeout=180_000)
+    expect(page.locator("#cells .cell-count").last).to_have_text("[3]", timeout=180_000)
     expect(second.locator(".output")).to_have_text("2")      # x was 1 again, not 100
-    expect(page.locator(".cell-count").first).to_have_text("[1]")
+    expect(page.locator("#cells .cell-count").first).to_have_text("[1]")
 
 
 def test_a_small_screen_gets_a_note_that_can_be_closed(page):

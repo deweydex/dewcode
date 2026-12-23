@@ -1006,9 +1006,65 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .ref-none[hidden] { display: none; }
 
 /* The stand-alone page: the same notes, wider, beside nothing. */
-.reference-page { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
-.reference-page h1 { margin: 0 0 0.4rem; }
-.reference-page .ref-code { font-size: 0.86rem; }
+
+/* ---------- The pages about dewcode: one frame (app/pages.js) ---------- */
+
+.about-page { box-sizing: border-box; width: 100%; max-width: 48rem; margin: 0 auto; padding: 1.1rem 1.25rem 4rem; }
+.page-nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; font-size: 0.9rem; border-bottom: 1px solid var(--rule); padding-bottom: 0.6rem; margin-bottom: 1.8rem; }
+.page-nav a { text-decoration: none; padding: 0.15rem 0; }
+.page-nav a:hover { text-decoration: underline; }
+.page-nav [aria-current] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent); }
+.page-back { margin-right: auto; }
+.page-back::before { content: "\2190\00a0"; }
+.about-page h1 { margin: 0 0 0.4rem; font-size: 2.2rem; letter-spacing: -0.02em; }
+.about-page h1:focus, .about-page h2:focus { outline: none; }
+.about-page .lede { font-size: 1.1rem; line-height: 1.5; margin: 0 0 1.2rem; max-width: 40rem; }
+.page-contents ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.4rem; font-size: 0.95rem; }
+.about-page h2 { font-size: 1.3rem; margin: 2.4rem 0 0.5rem; scroll-margin-top: calc(var(--bar) + 1rem); }
+.about-page h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+.page-body > p, .page-body > ul { max-width: 40rem; }
+.page-body > ul { padding-left: 1.2rem; margin: 0.5rem 0; }
+.page-body > ul > li { margin-bottom: 0.4rem; }
+.page-body > .links { list-style: none; padding: 0; max-width: none; border-top: 1px solid var(--rule); }
+.page-body > .links > li { border-bottom: 1px solid var(--rule); padding: 0.55rem 0; margin: 0; display: grid; grid-template-columns: 17rem 1fr; gap: 0 1rem; }
+.page-body > .links span { color: var(--pencil); }
+.page-body table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 0.95rem; line-height: 1.45; }
+.page-body th, .page-body td { text-align: left; vertical-align: top; padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.page-body thead th { color: var(--pencil); font-weight: 400; font-size: 0.88rem; border-bottom-color: var(--rule-strong); padding-block: 0.25rem; }
+.page-body td code { overflow-wrap: anywhere; }
+.about-page .ref-code { font-size: 0.86rem; }
+
+/* What dewcode can do: the words, and the clip beside them. */
+.about-page[data-page="features"] { max-width: 63rem; container-type: inline-size; }
+.clips-how { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 1rem; font-size: 0.95rem; }
+
+.clips-how input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
+.clips-offline { background: var(--accent-wash); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
+.clips-offline:empty { display: none; }
+.feature { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 0 1.8rem; padding: 1.2rem 0; border-top: 1px solid var(--rule); }
+.feature h3 { margin: 0 0 0.35rem; font-size: 1.12rem; line-height: 1.3; }
+.feature p { margin: 0 0 0.6rem; line-height: 1.5; }
+.feature-try { display: flex; flex-direction: column; align-items: start; gap: 0.25rem; font-size: 0.95rem; }
+.clip { position: relative; margin: 0; aspect-ratio: 700 / 440; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; background: var(--paper-sunk); align-self: start; }
+.clip img, .clip video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.clip img[hidden] { display: none; }
+/* The clips are filmed in the light theme: less of a glare on a dark page. */
+:root[data-theme="dark"] .clip :is(img, video) { filter: brightness(0.82); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clip :is(img, video) { filter: brightness(0.82); } }
+.clip p { padding: 1rem; color: var(--pencil); }
+.clip button { position: absolute; right: 0.5rem; bottom: 0.5rem; font-size: 0.85rem; padding: 0.25em 0.7em; background: var(--paper); }
+@container (max-width: 50rem) {
+  .feature { grid-template-columns: minmax(0, 1fr); }
+  .feature-try { flex-direction: row; flex-wrap: wrap; gap: 0.25rem 1.4rem; }
+}
+@media (max-width: 40rem) {
+  .page-body > .links > li { grid-template-columns: 1fr; }
+  .page-body table, .page-body tbody, .page-body tr, .page-body td, .page-body tbody th { display: block; border: 0; padding-right: 0; }
+  .page-body thead { display: none; }
+  .page-body tr { border-bottom: 1px solid var(--rule); padding: 0.4rem 0; }
+  .page-body td, .page-body tbody th { padding-block: 0.1rem; }
+  .page-body td[data-label]::before { content: attr(data-label); color: var(--pencil); }
+}
 
 /* ---------- The colour picker ---------- */
 
@@ -1223,48 +1279,75 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 }
 
 /* A heading chosen in the column lands below the bar. */
+#main { scroll-margin-top: var(--bar); }
 .cell, .cell-prose h1, .cell-prose h2, .cell-prose h3 { scroll-margin-top: calc(var(--bar) + 1.5rem); }
 
-/* ---------- What dewcode is: a band under the bar, opened from the mark ---------- */
+/* ---------- The band under the bar, opened from the mark ---------- */
 
-.intro { position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
-.intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 2rem 1.25rem 2.25rem calc(var(--gutter) + 1.25rem); }
+.intro { container-type: inline-size; position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
+.intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.6rem 1.25rem 0 calc(var(--gutter) + 1.25rem); }
 .intro-fold { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.4em; }
-.intro-title { display: inline-flex; align-items: flex-start; font-size: clamp(2.6rem, 6vw, 3.8rem); letter-spacing: -0.03em; font-weight: 700; }
-.intro-title:focus { outline: none; }
+.intro a, .intro .link-button { text-decoration: none; }
+.intro a:hover, .intro .link-button:hover { text-decoration: underline; }
+.intro-title:focus, .wants h2:focus { outline: none; }
+
+/* A first visit: a cell to try, and what someone might want beside it. */
+.intro-first { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 2.2rem; }
+.intro-first[hidden] { display: none; }
+.intro-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1.6rem; margin-bottom: 1.1rem; }
+.intro-title { display: inline-flex; align-items: flex-start; font-size: 2.7rem; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; margin: 0; }
 .intro-title .drop-mark.braces { width: 0.56em; height: 0.71em; margin-left: 0.08em; margin-top: 0.06em; }
-.intro .lede { font-size: 1.15rem; margin: 0.5rem 0 1.6rem; }
-.intro h2 { font-size: 1rem; margin-bottom: 0.5rem; }
-.intro-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem 2.25rem; }
-.intro-columns ul { margin: 0; padding-left: 1.1rem; }
-.intro-columns li { margin-bottom: 0.25rem; }
-.byline { margin-top: 0.7rem; color: var(--pencil); }
-/* A cell, drawn small: the code with its kind at the top right, Run, what it printed. */
-.intro-cell { margin: 0 0 0.6rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.intro-cell-code { position: relative; display: block; padding: 0.4rem 0.6rem; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); font-size: 0.85rem; }
-.intro-cell-kind { position: absolute; top: 0.3rem; right: 0.5rem; font-family: var(--font-body); font-weight: 700; font-size: 0.72rem; color: var(--k-python); }
-.intro-cell-run { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--pencil); }
-.intro-cell-button { background: var(--accent); color: var(--accent-ink); border-radius: var(--radius); padding: 0.05em 0.6em; font-weight: 700; }
-.intro-cell-count { font-family: var(--font-code); }
-.intro-cell-output { padding: 0 0.1rem; font-family: var(--font-code); }
-.intro-columns section > p { font-size: 0.92rem; color: var(--pencil); }
-.intro-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.6rem 0 0; }
-.intro-actions .button, .intro-actions button { font-size: 0.95rem; padding: 0.6em 1em; }
-.intro-section { margin-top: 2rem; }
-.intro-section .hint { color: var(--pencil); font-size: 0.9rem; }
-.intro .ruled { border-top-color: var(--rule-strong); }
-/* An example's whole name shows: its last word may be the one that says what it is (SQL). */
-.intro-examples .title { flex: 3; white-space: normal; }
-.intro-examples .desc { flex: 5; }
-.intro-more { margin-top: 1.75rem; border-top: 1px solid var(--rule-strong); }
-.intro-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0 0.2rem; }
-.intro-more > summary::-webkit-details-marker { display: none; }
-.intro-more > summary::before {
-  content: ""; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid var(--pencil); border-bottom: 1.5px solid var(--pencil); rotate: -45deg; transition: rotate 120ms; flex: none;
+.intro-title .drop-mark.braces path + path { stroke: var(--paper-sunk) !important; }
+.intro .lede { font-size: 1.05rem; line-height: 1.4; margin: 0.2rem 0 0; }
+.intro-do { margin: 0 0 0.55rem; line-height: 1.4; text-wrap: balance; }
+.first-cell .first-code { position: relative; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
+.first-cell .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; min-height: calc(2 * var(--code-line) * var(--code-size) + 1rem); }
+.first-kind { position: absolute; top: 0.35rem; right: 0.6rem; font-weight: 700; font-size: 0.75rem; color: var(--k-python); }
+/* Room for the longest thing the words say, and for one line of output, so
+   that nothing below moves while Python starts. */
+.first-cell .cell-foot { flex-wrap: nowrap; min-height: 2.6rem; line-height: 1.35; margin-top: 0.45rem; }
+.first-run { min-width: 5rem; justify-content: center; font-size: 0.9rem; }
+.first-cell .cell-count:empty { display: none; }
+.first-output, .first-output:empty { display: block; min-height: calc(var(--code-line) * var(--code-size) + 0.65rem); margin-bottom: 0.6rem; }
+.first-cell > button { font-size: 0.92rem; }
+/* The way down to the Tour, in the room under the cell. The arrow moves for
+   under five seconds and then rests, and moves again under the mouse. */
+.intro-first > section { display: flex; flex-direction: column; align-items: stretch; }
+.intro .intro-down { display: flex; align-items: center; gap: 0.7rem; margin-top: auto; padding: 0.9rem 0 0.3rem; text-align: left; font-weight: 700; font-size: 0.95rem; }
+.intro .intro-down[hidden] { display: none; }
+.down-arrow { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1.5px solid currentColor; border-radius: 50%; }
+.down-arrow .icon { width: 1.2rem; height: 1.2rem; animation: down 1.4s ease-in-out 0.5s 3; }
+.intro-down:hover .icon { animation: down-again 1.4s ease-in-out infinite; }
+@keyframes down { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
+/* The same, under another name: an animation starts again only if its name changes. */
+@keyframes down-again { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
+.intro-facts { grid-column: 1 / -1; margin: 1.1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--rule-strong); color: var(--pencil); font-size: 0.88rem; line-height: 1.5; }
+
+/* What someone might want, in their words: "I want to", then the rest of it. */
+.wants h2 { font-size: 1.12rem; font-weight: 400; color: var(--pencil); line-height: 1.5; margin: 0; }
+.wants ul { list-style: none; margin: 0; padding: 0; }
+.wants a, .wants .link-button { font-weight: 700; }
+.wants li { line-height: 1.5; padding: 0.24rem 0; }
+.intro-first .wants { border-left: 1px solid var(--rule-strong); padding-left: 1.2rem; align-self: start; }
+.intro-first .wants h2 { margin-bottom: 0.3rem; }
+/* Coming back: the same words in two columns, read down one and then the other. */
+.intro-back .wants { display: grid; grid-template-columns: 6.6rem 1fr; padding-right: 2rem; }
+.intro-back .wants h2 { padding: 0.36rem 0; }
+.intro-back .wants ul { columns: 2; column-gap: 2.4rem; }
+.intro-back .wants li { break-inside: avoid; border-bottom: 1px solid var(--rule); padding: 0.36rem 0; font-size: 1.12rem; }
+
+.intro-foot { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding-top: 0.8rem; padding-bottom: 1.2rem; font-size: 0.88rem; }
+.intro-foot .byline { margin-left: auto; color: var(--pencil); }
+
+/* The band's own width, which the column takes from. */
+@container (max-width: 46rem) {
+  .intro-inner { padding-left: 1.25rem; }
+  .intro-first { grid-template-columns: minmax(0, 1fr); }
+  .intro-first .wants { border-left: 0; border-top: 1px solid var(--rule-strong); padding: 0.8rem 0 0; margin-top: 1.1rem; }
+  .intro-back .wants { grid-template-columns: 1fr; padding-right: 0; }
+  .intro-back .wants ul { columns: 1; }
+  .intro-foot .byline { margin-left: 0; }
 }
-.intro-more[open] > summary::before { rotate: 45deg; }
-.intro-more > summary h2 { margin: 0; }
-.intro-more .prose h3 { font-size: 0.95rem; margin: 1.3rem 0 0.4rem; }
 
 /* dewcode's own tooltips (tips.js). */
 .tip {

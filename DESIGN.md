@@ -67,13 +67,13 @@ connection.
 | Helpers in a cell | Plain Python, with Jupyter's `display()`, `HTML()` and `Markdown()` | Notebooks from Jupyter and Colab run unchanged |
 | Widgets | Slider, dropdown, text box and tick box through Jupyter's `interact()`, and a Run button through `interact_manual` | A control's change goes to Python as a small job of its own, so Stop still works; widgets laid out by hand need Jupyter's widget machinery, which a page has not got |
 | turtle | Not in the first version | Python in the browser has no window system; a browser turtle is a later project |
-| Help | A runnable notebook, the Tour, opened from Help at the column's foot, a small menu with the Tour, Keys and Find | Principle 4; Help is where a student looks first for help, and the Tour is what it opens |
+| Help | A runnable notebook, the Tour, opened from Help at the column's foot, a small menu with the Tour, Keys, Find and dewcode's own pages | Principle 4; Help is where a student looks first for help, and the Tour is what it opens |
 | Where controls live | One home per owner, one word per action, one list of actions that the menus and Find are drawn from; Show me opens where an action lives | A student learns the page once. The list keeps a word from drifting between a menu, a tooltip and Find (A Place for Every Control) |
 | Python's state and restarts | One chip in the bar, ● Python ▾: its state in words while busy, Restart Python and Restart and run all in its menu | Restart sat beside Run all looking as inviting, and the status line was a third thing about Python; now Python's state and what acts on Python are one control |
 | Settings | At the bar's right end, after Variables and Reference, over the panel it opens, so a change shows as it is made | First placed at the column's foot (Settings is about dewcode, not this notebook); moved back to the bar once the bar's right end became as wide as the panel, with room for three words, so it sits with the other two doors into the same panel |
 | Keeping and sharing | `.ipynb` and `.py`, a share link, print or PDF, an `.html` snapshot | Each has its reader: Jupyter, Python, another student, paper, a course page |
 | Several notebooks | One tree of folders, notebooks and files in a column on the left, My work, the one on show unfolded to its headings | What exists and where you are, on every page, one click from any other; a course's weeks and their data sit together, as they will on a computer later |
-| A start page | None: the notebook is the page, and what dewcode is folds open under the mark | One page to learn; the description, examples and attribution are a click away without leaving the work |
+| A start page | None: the notebook is the page, and the ways in fold open under the mark | One page to learn; everywhere there is to go is a click away without leaving the work |
 | Files | In the same tree as the notebooks, which Python sees as `/work`; code runs in its notebook's folder | One place for everything, and paths that mean what they will mean in Jupyter or on a computer |
 | A folder on the computer | In Chrome and Edge on a laptop or desktop, My work can be a folder the student chooses, in OneDrive or another place that saves files; the browser keeps its own copy to work from | The files outlive a wiped browser, open on another computer and in other programs, and a student sees that a notebook is a file. Working from the browser's copy means dewcode opens at once, and a folder out of reach never stops the work |
 | Paths | Taught by the interface: wherever the page shows a place it shows the path code would use, relative to the notebook first | A tree a student only clicks through teaches nothing about paths, and then `FileNotFoundError` arrives without warning. Relative paths work in Python, a web page, Jupyter and on a website alike |
@@ -101,7 +101,7 @@ and beside the column of notebooks and files.
 
 | Address | Page | What it is for |
 |---|---|---|
-| `#/` | Your newest notebook | The one you last changed; on a first visit, the Tour; after that, with none yet, a new one |
+| `#/` | Your newest notebook | The one you last changed, or the Tour when there are none |
 | `#/new` | (none) | Makes an empty notebook and opens it |
 | `#/n/<id>` | A notebook | Your own notebook, saved as you work |
 | `#/f/<id>` | A file | Any other file in My work, to read or change ([Opening a File](#opening-a-file)) |
@@ -109,7 +109,9 @@ and beside the column of notebooks and files.
 | `#/tour` | Tour | The Tour of how dewcode works: run and change anything, nothing is kept. `#/help`, its old address, goes there |
 | `#/share/<code>` | A shared notebook | Someone's notebook from a link; nothing is kept until you make your own copy |
 | `#/reference` | Reference | The Reference on its own page, with Copy but no Insert, for reading beside another window |
-| `#/about` | Your newest notebook, with all of About open above it | For a link that should show who made dewcode, and how to install and help |
+| `#/features` | What dewcode can do | Each feature in a few sentences, with a clip of it and somewhere to try it |
+| `#/teach` | Teach with dewcode | What is stored and where, what a school's network must allow, giving a notebook to a class, handing in, shared computers, what it can't do. `#/teach/network` can be sent to whoever looks after the network |
+| `#/about` | About dewcode | What it is and who made it, where work is kept, installing and offline, privacy, licences, reporting a problem. `#/about/privacy` opens it at that section |
 | anything else | Not here | Says so, and links to your newest notebook |
 
 ### The Bar
@@ -181,7 +183,7 @@ the field opens over the bar when it is pressed or Ctrl K is. On a phone the
 notebook's buttons take a second line of their own, under the corner and the
 panel's buttons.
 
-### What dewcode Is, Under the Mark
+### Where to Go, Under the Mark
 
 Pressing the mark opens a band between the bar and the notebook, and pressing
 it again (or its Fold button) folds it away. It never leaves the page. On a
@@ -189,24 +191,97 @@ first visit it opens by itself at the plain address and over the Tour, where a
 reader has come to see what dewcode is. A link to one notebook (an example, a
 share link) shows that notebook, with the band folded above it: whoever sent
 the link has said what it is for. Once a reader has opened or folded it, the
-browser remembers which. Choosing New notebook, Add files…, an example or any
-other page folds it, in the band or anywhere else, so what was chosen is what
-shows. In it:
+browser remembers which. Going to any other page folds it, from the band or
+anywhere else, so what was chosen is what shows.
 
-1. **The name and what it is**: "A place to write, run and explore code".
-2. **About**, three lines: the languages, with notes and results beside the
-   code; free, nothing to install, no accounts, no AI built in; your work stays
-   in this browser. Then who made it: Joshua Aaron, for teaching, learning and
-   exploring.
-3. **How notebooks work**: a cell drawn small (the code with its kind at the
-   top right, Run and its number, what it printed) and two sentences.
-4. **New notebook**, **Add files…** (the same as in the +), and **Install
-   dewcode** when the browser offers it.
-5. **Start from an example**, one line each, with what it teaches.
-6. **More about dewcode**, folded: what you can do, where your work is kept,
-   offline and installing (with what this browser has kept), how to report a
-   problem or help, elsewhere (dewlab, the author's site and GitHub), and the
-   licences and projects dewcode is built on.
+It holds two things, and which of them shows depends on one question: is there
+anything in My work?
+
+- **A first visit** (nothing yet) has a cell to try: two lines that say hello
+  to Sam, a sentence asking the reader to put their own name there, and Run.
+  Someone who has never seen code changes one word, presses one button and
+  sees it answer, before reading how anything works. **Carry on in my
+  own notebook** takes what they typed along. Below it an arrow points down to
+  the Tour, which is the page under the band: only its name shows above the
+  fold on a laptop, so without the arrow nobody would know there was more. The
+  arrow moves three times and then rests, stays still for anyone who has asked
+  for less motion, and goes to the Tour when pressed. Under it are the facts people
+  ask first: free, no signing up, nothing to install; and where work is kept.
+- **"I want to"** is a list in the reader's words: write some code, learn how
+  dewcode works, open work from my teacher, start from an example, look something
+  up, see what dewcode can do, keep my work in a folder, teach with dewcode. It is beside the cell on a first visit, and is
+  the whole of the band after that, in two columns. Nothing in it is marked as
+  the one to choose: a tint read as already chosen. What does not apply is
+  left out (a folder, where the browser can't, or once there is one).
+
+A foot under both has Install (until installed), About, Give feedback and who
+made it. Coming back is decided by My work and not by counting visits, so a
+student who only looked round last time still finds the cell, and one whose
+teacher sent a notebook first does not meet a beginner's page. The recent
+notebooks are not in the band: they are in the column beside it.
+
+The cell runs in the Python of the notebook under it (`app/firstcell.js`),
+because a second Python would take as much memory again. It runs in names of
+its own (`run_aside`), so nothing it makes is there when the Tour's cells run.
+Run can be pressed while Python is still starting: the words beside it say
+that it is waiting, and it runs when Python is ready. If Python can't start,
+they say so, and that it needs the internet the first time; Run tries again.
+The words and the output have room kept for them, so nothing moves as Python
+becomes ready. On a page with no notebook there is no Python, so the band is
+the list alone.
+
+### The Pages About dewcode
+
+Some pages are to be read and are not notebooks: What dewcode can do, the
+Reference, Teach and About. They
+share one frame (`app/pages.js`): a row of links to each other and
+back to the notebook, a title and a sentence on what the page is for, a list
+of its sections, then the page. Each section has an address
+(`#/about/privacy`), so a link can be to the part someone needs. All are reached
+from the band under the mark, from Help and from Find. The words of
+Teach and About are templates in `index.html`; what depends on where they are read
+(the site's own address, "this browser" or "this computer") is filled in.
+
+**About** is for anyone deciding whether to trust dewcode: a colleague, a
+parent, whoever looks after a school's computers. It stands on its own when
+sent as a link. It says what dewcode is and who made it, where work is kept
+and how it can be lost, how installing and offline stand in this browser, what
+is and isn't sent anywhere, the licences and what it is built on, and how to
+report a problem or help.
+
+**Teach with dewcode** is for a teacher deciding whether to use it with a
+class, and for the person they have to ask. It is information and not advice:
+what is stored and where, each address a network must allow and when it is
+asked for, what each way of giving out a notebook carries and leaves out, how
+a file that is handed in gets its name, what happens on shared and wiped
+computers with a folder and without one, and what dewcode can't do. Every
+claim on it is something the code does. The amounts (10 MB, 8,000 characters,
+30 days, 50 MB) are checked against the code by a test, and the same test
+fails if dewcode starts to ask another site for anything; when something else
+on it changes, the page changes with it.
+
+**What dewcode can do** (`app/features.js`) walks through the features,
+grouped by what a student is trying to do. Each has a heading, a few plain
+sentences, a clip of it, and somewhere to try it: its section of the Tour, Show
+me, which opens the menu it is in, or an example. The words say everything the
+clip shows, so the page is whole for someone who can't see the clips, is
+offline, or would rather read.
+
+- **The clips are of the real app**, made by one command,
+  `python tools/record_clips.py`, which drives dewcode a step at a time with
+  its pointer and keys drawn in. When the app changes, run it again. There
+  is one set, in the light theme, dimmed a little on a dark page: a dark set as
+  well would double what the repository carries and the time to record them.
+- **WebM, with MP4 for a browser that can't play it, and not GIF.** The clip of
+  running a cell is 38 KB as WebM and 182 KB as a GIF with under half the
+  pixels and 64 colours, and a GIF can't be paused.
+- **Nothing is fetched until it is wanted**: a still as its place comes near,
+  and a video when it plays. A clip plays when the reader reaches it, one at a
+  time, twice, and then rests on its still. Each has Pause and Play, and a box
+  at the top stops them playing by themselves; it starts unticked for someone
+  whose device asks for less motion or less data.
+- **The clips are not kept for offline use.** They would be most of what the
+  site weighs, and the page says why they don't play.
 
 Every address outside dewcode is named once, in `app/config.js`:
 
@@ -267,7 +342,7 @@ folders first, then notebooks, then files, each by name.
   goes there whole and comes back whole.
 - **At the foot**, kept in view as the column scrolls, first **Download all**
   (see [Download All](#download-all)), which is about the work, then dewcode's
-  own corner: **Help** (a question mark), a small menu with the Tour, Keys and Find, and
+  own corner: **Help** (a question mark), a small menu with the Tour, Keys, Find and dewcode's own pages, and
   marked while the Tour is on show; **Install dewcode**; and **Give feedback**
   (a flag). Settings, about dewcode too, is in the bar over the panel it
   opens; from a page with no notebook it opens the newest first. These are
@@ -744,6 +819,7 @@ says so.
 |---|---|
 | SQL cells share one database with Python's `db`; a missing table gets a hint | `test_sql_cells_share_one_database_with_python` |
 | Text cells show Markdown written out, and drop anything that could run | `test_text_cells_render_markdown_and_drop_anything_that_runs` |
+| A notebook from someone else runs nothing until Run, whatever its notes and saved outputs hold: eleven ways that HTML can carry code | `test_a_notebook_from_someone_else_runs_nothing` |
 | JavaScript cells keep `var` names between cells and can't reach the page | `test_javascript_cells_keep_var_names_and_cannot_reach_the_page` |
 | Web cells show their page in a sandboxed frame with their CSS | `test_web_cells_render_their_page_in_a_sandboxed_frame` |
 | A Web cell's JavaScript runs in its page, and what it prints and its errors show below | `test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below` |
@@ -805,14 +881,20 @@ says so.
 
 | Criterion | Checked by |
 |---|---|
-| About links to the source, dewlab and the author | `test_about_links_to_the_source_dewlab_and_the_author` |
+| About says who made dewcode, and links to the source, dewlab, the author and the licence | `test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author` |
+| Every feature on What dewcode can do has its clip, and all the clips together stay under 5 MB | `test_every_feature_has_its_clip_and_they_are_light` |
+| A clip plays when it is reached, one at a time, and can be paused | `test_a_clip_plays_when_it_is_reached_and_can_be_paused` |
+| For someone who asked for less motion, no clip plays until they press Play | `test_nothing_moves_for_someone_who_asked_for_less_motion_until_they_press_play` |
+| Each feature leads to somewhere to try it | `test_each_feature_leads_to_somewhere_to_try_it` |
+| What Teach with dewcode says of amounts and addresses is what the code does | `test_teach_with_dewcode_says_what_the_code_does` |
+| The pages about dewcode lead to each other, and each section's address opens its page there | `test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section` |
 | A small screen gets a note that dewcode works best on a bigger one, which can be closed | `test_a_small_screen_gets_a_note_that_can_be_closed` |
 
 ### The Page: the Column, the Mark and Tooltips
 
 | Criterion | Checked by |
 |---|---|
-| The plain address opens the Tour on a first visit, then the newest notebook or a new one; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
+| The plain address opens the newest notebook, or the Tour when there are none; `#/help` goes to the Tour | `test_the_plain_address_opens_the_tour_first_then_the_newest_notebook` |
 | A cell holds 80 characters of code and a paragraph about 70, at any text size, where the window has room; Run is under the code | `test_the_page_is_set_in_characters` |
 | Every notebook is in the column; the one on show is marked and follows a rename; deleting it goes to the one opened last; the Tour opens from Help at the foot, which marks Help, and unfolds to its headings | `test_every_notebook_is_in_the_column_and_the_tour_at_its_foot` |
 | Give feedback offers three doors to GitHub and closes with Escape; with the column folded, the ⋯ menu offers it | `test_give_feedback_offers_three_doors_and_closes_with_escape` |
@@ -837,7 +919,7 @@ says so.
 | A row dragged into a Python cell types its path in quotes; into HTML, bare | `test_a_row_dragged_into_code_types_its_path` |
 | A string offers the folders and files reachable from the notebook; outside strings, Python's names only | `test_a_string_offers_the_files_reachable_from_here` |
 | A missing file says where Python looked and where the file is, and can move it there; a name found nowhere says so | `test_a_missing_file_says_where_python_looked_and_where_the_file_is` |
-| The bar holds Python's chip (its state, Restart Python, Restart and run all) and Settings, which opens the panel, from any page; the column's foot holds Help (Tour, Keys, Find), whose menu opens upwards, whole | `test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help` |
+| The bar holds Python's chip (its state, Restart Python, Restart and run all) and Settings, which opens the panel, from any page; the column's foot holds Help (Tour, Keys, Find and the pages about dewcode), whose menu opens upwards, whole | `test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help` |
 | On a wide window the cells are centred and stay put as the column and the panel open; the two are the same width, and the panel's buttons sit over the panel | `test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open` |
 | A notebook's row menu and the bar's ⋯ say the same words in the same order; Duplicate everywhere; a cell's ⋯ keeps Add a cell below… | `test_a_notebooks_row_and_the_bar_say_the_same_words` |
 | Right-click on a cell outside its code opens its ⋯; in code the browser's menu stays | `test_right_click_on_a_cell_opens_its_menu_but_code_keeps_the_browsers` |
@@ -859,7 +941,9 @@ says so.
 | Find goes to a heading, opens a setting with its control focused, a Reference topic opened in the panel, a Tour section in the Tour, and answers how to save | `test_headings_settings_reference_and_answers` |
 | Find lists the examples, and finds one by its name; choosing it opens a copy | `test_an_example_is_found_by_its_name_and_opens_as_a_notebook` |
 | What was deleted is found, with where it was, and Enter puts it back | `test_what_was_deleted_is_found_and_put_back` |
-| The mark folds what dewcode is open and shut without leaving the notebook; first visit open, then remembered; going to a notebook or an example folds it; an About address opens all of it | `test_the_mark_folds_what_dewcode_is_open_and_shut_without_leaving_the_notebook` |
+| The mark opens and folds the ways around dewcode without leaving the notebook; first visit open, then remembered; going to a notebook or an example folds it | `test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook` |
+| On a first visit there is a cell to try: Run pressed before Python is ready waits for it, none of its names reach the notebook, and what was typed goes along to a notebook of the student's own; after that the band is the list alone | `test_the_cell_on_a_first_visit_runs_and_carries_on_in_a_notebook` |
+| The Tour is under the band until there is something in My work, and the arrow goes down to it | `test_the_tour_is_under_the_band_until_there_is_something_in_my_work` |
 | A link to an example shows the example on a first visit, with the band folded | `test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit` |
 | Tooltips show after a pause or at once from the keyboard, with their key; no browser tooltips remain | `test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard` |
 | On a wide window Run all starts where the title starts, and follows it as the column folds | `test_run_all_starts_where_the_title_starts_and_follows_it` |
@@ -1477,11 +1561,11 @@ download.
 
 **Installing.** The manifest (`manifest.webmanifest`) gives the app its name,
 icons (one drawn for Android's masks) and own window. Where the browser offers
-to install (Chrome, Edge), the band under the mark shows **Install dewcode**. Its More fold says
+to install (Chrome, Edge), the About page shows **Install dewcode**. It says
 where things stand in this browser (kept, Python kept, or not yet) and how to
 install in this one.
 
-Installing is offered in three more places, because notebooks live in the
+Installing is offered in more places, because notebooks live in the
 browser's storage and an installed dewcode keeps them better: it asks the
 browser to keep its storage (which Chrome and Edge grant an installed app
 without asking), and Safari, which clears a site's storage after seven days
@@ -1492,6 +1576,8 @@ away, exempts apps on the Dock or Home Screen.
   decided), it opens the steps for this browser. In Firefox, which can't
   install, it is not shown.
 - **Install** in the bar, beside Variables, only while the browser offers it.
+- **Install dewcode** at the foot of the band under the mark, until it is
+  installed.
 - **Once**, after a student's first notebook saves, a notice low on the left:
   their notebooks live in this browser, and what installing does about it,
   with **Install dewcode** and **Not now**. It is never shown again.
@@ -1655,7 +1741,9 @@ through, read and run in order, not a page to turn to when something breaks.
 Each section
 is short, with cells to run and change:
 
-1. Your first cell: write, run, change, run again.
+1. Changing a cell: run, change, and see that the output is still the old one
+   until it runs again. The cell in the band just above says hello and has a
+   word changed, so the Tour's first starts one step on.
 2. Adding and arranging cells: the row of + buttons, the kind at the top right,
    the grip, the cell's ⋯.
 3. Finding anything: Find and Ctrl K, an action found by the student's own
@@ -1694,7 +1782,7 @@ fails if any cell errors where it should not, or if the cell tagged
 
 ### Starters
 
-Eight notebooks, under the mark, in the + as Start from an example…, and in
+Eight notebooks, in the + and under the mark as Start from an example…, and in
 Find by name, from the first hour onwards: the five in Python, then SQL, then
 the two that make a web page.
 
@@ -1815,7 +1903,11 @@ index.html                the one page: the bar, the column, the band under the 
 app/
   main.js                 start-up and the address
   config.js               every outside address, the Pyodide release, the preloaded packages
-  intro.js                what dewcode is: the band the mark folds open and shut
+  intro.js                the band the mark opens and folds: where to go in dewcode
+  firstcell.js            the cell to try in it, on a first visit
+  pages.js                the frame the pages about dewcode share, and their words
+  features.js             What dewcode can do: the features in words, and their clips
+  about.js                About's part that lives: offline and installing, as they stand here
   library.js              the column: My work as a tree, Recent, Recently deleted, and its foot: Help, Install, Give feedback; Settings in the bar
   actions.js              every action: its word, the words students use, whose it is, where it lives, its key; menus, Find and Show me draw from it
   folder.js               My work in a folder on the computer: which, how it stands, when to look at it
@@ -1851,6 +1943,7 @@ style/                    the stylesheet, its fonts and the site icon
 notebooks/tour.ipynb      the Tour
 starters/                 the examples, and index.json listing them
 vendor-src/               CodeMirror, marked and KaTeX, bundled with esbuild into vendor/
+clips/                    the clips on What dewcode can do, made by tools/record_clips.py
 tools/fetch_pyodide.py    a trimmed Pyodide for the tests
 tests/                    the browser tests
 ```
