@@ -778,7 +778,7 @@ says so.
 | A cell moves by dragging its grip, with a line where it will land, and by the arrows on the focused grip; Escape cancels a drag | `test_a_cell_moves_by_dragging_its_grip_and_by_arrow_keys_on_it` |
 | A cell's kind changes from its name at its top right, keeping its words and dropping its output, with Undo | `test_a_cells_kind_changes_from_its_margin_and_keeps_its_words` |
 | Hidden code and output leave a stub, and stay hidden after a reload and in a `.ipynb` copy | `test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy` |
-| A cell's tools appear on hover and focus, and can be reached by keyboard | Not yet tested |
+| A cell's tools appear on hover and focus, and can be reached by keyboard | `test_a_cells_tools_show_on_hover_and_on_focus_and_tab_reaches_them` |
 | How long a cell took shows beside Run, unless turned off in Settings | Not yet tested |
 | Settings set the borders, the kind colours and what shows beside Run, kept for the next visit and applied before the page draws | `test_cells_settings_set_borders_colours_and_whats_beside_run` |
 | A seam offers the kind of the nearest code cell above, then Text, then the rest under + more; a text cell doesn't count, and a change of kind carries through | `test_a_seam_offers_more_of_the_code_above_then_text_then_the_rest` |
@@ -1883,8 +1883,26 @@ teaching material, under the same licence as the Tour.
 - Animations respect the reader's reduced-motion setting.
 - Lexend and OpenDyslexic are included in the site, not fetched from elsewhere.
 
-An automated accessibility check (axe) runs on a notebook page, with the band under the mark open and folded
-in each theme.
+Where the keyboard is, and where it goes:
+
+- Tab indents in code, so Escape and then Tab leaves it. The editor says so to a
+  screen reader, and Keys lists it.
+- A menu, a window, Find and the panel give the keyboard back to the button
+  that opened them.
+- Opening a notebook, a file or a page takes the keyboard there. Deleting a
+  cell takes it to the same button on the next one. It is never left at the top
+  of the window.
+
+An automated check (axe) looks at every screen a reader can open: the first
+visit, the pages about dewcode, the column, menus and windows, Find, a file of
+each kind, each kind of cell run and not run, the panel, File view and a narrow
+window. It does so in light, dark, and both in high contrast. What it finds that
+is right as it is stands in `tests/test_accessibility.py`, each with its reason.
+
+axe can say that a control has a name, and not whether the name helps. It
+can't tell whether the order of things makes sense, whether what is announced
+comes at the right moment, or how a page sounds from start to finish. Nobody has
+used dewcode with a screen reader yet, and that needs a person.
 
 ## Privacy
 
@@ -1974,7 +1992,7 @@ classes have used:
 | The Tour and starters | Every cell in them runs as it says |
 | Round trips | A notebook with every kind of cell survives `.ipynb`, `.py`, a link and `.html` |
 | Offline | The installed app opens and runs a cell with the network off |
-| Accessibility | axe finds nothing on a notebook page, band open and folded, in each theme |
+| Accessibility | axe finds nothing wrong on any screen, in light, dark and high contrast; a notebook is made, run and downloaded by keyboard alone; the keyboard is never dropped at the top of the page |
 | Lint | ruff for Python, and a JavaScript check |
 
 CI runs all of them on every pull request. The site is published to GitHub
@@ -2044,12 +2062,10 @@ The first version, December 2026. Built and tested:
 - File view: the notebook as one Python file, edited there and run whole;
 - My work in a folder on the computer, in Chrome and Edge;
 - a notice under a cell that used an old version of a changed module;
+- an automated accessibility check on every screen, and the faults it found put
+  right;
 - the installable app: one service worker for isolation and keeping dewcode,
   Python kept once a notebook opens, a manifest and icons, and Install.
-
-Not built yet, in the order they are planned:
-
-1. An automated accessibility check (axe).
 
 Set aside: the offline zip, since dewcode installs and works offline, and a
 notice for a private window.

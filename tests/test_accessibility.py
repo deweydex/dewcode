@@ -92,6 +92,11 @@ def my_work(page):
     page.get_by_role("button", name="Keep in a folder…").click()
     yield "the guide to keeping work in a folder"
     page.keyboard.press("Escape")
+    for action, window in (("start from an example", "Start from an example"), ("keys", "Keys"), ("give feedback", "Give feedback")):
+        find_and_do(page, action)
+        page.get_by_role("dialog", name=window).wait_for()
+        yield f"the window {window}"
+        page.keyboard.press("Escape")
     find = page.get_by_role("combobox", name="Find a notebook")
     for typed in ("", "lab", "zzzz"):
         find.fill(typed)
