@@ -48,7 +48,8 @@ onSettings((s) => {
   }
 });
 
-// language: one of LANGUAGES. keys: { run, runAndNext, escape } handlers.
+// language: one of LANGUAGES. keys: { run, runAndNext, escape } handlers;
+// escape gives true if it did something.
 // complete: async (code, line, column) => [{label, type}] for Python, or null.
 // onLayout: called when the text, the cursor's line or the editor's size changes.
 // paths: { choices(typed) => [{label, kind}], dropped(id) => path or null }, so
@@ -66,7 +67,13 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   const runKeys = Prec.highest(keymap.of([
     { key: "Shift-Enter", run: () => { if (!keys.runAndNext) return false; keys.runAndNext(); return true; } },
     { key: "Mod-Enter", run: () => { if (!keys.run) return false; keys.run(); return true; } },
-    { key: "Escape", run: () => { if (keys.escape) { keys.escape(); return true; } return false; } },
+    // Tab indents, so the way out of code by keyboard is Escape, then Tab. An
+    // Escape that closes a list of names or the search is only that.
+    { key: "Escape", run: (view) => {
+      if (keys.escape?.()) return true;
+      if (!view.dom.querySelector(".cm-tooltip-autocomplete, .cm-panel")) view.setTabFocusMode(true);
+      return false;
+    } },
   ]));
   const extensions = [
     runKeys,
@@ -85,10 +92,11 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     LANGUAGES[language](),
     EditorView.lineWrapping,
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
-    EditorView.contentAttributes.of({ "aria-label": label || `${language === "text" ? "Text" : language} editor` }),
+    EditorView.contentAttributes.of({ "aria-label": label || `${language === "text" ? "Text" : language} editor`, "aria-description": "Escape, then Tab, goes on to the next button" }),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) onChange?.(update.state.doc.toString());
       if (update.focusChanged && update.view.hasFocus) onFocus?.();
+      if (update.docChanged || update.selectionSet || update.focusChanged) update.view.setTabFocusMode(false);  // Tab indents again
       if (update.docChanged || update.selectionSet || update.geometryChanged) onLayout?.();
     }),
   ];

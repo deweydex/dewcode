@@ -52,6 +52,8 @@
   --error-wash: #fcecee;
   --mark-ink: #a5531c;       /* rust, dark enough to read as text */
   --good: #1f7a4d;
+  --code-keyword: #7b2fa8; --code-string: #1f7a4d; --code-number: #aa4f0e; --code-builtin: #0f6c8a;
+  --tint: 100%;              /* how much of its colour a coloured word keeps; the rest is ink */
 
   --font-body: "Literata", Georgia, serif;
   --font-code: "Atkinson Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
@@ -100,6 +102,7 @@
   --mark: #e08a4c;
   --mark-ink: #f0a36c;
   --good: #7fd1a6;
+  --code-keyword: #d4a3ff; --code-string: #8fdcaf; --code-number: #ffb37a; --code-builtin: #7fd0ea;
   color-scheme: dark;
 }
 
@@ -108,16 +111,22 @@
     --paper: #131a29; --paper-sunk: #1b2335; --ink: #e4e9f5; --pencil: #a4adc2;
     --rule: #2c3750; --rule-strong: #46546f; --accent: #93a9ff; --accent-ink: #0e1424;
     --accent-wash: #22305a; --error: #f0888f; --error-wash: #3a2330; --mark: #e08a4c; --mark-ink: #f0a36c; --good: #7fd1a6;
+    --code-keyword: #d4a3ff; --code-string: #8fdcaf; --code-number: #ffb37a; --code-builtin: #7fd0ea;
     color-scheme: dark;
   }
 }
 
+/* High contrast: every word at 7 to 1 or more (WCAG AAA). Without a theme
+   chosen the page follows the computer, so black ink is for a light one alone. */
 :root[data-contrast="high"] {
   --pencil: var(--ink);
   --rule: var(--rule-strong);
+  --tint: 70%; --accent: #b4c3ff; --error: #f4a6ac; --mark-ink: #f4bd95;
 }
-:root[data-contrast="high"][data-theme="light"],
-:root[data-contrast="high"]:not([data-theme]) { --ink: #000; --paper: #fff; --accent: #1a33a0; }
+:root[data-contrast="high"][data-theme="light"] { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --mark-ink: #7a3c14; }
+@media (prefers-color-scheme: light) {
+  :root[data-contrast="high"]:not([data-theme]) { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --mark-ink: #7a3c14; }
+}
 
 :root[data-spacing="compact"] { --code-line: 1.35; }
 :root[data-spacing="relaxed"] { --code-line: 1.75; }
@@ -344,6 +353,7 @@ button, .button { white-space: nowrap; }
 .nb-title { flex: 1; min-width: 0; }
 .view-switch { flex: none; }
 .view-switch button { padding: 0.3em 0.85em; }
+.nb-title h1 { font-size: inherit; }
 .nb-name {
   font: inherit; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink);
   border: 1px solid transparent; border-radius: var(--radius); background: transparent;
@@ -489,7 +499,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell[data-kind="text"] .cell-corner.reached.on-active { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
 .cell-corner button { border: 0; background: none; border-radius: 5px; padding: 0.15em 0.4em; font-size: 0.75rem; line-height: 1.3; }
 .cell-corner button:hover { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
-.cell-corner .cell-kind { font-weight: 400; color: var(--kind); }
+.cell-corner .cell-kind { font-weight: 400; color: color-mix(in srgb, var(--kind) var(--tint), var(--ink)); }
 .cell.current .cell-kind { font-weight: 700; }
 .cell-corner .cell-more { color: color-mix(in srgb, var(--pencil) 80%, var(--paper)); padding: 0.15em 0.3em; }
 .cell-corner .cell-more .icon, .cell-corner .web-view .icon { width: 1rem; height: 1rem; }
@@ -728,16 +738,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent) !important; color: var(--accent-ink) !important; }
 .cm-placeholder { color: var(--pencil) !important; }
 .cm-panels { background: var(--paper-sunk) !important; color: var(--ink) !important; border-color: var(--rule) !important; }
-.tok-keyword { color: #7b2fa8; } .tok-string { color: #1f7a4d; } .tok-number { color: #aa4f0e; }
-.tok-comment { color: var(--pencil); font-style: italic; } .tok-def { color: var(--accent); font-weight: 700; }
-.tok-builtin { color: #0f6c8a; } .tok-op { color: var(--ink); } .tok-heading { font-weight: 700; } .tok-tag { color: #7b2fa8; } .tok-attr { color: #aa4f0e; }
-:root[data-theme="dark"] .tok-keyword { color: #d4a3ff; } :root[data-theme="dark"] .tok-string { color: #8fdcaf; }
-:root[data-theme="dark"] .tok-number { color: #ffb37a; } :root[data-theme="dark"] .tok-builtin { color: #7fd0ea; } :root[data-theme="dark"] .tok-tag { color: #d4a3ff; } :root[data-theme="dark"] .tok-attr { color: #ffb37a; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tok-keyword { color: #d4a3ff; } :root:not([data-theme="light"]) .tok-string { color: #8fdcaf; }
-  :root:not([data-theme="light"]) .tok-number { color: #ffb37a; } :root:not([data-theme="light"]) .tok-builtin { color: #7fd0ea; }
-  :root:not([data-theme="light"]) .tok-tag { color: #d4a3ff; } :root:not([data-theme="light"]) .tok-attr { color: #ffb37a; }
-}
+.tok-keyword, .tok-tag { --tok: var(--code-keyword); } .tok-string { --tok: var(--code-string); }
+.tok-number, .tok-attr { --tok: var(--code-number); } .tok-builtin { --tok: var(--code-builtin); }
+.tok-def { --tok: var(--accent); font-weight: 700; }
+:is(.tok-keyword, .tok-tag, .tok-string, .tok-number, .tok-attr, .tok-builtin, .tok-def) { color: color-mix(in srgb, var(--tok) var(--tint), var(--ink)); }
+.tok-comment { color: var(--pencil); font-style: italic; } .tok-op { color: var(--ink); } .tok-heading { font-weight: 700; }
 
 /* ---------- The sidebar ---------- */
 
@@ -864,6 +869,7 @@ main:focus { outline: none; }
 :root { --accent-wash: color-mix(in srgb, var(--accent) 11%, var(--paper)); }
 :root[data-theme="dark"] { --accent-wash: color-mix(in srgb, var(--accent) 20%, var(--paper)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-wash: color-mix(in srgb, var(--accent) 20%, var(--paper)); } }
+:root[data-contrast="high"] { --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 :root[data-accent="sea"] { --accent: #0b6b72; }
 :root[data-accent="sea"][data-theme="dark"] { --accent: #6fd3d8; }
 :root[data-accent="moss"] { --accent: #2f6b2f; }
@@ -1291,7 +1297,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.6rem 1.25rem 0 calc(var(--gutter) + 1.25rem); }
 .intro-fold { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.4em; }
 .intro a, .intro .link-button { text-decoration: none; }
-.intro a:hover, .intro .link-button:hover { text-decoration: underline; }
+.intro a:hover, .intro .link-button:hover, .intro .byline a { text-decoration: underline; }
 .intro-title:focus, .wants h2:focus { outline: none; }
 
 /* A first visit: a cell to try, and what someone might want beside it. */
@@ -1305,7 +1311,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-do { margin: 0 0 0.55rem; line-height: 1.4; text-wrap: balance; }
 .first-cell .first-code { position: relative; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
 .first-cell .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; min-height: calc(2 * var(--code-line) * var(--code-size) + 1rem); }
-.first-kind { position: absolute; top: 0.35rem; right: 0.6rem; font-weight: 700; font-size: 0.75rem; color: var(--k-python); }
+.first-kind { position: absolute; top: 0.35rem; right: 0.6rem; font-weight: 700; font-size: 0.75rem; color: color-mix(in srgb, var(--k-python) var(--tint), var(--ink)); }
 /* Room for the longest thing the words say, and for one line of output, so
    that nothing below moves while Python starts. */
 .first-cell .cell-foot { flex-wrap: nowrap; min-height: 2.6rem; line-height: 1.35; margin-top: 0.45rem; }

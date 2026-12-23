@@ -19,7 +19,7 @@ import { referenceView } from "./reference.js";
 import { renderMarkdown, typeset } from "./markdown.js";
 import { getContent } from "./store.js";
 import * as work from "./work.js";
-import { settingsPanel, sidebarHandle } from "./notebook.js";
+import { drawSidebar, focusTab, settingsPanel, sidebarHandle } from "./notebook.js";
 import { el, icon, menu, toast } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
@@ -146,7 +146,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
   const reading = el("div", { class: "file-reading", hidden: "" });
   const body = el("div", { class: "file-body" });
   const page = el("div", { class: "notebook file-page" },
-    el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, nameInput, nameNote, savedNote), viewSwitch), reading, body);
+    el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, el("h1", {}, nameInput), nameNote, savedNote), viewSwitch), reading, body);
   const area = el("div", { class: "notebook-area" }, page);
   const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
   const handle = sidebarHandle(sidebar);
@@ -433,7 +433,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       try { await navigator.clipboard.writeText(code); toast("Code copied."); } catch { toast("Copying didn't work. Select the code and copy it instead."); }
     } }, "Copy");
     reading.replaceChildren(el("div", { class: "file-reading-head" }, el("span", {}, from ? `To use it in ${from.name}` : "To use it in a notebook in the same folder"), copy),
-      el("pre", { tabindex: "0", "aria-label": "Code that reads this file" }, block));
+      el("pre", { tabindex: "0", role: "group", "aria-label": "Code that reads this file" }, block));
   }
 
   // ------------------------------------------------------------ headings, for the column
@@ -474,6 +474,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
     const shut = !sidebar.hidden && activeTab === tab;
     activeTab = tab;
     toggleSidebar(!shut);
+    if (!shut) focusTab(sidebar);
   }
   function openPanel(tab) { activeTab = tab; toggleSidebar(true); }
   function showPressed() {
@@ -482,13 +483,10 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
   }
   function renderSidebar() {
     if (sidebar.hidden) return;
-    const tabs = el("div", { role: "tablist", "aria-label": "Sidebar" },
-      ...[["reference", wordOf("reference")], ["settings", wordOf("settings")]].map(([tab, label]) => el("button", { type: "button", role: "tab", id: `tab-${tab}`, "aria-selected": String(tab === activeTab), "aria-controls": "sidebar-panel",
-        onclick: () => { activeTab = tab; showPressed(); renderSidebar(); } }, label)),
-      el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => toggleSidebar(false) }, icon("close")));
-    const panel = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${activeTab}` });
-    sidebar.replaceChildren(tabs, panel);
-    if (activeTab === "settings") { panel.append(settingsPanel(() => renderSidebar())); return; }
+    drawSidebar(sidebar, { tabs: [["reference", wordOf("reference")], ["settings", wordOf("settings")]], active: activeTab, close: () => toggleSidebar(false),
+      show: (tab) => { activeTab = tab; showPressed(); renderSidebar(); }, fill: activeTab === "settings" ? (panel) => panel.append(settingsPanel(() => renderSidebar())) : fillReference });
+  }
+  function fillReference(panel) {
     const takes = words && !looking && TAKES[languageOf(name)];
     reference ||= referenceView({ language: REFERENCE_FOR[endingOf(name)] || "python", insert: takes ? insertExample : null });
     panel.classList.add("reference-panel");
@@ -517,7 +515,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
   installSlot?.replaceChildren(installBarButton());
   mastheadEnd.replaceChildren(panelButton);
   library.onHeading = goToHeading;
-  library.onSettings = () => openPanel("settings");
+  library.onSettings = () => { openPanel("settings"); focusTab(sidebar); };
   library.flushFile = () => flush();
   showWhere();
   drawBar();

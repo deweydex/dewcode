@@ -40,7 +40,7 @@ export function firstCell({ onCarryOn }) {
     el("button", { type: "button", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in my own notebook"));
   const editor = createEditor({
     parent: host, doc: CODE, language: "python", label: "Python, a cell to try",
-    keys: { run: () => go(), runAndNext: () => go(), escape: () => button.focus() },
+    keys: { run: () => go(), runAndNext: () => go(), escape: () => { button.focus(); return true; } },
   });
 
   function say(state) {

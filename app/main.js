@@ -312,7 +312,13 @@ await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), starters });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
 bar.insertBefore(findView({ library, current: () => open, go, starters }), document.getElementById("masthead-install"));
-window.addEventListener("hashchange", () => route());
+window.addEventListener("hashchange", async () => {
+  const was = main.childElementCount;   // none as dewcode opens, when Tab starts at the top
+  await route();
+  // The button that was pressed may be gone with the page it was on. The
+  // keyboard then goes to the new page, and not to the top of the window.
+  if (was && document.activeElement === document.body) main.focus({ preventScroll: true });
+});
 // "#main" is a place on this page and not an address of dewcode's.
 document.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 // The notebook behind a file was deleted, or its folder was; once its own page

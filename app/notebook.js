@@ -162,7 +162,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const viewButton = (toFile, label, tip) => el("button", { type: "button", "aria-pressed": String(!toFile), "data-tip": tip, onclick: () => setView(toFile) }, label);
   const viewSwitch = el("div", { class: "segmented view-switch", role: "group", "aria-label": "Show the notebook as" },
     viewButton(false, "Cells", "The notebook in cells"), viewButton(true, "File", "The whole notebook as one Python file"));
-  const titleBlock = el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, nameInput, nameNote, mode === "own" ? savedNote : null), viewSwitch);
+  const titleBlock = el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, el("h1", {}, nameInput), nameNote, mode === "own" ? savedNote : null), viewSwitch);
   // Renamed or deleted from the column, or from another tab.
   const offWork = work.onChange(() => {
     if (!own || deleted) return;
@@ -248,7 +248,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     library.onKeep = () => openKeepDialog();
     library.notebookOnShow = () => (mode === "own" && !deleted ? nb : null);
     library.onHeading = (i) => goToHeading(i);
-    library.onSettings = () => { openPanel("settings"); focusTab(); };
+    library.onSettings = () => { openPanel("settings"); focusTab(sidebar); };
   }
   function leaveBar() {
     // A dialog or menu left open would sit over the next page and block it.
@@ -470,7 +470,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const keys = {
       run: () => runCell(cell),
       runAndNext: () => { runCell(cell); focusNext(cell); },
-      escape: cell.kind === "text" ? () => renderText(cell) : null,
+      escape: cell.kind === "text" ? () => { if (!cell.source.trim()) return false; displayText(cell); return true; } : null,
     };
     const onFocus = () => setCurrent(cell);
     const complete = cell.kind === "python" ? (code, line, column) => engine.complete(code, line, column) : null;
@@ -676,7 +676,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     scheduleCorner(cell);
   }
 
-  // Display from the button: write the words out and keep the keyboard on the
+  // Display from the button, or Escape: write the words out and keep the keyboard on the
   // cell, on its words. An empty cell has nothing to show, so it stays open.
   function displayText(cell) {
     const view = views.get(cell.id);
@@ -739,8 +739,15 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const keep = cellsRoot.querySelector(".read-only-note");
     const parts = [titleBlock];
     if (keep) parts.push(keep);
+    // What is taken out and put back loses the keyboard, so it is given back.
+    const held = cellsRoot.contains(document.activeElement) ? document.activeElement : null;
+    const draw = () => {
+      cellsRoot.replaceChildren(...parts);
+      if (held?.isConnected) held.focus({ preventScroll: true });
+    };
     if (file) {
-      cellsRoot.replaceChildren(...parts, views.get(fileCell.id).root);
+      parts.push(views.get(fileCell.id).root);
+      draw();
       scheduleOutline();
       return;
     }
@@ -757,7 +764,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       parts.push(root);
     });
     if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
-    cellsRoot.replaceChildren(...parts);
+    draw();
     scheduleOutline();
   }
 
@@ -1002,6 +1009,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (current === cell) current = null;
     layout();
     scheduleSave();
+    // The keyboard goes to the same button of the cell now in its place.
+    const next = nb.cells[Math.min(index, nb.cells.length - 1)];
+    (next ? views.get(next.id).root.querySelector(".cell-more") : cellsRoot.querySelector(".empty-notebook button"))?.focus({ preventScroll: true });
     toast(`${KINDS[cell.kind].label} cell deleted.`, { action: "Undo", onAction: () => { setView(false); nb.cells.splice(index, 0, cell); layout(); scheduleSave(); } });
   }
 
@@ -1749,11 +1759,8 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   function togglePanel(id) {
     if (!sidebar.hidden && activeTab === id) { toggleSidebar(false); return; }
     openPanel(id);
-    // The panel comes after every cell in the Tab order, so the keyboard goes to it.
-    focusTab();
+    focusTab(sidebar);
   }
-
-  const focusTab = () => sidebar.querySelector("[role=tab][aria-selected=true]").focus();
 
   function showPressed() {
     for (const b of panelButtons) b.setAttribute("aria-expanded", String(!sidebar.hidden && b.dataset.panel === activeTab));
@@ -1767,27 +1774,9 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
 
   function renderSidebar() {
     if (sidebar.hidden || resting) return;
-    // The panel is drawn again when a setting is chosen in it: the keyboard
-    // stays on the control it was on.
-    const controls = () => [...sidebar.querySelectorAll("button, input, select, summary, a")];
-    const at = controls().indexOf(document.activeElement);
-    const choose = (id) => { activeTab = id; showPressed(); renderSidebar(); focusTab(); };
-    const tabs = el("div", { role: "tablist", "aria-label": "Sidebar" });
-    TABS.forEach(([id, label], i) => {
-      tabs.append(el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === activeTab), "aria-controls": "sidebar-panel", tabindex: id === activeTab ? "0" : "-1",
-        onclick: () => choose(id),
-        onkeydown: (e) => {
-          const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-          if (by) { e.preventDefault(); choose(TABS[(i + by + TABS.length) % TABS.length][0]); }
-        } }, label));
-    });
-    const closer = el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => { toggleSidebar(false); panelButtons.find((b) => b.dataset.panel === activeTab)?.focus(); } }, icon("close"));
-    const panel = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${activeTab}` });
-    sidebar.replaceChildren(el("div", { class: "sidebar-head" }, tabs, closer), panel);
-    if (activeTab === "variables") renderVariables(panel);
-    else if (activeTab === "reference") renderReference(panel);
-    else renderSettings(panel);
-    if (at >= 0) controls()[at]?.focus({ preventScroll: true });
+    drawSidebar(sidebar, { tabs: TABS, active: activeTab, close: () => toggleSidebar(false),
+      show: (id) => { activeTab = id; showPressed(); renderSidebar(); },
+      fill: { variables: renderVariables, reference: renderReference, settings: renderSettings }[activeTab] });
   }
 
   function renderVariables(panel) {
@@ -1840,7 +1829,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   }
 
   function renderSettings(panel) {
-    panel.append(el("h2", { class: "visually-hidden" }, "Settings"), settingsPanel(() => renderSidebar()));
+    panel.append(settingsPanel(() => renderSidebar()));
   }
 
   const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
@@ -2047,6 +2036,36 @@ export function askIn(output, prompt, answered) {
   field.focus();
 }
 
+// The sidebar's tabs, its Close button and the panel under them, on a
+// notebook's page and a file's. show(id): another tab was chosen. fill(panel)
+// puts in what the tab on show holds.
+export function drawSidebar(sidebar, { tabs, active, show, close, fill }) {
+  // Drawn again when a setting is chosen in it: the keyboard stays on its control.
+  const controls = () => [...sidebar.querySelectorAll("button, input, select, summary, a")];
+  const at = controls().indexOf(document.activeElement);
+  const choose = (id) => { show(id); focusTab(sidebar); };
+  const list = el("div", { role: "tablist", "aria-label": "Sidebar" }, ...tabs.map(([id, label], i) =>
+    el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === active), "aria-controls": "sidebar-panel", tabindex: id === active ? "0" : "-1",
+      onclick: () => choose(id),
+      onkeydown: (e) => {
+        const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (by) { e.preventDefault(); choose(tabs[(i + by + tabs.length) % tabs.length][0]); }
+      } }, label)));
+  // Closing goes back to the button in the bar that opened it.
+  const closer = el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => {
+    const from = document.querySelector(".masthead [aria-controls=sidebar][aria-expanded=true]");
+    close();
+    from?.focus();
+  } }, icon("close"));
+  const panel = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${active}` });
+  sidebar.replaceChildren(el("div", { class: "sidebar-head" }, list, closer), panel);
+  fill(panel);
+  if (at >= 0) controls()[at]?.focus({ preventScroll: true });
+}
+
+// The panel comes after every cell in the Tab order, so opening it takes the keyboard there.
+export const focusTab = (sidebar) => sidebar.querySelector("[role=tab][aria-selected=true]").focus();
+
 // The edge between the notebook and the sidebar. Drag it, or focus it and use
 // the arrow keys; double-click puts the width back. The width is remembered.
 const SIDEBAR_MIN = 256;
@@ -2106,7 +2125,7 @@ export function sidebarHandle(sidebar) {
 
 export function settingsPanel(rerender) {
   const s = loadSettings();
-  const wrap = el("div", {});
+  const wrap = el("div", {}, el("h2", { class: "visually-hidden" }, "Settings"));
   const segmented = (key, options, label) => {
     const group = el("div", { class: "segmented", role: "group", "aria-label": label });
     for (const [value, text] of options) {

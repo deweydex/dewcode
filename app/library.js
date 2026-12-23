@@ -614,11 +614,17 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   // ---------------------------------------------------------------- making things
 
+  // What was made opens, and the keyboard goes with it to the new page.
+  function openMade(hash) {
+    document.activeElement?.blur();
+    location.hash = hash;
+  }
+
   async function newNotebook(folder) {
-    if (folder === here() && !currentId()) { location.hash = "#/new"; return; }
+    if (folder === here() && !currentId()) { openMade("#/new"); return; }
     const nb = blankNotebook(undefined, [], folder);
     await work.saveNotebook(nb);
-    location.hash = `#/n/${nb.id}`;
+    openMade(`#/n/${nb.id}`);
   }
 
   // A file by name, ending and all: the ending says what it is, to dewcode and
@@ -657,12 +663,12 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (endingOf(wanted) === "ipynb") {
       const nb = blankNotebook(wanted.slice(0, -6), [], folder);
       await work.saveNotebook(nb);
-      location.hash = `#/n/${nb.id}`;
+      openMade(`#/n/${nb.id}`);
       return;
     }
     const { item } = await work.run(() => work.planNewFile(folder, work.freeName(wanted, "file", folder), new Uint8Array()));
     pending = item.id;
-    location.hash = `#/f/${item.id}`;
+    openMade(`#/f/${item.id}`);
   }
 
   async function newFolder(folder) {
@@ -701,7 +707,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       el("h2", { id: "examples-title" }, "Start from an example"),
       el("p", {}, "Each opens as your own copy, ready to run and change."),
       el("ul", { class: "ruled" }, ...starters.map((s) => el("li", {},
-        el("a", { class: "title", href: `#/start/${s.file}`, onclick: () => dialog.close() }, s.title), el("span", { class: "desc" }, s.description)))),
+        el("a", { class: "title", href: `#/start/${s.file}`, onclick: () => { dialog.close(); document.activeElement?.blur(); } }, s.title), el("span", { class: "desc" }, s.description)))),
       el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Cancel")));
     dialog.addEventListener("close", () => dialog.remove());
     document.body.append(dialog);
@@ -1007,7 +1013,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (!row || !item) return;
     const label = row.querySelector(":scope > .tree-row .tree-name");
     renaming = id;
-    const input = el("input", { class: "tree-rename", value: item.name, spellcheck: "false", "aria-label": `New name for the ${KIND_WORD[item.kind]} ${item.name}` });
+    const input = el("input", { class: "tree-rename", id: label.id, value: item.name, spellcheck: "false", "aria-label": `New name for the ${KIND_WORD[item.kind]} ${item.name}` });
     const note = el("p", { class: "tree-error", role: "alert", style: `--level: ${Number(row.getAttribute("aria-level"))}` });
     label.replaceWith(input);
     row.querySelector(":scope > .tree-row").after(note);

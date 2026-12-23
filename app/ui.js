@@ -174,6 +174,7 @@ export function openKeys() {
     [`${mod}+Enter`, "Run the cell and stay in it"],
     ["Escape", "Finish editing a text cell"],
     ["Tab", "Indent the line"],
+    ["Escape, then Tab", "Leave the code for the next button"],
     ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
     [`${mod}+F`, "Find and replace in the cell"],
     [`${mod}+Z`, "Undo typing in a cell"],

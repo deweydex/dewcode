@@ -2,4 +2,5 @@ pytest>=8
 pytest-xdist>=3
 pytest-timeout>=2
 playwright>=1.47
+axe-playwright-python==0.1.10  # carries axe-core 4.14.1 (MPL-2.0); the tests use only that
 ruff>=0.6
