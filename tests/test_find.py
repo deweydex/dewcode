@@ -20,7 +20,7 @@ def find(page, typed):
     field = page.get_by_role("combobox", name="Find a notebook, file, heading or setting")
     expect(field).to_be_focused()
     field.fill(typed)
-    return page.get_by_role("listbox", name="Results")
+    return page.get_by_label("Results", exact=True)  # a list to choose from, or a line that says there is none
 
 
 def option(results, label):
@@ -79,7 +79,7 @@ def test_a_slash_looks_inside_a_folder_from_the_notebook_on_show(page, tmp_path)
     expect(page.get_by_role("combobox")).to_have_value("Week 3/")
     expect(option(page.get_by_role("listbox"), "Lab")).to_be_visible()
     page.get_by_role("combobox").fill("nowhere/")
-    expect(page.get_by_role("listbox")).to_contain_text("No folder nowhere/ from here.")
+    expect(page.get_by_label("Results", exact=True)).to_contain_text("No folder nowhere/ from here.")
     assert page.errors == []
 
 

@@ -152,12 +152,13 @@ def test_restart_and_run_all_runs_every_cell_from_a_fresh_start(page):
 def test_a_small_screen_gets_a_note_that_can_be_closed(page):
     page.set_viewport_size({"width": 400, "height": 800})
     page.goto("/")
-    note = page.get_by_role("note")
+    note = page.get_by_role("complementary", name="On a small screen")
     expect(note).to_contain_text("works best on a bigger screen")
     note.get_by_role("button", name="Close").click()
     expect(note).to_be_hidden()
     page.reload()
-    expect(page.get_by_role("note")).to_be_hidden()
+    expect(page.locator(".masthead")).to_be_visible()
+    expect(note).to_be_hidden()
     page.set_viewport_size({"width": 1200, "height": 800})
 
 
