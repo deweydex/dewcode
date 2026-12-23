@@ -279,7 +279,7 @@ function go(hash, then) {
 // that, once per visit, rather than a cramped page with no explanation.
 function smallScreenNote() {
   const narrow = matchMedia("(max-width: 40rem)");
-  const note = el("div", { class: "small-screen-note", role: "note", hidden: "" },
+  const note = el("aside", { class: "small-screen-note", "aria-label": "On a small screen", hidden: "" },
     el("p", {}, "dewcode works best on a bigger screen: a laptop, a desktop, or a tablet turned sideways. You can look around here, but the cells will be cramped."),
     el("button", { type: "button", onclick: () => { sessionStorage.setItem("dewcode:small-screen-note", "closed"); note.hidden = true; } }, "Close"));
   const show = () => { note.hidden = !narrow.matches || sessionStorage.getItem("dewcode:small-screen-note") === "closed"; };
@@ -303,7 +303,15 @@ await loadStarters();
 library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), starters });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
 bar.insertBefore(findView({ library, current: () => open, go, starters }), document.getElementById("masthead-install"));
-window.addEventListener("hashchange", () => route());
+window.addEventListener("hashchange", async () => {
+  await route();
+  // The button that was pressed may be gone with the page it was on. The
+  // keyboard then goes to the new page, and not to the top of the window.
+  // As dewcode opens, nobody has pressed anything, and Tab starts at the top.
+  if (navigator.userActivation?.hasBeenActive && document.activeElement === document.body) main.focus({ preventScroll: true });
+});
+// "#main" is a place on this page and not an address of dewcode's.
+document.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 // The notebook behind a file was deleted, or its folder was; once its own page
 // has heard, it goes.
 onChange(() => queueMicrotask(() => {

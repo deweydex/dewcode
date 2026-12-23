@@ -75,7 +75,7 @@ export function icon(name) {
 // { align: "left" } for an anchor at the left of the page.
 export function menu(anchor, items, { align = "right" } = {}) {
   document.querySelector(".menu")?.remove();
-  const box = el("div", { class: "menu", role: "menu" });
+  const box = el("div", { class: "menu", role: "menu", "aria-label": anchor.getAttribute("aria-label") || anchor.textContent.trim() || "Menu" });
   for (const item of items) {
     if (!item) { box.append(el("hr")); continue; }
     if (item.note !== undefined) { box.append(el("p", { class: "menu-note", role: "presentation" }, item.note)); continue; }
@@ -83,7 +83,9 @@ export function menu(anchor, items, { align = "right" } = {}) {
       ? { label: item[0], run: item[1], disabled: item[2], cls: item[3] }
       : { ...item, cls: item.danger ? "danger" : item.cls };
     box.append(el("button", { type: "button", role: "menuitem", class: cls, disabled: disabled || undefined, "data-action": id,
-      onclick: () => { close(); run(); } }, label, key ? el("kbd", { class: "menu-key", "aria-hidden": "true" }, key) : null));
+      // Back to what opened the menu first, so that is where a window opened
+      // from here gives the keyboard back when it closes.
+      onclick: () => { close(); anchor.focus({ preventScroll: true }); run(); } }, label, key ? el("kbd", { class: "menu-key", "aria-hidden": "true" }, key) : null));
   }
   const rect = anchor.getBoundingClientRect();
   box.style.top = `${rect.bottom + window.scrollY + 4}px`;
@@ -101,6 +103,7 @@ export function menu(anchor, items, { align = "right" } = {}) {
     const buttons = [...box.querySelectorAll("button:not([disabled])")];
     const i = buttons.indexOf(document.activeElement);
     if (e.key === "Escape") { close(); anchor.focus(); }
+    else if (e.key === "Tab") { close(); anchor.focus(); }  // and Tab goes on from there
     else if (e.key === "ArrowDown") { e.preventDefault(); buttons[(i + 1) % buttons.length].focus(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); buttons[(i - 1 + buttons.length) % buttons.length].focus(); }
   };
@@ -126,14 +129,18 @@ export function ask({ title, body = [], buttons, labelled = "ask-title", onOpen 
   });
 }
 
+// Where notices are put. It is on the page from the start, since a screen
+// reader can miss a status that arrives with its words already in it.
+const notices = el("div", { role: "status" });
+document.body.append(notices);
+
 export function toast(text, { action, onAction, timeout = 6000 } = {}) {
-  document.querySelector(".toast")?.remove();
-  const box = el("div", { class: "toast", role: "status" }, text);
+  const box = el("div", { class: "toast" }, text);
   if (action) {
     box.append(" ", el("button", { type: "button", style: "color: inherit; border-color: currentColor; margin-left: 0.6rem", onclick: () => { box.remove(); onAction(); } }, action));
   }
   if (!action && timeout === 0) box.append(" ", el("button", { type: "button", style: "color: inherit; border-color: currentColor; margin-left: 0.6rem", onclick: () => box.remove() }, "Close"));
-  document.body.append(box);
+  notices.replaceChildren(box);
   if (timeout) setTimeout(() => box.remove(), timeout);
 }
 
@@ -167,6 +174,7 @@ export function openKeys() {
     [`${mod}+Enter`, "Run the cell and stay in it"],
     ["Escape", "Finish editing a text cell"],
     ["Tab", "Indent the line"],
+    ["Escape, then Tab", "Leave the code for the next button"],
     ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
     [`${mod}+F`, "Find and replace in the cell"],
     [`${mod}+Z`, "Undo typing in a cell"],

@@ -114,6 +114,7 @@ export function findView({ library, current, go, starters = [] }) {
   let data = null;      // what was gathered when the field opened
   let fixed = null;     // the Reference, the Tour and settings: they don't change while the page is open
   let gathering = null;
+  let from = null;      // where the keyboard was, to go back to
 
   // ---------------------------------------------------------------- gathering
 
@@ -289,6 +290,7 @@ export function findView({ library, current, go, starters = [] }) {
     setActive(active);
     open(true);
     const count = results.filter((r) => r.group !== "none").length;
+    list.setAttribute("role", count ? "listbox" : "group");  // words alone aren't a list to choose from
     if (input.value.trim()) tell(count ? plural(count, "result") : "No results");
   }
 
@@ -317,7 +319,7 @@ export function findView({ library, current, go, starters = [] }) {
     open(false);
     if (clear) input.value = "";
     root.classList.remove("open");
-    if (back && document.activeElement === input) input.blur();
+    if (back && document.activeElement === input) { if (from?.isConnected) from.focus({ preventScroll: true }); else input.blur(); }
   }
 
   function tell(text) { said.textContent = ""; requestAnimationFrame(() => { said.textContent = text; }); }
@@ -375,7 +377,7 @@ export function findView({ library, current, go, starters = [] }) {
     input.select();
   }
 
-  input.addEventListener("focus", () => { root.classList.add("open"); prepare(); update(); });
+  input.addEventListener("focus", (e) => { from = e.relatedTarget; root.classList.add("open"); prepare(); update(); });
   input.addEventListener("input", () => update());
   input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) close({ back: false }); }, 0));
   input.addEventListener("keydown", (e) => {
@@ -383,6 +385,7 @@ export function findView({ library, current, go, starters = [] }) {
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
     else if (e.key === "Enter") { e.preventDefault(); if (active >= 0) choose(active, e.shiftKey); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (input.value) { input.value = ""; update(); } else close(); }
+    else if (e.key === "Tab") close({ back: false });  // or the list, which scrolls, would be the next stop
   });
   opener.addEventListener("click", () => focus());
   document.addEventListener("keydown", (e) => {

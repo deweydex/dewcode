@@ -162,6 +162,8 @@ export async function openDownloadDialog(nb, { own }) {
     own ? el("p", { class: "handin-last" }, `Last downloaded: ${ago(lastDownloads()[nb.id])}`) : "",
     el("div", { class: "handin-foot" }, said,
       el("div", { class: "dialog-actions" }, linkButton, el("button", { type: "button", onclick: () => dialog.close() }, "Close"), downloadButton)));
+  // Enter in a choice or a name downloads, as in any form.
+  dialog.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); downloadButton.click(); } });
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
   refresh();

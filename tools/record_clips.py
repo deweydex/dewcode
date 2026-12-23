@@ -452,14 +452,16 @@ def move_a_slider(page):
 def see_the_names(page):
     open_work(page, notebook("Marks", ["python", 'marks = {"Aoife": 72, "Cian": 58}\ntop = max(marks.values())'], ["python", 'marks["Sam"] = 81\ntop = max(marks.values())']))
     fold_column(page)
+    # A window as narrow as the frame, so that the code and the panel are both whole in it.
+    page.set_viewport_size({"width": FRAME[0], "height": WINDOW[1]})
+    page.add_style_tag(content=".small-screen-note { display: none !important } .sidebar { width: 17rem !important }")
     first, second = cell(page, 0), cell(page, 1)
     wait = ran(page, first)
     first.locator(".run-button").click()
     wait()
     caret_at_end(page, second)
-    take = film(page, *corner(first, left=20, top=70))
+    take = film(page, 0, 0)
     take.look(0.5)
-    take.pan(x=WINDOW[0] - FRAME[0])
     take.click(page.get_by_role("button", name="Variables"), wait=lambda: page.locator(".sidebar").wait_for(), then=1)
     take.click(second.locator(".cm-content"), then=0.2, seconds=0.4)
     take.press("Shift+Enter", wait=ran(page, second), then=2)
@@ -474,6 +476,7 @@ def see_the_names(page):
 def ask_a_table(page):
     open_work(page, notebook("Films", ["sql", FILMS_SQL], ["sql", ""]))
     fold_column(page)
+    page.add_style_tag(content="main { padding-bottom: 24rem }")   # so the second cell can go to the top, with room for its answer
     first, second = cell(page, 0), cell(page, 1)
     wait = ran(page, first)
     first.locator(".run-button").click()
@@ -555,7 +558,7 @@ def look_something_up(page):
 @clip("find")
 def find_by_typing(page):
     open_work(page, folder("Week 3"), file("films.csv", FILMS, "Week 3"), notebook("Lab", ["text", "# Films\nUpload your own list, then sort it."], ["python", "print('films')"], inside="Week 3"))
-    take = film(page, WINDOW[0] - FRAME[0], 0)
+    take = film(page, 160, 0)   # where the whole search box fits
     take.look(0.3)
     take.press("ControlOrMeta+K", wait=lambda: page.locator(".find-results").wait_for(), then=0.3)
     take.type("upload", rate=9, then=1.2)
@@ -627,6 +630,7 @@ def open_a_handout(page):
 def get_it_back(page):
     open_work(page, folder("Week 1"), notebook("Lab", ["text", "# Lab 1"], inside="Week 1"), notebook("Essay notes", ["text", "# Essay notes"]), notebook("Lab 2", ["text", "# Lab 2: loops"], ["python", "for n in range(3):\n    print(n)"]), python=False)
     row = page.get_by_role("treeitem", name="Essay notes", exact=True)
+    page.set_viewport_size({"width": 1040, "height": WINDOW[1]})   # so that the message, in the middle, is whole in the frame
     take = film(page, 0, WINDOW[1] - FRAME[1])
     take.pan(y=60, seconds=0.05)
     take.pictures.clear()

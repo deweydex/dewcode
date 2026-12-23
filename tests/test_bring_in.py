@@ -8,7 +8,8 @@ import json
 import re
 import zipfile
 
-from helpers import add_cell, wait_for_notebook
+from conftest import needs_python
+from helpers import add_cell, new_notebook, output, run, wait_for_notebook
 from playwright.sync_api import expect
 from test_folders import (
     add_files,
@@ -42,6 +43,17 @@ def notebook_file(path, name=None):
     """An .ipynb on the computer; name: the one dewcode wrote inside it."""
     path.write_text(json.dumps({**NOTEBOOK, "metadata": {"dewcode": {"name": name}} if name else {}}))
     return str(path)
+
+
+@needs_python
+def test_a_notebook_added_over_an_unused_one_can_be_run(page, tmp_path):
+    # The unused notebook goes as the added one opens, while Python starts.
+    new_notebook(page)
+    path = tmp_path / "Lab.ipynb"
+    path.write_text(json.dumps({**NOTEBOOK, "cells": [{**NOTEBOOK["cells"][0], "source": ["print(6 * 7)"]}]}))
+    add_files(page, [str(path)])
+    expect(page.locator(".nb-name")).to_have_value("Lab")
+    assert "42" in output(run(page, page.locator(".cell")))
 
 
 def test_one_notebook_added_opens_and_several_things_are_added_and_said(page, tmp_path):

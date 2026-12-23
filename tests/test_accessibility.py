@@ -1,0 +1,257 @@
+"""Every screen under axe's rules for accessibility, and the keyboard alone.
+
+axe finds a part of what can go wrong: DESIGN.md, Accessibility, says what it
+can't tell. It is in requirements-dev.txt, and no page of dewcode loads it.
+"""
+
+import json
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+from conftest import needs_python
+from helpers import PYTHON_START, add_cell, new_notebook, open_settings
+from playwright.sync_api import expect
+from test_open_files import item, lab, open_file, picture, row_menu, view
+
+AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
+
+# Every rule for WCAG 2.1 A and AA, and axe's own good practice, in the light
+# look. The other looks differ in colour alone, so only those rules run again.
+# High contrast is held to AAA.
+EVERY_RULE = {"type": "tag", "values": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]}
+COLOUR = {"type": "rule", "values": ["color-contrast", "link-in-text-block"]}
+STRONGER = {"type": "rule", "values": ["color-contrast-enhanced", "link-in-text-block"]}
+LOOKS = [("light", "normal", EVERY_RULE), ("dark", "normal", COLOUR), ("light", "high", STRONGER), ("dark", "high", STRONGER)]
+
+# What axe finds that is right as it is: the rule, where, and why.
+RIGHT_AS_IT_IS = [
+    ("label-content-name-mismatch", "[role=treeitem]", "a row of the column holds the rows inside it, and is called by its own name alone"),
+    ("region", ".library-handle", "the column's edge stands between two landmarks, and says which one it moves"),
+    ("region", "[role=menu]", "a menu is over the page while it is open, and gives the keyboard back to its button"),
+    ("region", ".tip", "a tip is read with the control it describes, wherever it is on the page"),
+    ("empty-table-header", ".output th", "pandas leaves the corner of a table empty, and what code makes is shown as it is"),
+]
+
+# The page inside a Web cell is the student's own, so frames are left out.
+RUN_AXE = """async ([rules, right]) => {
+  const { violations } = await axe.run({ runOnly: rules, iframes: false, resultTypes: ["violations"] });
+  const allowed = (rule, at) => right.some(([id, where]) => id === rule && document.querySelector(at).matches(where));
+  return violations.flatMap(({ id, nodes }) => nodes.filter((n) => !allowed(id, n.target[0]))
+    .map((n) => `${id} at ${n.target[0]}\\n    ${n.html.slice(0, 200)}\\n    ${n.failureSummary.replace(/\\s+/g, " ")}`));
+}"""
+
+
+def faults(page, screen):
+    """What axe finds on the page as it stands, in each look."""
+    page.evaluate("(source) => { if (!window.axe) (0, eval)(source); }", AXE)
+    found = []
+    for theme, contrast, rules in LOOKS:
+        page.emulate_media(color_scheme=theme, reduced_motion="reduce")
+        page.evaluate("async (contrast) => (await import('/app/settings.js')).updateSettings({ contrast })", contrast)
+        found += [f"{screen} ({theme}, {contrast} contrast): {fault}" for fault in page.evaluate(RUN_AXE, [rules, RIGHT_AS_IT_IS])]
+    return found
+
+
+# ---------------------------------------------------------------- the screens
+# Each walk goes from screen to screen in one page, naming each as it arrives.
+
+def pages_about_dewcode(page):
+    page.goto("")
+    expect(page.locator("#intro .cm-content")).to_be_visible()
+    yield "a first visit, with the Tour under it"
+    for name in ("features", "teach", "about", "reference"):
+        page.goto(f"#/{name}")
+        page.locator(f"[data-page={name}] h2").first.wait_for()
+        yield name
+
+
+def my_work(page):
+    lab(page, ("marks.csv", b"name,mark\nAoife,71\n"), ("page.html", b"<h1>Hello</h1>"), ("notes.md", b"# Notes"), ("dot.png", picture(4, 4)))
+    row_menu(page, "notes.md", "Delete")
+    item(page, "Recently deleted").locator(".tree-row").click()
+    yield "the column, with Recently deleted open"
+    page.get_by_role("button", name="New notebook, folder or files").click()
+    yield "the + menu"
+    page.keyboard.press("Escape")
+    row_menu(page, "Lab", "Move to…")
+    yield "Move to"
+    page.keyboard.press("Escape")
+    row_menu(page, "Lab", "Rename")
+    page.keyboard.type("a/b")
+    page.keyboard.press("Enter")
+    yield "a name that can't be used"
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Where to go in dewcode").click()
+    yield "coming back, with the band open"
+    page.get_by_role("button", name="Where to go in dewcode").click()
+    page.locator(".masthead").get_by_role("button", name="More for this notebook").click()
+    page.get_by_role("menuitem", name="Download or share…").click()
+    yield "Download or share"
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Keep in a folder…").click()
+    yield "the guide to keeping work in a folder"
+    page.keyboard.press("Escape")
+    for action, window in (("start from an example", "Start from an example"), ("keys", "Keys"), ("give feedback", "Give feedback")):
+        find_and_do(page, action)
+        page.get_by_role("dialog", name=window).wait_for()
+        yield f"the window {window}"
+        page.keyboard.press("Escape")
+    find = page.get_by_role("combobox", name="Find a notebook")
+    for typed in ("", "lab", "zzzz"):
+        find.fill(typed)
+        yield f"Find, with {typed or 'nothing'} typed"
+    find.fill("")
+    page.keyboard.press("Escape")
+    open_file(page, "marks.csv")
+    yield "a file as a table"
+    view(page, "Text")
+    page.get_by_role("button", name="Reference").click()
+    yield "a file as text, and the Reference beside it"
+    open_file(page, "dot.png")
+    yield "a picture"
+    open_file(page, "page.html")
+    page.locator(".file-page iframe").wait_for()
+    yield "an .html file, and the page it makes"
+    page.set_viewport_size({"width": 390, "height": 800})
+    yield "a narrow window"
+
+
+CELLS = [
+    ("markdown", "text", "# Marks\n\nSome *words*, a [link](https://example.org), `code` and $x^2$.\n\n| Name | Mark |\n|---|---|\n| Aoife | 71 |"),
+    ("code", "python", "import pandas as pd\npd.DataFrame({'mark': [71]})  # a table"),
+    ("code", "python", "from ipywidgets import interact\n\n@interact(n=(1, 5), colour=['red', 'blue'], word='hi', loud=False)\ndef show(n, colour, word, loud):\n    print(word * n)"),
+    ("markdown", "sql", "```sql\nSELECT 'Aoife' AS name, 71 AS mark -- a table\n```"),
+    ("markdown", "javascript", "```javascript\nconst total = [1, 2].length; // a comment\nconsole.log(`${total}`, true);\n```"),
+    ("markdown", "web", "```html\n<h1 class=\"top\">Hello</h1>\n```"),
+    ("code", "python", "open('marks.csv')"),  # an error, and last, as Run all stops at one
+]
+EVERY_KIND = json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
+    {"cell_type": kind, "source": source, "metadata": {"dewcode": {"kind": language}}, **({"outputs": [], "execution_count": None} if kind == "code" else {})}
+    for kind, language, source in CELLS]}).encode()
+
+
+def a_notebook(page):
+    new_notebook(page)
+    page.locator("input[aria-label='Add files']").set_input_files({"name": "Every kind.ipynb", "mimeType": "application/json", "buffer": EVERY_KIND})
+    expect(page.locator(".cell")).to_have_count(len(CELLS))
+    yield "each kind of cell, not run"
+    page.get_by_role("button", name="Run all").click()
+    expect(page.locator(".output .error")).to_be_visible(timeout=PYTHON_START)
+    page.get_by_role("button", name="Variables").click()
+    yield "each kind of cell with its output, and Variables"
+    open_settings(page)
+    yield "Settings"
+    page.locator(".cell").first.get_by_role("button", name="Edit").click()
+    page.get_by_role("tab", name="Reference").click()
+    page.locator(".sidebar summary").first.click()
+    yield "words being written, and the Reference beside them"
+    page.get_by_role("button", name="More for this cell").first.click()
+    yield "a cell's menu"
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="File", exact=True).click()
+    page.locator(".file-cell").wait_for()
+    yield "File view"
+
+
+@pytest.mark.parametrize("walk", [pages_about_dewcode, my_work, pytest.param(a_notebook, marks=needs_python)])
+def test_axe_finds_nothing_wrong_on_any_screen(page, walk):
+    found = [fault for screen in walk(page) for fault in faults(page, screen)]
+    assert not found, "\n".join(found)
+
+
+# ---------------------------------------------------------------- the keyboard
+
+def tab_to(page, control, most=12):
+    """Press Tab until this control has the keyboard."""
+    for _ in range(most):
+        page.keyboard.press("Tab")
+        if control.evaluate("(at) => at === document.activeElement"):
+            return
+    raise AssertionError(f"Tab was pressed {most} times and didn't reach {control}")
+
+
+def find_and_do(page, words):
+    page.keyboard.press("ControlOrMeta+k")
+    page.keyboard.type(words)
+    expect(page.locator(".find-action[aria-selected=true], .find-answer[aria-selected=true]")).to_be_visible()
+    page.keyboard.press("Enter")
+
+
+@needs_python
+def test_a_notebook_is_made_run_and_downloaded_by_keyboard_alone(page):
+    # On a slow connection, where the Tour hasn't come yet.
+    page.add_init_script("const get = window.fetch; window.fetch = (what, ...how) => String(what).includes('tour.ipynb') ? new Promise(() => {}) : get(what, ...how);")
+    page.goto("")
+    expect(page.locator("#intro .cm-content")).to_be_visible()
+    find_and_do(page, "new notebook")
+    page.locator(".empty-notebook").wait_for()
+    expect(page.locator("#main")).to_be_focused()  # the keyboard goes to the page that opened
+    tab_to(page, page.get_by_role("button", name="+ Python"))
+    page.keyboard.press("Enter")
+    page.keyboard.type("print(6 * 7)")
+    page.keyboard.press("Escape")  # Tab alone indents
+    tab_to(page, page.get_by_role("button", name="Run", exact=True))
+    page.keyboard.press("Enter")
+    expect(page.locator(".cell .output")).to_contain_text("42", timeout=PYTHON_START)
+    find_and_do(page, "download")
+    page.get_by_role("dialog").wait_for()
+    with page.expect_download() as download:
+        page.keyboard.press("Enter")
+    assert "print(6 * 7)" in Path(download.value.path()).read_text(encoding="utf-8")
+
+
+def test_a_cells_tools_show_on_hover_and_on_focus_and_tab_reaches_them(page):
+    new_notebook(page)
+    add_cell(page, "python", "x = 1")
+    add_cell(page, "python", "y = 2")
+    cell = page.locator(".cell").first  # not the one being worked on
+    tools = [cell.locator(".cell-grip"), cell.locator(".cell-kind"), cell.locator(".cell-more")]
+    page.mouse.move(0, 0)
+    page.emulate_media(reduced_motion="reduce")
+    expect(tools[0]).to_have_css("opacity", "0")
+    cell.hover()
+    for tool in tools:
+        expect(tool).to_have_css("opacity", "1")
+    page.mouse.move(0, 0)
+    page.locator(".nb-name").focus()
+    for tool in tools:
+        tab_to(page, tool)
+        expect(tool).to_have_css("opacity", "1")
+
+
+def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
+    page.goto("")
+    expect(page.locator("#intro .cm-content")).to_be_visible()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")  # the link that skips to the page
+    expect(page.locator("main")).to_be_focused()
+    new_notebook(page)
+    more = add_cell(page, "python", "x = 1").locator(".cell-more")
+    add_cell(page, "text", "Some words")
+    page.keyboard.press("Escape")  # finishes writing
+    expect(page.locator(".cell-prose")).to_be_focused()
+    # A menu, a window, Find and the panel each go back to where they were opened.
+    for opened in ("Enter", "ControlOrMeta+k"):
+        more.focus()
+        page.keyboard.press(opened)
+        expect(more).not_to_be_focused()
+        page.keyboard.press("Escape")
+        expect(more).to_be_focused()
+    find_and_do(page, "download")
+    page.get_by_role("dialog").wait_for()
+    page.keyboard.press("Escape")
+    expect(more).to_be_focused()
+    settings = page.locator(".masthead").get_by_role("button", name="Settings")
+    settings.focus()
+    page.keyboard.press("Enter")
+    tab_to(page, page.get_by_role("button", name="Close the sidebar"))
+    page.keyboard.press("Enter")
+    expect(settings).to_be_focused()
+    # What was pressed goes with the cell, and the next cell is there.
+    more.focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Enter")
+    expect(page.locator(".cell")).to_have_count(1)
+    expect(page.locator(".cell .cell-more")).to_be_focused()
