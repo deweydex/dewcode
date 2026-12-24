@@ -1,0 +1,54 @@
+# Choices
+
+The few large choices the code can't explain by itself, and what would change
+each. When one stops being true, take it out.
+
+**Nothing to build, and no framework.** The files in the repository are the
+files the site serves, so anyone who can read JavaScript can change dewcode with
+a text editor. *What would change it:* a part that can't be kept readable by hand.
+
+**No accounts and no server.** There is nothing to sign up for, nothing to pay
+for and nobody's work to lose or leak. The price is that work is on one computer.
+*What would change it:* a school that needs work to follow a student, and someone
+to look after a server for years.
+
+**No start page.** The newest notebook opens. On a first visit, a cell to run is
+there above the Tour. *What would change it:* watching students not know where
+they are.
+
+**One tree, which Python sees too.** My work in the column is the folder `/work`
+to code, so a path means what it will mean on any computer. A missing file is the
+mistake beginners meet most. *What would change it:* nothing we can think of.
+
+**Both kept.** When two tabs, or dewcode and a folder on the computer, have each
+changed the same thing, both versions stay and the student is told. An extra copy
+is a small nuisance, and a lost evening is not.
+
+**Work kept in a folder goes both ways.** In Chrome and Edge a student can choose
+a folder, and dewcode keeps it and My work the same. That is about 1,000 lines,
+the hardest here. *What would change it:* finding that nobody edits the files
+there, when a copy that only goes out would do.
+
+**One Python for each notebook.** Its names are its own, as in Jupyter, and
+opening another notebook starts another Python. Looking at a file keeps the
+notebook's Python waiting. *What would change it:* a computer in a classroom that
+can hold two.
+
+**numpy, pandas and matplotlib are loaded before the first cell runs.** An import
+is then instant, and the first Run waits longer. *What would change it:* timing
+the first Run on a school's network.
+
+**Jupyter's file format, and a real page for Web cells.** A notebook opens in
+Jupyter, Colab and VS Code, and a Web cell can become ordinary files.
+
+**Anything from someone else is closed off.** A page or a script a cell makes runs
+in a frame that can't reach dewcode, and HTML in a notebook is cleaned before it
+is shown, because every notebook in the browser shares one storage.
+
+**One service worker does two jobs.** It lets Python wait for `input()` and be
+stopped, which needs headers the host can't send, and it keeps dewcode for
+working offline. *What would change it:* a host that sends the headers.
+
+**Tested in Chromium only.** Firefox and Safari are not tested yet, and the page
+for teachers says so. *What would change it:* the first student with a Mac. It
+should change before then.

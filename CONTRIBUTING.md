@@ -1,62 +1,139 @@
-# Contributing to dewcode
+# Changing dewcode
 
-Thank you for helping. The most useful thing most people can send is a report:
-what you did, what you expected, and what happened instead.
+The most useful thing most people can send is a report: what you did, what you
+expected, and what happened instead.
 [Open an issue](https://github.com/deweydex/dewcode/issues/new) for that.
 
-For a change to the code, read [DESIGN.md](DESIGN.md) first. It says what
-dewcode is for, the principles it keeps, and what is planned next.
+This page is for a change to the code. It takes about ten minutes to read.
 
-## Setting Up
+## See It Run
 
 ```bash
+python3 -m http.server 8000
+```
+
+Open http://localhost:8000. Each file comes fresh from the disk, so reloading
+the page shows your change. There is nothing to build. To see dewcode as it is
+published, and without the internet, run `python3 tools/gather_site.py _site`,
+serve that folder, and open http://127.0.0.1:8000.
+
+## How It Is Built
+
+dewcode is plain JavaScript modules in `app/`, one stylesheet, and one page,
+`index.html`. The part after `#` in the address says what the page shows, and
+`main.js` reads it. Python runs beside the page, in a worker, so the page never
+waits for it.
+
+The code is in four layers. Each uses only the ones before it.
+
+| Layer | What it knows | Files in `app/` |
+|---|---|---|
+| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `fileview` `zip` `words` `config` |
+| **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
+| **Running** | Code: Python's worker, and the closed-off frame for JavaScript | `engine` `javascript`, with `engine/worker.js` and `python/` |
+| **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
+
+Every file begins with a few lines on what it is for. Read those first.
+
+**Three journeys** go through most of it:
+
+- **A line is typed.** The cell's editor (`cellview.js`) changes the cell and
+  tells the notebook's saver. Half a second after the last change, `work.js`
+  checks that nothing else wrote the notebook meanwhile. If something did, both
+  versions are kept. The notebook then goes into the browser's storage, other
+  tabs hear about it, and the line under the title says "Saved".
+- **Run is pressed.** `notebook.js` sends the code to the worker. The worker
+  loads any package it imports, then runs it among the names all the cells
+  share. What it prints, shows or fails at comes back as messages, and
+  `outputs.js` draws each as it arrives. If the code wrote or deleted files, the
+  worker says which, and `work.js` puts them in My work.
+- **A file is moved.** The column asks `tree.js` for a plan: what would change,
+  and which paths in the student's code would no longer find their file. If any
+  would not, the student is asked. `work.js` then carries the plan out in the
+  storage, in Python's copy and in the folder on the computer.
+
+So the page, Python and the folder each hold a copy of My work. `work.js` is
+where they meet, and nothing is thrown away when they differ.
+
+## Find Your Way
+
+The code uses the words on the screen. To find the code behind something, search
+`app/` for its label.
+
+| Word | What it is |
+|---|---|
+| My work | the student's folders, notebooks and files: one tree, which Python calls `/work` |
+| the bar | the row along the top, with the mark at its left |
+| the column | My work, on the left |
+| the panel | Variables, Reference and Settings, on the right |
+| the intro | what the mark opens, under the bar: on a first visit, a cell to try |
+| a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
+| the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |
+
+Every button and menu item is one line in `actions.js`: its word, the other
+words a student might type for it, and where it lives. The menus and Find are
+drawn from that list.
+
+## Test a Change
+
+A test checks a promise to a student or a teacher, and its name says the
+promise. There are three kinds, and a promise belongs in the first that can
+hold it.
+
+| Kind | Where | What it needs |
+|---|---|---|
+| A rule | `tests/rules/` | Node. All of them take a second |
+| Python's own | `tests/test_runtime.py`, `test_widgets.py`, `test_jupyter.py` | Python |
+| A page | the other `tests/test_*.py` | a browser. A file takes about a minute |
+
+```bash
+node --test "tests/rules/*.test.js"
+
 pip install -r requirements-dev.txt
 python3 -m playwright install chromium
-python3 tools/fetch_pyodide.py          # a trimmed Pyodide for the tests, ~35 MB
+python3 tools/fetch_pyodide.py       # Python for the tests, about 35 MB
+DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest tests/test_folders.py
 ```
 
-## Running the Checks
+Without `DEWCODE_PYODIDE_DIR`, the tests that run Python in the page are skipped.
+
+See a new test fail before you trust it: break the thing it checks, and run it.
+GitHub runs everything on each pull request, in about ten minutes, and `ruff`
+and ESLint too:
 
 ```bash
-ruff check .
-npm ci --prefix tools/lint              # once: the JavaScript check's own tools
-npm run lint --prefix tools/lint
-DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest -n 4
+python3 -m ruff check .
+npm ci --prefix tools/lint && npm run lint --prefix tools/lint
 ```
 
-To try it by hand, run `python3 -m http.server` here and open
-`http://localhost:8000`. At that address each file comes fresh from the disk,
-so a reload shows your change. To see dewcode as it is published, and without
-the internet, serve what `python3 tools/gather_site.py _site` makes, at
-`http://127.0.0.1:8000`.
+## What to Hold To
 
-Without `DEWCODE_PYODIDE_DIR`, the tests that run Python are skipped and the
-rest still run. CI runs everything on every pull request.
+- **The first minute matters most.** A student opens dewcode in their first week,
+  has never seen a notebook, and should have run something before reading much.
+- **What is learned here is right elsewhere.** Where Python or Jupyter has a way
+  of doing something, dewcode does it that way.
+- **Work is never lost.** Two versions are both kept, a delete can be undone, and
+  a save that fails says so.
+- **Nothing half-works.** What a browser can't do is left out, and said.
+- **Nothing leaves the browser** unless the student sends it. What arrives from
+  someone else runs nothing until Run is pressed.
 
-## Where Things Are
+**Words.** Students read every message in their first weeks. Say what happened
+and what to do next. Errors don't apologise and aren't vague. One word for each
+thing: Run, Restart Python, Duplicate, Delete, Download or share, Add files. An
+ellipsis (Rename…) promises a window. Delete is last in every menu.
 
-`DESIGN.md` has a map of the files under "How It Is Built". In short: the page
-is `index.html` and `app/`, Python runs in `engine/worker.js`,
-`python/dewcode_runtime.py`, `python/dewcode_widgets.py` (for `interact()`) and
-`python/dewcode_modules.py` (for modules that have changed),
-the look is `style/dewcode.css`, and the Tour
-and examples are `.ipynb` files in `notebooks/` and `examples/`.
+**The keyboard.** Everything can be done without a mouse, and no key is the only
+way to do anything.
 
-## Rules the Checks Hold You To
+**Comments.** Say why, and only where a reader would otherwise "fix" it. A reason
+lives beside the code it explains.
 
-- **Every address outside dewcode lives in `app/config.js`.** A test fails if
-  another file names GitHub, dewlab or the Pyodide CDN.
-- **The Tour and every example run without errors.** If you change
-  how something works, change the Tour's cell that shows it.
-- **`vendor/` is built from `vendor-src/`.** After changing `vendor-src/`, run
-  `npm ci && npm run build` there and commit the result. CI rebuilds it and
-  fails if the two differ.
-- **New colours pass contrast.** Each accent is checked at WCAG AA, as text on
-  the page and under text, in both themes.
+## Things the Checks Hold
 
-## Writing for Students
-
-Help, the examples, and every message the page shows are read by students,
-often in their first week of programming. Say what happened and what to do
-next, in plain words. Errors don't apologise and aren't vague. Define a term
-the first time it appears.
+- Every address outside dewcode is in `app/config.js`.
+- Every cell of the Tour and the examples runs.
+- `vendor/` is built from `vendor-src/`: change that, run `npm ci && npm run build`
+  there, and commit both.
+- Colours can be read: every look passes WCAG AA, and high contrast AAA.
+- A rule uses no page and no storage, and no part uses a page.
