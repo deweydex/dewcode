@@ -1,0 +1,169 @@
+"""Whole tasks: a person's way through dewcode from one end to the other, in a
+real browser with real Python. A few faults only show when one thing follows
+another. (The sixth, a notebook made, run and downloaded with the keyboard
+alone, is in test_accessibility.py.)"""
+
+import contextlib
+import json
+import zipfile
+
+from conftest import needs_python
+from helpers import (
+    PYTHON_START,
+    add_cell,
+    download_as,
+    new_notebook,
+    output,
+    restart_python,
+    run,
+    set_code,
+    wait_for_notebook,
+)
+from playwright.sync_api import expect
+from test_folders import add_files, item, new_folder, open_row
+from test_open_files import made, picture, title
+
+
+def code(source):
+    return {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": source}
+
+
+@contextlib.contextmanager
+def another_computer(browser, site_url):
+    """A page in a browser that has never opened dewcode."""
+    context = browser.new_context(base_url=site_url, accept_downloads=True)
+    try:
+        yield context.new_page()
+    finally:
+        context.close()
+
+
+def run_all(page, last):
+    page.get_by_role("button", name="Run all").click()
+    expect(page.locator(".cell .cell-count").last).to_have_text(last, timeout=PYTHON_START)
+
+
+@needs_python
+def test_a_first_visit(page):
+    # The cell in the band is changed and run before anything else is read.
+    page.goto("")
+    first = page.locator("#intro")
+    set_code(page, first.get_by_role("textbox", name="Python, a cell to try"), 'name = "Aoife"\nprint("Hello,", name)')
+    first.get_by_role("button", name="Run").click()
+    expect(first.locator(".output")).to_have_text("Hello, Aoife", timeout=PYTHON_START)
+    first.get_by_role("button", name="Carry on in my own notebook").click()
+    wait_for_notebook(page)
+    page.get_by_role("textbox", name="Notebook name").fill("My first notebook")
+    run(page, page.locator(".cell").first)
+    run(page, add_cell(page, "python", "len(name)"))
+    # The next day, dewcode opens at that notebook, as it was left.
+    page.goto("about:blank")
+    page.goto("")
+    wait_for_notebook(page)
+    expect(page.get_by_role("textbox", name="Notebook name")).to_have_value("My first notebook")
+    assert [output(cell).strip() for cell in page.locator(".cell").all()] == ["Hello, Aoife", "5"]
+    assert page.errors == []
+
+
+@needs_python
+def test_a_class(page, browser, site_url, tmp_path):
+    handout = tmp_path / "Week 3.zip"
+    with zipfile.ZipFile(handout, "w") as z:
+        z.writestr("Week 3/Lab.ipynb", json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
+            {"cell_type": "markdown", "metadata": {}, "source": "# Marks"},
+            code("import csv\nfrom helper import mean\nmarks = [int(row['mark']) for row in csv.DictReader(open('data/marks.csv'))]"),
+            code("mean(marks)"), code("# Your answer: the highest mark\n")]}))
+        z.writestr("Week 3/helper.py", "def mean(marks):\n    return sum(marks) / len(marks)\n")
+        z.writestr("Week 3/data/marks.csv", "name,mark\nAoife,71\nSam,64\n")
+    # The student opens what the teacher sent, runs it, and answers.
+    page.goto("#/new")
+    wait_for_notebook(page)
+    add_files(page, [str(handout)])
+    open_row(page, "Week 3")
+    item(page, "Lab").locator(".tree-name").click()
+    expect(page.locator(".nb-name")).to_have_value("Lab")
+    run_all(page, "[3]")
+    assert "67.5" in output(page.locator(".cell").nth(2))
+    answer = page.locator(".cell").nth(3)
+    set_code(page, answer.locator(".cm-content"), "max(marks)")
+    run(page, answer)
+    page.get_by_role("button", name="Download or share").click()
+    page.get_by_role("dialog", name="Download or share").get_by_label("Your name, for files you hand in").fill("Sam Okafor")
+    handed_in = download_as(page, "and the files it uses (.zip)")
+    assert handed_in.suggested_filename == "Sam Okafor - Week 3 - Lab.zip"
+    path = tmp_path / handed_in.suggested_filename
+    handed_in.save_as(path)
+    # The teacher sees the answer without running anything, and gets it again.
+    with another_computer(browser, site_url) as teacher:
+        new_notebook(teacher)
+        add_files(teacher, [str(path)])
+        open_row(teacher, "Sam Okafor - Week 3 - Lab")
+        item(teacher, "Lab").locator(".tree-name").click()
+        expect(teacher.locator(".nb-name")).to_have_value("Lab")
+        answer = teacher.locator(".cell").nth(3)
+        assert output(answer).strip() == "71"
+        run_all(teacher, "[3]")
+        assert output(answer).strip() == "71"
+    assert page.errors == []
+
+
+@needs_python
+def test_something_goes_wrong(page):
+    new_notebook(page)
+    marks = add_cell(page, "python", "marks = {'Aoife': 71}")
+    total = add_cell(page, "python", "total = 0\nfor name in marks:\n    total += mraks[name]\ntotal")
+    run(page, marks)
+    run(page, total)
+    error = total.locator(".output .error")
+    expect(error).to_contain_text("mraks")
+    expect(error).to_contain_text("line 3")
+    expect(error).to_contain_text("Did you mean: 'marks'?")
+    expect(error.locator(".hint")).to_contain_text("check the spelling")
+    set_code(page, total.locator(".cm-content"), "total = 0\nfor name in marks:\n    total += marks[name]\ntotal")
+    run(page, total)
+    assert output(total).strip() == "71"
+    # An endless loop is stopped, and what was worked out is still there.
+    loop = add_cell(page, "python", "n = 0\nwhile n < 10:\n    total = total + 0")
+    loop.locator(".run-button").click()
+    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Stop", exact=True).click()
+    expect(loop.locator(".output .error")).to_contain_text("Stopped", timeout=15_000)
+    set_code(page, loop.locator(".cm-content"), "n = 0\nwhile n < 10:\n    n = n + 1\nn, total")
+    run(page, loop)
+    assert output(loop).strip() == "(10, 71)"
+    # From the top, in a Python that has forgotten everything.
+    restart_python(page)
+    run_all(page, "[3]")
+    assert output(loop).strip() == "(10, 71)"
+    assert page.errors == []
+
+
+def test_a_web_page(page, tmp_path):
+    new_notebook(page)
+    page.locator(".nb-name").fill("Lab")
+    new_folder(page, "images")
+    (tmp_path / "cat.png").write_bytes(picture(12, 7))
+    add_files(page, [str(tmp_path / "cat.png")], folder="images")
+    cell = add_cell(page, "web", '<title>My cat</title>\n<h1>Cat</h1>\n<img src="images/cat.png" alt="A cat">',
+                    css="h1 { color: rgb(1, 2, 3); }", js="document.querySelector('h1').textContent += '!';")
+
+    def expect_whole(shown):
+        expect(shown.get_by_role("heading")).to_have_text("Cat!")
+        expect(shown.get_by_role("heading")).to_have_css("color", "rgb(1, 2, 3)")
+        assert shown.get_by_role("img", name="A cat").evaluate("(i) => i.decode().then(() => i.naturalWidth)") == 12
+
+    run(page, cell)
+    expect_whole(cell.locator("iframe.web-frame").content_frame)
+    cell.get_by_role("button", name="More for this cell").click()
+    page.get_by_role("menuitem", name="Make a project of it").click()
+    expect(title(page)).to_have_value("index.html")
+    expect_whole(made(page))
+    # All of it, on a computer that has no dewcode.
+    with page.expect_download() as info:
+        page.get_by_role("button", name="Download all").click()
+    info.value.save_as(tmp_path / "site.zip")
+    with zipfile.ZipFile(tmp_path / "site.zip") as z:
+        z.extractall(tmp_path / "site")
+    assert page.errors == []
+    page.goto((tmp_path / "site" / "My work" / "My cat" / "index.html").as_uri())
+    expect_whole(page)
