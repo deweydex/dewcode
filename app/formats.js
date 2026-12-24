@@ -6,7 +6,7 @@
 // metadata under "dewcode". Jupyter and Colab show them as readable text;
 // dewcode turns them back into cells.
 
-import { blankNotebook, newCell, newId } from "./store.js";
+import { blankNotebook, newCell, newId, usedPictures } from "./cells.js";
 
 const META_KEY = "dewcode";
 const FENCE_LANG = { sql: "sql", javascript: "javascript", web: "html" };
@@ -90,14 +90,6 @@ function hiddenMeta(cell) {
 function hiddenFrom(c) {
   const j = c.metadata?.jupyter || {};
   return { ...(j.source_hidden ? { hideCode: true } : {}), ...(j.outputs_hidden ? { hideOutput: true } : {}) };
-}
-
-// A text cell's pictures that its words still name, or null if none: a
-// picture whose words were deleted is left behind when the notebook is saved
-// as a file, as Jupyter leaves it.
-export function usedPictures(cell) {
-  const used = Object.entries(cell.attachments || {}).filter(([name]) => cell.source.includes(`attachment:${name}`) || cell.source.includes(`attachment:${encodeURI(name)}`));
-  return used.length ? Object.fromEntries(used) : null;
 }
 
 // Each cell keeps its id, which Jupyter's format asks for: the same cell in a

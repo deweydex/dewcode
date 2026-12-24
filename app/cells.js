@@ -1,0 +1,40 @@
+// What a notebook is: { id, parent, name, updated, cells }, and what a cell
+// is. Every cell has { id, kind, source, outputs }. A run leaves on it count
+// (its place in the order they ran), ms, at (when), ok (false for an error)
+// and stale (its code has changed since). A Web cell's source is its HTML,
+// beside css and js. A text cell's attachments hold its pictures. hideCode and
+// hideOutput fold those parts away.
+
+export const KINDS = {
+  python: { label: "Python", a: "a", runs: true },
+  text: { label: "Text", a: "a", runs: false },
+  sql: { label: "SQL", a: "an", runs: true },
+  javascript: { label: "JavaScript", a: "a", runs: true },
+  web: { label: "Web", a: "a", runs: true },
+};
+
+// Every id dewcode makes: a cell's, a notebook's, a file's.
+export function newId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 10);
+}
+
+export function blankNotebook(name = "Untitled notebook", cells = [], parent = null) {
+  return { id: newId(), parent, name, updated: Date.now(), cells };
+}
+
+export function newCell(kind, source = "", extra = {}) {
+  return { id: newId(), kind, source, outputs: [], ...extra };
+}
+
+// What a run leaves on a cell: as it is before one, and as it is now.
+export const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false });
+export const resultOf = ({ outputs, count, ms, ok, stale }) => ({ outputs, count, ms, ok, stale });
+
+// A text cell's pictures that its words still name, or null if none: a
+// picture whose words were deleted is left behind when the notebook is saved
+// as a file, as Jupyter leaves it.
+export function usedPictures(cell) {
+  const used = Object.entries(cell.attachments || {}).filter(([name]) => cell.source.includes(`attachment:${name}`) || cell.source.includes(`attachment:${encodeURI(name)}`));
+  return used.length ? Object.fromEntries(used) : null;
+}

@@ -14,7 +14,7 @@
 // [ids], fresh: [ids whose contents Python must be given again], cellsOnly:
 // true when the tree looks the same after it }. A patch for a new item is the whole item.
 
-import { newId } from "./store.js";
+import { newId } from "./cells.js";
 import { toIpynb, fromIpynb } from "./formats.js";
 
 export const ROOT = "/work";

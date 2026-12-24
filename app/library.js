@@ -24,7 +24,7 @@ import { draggableEdge } from "./edge.js";
 import { copyText, el, icon, menu, download, toast, openKeys } from "./ui.js";
 import { DAY, ago, sizeWords } from "./words.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
-import { blankNotebook } from "./store.js";
+import { blankNotebook } from "./cells.js";
 import { handInName } from "./formats.js";
 import { isLive } from "./tree.js";
 import * as work from "./work.js";

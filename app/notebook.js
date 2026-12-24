@@ -5,13 +5,15 @@ import { Engine } from "./engine.js";
 import { javaScriptIn } from "./javascript.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { KIND_FOR } from "./reference.js";
-import { renderMarkdown, typeset, headingsIn } from "./markdown.js";
+import { headingsIn } from "./markdown.js";
 import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./download.js";
-import { newCell, newId, getNotebook } from "./store.js";
+import { getNotebook } from "./store.js";
+import { KINDS, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
+import { cellView, runState } from "./cellview.js";
 import { bytesOf, isLive } from "./tree.js";
 import * as work from "./work.js";
-import { PY_MARKER, usedPictures } from "./formats.js";
+import { PY_MARKER } from "./formats.js";
 import { appendOutput, keepOutput } from "./outputs.js";
 import { interactControls } from "./interact.js";
 import { missingFile } from "./missing.js";
@@ -21,7 +23,7 @@ import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
 import { dragCell } from "./dragcell.js";
 import { CellsInFile, fileText } from "./fileview.js";
-import { loadSettings, updateSettings, onSettings } from "./settings.js";
+import { onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu, toast, askIn } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
@@ -29,18 +31,6 @@ import { offerOnce } from "./keep.js";
 import { saver } from "./saver.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
-
-const KINDS = {
-  python: { label: "Python", a: "a", runs: true },
-  text: { label: "Text", a: "a", runs: false },
-  sql: { label: "SQL", a: "an", runs: true },
-  javascript: { label: "JavaScript", a: "a", runs: true },
-  web: { label: "Web", a: "a", runs: true },
-};
-
-// What a run leaves on a cell: as it is before one, and as it is now.
-const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false });
-const resultOf = ({ outputs, count, ms, ok, stale }) => ({ outputs, count, ms, ok, stale });
 
 // mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
 // library: the column on the left (library.js), which this fills with headings.
@@ -78,7 +68,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       // The numbers begin again, and what the cells show is from before.
       runCounter = 0;
       file?.cells.allStale();
-      for (const cell of nb.cells) if (cell.count) { cell.stale = true; showCount(cell); }
+      for (const cell of nb.cells) if (cell.count) { cell.stale = true; views.get(cell.id)?.showState(); }
     },
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(changes),
@@ -330,246 +320,55 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   function cellNumber(cell) { return nb.cells.indexOf(cell) + 1; }
 
-  function buildCell(cell) {
-    const kind = KINDS[cell.kind];
-    // Beside Run: the order it ran in, how long it took and when, or what
-    // state it is in. The number keeps its own element; the words follow it.
-    const countEl = el("span", { class: "cell-count" });
-    const stateEl = el("span", { class: "run-state" });
-    // The grip, to the left of the cell: drag it, or Tab to it and use the arrows.
-    const grip = el("button", { type: "button", class: "cell-grip", "aria-label": `Move this ${kind.label} cell: drag it, or press the up and down arrows`, "data-tip": "Drag to move it", "data-key": "\u2191 \u2193" }, icon("grip"));
-    grip.addEventListener("pointerdown", (e) => startDrag(cell, e));
-    grip.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-      e.preventDefault();
-      moveCellTo(cell, nb.cells.indexOf(cell) + (e.key === "ArrowUp" ? -1 : 1));
-      views.get(cell.id)?.grip.focus();
-    });
-    // The corner, at the cell's top right, inside it: its kind (a button that
-    // changes it) and ⋯. Light on other cells, full strength on this one.
-    const kindButton = el("button", { type: "button", class: "cell-kind", "aria-haspopup": "menu", "aria-label": `${kind.label} cell: change its kind`, "data-tip": "Change the kind of cell", onclick: (e) => kindMenu(cell, e.currentTarget) }, kind.label);
-    const corner = el("div", { class: "cell-corner" });
-    const notice = el("div", { class: "module-notice", "aria-live": "polite" });
-    const output = el("div", { class: "output", "aria-live": "polite" });
-    const meta = el("span", { class: "run-meta" }, countEl, stateEl);
-    const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the cell showed", onclick: () => { clearCell(cell); scheduleSave(); } }, "Clear");
-    // Run sits under the code, at its left edge, where the hand already is
-    // after typing. On other cells it is a hollow triangle; on this one, the
-    // filled Run, with ▾ beside it for the cells above and below.
-    const foot = kind.runs
-      ? el("div", { class: "cell-foot" },
-          el("span", { class: "run-group" },
-            el("button", { type: "button", class: "run-button", "data-tip": "Run this cell", "data-key": "Shift+Enter", onclick: () => runCell(cell) }, icon("run"), el("span", { class: "run-word" }, "Run")),
-            el("button", { type: "button", class: "run-more", "aria-label": "Run more", "aria-haspopup": "menu", "data-tip": "Run this with the cells above or below", onclick: (e) => runMenu(cell, e.currentTarget) }, el("span", { "aria-hidden": "true" }, "\u25be"))),
-          meta,
-          el("span", { class: "run-hint", "aria-hidden": "true" }, el("kbd", {}, "Shift+Enter"), " runs it and moves on"),
-          clearButton)
-      : null;
-    // A text cell changes only from its Edit button, so its words can be
-    // selected and copied like any page's. While it is being edited the
-    // button reads Display, and shows the words written out again.
-    const textButton = cell.kind === "text"
-      ? el("button", { type: "button", class: "text-toggle", onclick: () => (views.get(cell.id).root.classList.contains("rendered") ? editText(cell) : displayText(cell)) }, "Display")
-      : null;
-    if (textButton) corner.append(textButton);
-    corner.append(kindButton);
-    corner.append(el("button", { type: "button", class: "cell-more", "aria-label": "More for this cell", "data-tip": "More for this cell", "aria-haspopup": "menu", onclick: (e) => cellMenu(cell, e.currentTarget) }, icon("more")));
-    const body = el("div", { class: "cell-body" }, corner);
-    const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id }, grip, body);
-    const codeStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideCode", false) }, "Show code");
-    const outputStub = el("button", { type: "button", class: "hidden-stub", onclick: () => setHidden(cell, "hideOutput", false) }, "Show output");
-    body.append(codeStub);
-    const view = { root, corner, foot, notice, output, meta, countEl, stateEl, clearButton, grip, codeStub, outputStub, textButton, editors: [], prose: null };
-    // Right-click on a cell's corner, foot or margin, or the menu key there,
-    // opens its ⋯. In code and output the browser's own menu stays, for copy
-    // and paste.
-    const ownMenu = (target) => !target.closest(".cm-editor, .output, .prose, input, textarea, select");
-    root.addEventListener("contextmenu", (e) => {
-      if (!ownMenu(e.target)) return;
-      e.preventDefault();
-      setCurrent(cell);
-      cellMenu(cell, corner.querySelector(".cell-more"));
-    });
-    root.addEventListener("keydown", (e) => {
-      if (!(e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) || !ownMenu(e.target)) return;
-      e.preventDefault();
-      cellMenu(cell, corner.querySelector(".cell-more"));
-    });
+  const MENUS = {
+    cell: (cell, button) => menu(button, menuFrom("cell", cellHandlers(cell))),
+    // Running this cell with the ones above or below it, from the ▾ beside Run.
+    run: (cell, button) => menu(button, menuFrom("run", cellHandlers(cell)), { align: "left" }),
+    kind: (cell, button) => menu(button, Object.entries(KINDS).map(([kind, { label }]) =>
+      [kind === cell.kind ? `${label}, as now` : label, () => changeKind(cell, kind), kind === cell.kind]), { align: "left" }),
+  };
 
-    const keys = {
+  function buildCell(cell) {
+    const view = cellView(cell, {
       run: () => runCell(cell),
       runAndNext: () => { runCell(cell); focusNext(cell); },
-      escape: cell.kind === "text" ? () => { if (!cell.source.trim()) return false; displayText(cell); return true; } : null,
-    };
-    const onFocus = () => setCurrent(cell);
-    const complete = cell.kind === "python" ? (code, line, column) => engine.complete(code, line, column) : null;
-
-    if (cell.kind === "web") buildWebParts(cell, view, body, keys, onFocus);
-    else {
-      const host = el("div", { class: "cell-editor" });
-      body.append(host);
-      const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold, $x^2$ is maths, and a picture can be pasted in.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
-      const language = cell.kind === "text" ? "text" : cell.kind;
-      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, paths: cell.kind === "python" || cell.kind === "javascript" ? paths : null, pictures: cell.kind === "text" ? (file) => addPicture(cell, file) : null, hint: hints[cell.kind], onChange: (t) => { cell.source = t; edited(cell); } }));
-    }
-    if (cell.kind === "text") {
-      // Clicking the words makes the cell the current one, and nothing more.
-      // From the keyboard, Enter on the words edits them, as the button does.
-      view.prose = el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit" });
-      view.prose.addEventListener("pointerdown", () => setCurrent(cell));
-      view.prose.addEventListener("focus", () => setCurrent(cell));
-      view.prose.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === view.prose) { e.preventDefault(); editText(cell); } });
-      body.append(view.prose);
-    }
-    body.append(...(foot ? [foot, notice] : []), output, outputStub);
-    root.addEventListener("focusin", () => setCurrent(cell));
+      clear: () => { clearCell(cell); scheduleSave(); },
+      work: () => setCurrent(cell),
+      edited: () => edited(cell),
+      written: () => scheduleOutline(),
+      hide: (key, hidden) => setHidden(cell, key, hidden),
+      drag: (e) => startDrag(cell, e),
+      move: (by) => { moveCellTo(cell, nb.cells.indexOf(cell) + by); view.grip.focus(); },
+      menu: (name, button) => MENUS[name](cell, button),
+      paths,
+      complete: (code, line, column) => engine.complete(code, line, column),
+      picture: async (file) => {
+        const name = await keepPicture(cell, file);
+        if (name) edited(cell);
+        return name;
+      },
+    });
     views.set(cell.id, view);
-    applyHidden(cell);
-    if (cell.kind === "text") { if (cell.source.trim()) renderText(cell); }
-    else renderOutputs(cell);
-    showCount(cell);
+    if (cell.kind !== "text") renderOutputs(cell);
     return view;
   }
 
-  // A Web cell's three parts, HTML, CSS and JavaScript, as tabs or side by
-  // side (a setting, and the button beside the tabs). Each tab says how many
-  // lines its part holds, so a part with code in it is never out of sight.
-  const WEB_PARTS = [
-    ["HTML", "html", "source", "HTML: what's on the page"],
-    ["CSS", "css", "css", "CSS: how it looks"],
-    ["JavaScript", "javascript", "js", "JavaScript: what the page does"],
-  ];
-  function buildWebParts(cell, view, body, keys, onFocus) {
-    const tabs = el("div", { class: "web-tabs", role: "tablist", "aria-label": "The page's parts" });
-    const panes = el("div", { class: "web-panes" });
-    const tabButtons = [];
-    const lines = (text) => (text?.trim() ? text.replace(/\n+$/, "").split("\n").length : 0);
-    let active = 0;
-    const show = (i, focus = false) => {
-      active = i;
-      tabButtons.forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
-      [...panes.children].forEach((p, j) => p.classList.toggle("active", j === i));
-      if (focus) view.editors[i]?.focus();
-      return view.editors[i];
-    };
-    WEB_PARTS.forEach(([label, language, field, hint], i) => {
-      const id = `${cell.id}-${language}`;
-      const count = el("span", { class: "web-lines" });
-      const setCount = () => { const n = lines(cell[field]); count.textContent = n ? String(n) : ""; count.dataset.tip = n ? `${n} line${n === 1 ? "" : "s"}` : ""; };
-      setCount();
-      const tab = el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-controls": `pane-${id}`, onclick: () => show(i, true) }, label, count);
-      tab.addEventListener("keydown", (e) => {
-        const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (!by) return;
-        e.preventDefault();
-        const next = (i + by + WEB_PARTS.length) % WEB_PARTS.length;
-        show(next); tabButtons[next].focus();
-      });
-      tabButtons.push(tab);
-      tabs.append(tab);
-      const host = el("div", { class: "cell-editor" });
-      panes.append(el("div", { class: "web-pane", id: `pane-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, el("div", { class: "web-pane-label", "aria-hidden": "true" }, label), host));
-      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, paths, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
-    });
-    // Tabs or side by side: a button in the corner, by the kind, as the
-    // choice is about the whole cell. Side by side, each part is named over
-    // its own box and the tabs go.
-    const split = el("button", { type: "button", class: "web-view", onclick: () => updateSettings({ webView: loadSettings().webView === "split" ? "tabs" : "split" }) });
-    const label = () => {
-      const isSplit = loadSettings().webView === "split";
-      const words = isSplit ? "Show as tabs" : "Side by side";
-      split.replaceChildren(icon(isSplit ? "tabs" : "split"));
-      split.setAttribute("aria-label", words);
-      split.dataset.tip = isSplit ? "Show as tabs, one part at a time" : "Side by side: all three parts at once";
-    };
-    label();
-    view.syncWebView = label;
-    view.corner.prepend(split);
-    body.append(el("div", { class: "web-editors" }, el("div", { class: "web-bar" }, tabs), panes));
-    show(0);
-    view.showPart = (i) => show(i);
-  }
-
   function edited(cell) {
-    if (cell.count && !cell.stale) { cell.stale = true; showCount(cell); }
+    if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
     if (cell.kind === "text") scheduleOutline();
     scheduleSave();
   }
 
-  // What Run's row says about the cell: its number, then how long it took
-  // and when, or that it changed since it ran, failed, or hasn't run. The
-  // state is always in words as well as colour.
-  function showCount(cell) {
-    const view = views.get(cell.id);
-    if (!view) return;
-    const s = loadSettings();
-    view.countEl.textContent = cell.count ? `[${cell.count}]` : "";
-    view.countEl.classList.toggle("stale", !!cell.stale);
-    const state = !KINDS[cell.kind].runs ? "" : cell.stale && cell.count ? "changed" : cell.ok === false ? "failed" : cell.count ? "ran" : "none";
-    view.root.dataset.state = state;
-    let words = "";
-    if (state === "changed") words = "Changed since it ran";
-    else if (state === "failed") words = "Failed";
-    else if (state === "none") words = cell.outputs?.length ? "" : "Not run yet";
-    else if (state === "ran") {
-      const parts = [];
-      if (s.runTimes && cell.ms != null && cell.kind !== "web") parts.push(formatMs(cell.ms));
-      if (s.runWhen && cell.at) parts.push(`at ${new Date(cell.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
-      words = parts.join(", ");
-    }
-    view.stateEl.textContent = words;
-    view.stateEl.className = `run-state ${state}`;
-    view.clearButton.hidden = !(cell.outputs?.length || cell.count);
-    view.root.classList.toggle("failed", cell.ok === false);
-  }
-
-  function renderText(cell) {
-    const view = views.get(cell.id);
-    if (!cell.source.trim()) return;
-    view.prose.replaceChildren(renderMarkdown(cell.source, cell.attachments));
-    typeset(view.prose);
-    scheduleOutline();
-    view.root.classList.add("rendered");
-    view.textButton.textContent = "Edit";
-  }
-
-  async function addPicture(cell, file) {
-    const name = await keepPicture(cell, file);
-    if (name) edited(cell);
-    return name;
-  }
-
-  function editText(cell) {
-    const view = views.get(cell.id);
-    view.root.classList.remove("rendered");
-    view.textButton.textContent = "Display";
-    view.editors[0].focus();
-  }
-
-  // Display from the button, or Escape: write the words out and keep the keyboard on the
-  // cell, on its words. An empty cell has nothing to show, so it stays open.
-  function displayText(cell) {
-    const view = views.get(cell.id);
-    if (!cell.source.trim()) { view.editors[0].focus(); toast("Write something first: an empty text cell has nothing to display."); return; }
-    renderText(cell);
-    view.prose.focus();
-  }
-
   function setCurrent(cell) {
     if (current === cell) return;
-    if (current && current.kind === "text" && views.get(current.id)) renderText(current);
-    if (current) views.get(current.id)?.root.classList.remove("current");
+    const before = current && views.get(current.id);
+    if (before && current.kind === "text") before.write();
+    before?.root.classList.remove("current");
     current = cell;
     views.get(cell.id)?.root.classList.add("current");
   }
 
-  function focusCell(cell) {
-    const view = views.get(cell.id);
-    if (!view) return;
-    if (cell.kind === "text" && view.root.classList.contains("rendered")) { setCurrent(cell); view.prose.focus(); return; }
-    if (cell.hideCode) { setCurrent(cell); view.codeStub.focus(); return; }
-    view.editors[0].focus();
-  }
+  const focusCell = (cell) => views.get(cell.id)?.focus();
 
   function focusNext(cell) {
     const i = nb.cells.indexOf(cell);
@@ -655,19 +454,19 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     const host = el("div", { class: "cell-editor" });
     const notice = el("div", { class: "module-notice", "aria-live": "polite" });
     const output = el("div", { class: "output", "aria-live": "polite" });
-    const stateEl = el("span", { class: "run-state" });
-    const clearButton = el("button", { type: "button", class: "quiet cell-clear", hidden: "", "data-tip": "Clear what the file showed", onclick: () => clearCell(fileCell) }, "Clear");
+    const root = el("section", { class: "cell current file-cell", "data-kind": "python", "aria-label": "The notebook as one Python file" });
+    const state = runState(fileCell, root, { tip: "Clear what the file showed", clear: () => clearCell(fileCell), numbered: false });
     const foot = el("div", { class: "cell-foot" },
       el("button", { type: "button", class: "run-button", "data-tip": "Start Python afresh and run the file", "data-key": "Shift+Enter", onclick: () => runFile() }, icon("run"), "Run the file"),
-      el("span", { class: "run-meta" }, stateEl),
+      state.words,
       el("span", { class: "run-hint", "aria-hidden": "true" }, "from the top, in a fresh Python"),
-      clearButton);
+      state.clearButton);
     const skips = el("p", { class: "file-skips" });
-    const root = el("section", { class: "cell current file-cell", "data-kind": "python", "aria-label": "The notebook as one Python file" },
-      el("div", { class: "cell-body" }, host, foot, skips, notice, output));
-    const view = { root, host, foot, skips, notice, output, stateEl, countEl: el("span"), clearButton, editors: [] };
+    root.append(el("div", { class: "cell-body" }, host, foot, skips, notice, output));
+    const view = { root, host, foot, skips, notice, output, editors: [], showState: state.show, showSettings: state.show,
+      dispose() { for (const editor of this.editors) editor.destroy(); } };
     views.set(fileCell.id, view);
-    showCount(fileCell);
+    views.get(fileCell.id)?.showState();
     return view;
   }
 
@@ -684,7 +483,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     fileCell.source = text;
     nb.cells = file.cells.read(text);
     fileCell.stale = fileCell.count && text !== ranText;
-    showCount(fileCell);
+    views.get(fileCell.id)?.showState();
     showSkips();
     scheduleOutline();
     scheduleSave();
@@ -718,7 +517,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     view.editors = [file.editor];
     fileCell.source = text;
     fileCell.stale = fileCell.count && text !== ranText;
-    showCount(fileCell);
+    views.get(fileCell.id)?.showState();
     showSkips();
     layout();
     // The cursor waits at the cell that was being worked on.
@@ -734,7 +533,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     file = null;
     // A cell the file changed is drawn again; the rest are as they were left.
     for (const { cell, source, css, js } of cells.were) {
-      if (nb.cells.includes(cell) && cell.source === source && cell.css === css && cell.js === js) { showCount(cell); continue; }
+      if (nb.cells.includes(cell) && cell.source === source && cell.css === css && cell.js === js) { views.get(cell.id)?.showState(); continue; }
       dropView(cell);
     }
     layout();
@@ -805,7 +604,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   function headingPlace(h) {
     const view = views.get(h.cell.id);
     if (!view) return null;
-    if (view.root.classList.contains("rendered")) return view.prose.querySelectorAll("h1, h2, h3")[h.n] || view.root;
+    if (view.isWritten()) return view.prose.querySelectorAll("h1, h2, h3")[h.n] || view.root;
     return view.root;
   }
 
@@ -819,7 +618,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     setCurrent(h.cell);
     const view = views.get(h.cell.id);
-    (view.root.classList.contains("rendered") ? view.prose : view.editors[0])?.focus({ preventScroll: true });
+    (view.isWritten() ? view.prose : view.editors[0])?.focus({ preventScroll: true });
     library.mark(i);
   }
 
@@ -847,12 +646,9 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return cell;
   }
 
-  function freeView(view) { view.page?.dispose(); view.editors.forEach((editor) => editor.destroy()); }
-
   // What the page made for a cell goes: it was deleted, or is to be drawn afresh.
   function dropView(cell) {
-    const view = views.get(cell.id);
-    if (view) freeView(view);
+    views.get(cell.id)?.dispose();
     views.delete(cell.id);
     controls.forget(cell);
   }
@@ -867,7 +663,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     scheduleSave();
     // The keyboard goes to the same button of the cell now in its place.
     const next = nb.cells[Math.min(index, nb.cells.length - 1)];
-    (next ? views.get(next.id).root.querySelector(".cell-more") : cellsRoot.querySelector(".empty-notebook button"))?.focus({ preventScroll: true });
+    (next ? views.get(next.id).moreButton : cellsRoot.querySelector(".empty-notebook button"))?.focus({ preventScroll: true });
     toast(`${KINDS[cell.kind].label} cell deleted.`, { action: "Undo", onAction: () => { setView(false); nb.cells.splice(index, 0, cell); layout(); scheduleSave(); } });
   }
 
@@ -896,11 +692,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     });
   }
 
-  function kindMenu(cell, anchor) {
-    menu(anchor, Object.entries(KINDS).map(([kind, { label }]) =>
-      [kind === cell.kind ? `${label}, as now` : label, () => changeKind(cell, kind), kind === cell.kind]), { align: "left" });
-  }
-
   // A cell keeps its words when its kind changes; its output belonged to the
   // old kind, so it goes. A Web cell's CSS and JavaScript are kept in case it changes back.
   function changeKind(cell, kind) {
@@ -926,24 +717,13 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     scheduleSave();
   }
 
-  function applyHidden(cell) {
-    const view = views.get(cell.id);
-    if (!view) return;
-    view.root.classList.toggle("code-hidden", !!cell.hideCode);
-    view.root.classList.toggle("output-hidden", !!cell.hideOutput);
-    const count = (cell.source.match(/\n/g) || []).length + 1;
-    view.codeStub.textContent = `Show code (${count} line${count === 1 ? "" : "s"})`;
-    view.codeStub.hidden = !cell.hideCode;
-    view.outputStub.hidden = !cell.hideOutput;
-  }
-
   function setHidden(cell, key, hidden) {
     if (hidden) cell[key] = true;
     else delete cell[key];
-    applyHidden(cell);
+    views.get(cell.id)?.showHidden();
     scheduleSave();
     if (key === "hideCode" && !hidden) focusCell(cell);
-    else if (hidden) views.get(cell.id)?.[key === "hideCode" ? "codeStub" : "outputStub"].focus();
+    else if (hidden) views.get(cell.id)?.focusStub(key);
   }
 
   function clearCell(cell) {
@@ -951,7 +731,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     modules.used(cell, []);
     Object.assign(cell, notRun());
     renderOutputs(cell);
-    showCount(cell);
+    views.get(cell.id)?.showState();
   }
 
   function clearAllOutputs() {
@@ -959,7 +739,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     nb.cells.forEach(clearCell);
     scheduleSave();
     toast("Every output cleared.", { action: "Undo", onAction: () => {
-      for (const [c, was] of saved) { Object.assign(c, was); renderOutputs(c); showCount(c); }
+      for (const [c, was] of saved) { Object.assign(c, was); renderOutputs(c); views.get(c.id)?.showState(); }
       scheduleSave();
     } });
   }
@@ -976,8 +756,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // From the notice under a cell, whose button is about to go: the keyboard
   // stays with the cell.
   function restartAndRunTo(cell) {
-    const { foot, codeStub } = views.get(cell.id);
-    (cell.hideCode ? codeStub : foot.querySelector(".run-button")).focus();
+    const view = views.get(cell.id);
+    if (cell.hideCode) view.focusStub("hideCode"); else view.runButton.focus();
     return restartAndRun(nb.cells.slice(0, nb.cells.indexOf(cell) + 1));
   }
 
@@ -1007,7 +787,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   function showAllHidden() {
-    for (const c of nb.cells) { delete c.hideCode; delete c.hideOutput; applyHidden(c); }
+    for (const c of nb.cells) { delete c.hideCode; delete c.hideOutput; views.get(c.id)?.showHidden(); }
     scheduleSave();
   }
 
@@ -1016,7 +796,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     const i = () => nb.cells.indexOf(cell);
     const runs = () => !!KINDS[cell.kind].runs;
     const web = () => cell.kind === "web";
-    const more = () => views.get(cell.id)?.corner.querySelector(".cell-more");
+    const more = () => views.get(cell.id)?.moreButton;
     return {
       "run-cell": { run: () => runCell(cell), when: runs },
       "run-above": { run: () => runCells(nb.cells.slice(0, i() + 1)), when: runs },
@@ -1049,16 +829,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     menu(anchor, [{ note: pythonStatus }, ...menuFrom("python", notebookHandlers())]);
   }
 
-  // Running this cell with the ones above or below it, from the ▾ beside Run.
-  function runMenu(cell, anchor) {
-    menu(anchor, menuFrom("run", cellHandlers(cell)), { align: "left" });
-  }
-
-  // ⋯: what is done to a cell now and then. Running and clearing are by Run.
-  function cellMenu(cell, anchor) {
-    menu(anchor, menuFrom("cell", cellHandlers(cell)));
-  }
-
   function copyCode(cell) {
     const text = cell.kind === "web"
       ? [cell.source, cell.css?.trim() && `<style>\n${cell.css}\n</style>`, cell.js?.trim() && `<script>\n${cell.js}\n</script>`].filter(Boolean).join("\n\n")
@@ -1079,7 +849,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // ------------------------------------------------------------ running
 
   async function runCell(cell) {
-    if (cell.kind === "text") { renderText(cell); return true; }
+    if (cell.kind === "text") { views.get(cell.id).write(); return true; }
     if (running) { toast("A cell is still running. Wait for it, or press Stop."); return false; }
     const { ok } = await carryOut(cell, async (handlers) => {
       if (cell.kind === "web") { await renderWeb(cell, views.get(cell.id)); return { ok: true, ms: 0 }; }
@@ -1121,7 +891,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       ipynbChanged = true;   // Python never had the .ipynb it would have been given
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
     else Object.assign(cell, { count: ++runCounter, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
-    showCount(cell);
+    views.get(cell.id)?.showState();
     return result;
   }
 
@@ -1196,7 +966,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return `Put in a new ${KINDS[kind].label} cell below.`;
   }
 
-  const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) { showCount(cell); views.get(cell.id)?.syncWebView?.(); } });
+  const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) views.get(cell.id)?.showSettings(); });
 
   // ------------------------------------------------------------ download or share
 
@@ -1212,15 +982,14 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       const view = current && views.get(current.id);
       if (!view) return false;
       view.root.scrollIntoView({ block: "nearest" });
-      if (name === "cell") { cellMenu(current, view.corner.querySelector(".cell-more")); return true; }
-      const more = view.root.querySelector(".run-more");
-      if (name === "run" && more) { runMenu(current, more); return true; }
-      return false;
+      if (name === "run" && !KINDS[current.kind].runs) return false;
+      MENUS[name](current, name === "run" ? view.runMore : view.moreButton);
+      return true;
     },
     control(name) {
       const view = current && views.get(current.id);
       return { "run-all": runAllButton, "file-view": title.views.children[file ? 0 : 1], stop: stopButton, ...panel.buttons,
-        "run-cell": view?.root.querySelector(".run-button"), clear: view?.clearButton }[name] || null;
+        "run-cell": view?.runButton, clear: view?.clearButton }[name] || null;
     },
   };
   let unprovide = provide("page", doings);
@@ -1249,7 +1018,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     if (!view) return;
     view.root.scrollIntoView({ block: "center" });
     const editor = view.editors[0];
-    if (cell.kind === "text" && view.root.classList.contains("rendered")) { focusCell(cell); return; }
+    if (cell.kind === "text" && view.isWritten()) { focusCell(cell); return; }
     if (cell.hideCode || !editor) { focusCell(cell); return; }
     setCurrent(cell);
     const doc = editor.state.doc;
@@ -1323,10 +1092,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       work.usePython(null);
       unprovide();
       if (resting) workbench.remove();
-      for (const view of views.values()) freeView(view);
+      for (const view of views.values()) view.dispose();
       engine.terminate();
     },
   };
 }
-
-function formatMs(ms) { return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`; }

@@ -22,7 +22,8 @@
 import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
-import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
+import { getNotebook, getContent } from "./store.js";
+import { blankNotebook, newCell, newId } from "./cells.js";
 import { isLive } from "./tree.js";
 import { planExample } from "./adding.js";
 import * as work from "./work.js";

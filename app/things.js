@@ -5,7 +5,7 @@
 // then shows where the thing is now.
 
 import * as work from "./work.js";
-import { blankNotebook } from "./store.js";
+import { blankNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";

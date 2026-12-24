@@ -16,7 +16,8 @@
 
 import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
 import { renderMarkdown, typeset, headingsIn } from "./markdown.js";
-import { getContent, newId } from "./store.js";
+import { getContent } from "./store.js";
+import { newId } from "./cells.js";
 import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { sidePanel } from "./panel.js";

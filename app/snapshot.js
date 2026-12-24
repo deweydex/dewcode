@@ -9,10 +9,9 @@ import { renderMarkdown, typesetWith } from "./markdown.js";
 import { renderDisplay } from "./outputs.js";
 import { highlightInto } from "./editor.js";
 import { INTERACT } from "./formats.js";
+import { KINDS } from "./cells.js";
 import { stillPage } from "./webpage.js";
 import { APP_NAME } from "./config.js";
-
-const KIND_LABEL = { python: "Python", text: "Text", sql: "SQL", javascript: "JavaScript", web: "Web" };
 
 // What the page may load: what is already inside it, and pictures a text
 // cell links to on the web. No script, no fonts or styles from elsewhere.
@@ -114,7 +113,7 @@ function outputs(list) {
 }
 
 function cellNode(cell, page) {
-  const body = make("section", { class: "cell", "data-kind": cell.kind }, make("div", { class: "kind" }, KIND_LABEL[cell.kind] || cell.kind));
+  const body = make("section", { class: "cell", "data-kind": cell.kind }, make("div", { class: "kind" }, KINDS[cell.kind].label));
   if (cell.kind === "text") {
     body.append(make("div", { class: "prose" }, renderMarkdown(cell.source, cell.attachments)));
   } else if (cell.hideCode) {

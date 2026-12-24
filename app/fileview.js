@@ -9,7 +9,7 @@
 // elsewhere moves it.
 
 import { cellAsPy, fromPy, PY_MARKER } from "./formats.js";
-import { newCell } from "./store.js";
+import { newCell } from "./cells.js";
 
 const kindAt = (row) => { const m = row?.match(PY_MARKER); return m ? m[1] || "python" : null; };
 const blank = (row) => !row.trim();
