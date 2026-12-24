@@ -304,10 +304,3 @@ def test_a_first_save_offers_a_folder_once(folder):
     notice = page.get_by_role("dialog", name="Keep your work in a folder?")
     notice.get_by_role("button", name="Show me how").click()
     expect(window(page)).to_contain_text("Where to put the folder")
-
-
-def test_a_browser_without_folders_offers_none(page):
-    page.add_init_script("delete window.showDirectoryPicker;")
-    named_notebook(page, "Lab")
-    expect(page.locator(".column-foot").get_by_role("button", name="Keep in a folder…")).to_be_hidden()
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")

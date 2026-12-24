@@ -50,19 +50,6 @@ def test_the_arrow_beside_run_runs_the_cells_above(page):
     expect(first.locator(".cell-count")).not_to_have_text("")
 
 
-def test_a_cells_menu_adds_a_cell_below_and_copies_the_code(page):
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    new_notebook(page)
-    cell = add_cell(page, "javascript", "'copied'")
-    cell.get_by_role("button", name="More for this cell").click()
-    page.get_by_role("menuitem", name="Copy the code").click()
-    assert page.evaluate("navigator.clipboard.readText()") == "'copied'"
-    cell.get_by_role("button", name="More for this cell").click()
-    page.get_by_role("menuitem", name="Add a cell below…").click()
-    page.get_by_role("menuitem", name="SQL").click()
-    expect(page.locator(".cell").last).to_have_attribute("data-kind", "sql")
-
-
 def test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side(page):
     new_notebook(page)
     cell = add_cell(page, "web", "<p id=hi>Hi</p>", css="p { color: green; }\nh1 { color: red; }", js="document.getElementById('hi').textContent = 'Changed'")
@@ -78,18 +65,23 @@ def test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side(pag
     expect(cell.frame_locator(".web-frame").locator("#hi")).to_have_text("Changed")
 
 
-def test_cells_settings_set_borders_colours_and_whats_beside_run(page):
+def test_a_setting_applies_at_once_and_is_there_next_time(page):
     new_notebook(page)
     add_cell(page, "python", "x = 1")
+    root = page.locator("html")
     open_settings(page)
+    page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()
+    page.get_by_role("button", name="Heather").click()
     page.get_by_label("Borders round code").select_option("highest")
     page.get_by_label("Kinds of cell").select_option("safe")
     page.get_by_label("The word Run on every cell, not only the one you're in").check()
-    root = page.locator("html")
-    expect(root).to_have_attribute("data-borders", "highest")
-    expect(root).to_have_attribute("data-kinds", "safe")
-    expect(root).to_have_attribute("data-run-word", "on")
-    # Kept for the next visit, and applied before the page draws.
+    chosen = {"data-theme": "dark", "data-accent": "heather", "data-borders": "highest", "data-kinds": "safe", "data-run-word": "on"}
+    for name, value in chosen.items():
+        expect(root).to_have_attribute(name, value)
     page.reload()
-    expect(page.locator("html")).to_have_attribute("data-borders", "highest")
-    expect(page.locator("html")).to_have_attribute("data-kinds", "safe")
+    for name, value in chosen.items():
+        expect(root).to_have_attribute(name, value)
+    open_settings(page)
+    page.get_by_role("button", name="Reset all settings").click()
+    expect(root).not_to_have_attribute("data-theme", "dark")
+    expect(root).not_to_have_attribute("data-borders", "highest")

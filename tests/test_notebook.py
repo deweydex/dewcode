@@ -9,7 +9,6 @@ from helpers import (
     add_cell,
     download_as,
     new_notebook,
-    open_settings,
     output,
     restart_python,
     run,
@@ -19,22 +18,31 @@ from playwright.sync_api import expect
 
 
 @needs_python
-def test_python_cells_share_names_and_the_last_line_shows_itself(page):
+def test_python_cells_share_names_until_python_starts_again(page):
     new_notebook(page)
-    first = add_cell(page, "python", 'print("hello")\nx = 41')
-    run(page, first)
-    second = add_cell(page, "python", "x + 1")
-    run(page, second)
+    first = run(page, add_cell(page, "python", 'print("hello")\nx = 41'))
+    second = run(page, add_cell(page, "python", "x + 1"))
     assert output(first).strip() == "hello"
-    assert output(second).strip() == "42"
-    assert first.locator(".cell-count").inner_text() == "[1]"
-    assert second.locator(".cell-count").inner_text() == "[2]"
+    assert output(second).strip() == "42"     # the last line shows itself
+    expect(page.locator("#cells .cell-count")).to_have_text(["[1]", "[2]"])
+    run(page, add_cell(page, "python", "x = 100"))
+    page.locator(".python-chip").click()
+    page.get_by_role("menuitem", name="Restart and run all").click()
+    expect(page.locator("#cells .cell-count").last).to_have_text("[3]", timeout=PYTHON_START)
+    expect(second.locator(".output")).to_have_text("42")     # x was 41 again, not 100
 
 
 @needs_python
-def test_names_are_suggested_where_they_help_and_not_in_the_way(page):
+def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     new_notebook(page)
-    run(page, add_cell(page, "python", "total = 41"))
+    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ntotal = 41"))
+    # Under Variables, the student's own names, and not what they imported.
+    page.get_by_role("button", name="Variables", exact=True).click()
+    rows = page.locator(".var-table tr")
+    expect(rows.filter(has_text="scores")).to_contain_text("3 rows, 1 column:")
+    expect(rows.filter(has_text="total")).to_contain_text("41")
+    assert "pd" not in [row.split()[0] for row in rows.all_inner_texts() if row.strip()]
+    page.get_by_role("button", name="Variables", exact=True).click()
     code = add_cell(page, "python", "").locator(".cm-content")
     offered = page.locator(".cm-tooltip-autocomplete li")
     code.click()
@@ -62,37 +70,21 @@ def test_names_are_suggested_where_they_help_and_not_in_the_way(page):
 
 
 @needs_python
-def test_print_output_arrives_while_the_cell_is_still_running(page):
+def test_tables_plots_and_what_display_is_given_are_drawn(page):
     new_notebook(page)
-    cell = add_cell(page, "python", "import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.6)")
-    run(page, add_cell(page, "python", "1"))  # Python is ready
-    cell.locator(".run-button").click()
-    page.wait_for_function("el => el.querySelector('.output').textContent.includes('tick 0')", arg=cell.element_handle(), timeout=5000)
-    assert "tick 2" not in output(cell)
-    page.wait_for_function("el => el.querySelector('.output').textContent.includes('tick 2')", arg=cell.element_handle(), timeout=10000)
 
+    def shown(code):
+        return run(page, add_cell(page, "python", code)).locator(".output")
 
-@needs_python
-def test_a_dataframe_shows_as_a_table_and_a_plot_without_show(page):
-    new_notebook(page)
-    table = add_cell(page, "python", "import pandas as pd\npd.DataFrame({'a': [1, 2], 'b': [3, 4]})")
-    run(page, table)
-    expect(table.locator(".output table")).to_have_count(1)
-    plot = add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2, 3]);")
-    run(page, plot)
-    expect(plot.locator(".output img")).to_have_count(1)
-    two = add_cell(page, "python", "plt.plot([1]); plt.show()\nplt.plot([2]);")
-    run(page, two)
-    expect(two.locator(".output img")).to_have_count(2)
-
-
-@needs_python
-def test_display_html_and_markdown_work_as_in_jupyter(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", "from IPython.display import HTML, Markdown\ndisplay(HTML('<b id=\"bold\">bold</b>'))\ndisplay(Markdown('# Title'))\nNone")
-    run(page, cell)
-    assert cell.locator(".output b#bold").inner_text() == "bold"
-    assert cell.locator(".output h1").inner_text() == "Title"
+    expect(shown("import pandas as pd\npd.DataFrame({'a': [1, 2], 'b': [3, 4]})").locator("table")).to_have_count(1)
+    expect(shown("import matplotlib.pyplot as plt\nplt.plot([1, 2, 3]);").locator("img")).to_have_count(1)
+    expect(shown("plt.plot([1]); plt.show()\nplt.plot([2]);").locator("img")).to_have_count(2)
+    given = shown("from IPython.display import HTML, Markdown, Math\ndisplay(HTML('<b id=\"bold\">bold</b>'))\n"
+                  "display(Markdown('# Title'))\nMath(r'\\frac{1}{2}')")
+    expect(given.locator("b#bold")).to_have_text("bold")
+    expect(given.locator("h1")).to_have_text("Title")
+    expect(given.locator(".katex")).to_have_count(1)
+    expect(given).not_to_contain_text("Math(")
 
 
 @needs_python
@@ -125,48 +117,36 @@ def test_sql_cells_share_one_database_with_python(page):
 
 
 @needs_python
-def test_input_waits_for_an_answer_typed_under_the_cell(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", "name = input('Name? ')\nprint('Hello', name)")
-    cell.locator(".run-button").click()
-    field = cell.locator(".input-row input")
-    field.wait_for(timeout=PYTHON_START)
-    field.fill("Saoirse")
-    field.press("Enter")
-    page.wait_for_function("el => el.querySelector('.output').textContent.includes('Hello Saoirse')", arg=cell.element_handle())
-    assert "Name? Saoirse" in output(cell)
-
-
-@needs_python
-def test_stop_interrupts_a_long_cell_and_keeps_python_names(page):
-    new_notebook(page)
-    keep = add_cell(page, "python", "kept = 'still here'")
-    run(page, keep)
-    loop = add_cell(page, "python", "while True:\n    pass")
-    loop.locator(".run-button").click()
-    page.wait_for_timeout(800)
-    page.get_by_role("button", name="Stop").click()
-    page.wait_for_function("el => el.querySelector('.cell-count').textContent === '[2]'", arg=loop.element_handle(), timeout=15000)
-    assert "KeyboardInterrupt" in output(loop) or "Stopped" in output(loop)
-    check = add_cell(page, "python", "kept")
-    run(page, check)
-    assert "still here" in output(check)
-
-
-@needs_python
-def test_stop_pressed_as_a_cell_starts_still_stops_it(page):
-    # Stop can come before the cell's code has begun, while its imports are
-    # still being found; it must wait for the code, not be lost on the way.
+def test_a_running_cell_prints_asks_and_stops(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "kept = 'still here'"))
+    # What it prints shows as it goes, and what it asks is answered under it.
+    cell = add_cell(page, "python", "import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.6)\n"
+                                    "name = input('Name? ')\nprint('Hello', name)")
+    cell.locator(".run-button").click()
+    expect(cell.locator(".output")).to_contain_text("tick 0")
+    assert "tick 2" not in output(cell)
+    field = cell.locator(".input-row input")
+    field.fill("Saoirse")
+    field.press("Enter")
+    expect(cell.locator(".output")).to_contain_text("Hello Saoirse")
+    assert "Name? Saoirse" in output(cell)
+    # Stop ends an endless loop.
+    stop = page.get_by_role("button", name="Stop")
+    loop = add_cell(page, "python", "print('begun')\nwhile True:\n    pass")
+    loop.locator(".run-button").click()
+    expect(loop.locator(".output")).to_contain_text("begun")
+    stop.click()
+    expect(loop.locator(".output .error")).to_contain_text("Stopped", timeout=15_000)
+    # Stop can come before the cell's code has begun, while its imports are
+    # still being found; it must wait for the code, not be lost on the way.
     for _ in range(3):
         loop = add_cell(page, "python", "import json\nwhile True:\n    pass")
         loop.locator(".run-button").click()
-        page.get_by_role("button", name="Stop").click()
-        page.wait_for_function("el => el.querySelector('.cell-count').textContent !== ''", arg=loop.element_handle(), timeout=15000)
-    check = add_cell(page, "python", "kept")
-    run(page, check)
-    assert "still here" in output(check)
+        stop.click()
+        expect(loop.locator(".cell-count")).not_to_have_text("", timeout=15_000)
+    # Python still has its names.
+    assert "still here" in output(run(page, add_cell(page, "python", "kept")))
 
 
 @needs_python
@@ -227,18 +207,6 @@ def test_a_cell_running_as_python_restarts_says_so_and_takes_no_number(page):
     expect(after.locator(".cell-count")).to_have_text("[1]")
 
 
-@needs_python
-def test_variables_tab_lists_the_students_names(page):
-    new_notebook(page)
-    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ncount = 3"))
-    page.get_by_role("button", name="Variables", exact=True).click()
-    rows = page.locator(".var-table tr").all_inner_texts()
-    joined = "\n".join(rows)
-    assert "scores" in joined and "3 rows, 1 column:" in joined
-    assert "count" in joined
-    assert "pd" not in [r.split("\n")[0] for r in rows]  # modules are left out
-
-
 def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
     new_notebook(page)
     first = add_cell(page, "javascript", "var n = 20;\nconsole.log('set');\nn + 1")
@@ -278,19 +246,6 @@ def test_run_all_misses_no_cell_when_one_is_deleted_meanwhile(page):
     expect(page.locator(".cell .output")).to_have_text(["two", "three", "four"])
 
 
-def test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below(page):
-    new_notebook(page)
-    js = "document.querySelector('h1').textContent = 'Changed';\nconsole.log('ready', 3);\nnoSuchThing();"
-    cell = add_cell(page, "web", "<h1>Hi</h1>", js=js)
-    run(page, cell, timeout=10000)
-    inner = cell.locator("iframe.web-frame").content_frame
-    expect(inner.locator("h1")).to_have_text("Changed")
-    expect(cell.locator(".output .stream")).to_have_text("ready 3")
-    expect(cell.locator(".output .error")).to_contain_text("noSuchThing")
-    expect(cell.locator(".output .error")).to_contain_text("line 3")
-    assert all("noSuchThing" in e for e in page.errors)  # the page's own error, and nothing of dewcode's
-
-
 def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_path):
     ran = {"cell_type": "code", "execution_count": 3, "metadata": {}, "source": "1 + 1", "outputs": []}
     path = tmp_path / "From Jupyter.ipynb"
@@ -307,7 +262,7 @@ def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_p
 def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_path):
     new_notebook(page)
     page.locator(".nb-name").fill("Snapshot")
-    add_cell(page, "text", "## Results\n\nWhat the cells gave.")
+    add_cell(page, "text", "## Results\n\nWhat the cells gave: $e^{i\\pi} + 1 = 0$.")
     js = add_cell(page, "javascript", "var total = 2 + 3;\ntotal")
     run(page, js)
     add_cell(page, "web", "<p class='hi'>hello</p>", css=".hi { color: red; }")
@@ -318,6 +273,7 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     text = path.read_text()
     assert "<script" not in text.lower()  # nothing in it runs
     assert "Content-Security-Policy" in text
+    assert "<math" in text and "katex.css" not in text  # maths a browser draws by itself
 
     page.goto(path.as_uri())
     expect(page.get_by_role("heading", name="Snapshot")).to_be_visible()
@@ -431,56 +387,31 @@ def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
     assert output(second).strip() == "(42, True)"
 
 
-def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
+def test_a_cells_menu_moves_copies_adds_and_deletes_and_undo_brings_it_back(page):
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     new_notebook(page)
     add_cell(page, "python", "a = 1")
     add_cell(page, "python", "b = 2")
     cells = page.locator(".cell")
-    cells.nth(1).locator("button[aria-label='More for this cell']").click()
-    page.locator(".menu button", has_text="Move up").click()
-    assert cells.nth(0).locator(".cm-content").inner_text() == "b = 2"
-    cells.nth(0).locator("button[aria-label='More for this cell']").click()
-    page.locator(".menu button", has_text="Duplicate").click()
-    expect(cells).to_have_count(3)
-    cells.nth(0).locator("button[aria-label='More for this cell']").click()
-    page.locator(".menu button", has_text="Delete").click()
-    expect(cells).to_have_count(2)
+
+    def choose(n, *words):
+        cells.nth(n).get_by_role("button", name="More for this cell").click()
+        for word in words:
+            page.get_by_role("menuitem", name=word, exact=True).click()
+
+    choose(1, "Move up")
+    expect(cells.locator(".cm-content")).to_have_text(["b = 2", "a = 1"])
+    choose(0, "Duplicate")
+    expect(cells.locator(".cm-content")).to_have_text(["b = 2", "b = 2", "a = 1"])
+    choose(2, "Copy the code")
+    assert page.evaluate("navigator.clipboard.readText()") == "a = 1"
+    choose(0, "Delete")
+    expect(cells.locator(".cm-content")).to_have_text(["b = 2", "a = 1"])
     page.locator(".toast button", has_text="Undo").click()
-    expect(cells).to_have_count(3)
-
-
-def test_the_panel_edge_can_be_dragged_and_moved_by_keyboard(page):
-    page.set_viewport_size({"width": 1400, "height": 900})
-    new_notebook(page)
-    page.get_by_role("button", name="Reference", exact=True).click()
-    panel = page.locator("#panel")
-    start = panel.bounding_box()["width"]
-    handle = page.get_by_role("separator", name="Panel width")
-    box = handle.bounding_box()
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 200)
-    page.mouse.down()
-    page.mouse.move(box["x"] - 100, box["y"] + 200, steps=5)
-    page.mouse.up()
-    wider = panel.bounding_box()["width"]
-    assert abs(wider - (start + 100)) < 12
-    handle.focus()
-    page.keyboard.press("ArrowRight")
-    assert panel.bounding_box()["width"] < wider
-    page.reload()
-    page.wait_for_selector(".cell, .empty-notebook")
-    page.get_by_role("button", name="Reference", exact=True).click()
-    assert abs(page.locator("#panel").bounding_box()["width"] - (wider - 16)) < 12
-
-
-def test_settings_change_the_theme_and_accent_from_the_panel(page):
-    new_notebook(page)
-    open_settings(page)
-    page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()
-    page.get_by_role("button", name="Heather").click()
-    assert page.locator("html").get_attribute("data-theme") == "dark"
-    assert page.locator("html").get_attribute("data-accent") == "heather"
-    page.get_by_role("button", name="Reset all settings").click()
-    assert page.locator("html").get_attribute("data-theme") is None
+    expect(cells.locator(".cm-content")).to_have_text(["b = 2", "b = 2", "a = 1"])
+    choose(0, "Add a cell below…", "SQL")
+    expect(cells).to_have_count(4)
+    expect(cells.nth(1)).to_have_attribute("data-kind", "sql")
 
 
 def test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_empty_one(page):

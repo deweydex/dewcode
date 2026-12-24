@@ -49,10 +49,18 @@ def test_a_first_visit(page):
     page.goto("")
     first = page.locator("#intro")
     set_code(page, first.get_by_role("textbox", name="Python, a cell to try"), 'name = "Aoife"\nprint("Hello,", name)')
-    first.get_by_role("button", name="Run").click()
+    first.get_by_role("button", name="Run").click()     # before Python has started
     expect(first.locator(".output")).to_have_text("Hello, Aoife", timeout=PYTHON_START)
+    # The Tour under it, whose Python ran that, has none of its names.
+    cell = page.locator("#cells .cell[data-kind='python']").first
+    set_code(page, cell.locator(".cm-content"), '"name" in globals()')
+    page.keyboard.press("Shift+Enter")
+    expect(cell.locator(".output")).to_have_text("False")
+    # What was typed goes along, and it is no longer a first visit.
     first.get_by_role("button", name="Carry on in my own notebook").click()
     wait_for_notebook(page)
+    expect(page.locator("#cells .cell .cm-content")).to_have_text('name = "Aoife"print("Hello,", name)')
+    expect(first).to_be_hidden()
     page.get_by_role("textbox", name="Notebook name").fill("My first notebook")
     run(page, page.locator(".cell").first)
     run(page, add_cell(page, "python", "len(name)"))

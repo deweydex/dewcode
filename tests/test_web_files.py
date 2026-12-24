@@ -132,12 +132,14 @@ show("said", new URL(pet.src).pathname.split("/").pop());"""
     assert lab.errors == []
 
 
-def test_errors_count_lines_in_the_file_they_are_in(lab):
-    cell = add_cell(lab, "web", HTML, js='fetch("marks.csv");\nsetTimeout(slip);\nalsoMissing();')
+def test_what_a_page_prints_and_gets_wrong_shows_below_with_its_place(lab):
+    cell = add_cell(lab, "web", HTML, js='fetch("marks.csv");\nsetTimeout(slip);\nconsole.log("ready", 3);\nalsoMissing();')
     run(lab, cell)
+    expect(cell.locator(".output .stream")).to_have_text("ready 3")
     errors = cell.locator(".output .error")
-    expect(errors.filter(has_text="alsoMissing")).to_contain_text("JavaScript, line 3")
+    expect(errors.filter(has_text="alsoMissing")).to_contain_text("JavaScript, line 4")
     expect(errors.filter(has_text="noSuchName")).to_contain_text("tools.js, line 3")
+    assert all("alsoMissing" in e or "noSuchName" in e for e in lab.errors)  # the page's own errors, and nothing of dewcode's
 
 
 def test_a_file_that_is_not_there_is_named_under_the_page(lab):

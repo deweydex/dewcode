@@ -55,20 +55,6 @@ def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     assert page.errors == []
 
 
-def test_a_change_made_just_before_leaving_is_kept(page):
-    new_notebook(page)
-    here = page.evaluate("location.hash")
-    # Its first save, and well inside the moment a save waits for.
-    page.locator(".nb-name").fill("Kept on leaving")
-    page.reload()
-    expect(page.locator(".nb-name")).to_have_value("Kept on leaving")
-    assert page.evaluate("location.hash") == here
-    page.locator(".nb-name").fill("Kept again")
-    page.reload()
-    expect(page.locator(".nb-name")).to_have_value("Kept again")
-    assert page.errors == []
-
-
 def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(page):
     new_notebook(page)
     for n in range(1, 4):

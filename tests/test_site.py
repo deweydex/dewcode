@@ -73,18 +73,19 @@ def test_no_address_leads_to_a_dead_end(page, address, says):
     assert page.errors == []
 
 
-def test_theme_and_accent_apply_before_the_page_draws(page):
+def test_a_theme_chosen_wins_over_the_computers(browser, site_url):
+    context = browser.new_context(base_url=site_url, color_scheme="dark")
+    page = context.new_page()
     page.goto("/")
-    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'dark', accent: 'moss', panelWidth: 420}))")
+
+    def drawn(name):
+        return page.evaluate("(name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()", name)
+
+    assert drawn("--paper") == "#131a29"
+    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({ theme: 'light', accent: 'moss', panelWidth: 420 }))")
     page.reload()
-    root = page.locator("html")
-    assert root.get_attribute("data-theme") == "dark"
-    assert root.get_attribute("data-accent") == "moss"
-    paper = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()")
-    accent = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
-    assert paper == "#131a29"
-    assert accent == "#8fd18f"  # moss, in its dark-theme value
-    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--panel-width').trim()") == "420px"
+    assert [drawn("--paper"), drawn("--accent"), drawn("--panel-width")] == ["#fbfcfe", "#2f6b2f", "420px"]
+    context.close()
 
 
 def test_the_look_chosen_is_there_before_the_page_draws(page):
@@ -103,14 +104,3 @@ def test_the_look_chosen_is_there_before_the_page_draws(page):
     """)
     page.reload()
     assert page.evaluate("window.firstLook") == ["dark", "20px"]
-
-
-def test_light_theme_is_light_even_on_a_dark_computer(browser, site_url):
-    context = browser.new_context(base_url=site_url, color_scheme="dark")
-    page = context.new_page()
-    page.goto("/")
-    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()") == "#131a29"
-    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'light'}))")
-    page.reload()
-    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()") == "#fbfcfe"
-    context.close()

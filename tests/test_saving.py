@@ -47,20 +47,26 @@ def small_store(page):
 # ------------------------------------------------------------ a save that fails
 
 
-def test_a_notebook_that_could_not_be_saved_is_saved_once_there_is_room(small_store):
+@pytest.mark.parametrize("kind", ["notebook", "file"])
+def test_what_could_not_be_saved_is_saved_once_there_is_room(small_store, kind):
     page = small_store
-    new_notebook(page)
+    lab(page, ("notes.txt", b"start"))
     add_cell(page, "javascript", "1")
     expect(note(page)).to_contain_text("Saved")
+    if kind == "file":
+        open_file(page, "notes.txt")
+    typed = words(page, "notes.txt") if kind == "file" else cells(page).last
     full(page, True)
-    set_code(page, cells(page).first, "typed with no room")
+    set_code(page, typed, "typed with no room")
     expect(note(page)).to_have_text("Not saved")
     expect(page.locator(".toast")).to_contain_text("no room")
+    if kind == "file":
+        assert held(page, "notes.txt") == b"typed with no room"  # what a download gives meanwhile
     full(page, False)
     expect(note(page)).to_contain_text("Saved", timeout=12_000)  # with nothing more typed
     expect(page.locator(".toast", has_text="no room")).to_have_count(0)
     page.reload()
-    expect(cells(page).first).to_have_text("typed with no room")
+    expect(typed).to_have_text("typed with no room")
 
 
 def test_a_later_notice_leaves_the_one_about_a_save_that_fails(small_store):
@@ -78,19 +84,6 @@ def test_a_later_notice_leaves_the_one_about_a_save_that_fails(small_store):
     expect(unsaved).to_be_visible()
     full(page, False)
     expect(unsaved).to_have_count(0, timeout=12_000)
-
-
-def test_a_file_that_could_not_be_saved_is_saved_once_there_is_room(small_store):
-    page = small_store
-    lab(page, ("notes.txt", b"start"))
-    open_file(page, "notes.txt")
-    full(page, True)
-    set_code(page, words(page, "notes.txt"), "typed with no room")
-    expect(note(page)).to_have_text("Not saved")
-    assert held(page, "notes.txt") == b"typed with no room"  # what a download gives meanwhile
-    full(page, False)
-    expect(note(page)).to_contain_text("Saved", timeout=12_000)
-    assert held(page, "notes.txt") == b"typed with no room"
 
 
 def test_leaving_a_page_that_could_not_be_saved_loses_nothing(small_store):
@@ -173,6 +166,9 @@ def test_what_was_just_typed_is_kept_whatever_comes_next(page):
     set_code(page, cells(page).last, "then a reload")
     page.reload()
     expect(cells(page).last).to_have_text("then a reload")
+    page.get_by_label("Notebook name").fill("Kept on leaving")
+    page.reload()
+    expect(page.get_by_label("Notebook name")).to_have_value("Kept on leaving")
     set_code(page, cells(page).last, "then another page and back")
     page.goto("#/about")
     page.go_back()
