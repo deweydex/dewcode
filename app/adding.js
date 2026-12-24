@@ -16,8 +16,10 @@ const partsOf = (path) => path.split("/").filter((part) => part && part !== ".")
 
 // The things to add from a .zip or a folder on the computer, whose contents
 // are [{ path, bytes } | { path, dir }]: usually one folder. A .zip of loose
-// files becomes a folder called `name`, and one from Download all, whose one
-// folder is My work, gives each thing in it.
+// files becomes a folder called `name`, and one from Download all (My work -
+// 2026-12-24) gives each thing in My work. A .zip handed in is named for the
+// pile (Sam Okafor - Week 3 - Lab), and its folder, Week 3, takes that name,
+// so a class's work arrives side by side.
 //   things: [{ name, bytes } | { name, entries }], each entry's path from
 //   inside its folder. left: how many files were the computer's own.
 export function thingsIn(contents, name) {
@@ -30,7 +32,11 @@ export function thingsIn(contents, name) {
     : { name: first, bytes: inside[0].bytes }));
   const things = each(entries);
   if (things.length > 1 || things[0].bytes) return { things: [{ name, entries }], left };
-  return { things: things[0].name === "My work" ? each(things[0].entries) : things, left };
+  const [folder] = things;
+  const pile = name.replace(/ ?\(\d+\)$/, "");   // the browser's number, on a second download
+  if (folder.name === "My work" && pile.startsWith("My work")) return { things: each(folder.entries), left };
+  const says = folder.name === "My work" || pile.split(" - ").includes(folder.name);
+  return { things: [{ ...folder, name: says ? pile : folder.name }], left };
 }
 
 // A thing with its kind. An .ipynb is a notebook, named without the ending,
