@@ -9,7 +9,7 @@
 //                   it was opened from waits behind it, its Python alive
 //   #/start/<file>  a copy of an example, then that copy
 //   #/tour          the Tour, a notebook of how dewcode works (changes not kept)
-//   #/share/<code>  a notebook someone shared (changes not kept)
+//   #/share/<code>  a notebook someone shared (copied to My work when it is run or changed)
 //   #/reference     the Reference, on its own page
 //   #/features      what dewcode can do, with a clip of each thing
 //   #/teach         for a teacher, or whoever looks after a school's computers
@@ -41,6 +41,7 @@ import { startFolder, lendBusy, whereKept } from "./folder.js";
 import { findView } from "./find.js";
 import { left, startSaving } from "./saver.js";
 import { lendNotice } from "./telling.js";
+import { earlierCopy, rememberCopy } from "./sharebanner.js";
 
 const main = document.getElementById("main");
 const barMiddle = document.getElementById("bar-slot");
@@ -83,7 +84,7 @@ function inTheApp(nb) {
   }
 }
 
-// The Tour, or a shared notebook, as one of the student's own, at the top of My work.
+// The Tour as one of the student's own, at the top of My work.
 async function makeOwnCopy(notebook) {
   const copy = structuredClone(notebook);
   copy.id = newId();
@@ -92,6 +93,19 @@ async function makeOwnCopy(notebook) {
   await work.saveNotebook(copy);
   location.hash = `#/n/${copy.id}`;
   toast(`This is your own copy now. It saves itself ${whereKept()}.`);
+}
+
+// The shared notebook on show is in My work now: the address, and so a reload
+// or a bookmark, is the copy's from here on.
+function nowOwn(nb, code) {
+  rememberCopy(code, nb.id);
+  const address = `#/n/${nb.id}`;
+  if (resting?.page.notebook === nb) Object.assign(resting, { hash: address, id: nb.id });
+  if (open?.notebook !== nb) return;
+  history.replaceState(null, "", address);
+  shownAt = address;
+  column.show(address);
+  work.markOpened(nb.id).catch(() => {});
 }
 
 // What was typed in the intro's cell, as the start of a notebook of the
@@ -218,6 +232,7 @@ async function route() {
   let nb = null;
   let mode = "own";
   let unsaved = null;
+  let earlier = null;
   if (head === "n") {
     unsaved = await left(arg);
     nb = unsaved || await getNotebook(arg).catch(() => null);
@@ -231,13 +246,15 @@ async function route() {
   } else if (head === "share") {
     try { nb = await fromShareCode(arg); } catch { showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
     mode = "shared";
+    await work.ready().catch(() => {});
+    earlier = earlierCopy(arg);
   } else {
     showNotFound("dewcode has no page at this address.");
     return;
   }
   if (location.hash !== here) return;  // moved on while it loaded
   column.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
-  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, column, onCopy: makeOwnCopy });
+  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, column, earlier, onCopy: makeOwnCopy, onKept: (kept) => nowOwn(kept, arg) });
   intro.notebook(open);
   shownAt = here;
   doPending(here);

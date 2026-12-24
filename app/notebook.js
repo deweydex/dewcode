@@ -29,14 +29,19 @@ import { copyText, el, icon, menu, toast, askIn } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
+import { shareBanner } from "./sharebanner.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
-// mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
+// mode: "own" (saved as it changes), "tour" (changes are not kept) or "shared"
+// (from a link: the student's own from the first run or change on).
+// onCopy(nb): the Tour is to be copied to My work. onKept(nb): a shared notebook
+// is in My work now, and this page goes on as that notebook's. earlier: the
+// copy My work already has of a shared notebook.
 // column: the column on the left (column.js), which this fills with headings.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, column }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -56,7 +61,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // Python starts with a copy of the student's work and runs code in this
   // notebook's folder; what a cell changes there is kept (app/work.js). The
   // Tour and a shared notebook have no folder: their code runs at the top.
-  const own = mode === "own";
+  let own = mode === "own";
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; panel.changed("variables"); },
@@ -190,12 +195,13 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     sayName();
   }
 
-  if (mode !== "own") {
-    const words = mode === "tour"
-      ? "This is the Tour of how dewcode works. Run and change anything; changes here aren't kept."
-      : "Someone shared this notebook with you. Run and change anything; changes aren't kept until you make your own copy.";
-    cellsRoot.append(el("div", { class: "read-only-note" }, el("span", {}, words),
-      el("button", { type: "button", class: "primary", onclick: () => onCopy?.(nb) }, "Make my own copy")));
+  // Over the cells: what becomes of changes in a notebook that isn't the student's.
+  let above = null;
+  const banner = mode === "shared" ? shareBanner({ nb, earlier, keep: () => makeOwn(), dismissed: () => { above = null; title.input.focus({ preventScroll: true }); } }) : null;
+  if (banner) above = banner.root;
+  if (mode === "tour") {
+    above = el("div", { class: "read-only-note" }, el("span", {}, "This is the Tour of how dewcode works. Run and change anything; changes here aren't kept."),
+      el("button", { type: "button", class: "primary", onclick: () => onCopy?.(nb) }, "Make my own copy"));
   }
 
   // ------------------------------------------------------------ saving
@@ -214,13 +220,43 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     atOnce: async (body) => { nb.written = await work.saveAtOnce(nb.id, body, { by: mark, name: newName() }); },
     done: () => {
       if (disposed) return;
-      offerOnce();
+      if (!above) offerOnce();   // one thing asked at a time
       look();
     },
   });
   function scheduleSave() {
     ipynbChanged = true;
-    if (own && !deleted) keeper.changed();
+    if (own) { if (!deleted) keeper.changed(); } else if (mode === "shared") makeOwn();
+  }
+
+  // A shared notebook becomes the student's own where it is: the page, its
+  // Python and the cursor stay as they are. What is typed while the copy is
+  // made is saved after it.
+  let making = false;
+  async function makeOwn() {
+    if (making || own) return;
+    making = true;
+    if (!disposed) work.usePython(engine, nb);   // it may read its own .ipynb, and not write it
+    try {
+      await work.saveNotebook(nb);
+    } catch {
+      making = false;   // the next change tries again
+      if (disposed) return;
+      work.usePython(engine);
+      if (!above) { above = banner.root; layout(); }
+      banner.failed();
+      return;
+    }
+    own = true;
+    savedName = nb.name;
+    if (!disposed) {
+      if (document.activeElement !== title.input) title.input.value = nb.name;
+      title.saved.hidden = false;
+      banner.kept();
+      onKept(nb);
+      if (!resting) { takeBar(); scheduleOutline(); }
+    }
+    keeper.changed();
   }
 
   // Written by something else (another tab, code, the folder on the computer):
@@ -405,9 +441,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   function layout() {
-    const keep = cellsRoot.querySelector(".read-only-note");
     const parts = [title.block];
-    if (keep) parts.push(keep);
+    if (above) parts.push(above);
     // What is already in its place isn't touched: a web page that is taken out
     // and put back starts again, and the window can lose its place. A cell
     // that moves loses the keyboard, so it is given back.
@@ -766,7 +801,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     const busy = !stopButton.hidden;
     const cells = () => !file;
     return {
-      ...(mode === "own" && work.tree.get(nb.id) ? column.notebookHandlers(nb.id) : null),
+      ...(own && work.tree.get(nb.id) ? column.notebookHandlers(nb.id) : null),
       "run-all": { run: () => runWhole(), when: () => !busy, word: () => (file ? "Run the file" : wordOf("run-all")) },
       "file-view": { run: () => setView(!file), word: () => (file ? "Show as cells" : wordOf("file-view")) },
       "clear-all": { run: () => clearAllOutputs(), when: cells, disabled: () => !nb.cells.some((c) => c.outputs?.length || c.count) },
@@ -965,7 +1000,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // ------------------------------------------------------------ download or share
 
-  function openDownload() { return openDownloadDialog(nb, { own: mode === "own" && !deleted }); }
+  function openDownload() { return openDownloadDialog(nb, { own: own && !deleted }); }
 
   // What Find and Show me reach on this page: the notebook's actions, and
   // the cell being worked on's.
