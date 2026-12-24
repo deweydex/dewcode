@@ -11,9 +11,15 @@ const LANGUAGE = {
 };
 export const languageOf = (name) => LANGUAGE[endingOf(name)] || "plain";
 
-const PICTURES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", ico: "image/x-icon", avif: "image/avif", svg: "image/svg+xml" };
-const SOUNDS = { mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac" };
-const FILMS = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
+// The type a browser knows a file by, from its ending.
+const TYPES = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon", bmp: "image/bmp",
+  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", vtt: "text/vtt",
+  css: "text/css", js: "text/javascript", mjs: "text/javascript", html: "text/html", htm: "text/html",
+  json: "application/json", csv: "text/csv", tsv: "text/tab-separated-values", txt: "text/plain", md: "text/markdown", xml: "text/xml", pdf: "application/pdf",
+  woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf",
+};
+export const typeOf = (name) => TYPES[endingOf(name)] || "application/octet-stream";
 
 // Files that are not text whatever they start with, and what to call them.
 const OTHER = {
@@ -31,9 +37,9 @@ const OTHER = {
 //   other: what a file that isn't text is, for the page to say.
 export function kindOf(name) {
   const ending = endingOf(name);
-  if (PICTURES[ending]) return { view: "picture", mime: PICTURES[ending], text: ending === "svg" };
-  if (SOUNDS[ending]) return { view: "sound", mime: SOUNDS[ending], text: false };
-  if (FILMS[ending]) return { view: "film", mime: FILMS[ending], text: false };
+  const mime = typeOf(name);
+  const seen = { image: "picture", audio: "sound", video: "film" }[mime.split("/")[0]];
+  if (seen) return { view: seen, mime, text: ending === "svg" };
   if (OTHER[ending]) return { view: null, text: false, other: OTHER[ending] };
   const view = ending === "csv" || ending === "tsv" ? "table" : ending === "md" || ending === "markdown" ? "words" : null;
   return { view, text: true };

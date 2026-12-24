@@ -6,13 +6,14 @@
 // works out what each form holds.
 
 import * as work from "./work.js";
+import { filesUsed } from "./filesused.js";
 import { toPy, toShareCode, handInName, PACK_LIMIT } from "./formats.js";
 import { toHtml } from "./snapshot.js";
 import { hasMaths, loadKatex } from "./markdown.js";
 import { loadSettings, updateSettings } from "./settings.js";
 import { el, icon, toast, download, ago } from "./ui.js";
 import { stillPages } from "./pagefiles.js";
-import { filesUsed, notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./handin.js";
+import { notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./handin.js";
 
 const SHARE_WARN_LENGTH = 8000;
 const LAST_KEY = "dewcode:downloaded";
@@ -28,7 +29,7 @@ export async function openDownloadDialog(nb, { own }) {
   const item = own ? work.tree.get(nb.id) : null;
   const folder = item?.parent ?? null;
   const folderName = work.tree.folderName(folder);
-  const { used, missing } = own ? await filesUsed(nb.cells, folder) : { used: [], missing: [] };
+  const { used, missing } = own ? await filesUsed(work.tree, work.bytesFor, nb.cells, folder) : { used: [], missing: [] };
   if (document.querySelector("dialog.handin")) return;   // asked for twice while the code was read
   const chosen = new Set(used.map((f) => f.item.id));
   const picked = () => used.filter((f) => chosen.has(f.item.id));

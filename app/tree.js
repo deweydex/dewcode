@@ -263,7 +263,7 @@ export class Tree {
   planNewFolder(folder, name = "New folder") { return planNew("folder", folder, this.freeName(name, "folder", folder)); }
 
   // One whose folder has gone goes to the top.
-  planNewNotebook({ id, parent, name, cells }) {
+  planNewNotebook({ id = newId(), parent, name, cells }) {
     const folder = isLive(this.get(parent)) ? parent : null;
     return planNew("notebook", folder, this.freeName(name, "notebook", folder), { cells, format: 1 }, { id });
   }

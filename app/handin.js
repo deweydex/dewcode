@@ -1,58 +1,13 @@
-// Handing work in: which files a notebook's code uses, what each form of
-// download holds, and the name the file goes by in a teacher's pile.
-// download.js draws the window; this works out what goes in it.
+// Handing work in: what each form of download holds. download.js draws the
+// window; this makes what goes in it.
 
 import * as work from "./work.js";
 import { toIpynb, toPackedIpynb } from "./formats.js";
 import { zip } from "./zip.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
-import { filesOnPage, readByScript, lookup } from "./pagefiles.js";
+import { filesOnPage, lookup } from "./filesused.js";
+import { readByScript } from "./pagefiles.js";
 import { siteFiles } from "./webpage.js";
-
-// A line that writes what it names, rather than reading it.
-const WRITES = /\.(to_csv|to_excel|to_json|to_parquet|to_html|savefig|write_text|write_bytes)\s*\(|\bopen\s*\([^)]*,\s*(mode\s*=\s*)?["'][wax]b?\+?["']|\.open\s*\(\s*(mode\s*=\s*)?["'][wax]/;
-const LOOKS_LIKE_A_FILE = /^[^:<>|*?\n]{1,120}\.[A-Za-z0-9]{1,6}$/;
-
-// The files a notebook's code names, in the order it first names them:
-// [{ item, path, how: "read" | "imported" | "written" | "used" | "linked", cell }],
-// cell counted from 1; the last two are for a Web cell's page. missing: what
-// looks like a file in a string but is not there, [{ path, cell }]. folder:
-// where the notebook is, which its code runs in.
-export async function filesUsed(cells, folder) {
-  const used = new Map();
-  const missing = new Map();
-  for (const [i, cell] of cells.entries()) {
-    const n = i + 1;
-    if (cell.kind === "web") {
-      const page = await filesOnPage(cell, folder);
-      for (const { item, how } of page.found) if (!used.has(item.id)) used.set(item.id, { item, path: work.tree.relativePath(item.id, folder), how, cell: n });
-      for (const m of page.missing) if (!missing.has(m.path)) missing.set(m.path, { path: m.path, cell: n });
-    }
-    if (cell.kind !== "python") continue;
-    for (const line of cell.source.split("\n")) {
-      const imports = line.match(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))/);
-      if (imports) {
-        for (const name of (imports[1] || imports[2]).split(",")) {
-          const top = name.trim().split(/\s+/)[0]?.split(".")[0];
-          const item = top && work.tree.resolve(`${top}.py`, folder);
-          if (item?.kind === "file" && !used.has(item.id)) used.set(item.id, { item, path: `${top}.py`, how: "imported", cell: n });
-        }
-        continue;
-      }
-      for (const m of line.matchAll(/(["'])((?:\\.|(?!\1)[^\\])+)\1/g)) {
-        const literal = m[2];
-        if (literal.length > 200) continue;
-        const item = work.tree.resolve(literal, folder);
-        if (item?.kind === "file") {
-          if (!used.has(item.id)) used.set(item.id, { item, path: literal, how: WRITES.test(line) ? "written" : "read", cell: n });
-        } else if (!item && LOOKS_LIKE_A_FILE.test(literal) && !literal.includes("://") && !WRITES.test(line) && !missing.has(literal)) {
-          missing.set(literal, { path: literal, cell: n });
-        }
-      }
-    }
-  }
-  return { used: [...used.values()], missing: [...missing.values()] };
-}
 
 // The folder that holds all of them, and each one's path from just above it,
 // so a .zip unpacks to one folder with every relative path still working.
@@ -83,7 +38,7 @@ export async function notebookZip(nb, files) {
 // (../images/cat.png), the .zip starts from the folder that holds them all and
 // the page is in its own folder there: { blob, index }, index the page's path.
 export async function pageZip(cell, folder, title) {
-  const { found, names } = await filesOnPage(cell, folder);
+  const { found, names } = await filesOnPage(work.tree, work.bytesFor, cell, folder);
   const ids = found.map((f) => f.item.id);
   const { top } = laidOut(ids, folder);
   const here = folder === top ? "" : `${work.tree.relativePath(folder, top)}/`;
@@ -91,7 +46,7 @@ export async function pageZip(cell, folder, title) {
   // An address that only dewcode understands, a full /work path or a name with
   // a bare # or %, is written as a browser needs it.
   const plain = (address) => {
-    const item = lookup(address, folder)?.item;
+    const item = lookup(work.tree, address, folder)?.item;
     if (!item || (!pathIn(address).startsWith("/") && work.tree.resolve(pathIn(address), folder) === item)) return null;
     return work.tree.relativePath(item.id, folder).split("/").map(encodeURIComponent).join("/");
   };

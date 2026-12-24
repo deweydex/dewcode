@@ -14,8 +14,8 @@
 
 import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
 import { contentsOf } from "./saver.js";
-import { Tree, ROOT, isLive, fileNameOf, bytesOf, sameBytes, joinPlans } from "./tree.js";
-import { pathsOnPage } from "./addresses.js";
+import { Tree, ROOT, isLive, bytesOf, sameBytes, joinPlans } from "./tree.js";
+import { brokenBy as pathsBroken } from "./filesused.js";
 
 const KEEP_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
@@ -233,45 +233,13 @@ export function fromPython(reported) {
   });
 }
 
-// ------------------------------------------------------------------ paths a change would break
+// ------------------------------------------------------------------ files code uses
 
-// The paths in a cell's code: what is between quotes, and the files an
-// import names (import helper reads helper.py).
-export function pathsIn(source) {
-  const found = new Set();
-  for (const m of source.matchAll(/(["'])((?:\\.|(?!\1)[^\\\n])+)\1/g)) if (m[2].length < 200) found.add(m[2]);
-  for (const m of source.matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))/gm)) {
-    for (const name of (m[1] || m[2]).split(",")) {
-      const top = name.trim().split(/\s+/)[0]?.split(".")[0];
-      if (top) { found.add(`${top}.py`); found.add(top); }
-    }
-  }
-  return found;
-}
-
-// For a planned change: each notebook whose code names something by a path
-// that found it before and won't after. [{ notebook, path, name }]
+// The paths in every notebook's code that a planned change would stop
+// working (filesused.js).
 export async function brokenBy(plan) {
   await ready();
-  const before = tree;
-  const next = tree.after(plan);
-  const affected = next.notebooks().filter((n) => isLive(before.get(n.id)));
   const own = python?.notebook;
-  const bodies = await getContents(affected.filter((n) => n.id !== own?.id).map((n) => n.id));
-  const out = [];
-  for (const nb of affected) {
-    const cells = nb.id === own?.id ? own.cells : bodies.get(nb.id)?.cells || [];
-    const seen = new Set();
-    for (const cell of cells) {
-      if (cell.kind !== "python" && cell.kind !== "web") continue;
-      for (const literal of cell.kind === "web" ? pathsOnPage(cell) : pathsIn(cell.source)) {
-        if (seen.has(literal)) continue;
-        seen.add(literal);
-        const target = before.resolve(literal, before.get(nb.id).parent);
-        if (!target || target.id === nb.id) continue;
-        if (next.resolve(literal, nb.parent)?.id !== target.id) out.push({ notebook: nb.name, path: literal, name: fileNameOf(target) });
-      }
-    }
-  }
-  return out;
+  const bodies = await getContents(tree.notebooks().map((n) => n.id).filter((id) => id !== own?.id));
+  return pathsBroken(tree, tree.after(plan), (id) => (id === own?.id ? own.cells : bodies.get(id)?.cells || []));
 }
