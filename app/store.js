@@ -5,10 +5,11 @@
 //
 //   items     one record per folder, notebook or file:
 //             { id, parent, name, kind, updated, written?, opened?,
-//               size?, deleted?, deletedRoot? }
+//               size?, arrived?, deleted?, deletedRoot? }
 //             parent is a folder's id, or null for the top of the tree (My
 //             work). A notebook's name has no .ipynb; Python sees it with one.
 //             written names the last writing of its contents (app/work.js).
+//             arrived marks a file that came from elsewhere, until its page is run.
 //             deleted is when it went to Recently deleted, and deletedRoot the
 //             item that was deleted with it, so a folder comes back whole.
 //   contents  { id, body }: a notebook's { cells }, a file's bytes.

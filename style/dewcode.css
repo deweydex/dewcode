@@ -395,6 +395,7 @@ button, .button { white-space: nowrap; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 1.9rem; font-size: 0.85rem; color: var(--pencil); }
 .page-where { flex: 1 1 auto; overflow-wrap: anywhere; }
 .file-made .output { padding-top: 0.2rem; }
+.page-waits { display: flex; align-items: center; gap: 0.6rem; }
 .file-play audio, .file-play video { max-width: 100%; width: 100%; }
 
 /* ---------- A page of words (an address that leads nowhere), and the examples ---------- */

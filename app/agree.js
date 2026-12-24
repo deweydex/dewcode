@@ -125,7 +125,7 @@ class FromFolder {
   // Something new here, with what it holds.
   add(folder, name, { kind, body, packed }) {
     if (packed.length) this.packed.push({ files: packed, folder });
-    return this.make(kind === "notebook" ? this.tree.planNewNotebook({ parent: folder, name, cells: body.cells }) : this.tree.planNewFile(folder, name, body));
+    return this.make(kind === "notebook" ? this.tree.planNewNotebook({ parent: folder, name, cells: body.cells }) : this.tree.planNewFile(folder, name, body, { arrived: true }));
   }
 
   // The same, for a file in the folder that is now this one.

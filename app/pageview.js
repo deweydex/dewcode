@@ -7,6 +7,9 @@
 // frame never goes anywhere itself: it says which link was pressed, and
 // dewcode draws that file in a frame of its own, so a page gets nothing it
 // couldn't be given by its own name.
+//
+// A page that came from someone else waits for Run the first time, as a
+// notebook's cells do. A link pressed in a page that runs is followed at once.
 
 import { isLive } from "./tree.js";
 import * as work from "./work.js";
@@ -16,7 +19,7 @@ import { filledIn } from "./pagefiles.js";
 import { webFrame, sayLink, webLink } from "./webframe.js";
 import { pathIn } from "./addresses.js";
 import { readWords, endingOf } from "./files.js";
-import { el } from "./ui.js";
+import { el, icon } from "./ui.js";
 
 export const isPage = (name) => /^html?$/.test(endingOf(name));
 
@@ -50,9 +53,16 @@ export function pageView({ id, text }) {
     change.textContent = `Change ${work.tree.get(at)?.name}`;
   }
 
+  const run = () => work.run({ patches: [{ id, arrived: false }] });   // the change draws it
+  const waiting = el("div", { class: "page-waits" },
+    el("button", { type: "button", class: "run-button", "data-tip": "Run this page", onclick: run }, icon("run"), "Run"),
+    el("span", {}, "This page came from outside dewcode, so nothing in it runs until you press Run."));
+
   async function draw() {
     const mine = ++turn;
     clearTimeout(timer);
+    if (work.tree.get(id)?.arrived) { said.replaceChildren(waiting); return; }
+    waiting.remove();
     if (at !== id && !isLive(work.tree.get(at))) { at = id; trail = []; }
     await work.settled();
     const html = at === id ? text() : readWords(await getContent(at).catch(() => null) || new Uint8Array())?.text ?? "";

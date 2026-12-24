@@ -205,12 +205,38 @@ def test_input_says_when_the_browser_can_t_wait_and_stop_ends_it(py):
     ("1 / 0", "divided by zero"),
     ("{'a': 1}['b']", "That key isn't there"),
     ("'3' < 4", "different types"),
+    ("x = 1\n%timeit x", "a command for Jupyter"),
+    ("!ls", "a command for Jupyter"),
     ("import nothing_like_it", "found nothing of that name to import"),
     ("db.execute('select * from marks')", "That table doesn't exist yet"),
 ])
 def test_the_errors_students_meet_most_come_with_a_plain_sentence(py, code, says):
     assert not py.run(code)
     assert says in py.error["hint"]
+
+
+@pytest.mark.parametrize("line, wanted", [
+    ("!pip install emoji", ["emoji"]),
+    ("%pip install -q --upgrade 'pandas<3' emoji  # both", ["pandas<3", "emoji"]),
+    ("!python3 -m pip install emoji==2", ["emoji==2"]),
+    ("%matplotlib inline", None),
+])
+def test_what_most_jupyter_notebooks_begin_with_is_understood(py, monkeypatch, line, wanted):
+    asked = []
+
+    class Micropip:
+        async def install(names):
+            asked.extend(names)
+
+    monkeypatch.setitem(sys.modules, "micropip", Micropip)
+    assert py.run(f"if True:\n    {line}\n7")
+    assert asked == (wanted or [])
+    assert py.shown == [{"text/plain": "7"}]
+
+
+def test_python_that_only_looks_like_a_jupyter_command_is_left_alone(py):
+    assert py.run("matplotlib = 4\nx = (7\n%matplotlib)\nx")
+    assert py.shown == [{"text/plain": "3"}]
 
 
 def test_an_error_shows_the_student_s_lines_and_none_of_dewcode_s(py):

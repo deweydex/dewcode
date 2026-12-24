@@ -64,14 +64,18 @@ test("a notebook from Jupyter opens, and says what won't run here", () => {
   const { notebook, notes } = fromIpynb({ cells: [
     { cell_type: "markdown", source: ["# Hello\n", "there"] },
     { cell_type: "code", source: "%%sql\nSELECT 1", outputs: [] },
-    { cell_type: "code", source: "!pip install numpy", execution_count: 7,
+    { cell_type: "code", source: ["%%html --isolated\n", "<h1>Hi</h1>"], outputs: [] },
+    { cell_type: "code", source: "%%javascript\nlet x = 1", outputs: [] },
+    { cell_type: "code", source: "!pip install numpy\n%matplotlib inline\nx = (7\n  % 3)", execution_count: 7,
       outputs: [{ output_type: "error", ename: "E", evalue: "", traceback: ["\u001b[31mred\u001b[0m"] }, { output_type: "execute_result", data: { "text/plain": ["a\n", "b"] } }] },
   ] }, "from-jupyter");
   assert.equal(notebook.name, "from-jupyter");
-  assert.deepEqual(hearts(notebook), [{ kind: "text", source: "# Hello\nthere" }, { kind: "sql", source: "SELECT 1" }, { kind: "python", source: "!pip install numpy" }]);
-  assert.equal(notebook.cells[2].outputs[0].text, "red");
-  assert.equal(notebook.cells[2].outputs[1].data["text/plain"], "a\nb");
-  assert.equal(notes.length, 1);
+  assert.deepEqual(hearts(notebook), [{ kind: "text", source: "# Hello\nthere" }, { kind: "sql", source: "SELECT 1" },
+    { kind: "web", source: "<h1>Hi</h1>", css: "", js: "" }, { kind: "javascript", source: "let x = 1" }, { kind: "python", source: "!pip install numpy\n%matplotlib inline\nx = (7\n  % 3)" }]);
+  assert.equal(notebook.cells[4].outputs[0].text, "red");
+  assert.equal(notebook.cells[4].outputs[1].data["text/plain"], "a\nb");
+  assert.deepEqual(notes, []);
+  for (const source of ["%%time\nf()", "x = 1\n!ls", "%timeit f()"]) assert.equal(fromIpynb({ cells: [{ cell_type: "code", source }] }).notes.length, 1, source);
 });
 
 test("a file that isn't a notebook is refused in words", () => {

@@ -85,7 +85,7 @@ export function planUnpack(tree, files, folder) {
     // A path that climbs above My work stops there.
     const place = parts.reduce((to, part) => (part === ".." ? now.get(to)?.parent ?? null : make(folderIn(now, to, part)).id), folder);
     if (now.clash(name, "file", place)) taken.push({ name, bytes, folder: place });
-    else packed.push(make(now.planNewFile(place, name, bytes)));
+    else packed.push(make(now.planNewFile(place, name, bytes, { arrived: true })));
   }
   return { ...plan, packed, taken };
 }
@@ -110,7 +110,7 @@ export function planAdd(tree, thing, folder, over = null) {
   const notes = [...thing.notes];
 
   const one = (it, at) => {
-    const made = make(it.kind === "notebook" ? now.planNewNotebook({ ...it.notebook, name: it.name, parent: at }) : now.planNewFile(at, now.freeName(it.name, "file", at), it.bytes));
+    const made = make(it.kind === "notebook" ? now.planNewNotebook({ ...it.notebook, name: it.name, parent: at }) : now.planNewFile(at, now.freeName(it.name, "file", at), it.bytes, { arrived: true }));
     came.push(made);
     return made;
   };
