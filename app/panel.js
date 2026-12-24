@@ -1,12 +1,13 @@
 // The panel on the right of a notebook's page and a file's: what the page has
-// of its own (a notebook's Variables), then the Reference and Settings; the
+// of its own (Python, app/pythonpane.js), then the Reference and Settings; the
 // edge it is made wider by; and the buttons in the bar that open it.
 //
-//   const panel = sidePanel({ own: { variables: (box) => … }, language, insert, column });
+//   const panel = sidePanel({ own: { python: { root, sign } }, language, insert, column });
 //   workbench.append(area, panel.handle, panel.aside);
-//   panel.open("variables");
+//   panel.open("python");
 //
-// own        what draws each part of the page's own, by its name in app/actions.js
+// own        the parts of the page's own, by their names in app/actions.js: what
+//            each shows, and the sign on its button
 // language   () => the Reference's language, until the reader chooses one
 // insert     () => what takes an example from the Reference (app/reference.js),
 //            or null where the page has no place for one
@@ -17,10 +18,8 @@ import { referenceView } from "./reference.js";
 import { settingsPanel } from "./settingspanel.js";
 import { el, icon } from "./ui.js";
 
-const ICONS = { variables: "variables", reference: "book" };
-
 export function sidePanel({ own = {}, language, insert, column }) {
-  const parts = { ...own, reference: drawReference, settings: (box) => box.append(settingsPanel(draw)) };
+  const parts = { ...Object.fromEntries(Object.entries(own).map(([id, { root }]) => [id, (box) => box.append(root)])), reference: drawReference, settings: (box) => box.append(settingsPanel(draw)) };
   const ids = Object.keys(parts);
   let active = ids[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
@@ -37,7 +36,7 @@ export function sidePanel({ own = {}, language, insert, column }) {
     buttons[id] = el("button", {
       type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "panel",
       "data-panel": id, "data-word-tip": "", onclick: () => press(id),
-    }, icon(ICONS[id]), el("span", { class: "bar-word" }, wordOf(id)));
+    }, own[id]?.sign || icon("book"), el("span", { class: "bar-word" }, wordOf(id)));
   }
 
   function setOpen(on) {
@@ -99,6 +98,14 @@ export function sidePanel({ own = {}, language, insert, column }) {
     aside, handle, buttons, open, press,
     // What a part shows has changed: it is drawn again if it is on show.
     changed(id) { if (active === id) draw(); },
+    // The page no longer has this part.
+    drop(id) {
+      if (shows(id)) setOpen(false);
+      if (active === id) active = "reference";
+      buttons[id]?.remove();
+      delete buttons[id];
+      delete parts[id];
+    },
     // The page takes other examples now, so the Reference is built again.
     newReference() { reference = null; draw(); },
     // For Find. A setting: its control has the keyboard. A topic of the

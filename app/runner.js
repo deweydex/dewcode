@@ -1,9 +1,9 @@
 // What a page needs to run code, a notebook's or a .py file's: its Python and
-// the chip that says how Python is; Stop; what the code prints, shows and asks,
-// under what was run; the names it has made; and the shell.
+// what says how Python is; Stop; what the code prints, shows and asks, under
+// what was run; and the panel's part for Python, with the names and the shell.
 //
 //   const runner = codeRunner({ files, runButton, viewOf, … });
-//   bar.put([runButton, runner.stopButton, runner.chip], runner.statusLine);
+//   bar.put({ tools: [runButton, runner.stopButton], says: runner.statusLine });
 //   await runner.carryOut(cell, (handlers) => runner.engine.run({ … }, handlers));
 //
 // A cell here is whatever has code and what it showed: a notebook's cell, or a
@@ -14,8 +14,9 @@
 // onChanges    what the code changed in My work, as in app/engine.js
 // runButton    the bar's Run, which gives its place to Stop while code runs
 // viewOf(cell) where it is drawn, { output, root, showState }, or undefined
-// shell        { note, paths }: the words over an empty shell, and its paths
-// handlers()   what the page can do, for the chip's menu (app/actions.js)
+// shell        { note, paths, apart }: the words over an empty shell, its paths,
+//              and whether the page has it apart from the panel
+// again        starts Python again and runs everything, or null
 // here()       who looks for a file, for one that isn't there (app/missing.js)
 // under(o, container)   anything more to go under an error
 // own()        the notebook's .ipynb for Python, if it needs it afresh, and
@@ -26,18 +27,18 @@
 // onStop()     Stop was pressed
 
 import { Engine } from "./engine.js";
-import { menuFrom } from "./actions.js";
 import { notRun } from "./cells.js";
 import { interactControls } from "./interact.js";
 import { missingFile } from "./missing.js";
 import { appendOutput, keepOutput } from "./outputs.js";
+import { pythonPane } from "./pythonpane.js";
 import { shellView } from "./shell.js";
-import { askIn, el, icon, menu, toast } from "./ui.js";
+import { askIn, el, icon, toast } from "./ui.js";
 
 const nothing = () => {};
 
 export function codeRunner({
-  files, onChanges, runButton, viewOf, shell: { note, paths }, handlers, here,
+  files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
   under = () => null, own = () => null, neverRan = nothing, modules = null, changed = nothing, onRestart = nothing, onStop = nothing,
 }) {
   let running = false;
@@ -57,36 +58,37 @@ export function codeRunner({
     onModules: (now) => modules?.changed(now),
   });
 
-  // ------------------------------------------------------------ in the bar
+  // ------------------------------------------------------------ how Python is
 
-  // Python's chip: how Python is, in words while it is busy and as "Python"
-  // once ready, and a menu. The status is announced from a line outside the
-  // button, so a screen reader hears each change without the button being
-  // renamed under its focus.
-  const dot = el("span", { class: "status-dot" });
-  const word = el("span", { class: "chip-word" });
-  const statusLine = el("span", { class: "visually-hidden", role: "status" });
-  const chip = el("button", { type: "button", class: "python-chip", "aria-haspopup": "menu", onclick: () => openMenu() },
-    dot, word, el("span", { class: "chip-caret", "aria-hidden": "true" }, "\u25be"));
-  let status = "";
+  // A dot on the panel's button, the words in the panel, and the same words
+  // beside Run all while Python is busy or has failed. A screen reader hears
+  // each change from there.
+  const signs = [];
+  const statusLine = el("span", { class: "python-says", role: "status" });
+  let status = ["", "none"];
   function showStatus(text, state) {
-    status = text;
-    dot.dataset.state = state;
-    word.textContent = state === "ready" || state === "none" ? "Python" : text;
-    chip.dataset.tip = text;
-    chip.setAttribute("aria-label", `Python: ${text}`);
+    status = [text, state];
+    for (const sign of signs) sign.dataset.state = state;
+    pane.say(text);
     statusLine.textContent = text;
+    statusLine.dataset.state = state;
   }
-  function openMenu() { menu(chip, [{ note: status }, ...menuFrom("python", handlers())]); }
+  // One for each page that shows this Python: a notebook, and a file opened from it.
+  function newSign() {
+    const sign = el("span", { class: "status-dot", "data-state": status[1] });
+    signs.push(sign);
+    return sign;
+  }
 
   const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => stop() }, icon("stop"), "Stop");
   function syncStop() {
     if (busy() === !stopButton.hidden) return;
-    // The keyboard stays on whichever of the two is showing.
+    // The keyboard stays on whichever of the two is showing. A file opened from
+    // a notebook has Stop alone, and then it goes to Python in the bar.
     const had = document.activeElement === runButton || document.activeElement === stopButton;
     stopButton.hidden = !busy();
     runButton.hidden = busy();
-    if (had) (busy() ? stopButton : runButton.isConnected ? runButton : chip).focus();
+    if (had) (busy() ? stopButton : runButton.checkVisibility() ? runButton : document.querySelector(".bar [data-panel=python]"))?.focus();
   }
 
   // ------------------------------------------------------------ what code shows
@@ -224,10 +226,11 @@ export function codeRunner({
 
   const complete = (code, line, column) => engine.complete(code, line, column);
   const shell = shellView({ run: runLine, ready: () => linesRunning > 0 || !stillRunning(), note, complete, paths });
+  const pane = pythonPane({ names, shell: apart ? null : shell.root, restart: () => restart(), again });
 
   return {
-    engine, chip, statusLine, stopButton, names, shell, complete,
-    showStatus, openMenu, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, letGo, clear,
+    engine, statusLine, stopButton, pane, newSign, shell, complete,
+    showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, letGo, clear,
     dispose() {
       shell.dispose();
       engine.terminate();

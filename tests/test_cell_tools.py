@@ -115,7 +115,7 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
 
 def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
-    buttons = {name: page.locator(".bar-panel").get_by_role("button", name=name, exact=True) for name in ("Variables", "Reference", "Settings")}
+    buttons = {name: page.locator(".bar-panel").get_by_role("button", name=name, exact=True) for name in ("Python", "Reference", "Settings")}
     for name, button in buttons.items():
         button.click()
         expect(panel(page, name)).to_be_visible()
