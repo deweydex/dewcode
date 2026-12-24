@@ -28,6 +28,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# So that a failed assert in a shared step shows its values, as one in a test does.
+pytest.register_assert_rewrite("helpers", "mywork", "realfolder")
 PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
 RESULTS = ROOT / "test-results"
 sys.path.insert(0, str(ROOT / "tools"))

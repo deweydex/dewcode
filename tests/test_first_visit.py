@@ -1,4 +1,4 @@
-"""A first visit: the band that opens by itself, with a cell to try, and the
+"""A first visit: the intro that opens by itself, with a cell to try, and the
 Tour under it."""
 
 from helpers import PYTHON_START, add_cell, set_code, wait_for_notebook

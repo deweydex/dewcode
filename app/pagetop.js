@@ -33,7 +33,7 @@ export function titleBlock({ name, label, whereTip, viewsLabel }) {
 export function pageBar({ column, label, title, area, panel }) {
   const tools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": label });
   // The bar's places, in order. Install is outside the panel's width.
-  const [slot, install, end] = ["slot", "install", "end"].map((place) => document.getElementById(`masthead-${place}`));
+  const [slot, install, end] = ["slot", "install", "end"].map((place) => document.getElementById(`bar-${place}`));
   let taken = false;
 
   function measure() {
@@ -57,12 +57,12 @@ export function pageBar({ column, label, title, area, panel }) {
       slot.replaceChildren(...[tools, status].filter(Boolean));
     },
     // The page is on show. onHeading(i) goes to a heading the column lists;
-    // onKeep opens Download or share, on a page that has it.
-    take({ onHeading, onKeep = null }) {
+    // onDownload opens Download or share, on a page that has it.
+    take({ onHeading, onDownload = null }) {
       taken = true;
       install.replaceChildren(installBarButton());
       end.replaceChildren(...Object.values(panel.buttons));
-      Object.assign(column, { onHeading, onKeep, onSettings: () => panel.openHere("settings") });
+      Object.assign(column, { onHeading, onDownload, onSettings: () => panel.openHere("settings") });
       measure();
     },
     leave() {
@@ -72,7 +72,7 @@ export function pageBar({ column, label, title, area, panel }) {
       for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
       document.querySelector(".menu")?.remove();
       tools.style.marginLeft = "";
-      Object.assign(column, { onHeading: null, onKeep: null, onSettings: null });
+      Object.assign(column, { onHeading: null, onDownload: null, onSettings: null });
       column.settingsShown(false);
       end.replaceChildren();
       install.replaceChildren();

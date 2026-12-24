@@ -18,6 +18,10 @@ file Python would read now. Contents are compared, not times, so a file changed
 and changed back has not changed, and a folder renamed with its files the same
 has not either.
 
+The cure offered is a restart, and not importlib.reload(): a function taken
+with `from tools import f`, and every object already made, would keep the old
+code while the page said all was well.
+
 This module does not import Pyodide, so tests/test_module_notice.py checks
 its rules in ordinary Python.
 """

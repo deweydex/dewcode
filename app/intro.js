@@ -1,4 +1,4 @@
-// The band under the bar: the mark opens it and folds it away again, without
+// The intro, a band under the bar: the mark opens it and folds it away again, without
 // leaving the notebook. On a first visit it holds a cell to try, with the list
 // of what someone might want to do beside it; once there is work in My work it
 // is that list alone. Who made dewcode and what it keeps is on the About page.
@@ -60,7 +60,7 @@ export function introView({ root, toggle, carryOn }) {
       return row;
     }));
   }
-  // The Tour is the page under the band on a first visit, but little more than
+  // The Tour is the page under the intro on a first visit, but little more than
   // its name shows: an arrow points down to it, and goes there when pressed.
   const down = root.querySelector(".intro-down");
   down.addEventListener("click", () => {

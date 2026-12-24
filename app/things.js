@@ -9,7 +9,7 @@ import { blankNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";
-import { readWords, kindOf, endingOf } from "./textfile.js";
+import { readWords, kindOf, endingOf } from "./files.js";
 import { el, icon, ask, toast, download, slug } from "./ui.js";
 
 // ------------------------------------------------------------------ made, and copied

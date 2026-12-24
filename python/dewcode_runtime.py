@@ -510,7 +510,7 @@ def hint_for(exc: BaseException) -> str:
     return ""
 
 
-# ---------------------------------------------------------------- the sidebar
+# ---------------------------------------------------------------- the panel
 
 def variables() -> str:
     """The student's names, for the Variables tab, as JSON."""

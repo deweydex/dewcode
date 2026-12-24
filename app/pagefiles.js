@@ -11,7 +11,7 @@
 import * as work from "./work.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
 import { filesOnPage, lookup, readsAs } from "./filesused.js";
-import { typeOf } from "./textfile.js";
+import { typeOf } from "./files.js";
 
 // How much a page can carry before drawing it takes too long to wait for.
 export const PAGE_MOST = 25 * 1024 * 1024;
@@ -117,7 +117,8 @@ export async function filledIn(cell, folder, { blank = false, still = false } = 
 
 // The cell's three parts for a page kept in a new folder inside this one: each
 // address that finds a file has a ../ put before it, so it finds it still.
-// Nothing else is changed.
+// Nothing else is changed, and the files stay where they are: one picture, and
+// not two that drift apart.
 export function oneFolderIn(cell, folder) {
   const further = (address) => {
     const path = pathIn(address);

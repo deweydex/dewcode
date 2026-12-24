@@ -5,9 +5,9 @@ What Python shows and says is in tests/test_runtime.py, with no browser."""
 
 import pytest
 from conftest import PagesHandler, needs_python, serving
-from helpers import add_cell, new_notebook, output, run
+from helpers import PYTHON_START, add_cell, new_notebook, output, run
+from mywork import add_files
 from playwright.sync_api import expect
-from test_folders import add_files
 
 pytestmark = needs_python
 
@@ -34,6 +34,25 @@ def test_code_runs_where_the_service_worker_is_blocked_and_what_can_t_work_says_
     page.locator(".stop").click()
     expect(loop.locator(".output")).to_contain_text("names made by earlier cells are gone")
     assert "NameError" in output(run(page, add_cell(page, "python", "n")))
+
+
+def test_what_a_cell_shows_comes_in_order_under_that_cell(page):
+    new_notebook(page)
+    first = add_cell(page, "python", """import sys, time
+import pandas as pd
+print("one")
+display(pd.DataFrame({"two": [2]}))
+print("three", file=sys.stderr)
+time.sleep(0.3)
+print("four", end="")
+display("five")
+print("six")
+7""")
+    second = add_cell(page, "python", "print('eight')")
+    page.get_by_role("button", name="Run all").click()
+    expect(second.locator(".output")).to_have_text("eight", timeout=PYTHON_START)
+    words = output(first).split()
+    assert [w for w in words if w.strip("'") in ("one", "two", "three", "four", "five", "six", "7")] == ["one", "two", "three", "four", "'five'", "six", "7"]
 
 
 def test_a_library_that_can_t_be_fetched_says_it_is_the_internet(page):

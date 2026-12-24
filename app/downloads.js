@@ -1,4 +1,4 @@
-// Handing work in: what each form of download holds. download.js draws the
+// Handing work in: what each form of download holds. downloadwindow.js draws the
 // window; this makes what goes in it.
 
 import * as work from "./work.js";

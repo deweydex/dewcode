@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   isUsed, kindOf, languageOf, readWords, writeWords, withEndings, differenceOf, separatorOf, readTable, isNumber, codeToRead, indentOf, hasLineOf,
-} from "../../app/textfile.js";
+} from "../../app/files.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
 // As the file's page does: read, typed into with \n alone, written back.

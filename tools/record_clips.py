@@ -9,7 +9,8 @@ real app, so they can be made again whenever its look or its words change:
 It needs what the browser tests need (Playwright, its Chromium, a local
 Pyodide; without one Python comes from the network) and ffmpeg. Each clip
 becomes three files in clips/: name.webm, name.mp4 for a browser that can't
-play the first, and name.webp, the still that shows until it plays. Nothing
+play the first, and name.webp, the still that shows until it plays. (A GIF of
+one clip came to 182 KB, where the .webm is 38.) Nothing
 else has to be updated: the page (app/features.js) names its clips by id, and
 a test checks that the files are there and under budget. Look at the sheets
 before you commit.
@@ -454,7 +455,7 @@ def see_the_names(page):
     fold_column(page)
     # A window as narrow as the frame, so that the code and the panel are both whole in it.
     page.set_viewport_size({"width": FRAME[0], "height": WINDOW[1]})
-    page.add_style_tag(content=".small-screen-note { display: none !important } .sidebar { width: 17rem !important }")
+    page.add_style_tag(content=".small-screen-note { display: none !important } .panel { width: 17rem !important }")
     first, second = cell(page, 0), cell(page, 1)
     wait = ran(page, first)
     first.locator(".run-button").click()
@@ -462,7 +463,7 @@ def see_the_names(page):
     caret_at_end(page, second)
     take = film(page, 0, 0)
     take.look(0.5)
-    take.click(page.get_by_role("button", name="Variables"), wait=lambda: page.locator(".sidebar").wait_for(), then=1)
+    take.click(page.get_by_role("button", name="Variables"), wait=lambda: page.locator(".panel").wait_for(), then=1)
     take.click(second.locator(".cm-content"), then=0.2, seconds=0.4)
     take.press("Shift+Enter", wait=ran(page, second), then=2)
     take.still()
@@ -542,10 +543,10 @@ def look_something_up(page):
     c.locator(".cm-content").click()
     take = film(page, WINDOW[0] - FRAME[0], 0)
     take.look(0.3)
-    take.click(page.locator(".masthead").get_by_role("button", name="Reference"), wait=lambda: page.locator(".ref-entry").first.wait_for(), then=0.3)
-    take.click(page.locator(".sidebar .ref-search"), then=0.1, seconds=0.4)
+    take.click(page.locator(".bar").get_by_role("button", name="Reference"), wait=lambda: page.locator(".ref-entry").first.wait_for(), then=0.3)
+    take.click(page.locator(".panel .ref-search"), then=0.1, seconds=0.4)
     take.type("for", rate=8)
-    entry = page.locator(".sidebar .ref-entry:visible").first
+    entry = page.locator(".panel .ref-entry:visible").first
     if entry.get_attribute("open") is None:
         take.click(entry.locator("summary"), then=0.8, seconds=0.4)
     take.still()
@@ -726,8 +727,8 @@ def change_how_it_looks(page):
     wait = ran(page, run_one)
     run_one.locator(".run-button").click()
     wait()
-    page.locator(".masthead-settings").get_by_role("button", name="Settings").click()
-    panel = page.locator(".sidebar")
+    page.locator(".bar-settings").get_by_role("button", name="Settings").click()
+    panel = page.locator(".panel")
     panel.get_by_role("group", name="Theme").wait_for()
     take = film(page, WINDOW[0] - FRAME[0], 60)
     take.look(0.6)

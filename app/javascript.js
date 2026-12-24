@@ -1,6 +1,8 @@
 // JavaScript cells' own engine: one sandboxed frame for a notebook, so that its
 // cells share their values the way Python cells do, and none of them can reach
-// the page or dewcode's storage. It is used as app/engine.js is:
+// the page or dewcode's storage. Nor can they reach a Web cell's page: running
+// that page again would undo what they did, so its own JavaScript tab is for
+// that. It is used as app/engine.js is:
 //
 //   const javaScript = javaScriptIn(workbench);
 //   await javaScript.run(code, onOutput);   // { ok, ms }

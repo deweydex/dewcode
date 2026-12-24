@@ -1,4 +1,4 @@
-"""The Reference: its notes are well formed and their examples run; the sidebar
+"""The Reference: its notes are well formed and their examples run; the panel
 tab opens on the right language, finds, and inserts; the colour picker; the
 page of its own. Also text cells, which now open only from their Edit button."""
 
@@ -106,7 +106,7 @@ def test_the_python_examples_run(page):
 
 
 def open_reference(page):
-    if not page.locator(".sidebar").is_visible():
+    if not page.locator(".panel").is_visible():
         page.get_by_role("button", name="Reference", exact=True).click()
     else:
         page.get_by_role("tab", name="Reference").click()

@@ -1,7 +1,7 @@
 // A file's page: any file in My work that isn't a notebook, open in the page
 // under its own name. Words are edited where they stand, in the cells' own
 // editor, and save themselves; a table shows as a table and a picture as a
-// picture, each with the code that reads it. app/textfile.js holds the rules
+// picture, each with the code that reads it. app/files.js holds the rules
 // (what a file is, its encoding, its rows); this draws them.
 //
 // The notebook the file was opened from waits behind this page with its
@@ -32,7 +32,7 @@ import { menuFrom, provide } from "./actions.js";
 import {
   kindOf, languageOf, endingOf, readWords, writeWords, withEndings, differenceOf, indentOf,
   hasLineOf, separatorOf, SEPARATORS, readTable, isNumber, codeToRead,
-} from "./textfile.js";
+} from "./files.js";
 
 // Past these the page would be slow under the student's hands, so the start of
 // the file is shown to be read, and nothing can be typed.
@@ -413,7 +413,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     const at = doc.line(Math.min(Math.max(line + 1, 1), doc.lines));
     editor.dispatch({ selection: { anchor: at.from } });
     const place = editor.coordsAtPos(at.from);
-    if (place) window.scrollBy(0, place.top - document.querySelector(".masthead").getBoundingClientRect().bottom - 32);
+    if (place) window.scrollBy(0, place.top - document.querySelector(".bar").getBoundingClientRect().bottom - 32);
     editor.focus();
   }
 

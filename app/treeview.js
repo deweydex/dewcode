@@ -7,7 +7,7 @@
 // Right-click, or the menu key, opens a row's menu.
 
 import { canUseFolder, inUse } from "./folder.js";
-import { openGuide } from "./keep.js";
+import { openGuide } from "./folderwindow.js";
 import { el, icon } from "./ui.js";
 import { count, sizeWords } from "./words.js";
 import * as work from "./work.js";
@@ -118,7 +118,7 @@ export function treeView(page, acts) {
     if (item.note) line.append(el("span", { class: "column-sub" }, item.note));
     // The notebook on show keeps a copy from here: .ipynb, .py, a link, .html or print.
     if (isCurrent) {
-      line.append(el("button", { type: "button", class: "quiet column-keep", tabindex: "-1", "aria-label": "Download or share", "data-tip": "Download or share: a file, a link or print",
+      line.append(el("button", { type: "button", class: "quiet column-download", tabindex: "-1", "aria-label": "Download or share", "data-tip": "Download or share: a file, a link or print",
         "aria-haspopup": "dialog", onclick: (e) => { e.stopPropagation(); acts.download(); } }, icon("download")));
     }
     if (!item.href) line.append(moreButton(item, label));
@@ -132,7 +132,7 @@ export function treeView(page, acts) {
   }
 
   function outlineOf(level, label) {
-    return el("ul", { role: "group", class: "rail-outline", style: `--level: ${level - 2}`, "aria-label": `Headings in ${label || "this page"}` },
+    return el("ul", { role: "group", class: "tree-headings", style: `--level: ${level - 2}`, "aria-label": `Headings in ${label || "this page"}` },
       ...headings.map((h, i) => el("li", { role: "treeitem", class: `tree-item kind-heading level-${h.level}`, "data-id": `heading-${i}`, "data-kind": "heading", "data-index": String(i),
         "aria-level": String(level), tabindex: "-1", "aria-current": i === marked ? "location" : undefined }, el("span", { class: "heading-text" }, h.text))));
   }

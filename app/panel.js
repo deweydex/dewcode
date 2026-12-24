@@ -25,8 +25,8 @@ export function sidePanel({ own = {}, language, insert, column }) {
   let active = ids[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
 
-  const aside = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
-  const handle = draggableEdge(aside, { side: "left", setting: "sidebarWidth", least: 256, most: 0.6, label: "Sidebar width", tip: "Drag to change the sidebar's width" });
+  const aside = el("aside", { class: "panel", id: "panel", hidden: "", "aria-label": "Panel" });
+  const handle = draggableEdge(aside, { side: "left", setting: "panelWidth", least: 256, most: 0.6, label: "Panel width", tip: "Drag to change the panel's width" });
   const shows = (id) => !aside.hidden && active === id;
 
   // A button for each part, named for what it shows. The one whose part is
@@ -35,7 +35,7 @@ export function sidePanel({ own = {}, language, insert, column }) {
   const buttons = {};
   for (const id of ids.filter((id) => id !== "settings")) {
     buttons[id] = el("button", {
-      type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar",
+      type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "panel",
       "data-panel": id, "data-word-tip": "", onclick: () => { if (shows(id)) setOpen(false); else openHere(id); },
     }, icon(ICONS[id]), el("span", { class: "bar-word" }, wordOf(id)));
   }
@@ -66,21 +66,21 @@ export function sidePanel({ own = {}, language, insert, column }) {
     // Drawn again when a setting is chosen in it: the keyboard stays on its control.
     const controls = () => [...aside.querySelectorAll("button, input, select, summary, a")];
     const at = controls().indexOf(document.activeElement);
-    const tabs = el("div", { role: "tablist", "aria-label": "Sidebar" }, ...ids.map((id, i) =>
-      el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === active), "aria-controls": "sidebar-panel", tabindex: id === active ? "0" : "-1",
+    const tabs = el("div", { role: "tablist", "aria-label": "Panel" }, ...ids.map((id, i) =>
+      el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === active), "aria-controls": "panel-part", tabindex: id === active ? "0" : "-1",
         onclick: () => openHere(id),
         onkeydown: (e) => {
           const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
           if (by) { e.preventDefault(); openHere(ids[(i + by + ids.length) % ids.length]); }
         } }, wordOf(id))));
     // Closing goes back to the button in the bar that opened it.
-    const closer = el("button", { type: "button", class: "quiet close", "aria-label": "Close the sidebar", onclick: () => {
-      const from = document.querySelector(".masthead [aria-controls=sidebar][aria-expanded=true]");
+    const closer = el("button", { type: "button", class: "quiet close", "aria-label": "Close the panel", onclick: () => {
+      const from = document.querySelector(".bar [aria-controls=panel][aria-expanded=true]");
       setOpen(false);
       from?.focus();
     } }, icon("close"));
-    const box = el("div", { role: "tabpanel", id: "sidebar-panel", "aria-labelledby": `tab-${active}` });
-    aside.replaceChildren(el("div", { class: "sidebar-head" }, tabs, closer), box);
+    const box = el("div", { role: "tabpanel", id: "panel-part", "aria-labelledby": `tab-${active}` });
+    aside.replaceChildren(el("div", { class: "panel-head" }, tabs, closer), box);
     parts[active](box);
     if (at >= 0) controls()[at]?.focus({ preventScroll: true });
   }
@@ -124,7 +124,7 @@ export function sidePanel({ own = {}, language, insert, column }) {
     },
     wake() {
       resting = false;
-      aside.id = "sidebar";
+      aside.id = "panel";
       showPressed();
       draw();
     },

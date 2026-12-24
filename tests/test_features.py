@@ -64,7 +64,7 @@ def test_each_feature_leads_to_somewhere_to_try_it(page):
         assert f.get("tour") or f.get("show") or f.get("start"), f["id"]
         assert f.get("tour") in [None, *headings], f["id"]
         assert f.get("show") in [None, *actions], f["id"]
-        assert not f.get("start") or (ROOT / "starters" / f["start"]).exists(), f["id"]
+        assert not f.get("start") or (ROOT / "examples" / f["start"]).exists(), f["id"]
     sort = page.get_by_role("region", name="Put your work in folders")
     sort.get_by_role("link", name="Practise in the Tour").click()
     expect(page.locator(".cell.current h2").first).to_have_text("Files and folders")

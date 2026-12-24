@@ -22,7 +22,7 @@
 // as something deleted in the column does; something deleted in the column is
 // deleted from the folder, and Recently deleted holds the copy.
 //
-// A file dewcode has no use for (isUsed, app/textfile.js) is never read, moved
+// A file dewcode has no use for (isUsed, app/files.js) is never read, moved
 // or deleted by itself; it is only counted, for the line that says it is not
 // shown.
 //
@@ -31,7 +31,7 @@
 
 import { JUNK, readThing } from "./adding.js";
 import { baseOf, dirOf, depth, planFromFolder } from "./agree.js";
-import { isUsed } from "./textfile.js";
+import { isUsed } from "./files.js";
 import { Tree, bytesOf, fileNameOf, fold, isLive } from "./tree.js";
 
 export const BIGGEST = 50 * 1024 * 1024;

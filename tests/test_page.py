@@ -6,18 +6,14 @@ import json
 
 from conftest import ROOT
 from helpers import add_cell, new_notebook, wait_for_notebook
+from mywork import add_menu, expect_inside, named_notebook, new_folder, notebook_here, tree
 from playwright.sync_api import expect
-from test_folders import add_menu, expect_inside, named_notebook, new_folder, notebook_here
 
-STARTERS = json.loads((ROOT / "starters" / "index.json").read_text())
+EXAMPLES = json.loads((ROOT / "examples" / "index.json").read_text())
 
 
 def column(page):
     return page.get_by_role("navigation", name="Notebooks and files")
-
-
-def tree(page):
-    return page.get_by_role("tree", name="My work")
 
 
 def names(page):
@@ -78,7 +74,7 @@ def test_every_notebook_is_in_the_column_and_the_tour_at_its_foot(page):
     expect(page.locator(".nb-name")).to_have_value("Tour")
     expect(column(page).locator(".column-foot [data-here]")).to_have_text("Help")
     expect(page.get_by_role("tree", name="On show").get_by_role("treeitem", name="Tour")).to_be_visible()
-    expect(column(page).locator(".rail-outline [role=treeitem]").first).to_be_visible()
+    expect(column(page).locator(".tree-headings [role=treeitem]").first).to_be_visible()
     assert page.errors == []
 
 
@@ -112,7 +108,7 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
     for n in range(1, 4):
         add_cell(page, "text", f"# Part {n}\n\nSome words.\n\n## Step {n}a\n\n```python\n# not a heading\n```")
         add_cell(page, "python", "\n" * 30)
-    headings = column(page).locator(".rail-outline [role=treeitem]")
+    headings = column(page).locator(".tree-headings [role=treeitem]")
     expect(headings).to_have_text(["Part 1", "Step 1a", "Part 2", "Step 2a", "Part 3", "Step 3a"])
 
     headings.nth(4).click()
@@ -213,9 +209,9 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
 def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     # A teacher's link to an example, or a share link, is about that notebook:
     # what dewcode is stays folded above it.
-    page.goto(f"#/start/{STARTERS[0]['file']}")
+    page.goto(f"#/start/{EXAMPLES[0]['file']}")
     wait_for_notebook(page)
-    expect(page.locator(".nb-name")).to_have_value(STARTERS[0]["title"])
+    expect(page.locator(".nb-name")).to_have_value(EXAMPLES[0]["title"])
     expect(page.locator("#intro")).to_be_hidden()
     expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
     assert page.errors == []
@@ -225,10 +221,10 @@ def test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_sho
     named_notebook(page, "Start")
     new_folder(page, "Week 1")
     notebook_here(page, "Week 1", "Notes")
-    first, last = STARTERS[0], STARTERS[-1]
+    first, last = EXAMPLES[0], EXAMPLES[-1]
     add_menu(page, "Start from an example…")
     window = page.get_by_role("dialog", name="Start from an example")
-    expect(window.get_by_role("link")).to_have_count(len(STARTERS))
+    expect(window.get_by_role("link")).to_have_count(len(EXAMPLES))
     window.get_by_role("link", name=first["title"]).click()
     expect(page.locator(".nb-name")).to_have_value(first["title"])
     expect(window).to_have_count(0)
@@ -312,7 +308,7 @@ def test_every_font_loads_and_keeps_the_bar_on_screen(page):
     add_cell(page, "text", "# A heading long enough to reach the kind at the top right of its cell")
     page.keyboard.press("Escape")
     fonts = {"lexend": "Lexend", "dyslexic": "OpenDyslexic", "atkinson": "Atkinson Next", "serif": "Literata"}
-    page.locator(".masthead-settings button").click()
+    page.locator(".bar-settings button").click()
     for value, family in fonts.items():
         page.get_by_label("Font", exact=True).select_option(value)
         assert page.evaluate("f => document.fonts.load(`700 20px '${f}'`).then(l => l.length)", family) == 1, family

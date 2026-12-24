@@ -1,5 +1,5 @@
 // The notebook page: the cells and its buttons in the bar; Download
-// or share is download.js. main.js calls openNotebook() and later dispose().
+// or share is downloadwindow.js. main.js calls openNotebook() and later dispose().
 
 import { Engine } from "./engine.js";
 import { javaScriptIn } from "./javascript.js";
@@ -7,7 +7,7 @@ import { createEditor, insertAtCursor } from "./editor.js";
 import { KIND_FOR } from "./reference.js";
 import { headingsIn } from "./markdown.js";
 import { filledIn } from "./pagefiles.js";
-import { openDownloadDialog } from "./download.js";
+import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
 import { KINDS, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
 import { cellView, runState } from "./cellview.js";
@@ -27,7 +27,7 @@ import { onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu, toast, askIn } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
-import { offerOnce } from "./keep.js";
+import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
@@ -186,7 +186,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // on show, and again when it comes back from a file (wake, below).
   function takeBar() {
     bar.put([runAllButton, stopButton, pythonChip, moreButton], statusLine);
-    bar.take({ onHeading: goToHeading, onKeep: () => openKeepDialog() });
+    bar.take({ onHeading: goToHeading, onDownload: () => openDownload() });
     sayName();
   }
 
@@ -541,7 +541,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   const lineAt = (n) => { const { doc } = file.editor.state; return doc.line(Math.min(Math.max(n + 1, 1), doc.lines)); };
-  const barBottom = () => document.querySelector(".masthead").getBoundingClientRect().bottom;
+  const barBottom = () => document.querySelector(".bar").getBoundingClientRect().bottom;
   const lineTop = (n) => file.editor.documentTop + file.editor.lineBlockAt(lineAt(n).from).top;
 
   // A line of the file (from 0), scrolled to a little under the bar, with the
@@ -772,7 +772,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       "clear-all": { run: () => clearAllOutputs(), when: cells, disabled: () => !nb.cells.some((c) => c.outputs?.length || c.count) },
       "show-hidden": { run: () => showAllHidden(), when: () => cells() && nb.cells.some((c) => c.hideCode || c.hideOutput) },
       rename: { run: () => { title.input.focus(); title.input.select(); }, when: () => mode !== "tour" },
-      download: { run: () => openKeepDialog() },
+      download: { run: () => openDownload() },
       stop: { run: () => stop(), when: () => busy },
       restart: { run: () => restart() },
       "restart-run-all": { run: () => restartAndRun(nb.cells), when: () => cells() && !resting },
@@ -965,7 +965,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // ------------------------------------------------------------ download or share
 
-  function openKeepDialog() { return openDownloadDialog(nb, { own: mode === "own" && !deleted }); }
+  function openDownload() { return openDownloadDialog(nb, { own: mode === "own" && !deleted }); }
 
   // What Find and Show me reach on this page: the notebook's actions, and
   // the cell being worked on's.
@@ -996,7 +996,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   function doAsked() {
     const asked = column.takeAsked(nb.id);
     if (asked === "settings") setTimeout(() => panel.open("settings"), 0);
-    else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
+    else if (asked === "download") setTimeout(() => openDownload(), 0);
   }
   doAsked();
 
@@ -1030,7 +1030,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     openReference: panel.openReference,
     goTo,
     headings: () => outlineNow().map((h) => h.text),
-    // For the cell in the band under the mark (app/firstcell.js).
+    // For the cell in the intro (app/firstcell.js).
     draw: (container, output) => showOutput(container, output),
     own: () => own && !deleted,
     // Whether code is running, for the folder on the computer (app/folder.js).

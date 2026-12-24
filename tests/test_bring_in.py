@@ -10,8 +10,7 @@ import zipfile
 
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, wait_for_notebook
-from playwright.sync_api import expect
-from test_folders import (
+from mywork import (
     add_files,
     add_menu,
     expect_inside,
@@ -22,6 +21,7 @@ from test_folders import (
     open_row,
     row_menu,
 )
+from playwright.sync_api import expect
 
 NOTEBOOK = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
     {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": ["import pandas as pd\n", "pd.read_csv('data/marks.csv')"]}]}

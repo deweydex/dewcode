@@ -11,7 +11,7 @@
 import { python } from "../vendor/editor.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
 import { fileNameOf, isLive } from "./tree.js";
-import { typeOf } from "./textfile.js";
+import { typeOf } from "./files.js";
 
 // ------------------------------------------------------------------ Python
 

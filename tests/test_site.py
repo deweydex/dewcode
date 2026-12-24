@@ -60,7 +60,7 @@ def test_teach_with_dewcode_says_what_the_code_does():
     def number(path, pattern):
         return int(re.search(pattern, (ROOT / path).read_text()).group(1))
     assert f"{number('app/formats.js', r'PACK_LIMIT = (\d+) \* 1024 \* 1024')} MB at most" in teach
-    assert f"over {number('app/download.js', r'SHARE_WARN_LENGTH = (\d+)'):,} characters" in teach
+    assert f"over {number('app/downloadwindow.js', r'SHARE_WARN_LENGTH = (\d+)'):,} characters" in teach
     assert f"for {number('app/work.js', r'KEEP_DAYS = (\d+)')} days" in teach
     assert f"over {number('app/disk.js', r'BIGGEST = (\d+) \* 1024 \* 1024')} MB" in teach
     # dewcode itself asks one other site for things, where Python is, which the
@@ -87,7 +87,7 @@ def test_no_address_leads_to_a_dead_end(page, address, says):
 
 def test_theme_and_accent_apply_before_the_page_draws(page):
     page.goto("/")
-    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'dark', accent: 'moss', sidebarWidth: 420}))")
+    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'dark', accent: 'moss', panelWidth: 420}))")
     page.reload()
     root = page.locator("html")
     assert root.get_attribute("data-theme") == "dark"
@@ -96,7 +96,7 @@ def test_theme_and_accent_apply_before_the_page_draws(page):
     accent = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
     assert paper == "#131a29"
     assert accent == "#8fd18f"  # moss, in its dark-theme value
-    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width').trim()") == "420px"
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--panel-width').trim()") == "420px"
 
 
 def test_the_look_chosen_is_there_before_the_page_draws(page):

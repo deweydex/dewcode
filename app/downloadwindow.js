@@ -2,21 +2,21 @@
 // the forms a hand-in can take, those that apply to this notebook only, and
 // chooses the likeliest first: the .zip when the notebook's code uses files,
 // the notebook alone when it uses none, and whatever the student chose last
-// time when that is here. The file is named for a teacher's pile. handin.js
+// time when that is here. The file is named for a teacher's pile. downloads.js
 // works out what each form holds.
 
 import * as work from "./work.js";
 import { filesUsed } from "./filesused.js";
 import { toPy, toShareCode, handInName, PACK_LIMIT } from "./formats.js";
-import { toHtml } from "./snapshot.js";
+import { toHtml } from "./htmlcopy.js";
 import { hasMaths, loadKatex } from "./markdown.js";
 import { loadSettings, updateSettings } from "./settings.js";
 import { el, icon, toast, download } from "./ui.js";
 import { ago, sizeWords } from "./words.js";
 import { stillPages } from "./pagefiles.js";
-import { notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./handin.js";
+import { notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./downloads.js";
 
-const SHARE_WARN_LENGTH = 8000;
+const SHARE_WARN_LENGTH = 8000;   // a guess, not yet tried in the apps and course sites links are sent through
 const LAST_KEY = "dewcode:downloaded";
 const lastDownloads = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || "{}"); } catch { return {}; } };
 
@@ -28,7 +28,7 @@ export async function openDownloadDialog(nb, { own }) {
   const folder = item?.parent ?? null;
   const folderName = work.tree.folderName(folder);
   const { used, missing } = own ? await filesUsed(work.tree, work.bytesFor, nb.cells, folder) : { used: [], missing: [] };
-  if (document.querySelector("dialog.handin")) return;   // asked for twice while the code was read
+  if (document.querySelector("dialog.download-window")) return;   // asked for twice while the code was read
   const chosen = new Set(used.map((f) => f.item.id));
   const picked = () => used.filter((f) => chosen.has(f.item.id));
   const name = nb.name;
@@ -61,20 +61,20 @@ export async function openDownloadDialog(nb, { own }) {
       make: async () => new Blob([toPy(nb)], { type: "text/x-python" }) },
   ].filter((form) => form.applies !== false);
   const byId = (id) => forms.find((f) => f.id === id);
-  let current = byId(settings.handInForm) || byId("zip") || byId("alone");
+  let current = byId(settings.downloadForm) || byId("zip") || byId("alone");
   // Why there is no .zip of the notebook with its files, for someone asked for one.
   const noZip = !own || used.length ? "" : missing.length
     ? `${name}'s code names ${missing[0].path} in cell ${missing[0].cell}, but it isn't in ${folderName}, so it can't go with ${name}.`
     : `${name}'s code uses no files, so there is no .zip of ${name} with its files.`;
 
-  const dialog = el("dialog", { class: "handin", "aria-labelledby": "handin-title" });
-  const choices = el("div", { class: "handin-forms", role: "radiogroup", "aria-labelledby": "handin-title" });
-  const fileList = el("ul", { class: "handin-files" });
-  const filesBox = !used.length ? el("p", { class: "handin-no-files", hidden: noZip ? undefined : "" }, noZip)
-    : el("section", { class: "handin-files-box", "aria-labelledby": "handin-files-title" }, el("h3", { id: "handin-files-title" }, `Files ${name} uses, found in its code`), fileList);
-  const yourName = el("input", { type: "text", id: "handin-who", value: settings.yourName || "", autocomplete: "name", spellcheck: "false" });
-  const fileName = el("input", { type: "text", id: "handin-name", spellcheck: "false" });
-  const said = el("p", { class: "handin-said", role: "status" });
+  const dialog = el("dialog", { class: "download-window", "aria-labelledby": "download-title" });
+  const choices = el("div", { class: "download-forms", role: "radiogroup", "aria-labelledby": "download-title" });
+  const fileList = el("ul", { class: "download-files" });
+  const filesBox = !used.length ? el("p", { class: "download-no-files", hidden: noZip ? undefined : "" }, noZip)
+    : el("section", { class: "download-files-box", "aria-labelledby": "download-files-title" }, el("h3", { id: "download-files-title" }, `Files ${name} uses, found in its code`), fileList);
+  const yourName = el("input", { type: "text", id: "download-who", value: settings.yourName || "", autocomplete: "name", spellcheck: "false" });
+  const fileName = el("input", { type: "text", id: "download-name", spellcheck: "false" });
+  const said = el("p", { class: "download-said", role: "status" });
   let named = false;     // the student wrote their own file name
 
   const suggested = () => handInName([yourName.value, folder ? folderName : "", current.whole ? "" : name], current.ending);
@@ -87,36 +87,36 @@ export async function openDownloadDialog(nb, { own }) {
   };
 
   for (const form of forms) {
-    const id = `handin-${form.id}`;
-    const input = el("input", { type: "radio", name: "handin-form", id, value: form.id,
+    const id = `download-${form.id}`;
+    const input = el("input", { type: "radio", name: "download-form", id, value: form.id,
       "aria-describedby": `${id}-note` });
     input.addEventListener("change", () => { current = form; refresh(); });
-    const note = el("span", { class: "handin-note", id: `${id}-note` }, form.note);
+    const note = el("span", { class: "download-note", id: `${id}-note` }, form.note);
     if (form.id === "page") {
       note.append(" Or ", el("button", { type: "button", class: "link-button", onclick: () => { dialog.close(); setTimeout(() => window.print(), 50); } }, "print it, or save it as a PDF…"));
     }
-    choices.append(el("div", { class: "handin-form" }, input, el("label", { for: id }, form.label), note));
+    choices.append(el("div", { class: "download-form" }, input, el("label", { for: id }, form.label), note));
   }
 
   for (const f of used) {
-    const id = `handin-file-${f.item.id}`;
+    const id = `download-file-${f.item.id}`;
     const box = el("input", { type: "checkbox", id, checked: "" });
     box.addEventListener("change", () => { if (box.checked) chosen.add(f.item.id); else chosen.delete(f.item.id); checkPacking(); });
     const how = { read: `read in cell ${f.cell}`, imported: `imported in cell ${f.cell}`, written: `written in cell ${f.cell}`, used: `used in cell ${f.cell}`, linked: `linked in cell ${f.cell}` }[f.how];
-    fileList.append(el("li", {}, box, el("label", { for: id }, el("code", {}, f.path)), el("span", { class: "handin-how" }, `${how}, ${sizeWords(f.item.size || 0)}`)));
+    fileList.append(el("li", {}, box, el("label", { for: id }, el("code", {}, f.path)), el("span", { class: "download-how" }, `${how}, ${sizeWords(f.item.size || 0)}`)));
   }
   for (const m of missing) {
-    fileList.append(el("li", { class: "handin-missing" }, el("code", {}, m.path),
-      el("span", { class: "handin-how" }, `named in cell ${m.cell}, but not in ${folderName}, so it can't go in`)));
+    fileList.append(el("li", { class: "download-missing" }, el("code", {}, m.path),
+      el("span", { class: "download-how" }, `named in cell ${m.cell}, but not in ${folderName}, so it can't go in`)));
   }
 
   // Packing makes the file a third bigger than the data, so it stops at 10 MB.
-  const packed = choices.querySelector("#handin-packed");
+  const packed = choices.querySelector("#download-packed");
   const checkPacking = () => {
     if (!own || !used.length) return;
     const over = sizeOf(picked()) > PACK_LIMIT;
     packed.disabled = over;
-    choices.querySelector("#handin-packed-note").textContent = over ? `The files come to ${sizeWords(sizeOf(picked()))}; packing stops at 10 MB. Send the .zip.` : byId("packed").note;
+    choices.querySelector("#download-packed-note").textContent = over ? `The files come to ${sizeWords(sizeOf(picked()))}; packing stops at 10 MB. Send the .zip.` : byId("packed").note;
     if (over && current.id === "packed") { current = byId("zip"); refresh(); }
   };
 
@@ -141,7 +141,7 @@ export async function openDownloadDialog(nb, { own }) {
       download(blob, file);
       // Alone because there were no files to go with it isn't a choice to
       // leave files out next time.
-      updateSettings({ handInForm: current.id === "alone" && !used.length ? null : current.id, yourName: yourName.value.trim() });
+      updateSettings({ downloadForm: current.id === "alone" && !used.length ? null : current.id, yourName: yourName.value.trim() });
       if (own) localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastDownloads(), [nb.id]: Date.now() }));
       dialog.close();
       toast(`Downloaded ${file}.`);
@@ -152,14 +152,14 @@ export async function openDownloadDialog(nb, { own }) {
   } }, icon("download"), "Download");
 
   dialog.append(
-    el("h2", { id: "handin-title" }, `Download or share ${name}`),
+    el("h2", { id: "download-title" }, `Download or share ${name}`),
     choices,
     filesBox,
-    el("div", { class: "handin-naming" },
-      el("label", { for: "handin-who" }, "Your name, for files you hand in"), yourName,
-      el("label", { for: "handin-name" }, "File name"), fileName),
-    own ? el("p", { class: "handin-last" }, `Last downloaded: ${ago(lastDownloads()[nb.id])}`) : "",
-    el("div", { class: "handin-foot" }, said,
+    el("div", { class: "download-naming" },
+      el("label", { for: "download-who" }, "Your name, for files you hand in"), yourName,
+      el("label", { for: "download-name" }, "File name"), fileName),
+    own ? el("p", { class: "download-last" }, `Last downloaded: ${ago(lastDownloads()[nb.id])}`) : "",
+    el("div", { class: "download-foot" }, said,
       el("div", { class: "dialog-actions" }, linkButton, el("button", { type: "button", onclick: () => dialog.close() }, "Close"), downloadButton)));
   // Enter in a choice or a name downloads, as in any form.
   dialog.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); downloadButton.click(); } });
@@ -168,5 +168,5 @@ export async function openDownloadDialog(nb, { own }) {
   refresh();
   checkPacking();
   dialog.showModal();
-  choices.querySelector(`#handin-${current.id}`).focus();
+  choices.querySelector(`#download-${current.id}`).focus();
 }

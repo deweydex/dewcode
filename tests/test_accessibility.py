@@ -1,7 +1,9 @@
 """Every screen under axe's rules for accessibility, and the keyboard alone.
 
-axe finds a part of what can go wrong: DESIGN.md, Accessibility, says what it
-can't tell. It is in requirements-dev.txt, and no page of dewcode loads it.
+axe can say that a control has a name, and not whether the name helps. It can't
+tell whether the order of things makes sense, or how a page sounds from start to
+finish. Nobody has used dewcode with a screen reader yet, and that needs a
+person. axe is in requirements-dev.txt, and no page of dewcode loads it.
 """
 
 import json
@@ -11,8 +13,8 @@ from pathlib import Path
 import pytest
 from conftest import needs_python
 from helpers import PYTHON_START, add_cell, new_notebook, open_settings
+from mywork import item, lab, open_file, picture, row_menu, view
 from playwright.sync_api import expect
-from test_open_files import item, lab, open_file, picture, row_menu, view
 
 AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
 
@@ -83,9 +85,9 @@ def my_work(page):
     yield "a name that can't be used"
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Where to go in dewcode").click()
-    yield "coming back, with the band open"
+    yield "coming back, with the intro open"
     page.get_by_role("button", name="Where to go in dewcode").click()
-    page.locator(".masthead").get_by_role("button", name="More for this notebook").click()
+    page.locator(".bar").get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Download or share…").click()
     yield "Download or share"
     page.keyboard.press("Escape")
@@ -144,7 +146,7 @@ def a_notebook(page):
     yield "Settings"
     page.locator(".cell").first.get_by_role("button", name="Edit").click()
     page.get_by_role("tab", name="Reference").click()
-    page.locator(".sidebar summary").first.click()
+    page.locator(".panel summary").first.click()
     yield "words being written, and the Reference beside them"
     page.get_by_role("button", name="More for this cell").first.click()
     yield "a cell's menu"
@@ -242,10 +244,10 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     page.get_by_role("dialog").wait_for()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
-    settings = page.locator(".masthead").get_by_role("button", name="Settings")
+    settings = page.locator(".bar").get_by_role("button", name="Settings")
     settings.focus()
     page.keyboard.press("Enter")
-    tab_to(page, page.get_by_role("button", name="Close the sidebar"))
+    tab_to(page, page.get_by_role("button", name="Close the panel"))
     page.keyboard.press("Enter")
     expect(settings).to_be_focused()
     # What was pressed goes with the cell, and the next cell is there.

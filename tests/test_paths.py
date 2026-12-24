@@ -3,21 +3,14 @@ shows the path code would use to reach it, relative to the notebook first."""
 
 from conftest import needs_python
 from helpers import add_cell, output, run
+from mywork import (
+    item,
+    lab_beside_week_2,
+    open_row,
+    row_menu,
+    tree,
+)
 from playwright.sync_api import expect
-from test_folders import add_files, item, named_notebook, new_folder, notebook_here, open_row, row_menu, tree
-
-
-def lab_beside_week_2(page, tmp_path):
-    """Week 2 holds marks.csv; Week 3 holds the notebook Lab, which is on show."""
-    named_notebook(page, "Start")
-    new_folder(page, "Week 2")
-    new_folder(page, "Week 3")
-    marks = tmp_path / "marks.csv"
-    marks.write_text("name,mark\nAoife,71\n")
-    add_files(page, [str(marks)], folder="Week 2")
-    notebook_here(page, "Week 3", "Lab")
-    open_row(page, "Week 2")
-    expect(item(page, "marks.csv")).to_be_visible()
 
 
 def test_the_page_shows_where_code_runs_and_the_menu_copies_paths(page, tmp_path):

@@ -3,7 +3,8 @@
 // putting on a course page. It holds no script and runs nothing, so it opens
 // anywhere, offline, and can do no harm where it is opened. Its Open in
 // dewcode link carries the notebook in a share link, for a reader who wants
-// to run it.
+// to run it: a copy that ran would be a second dewcode in every file, and
+// always behind this one.
 
 import { renderMarkdown, typesetWith } from "./markdown.js";
 import { renderDisplay } from "./outputs.js";

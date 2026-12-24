@@ -19,9 +19,9 @@ from helpers import (
     set_code,
     wait_for_notebook,
 )
+from mywork import add_files, item, made, new_folder, open_row, picture, title
 from playwright.sync_api import expect
-from test_folders import add_files, item, new_folder, open_row
-from test_open_files import made, picture, title
+from realfolder import STAND_IN, files, keep_in_folder, look, saved, start, wait_text, window, write
 
 
 def code(source):
@@ -45,7 +45,7 @@ def run_all(page, last):
 
 @needs_python
 def test_a_first_visit(page):
-    # The cell in the band is changed and run before anything else is read.
+    # The cell in the intro is changed and run before anything else is read.
     page.goto("")
     first = page.locator("#intro")
     set_code(page, first.get_by_role("textbox", name="Python, a cell to try"), 'name = "Aoife"\nprint("Hello,", name)')
@@ -167,3 +167,41 @@ def test_a_web_page(page, tmp_path):
     assert page.errors == []
     page.goto((tmp_path / "site" / "My work" / "My cat" / "index.html").as_uri())
     expect_whole(page)
+
+
+def carry(here, there):
+    """What a syncing program does with the folder: there becomes as it is here."""
+    for path in files(here):
+        if not path.endswith("/"):
+            write(there, path, here.evaluate("(p) => disk.read(p)", path))
+
+
+@needs_python
+def test_two_computers(page, browser, site_url):
+    page.add_init_script(STAND_IN)
+    start(page, "Lab")
+    run(page, add_cell(page, "python", 'open("marks.csv", "w").write("Aoife,71\\n")'))
+    wait_text(page, "marks.csv", "Aoife")
+    wait_text(page, "Lab.ipynb", "marks.csv")
+    with another_computer(browser, site_url) as there:
+        # At home: the same folder, in a dewcode that has never seen it.
+        there.add_init_script(STAND_IN)
+        there.goto("")
+        carry(page, there)
+        keep_in_folder(there)
+        window(there).get_by_role("button", name="Use this folder").click()
+        window(there).get_by_role("button", name="Done").click()
+        item(there, "Lab").locator(".tree-name").click()
+        wait_for_notebook(there)
+        cell = run(there, add_cell(there, "python", 'open("marks.csv", "a").write("Bob,58\\n")\nopen("marks.csv").read()'))
+        assert output(cell) == "'Aoife,71\\nBob,58\\n'"
+        saved(there)
+        wait_text(there, "marks.csv", "Bob")
+        wait_text(there, "Lab.ipynb", "Bob")
+        carry(there, page)
+    # Back at the first, where the notebook was left open.
+    look(page)
+    expect(page.locator(".cell")).to_have_count(2)
+    expect(page.locator(".cell .output").last).to_contain_text("Bob,58")
+    assert output(run(page, add_cell(page, "python", 'len(open("marks.csv").readlines())'))) == "2"
+    assert page.errors == []

@@ -40,7 +40,7 @@ is `index.html` and `app/`, Python runs in `engine/worker.js`,
 `python/dewcode_runtime.py`, `python/dewcode_widgets.py` (for `interact()`) and
 `python/dewcode_modules.py` (for modules that have changed),
 the look is `style/dewcode.css`, and the Tour
-and examples are `.ipynb` files in `notebooks/` and `starters/`.
+and examples are `.ipynb` files in `notebooks/` and `examples/`.
 
 ## Rules the Checks Hold You To
 

@@ -1,7 +1,7 @@
 // Notebooks in and out of dewcode: Jupyter's .ipynb, and one .py file.
 //
-// Python and Text cells are Jupyter's own code and markdown cells. SQL,
-// JavaScript and Web cells have no Jupyter equivalent, so they travel as
+// Python and Text cells are Jupyter's own code and markdown cells. Jupyter has
+// no cells for SQL, JavaScript and web pages, so those travel as
 // markdown cells holding a fenced code block, with the kind in the cell's
 // metadata under "dewcode". Jupyter and Colab show them as readable text;
 // dewcode turns them back into cells.
@@ -10,7 +10,7 @@ import { blankNotebook, newCell, newId, usedPictures } from "./cells.js";
 
 const META_KEY = "dewcode";
 const FENCE_LANG = { sql: "sql", javascript: "javascript", web: "html" };
-export const PY_HEADER = "# dewcode export";
+const PY_HEADER = "# dewcode export";
 // The line that starts a cell in a .py, its kind in brackets when not Python.
 export const PY_MARKER = /^# %%(?:\s*\[(\w+)\])?/;
 

@@ -99,8 +99,8 @@ const placeOf = (nb) => (nb.parent ? `${where(nb.parent)}${nb.name}` : nb.name);
 
 // field: where the field goes. current(): the open notebook's page, if any.
 // go(hash, then): open a page and do something there once it has opened.
-// starters: the examples, as starters/index.json lists them.
-export function findView({ column, current, go, starters = [] }) {
+// examples: the examples, as examples/index.json lists them.
+export function findView({ column, current, go, examples = [] }) {
   const input = el("input", {
     type: "text", class: "find-input", role: "combobox", "aria-expanded": "false", "aria-controls": "find-results", "aria-autocomplete": "list",
     "aria-label": "Find a notebook, file, heading or setting", placeholder: "Find", autocomplete: "off", spellcheck: "false",
@@ -211,7 +211,7 @@ export function findView({ column, current, go, starters = [] }) {
       }
     }
     // By name first; the rest in the order they are listed in under the mark.
-    for (const s of starters) {
+    for (const s of examples) {
       const found = score(s.title, words, whole) || (score(`Example ${s.title} ${s.description}`, words, whole) > 0 ? 1 : 0);
       add("example", { label: s.title, detail: s.description, start: s.file }, found);
     }

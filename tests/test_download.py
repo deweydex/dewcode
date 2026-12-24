@@ -6,9 +6,8 @@ import json
 import zipfile
 
 from helpers import add_cell, download_as
+from mywork import add_files, item, lab_beside_week_2, named_notebook, open_row, row_menu
 from playwright.sync_api import expect
-from test_folders import add_files, item, named_notebook, open_row, row_menu
-from test_paths import lab_beside_week_2
 
 
 def window(page):
@@ -25,7 +24,7 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     dialog = window(page)
     expect(dialog.get_by_role("radio", name="Lab and the files it uses (.zip)")).to_be_checked()
-    files = dialog.locator(".handin-files li")
+    files = dialog.locator(".download-files li")
     expect(files.nth(0)).to_contain_text("../Week 2/marks.csv")
     expect(files.nth(0)).to_contain_text("read in cell 1")
     # A name in a string that is not there is said, not quietly dropped.
@@ -35,7 +34,7 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     expect(name).to_have_value("Week 3 - Lab.zip")
     dialog.get_by_label("Your name, for files you hand in").fill("Sam Okafor")
     expect(name).to_have_value("Sam Okafor - Week 3 - Lab.zip")
-    expect(dialog.locator(".handin-last")).to_have_text("Last downloaded: never")
+    expect(dialog.locator(".download-last")).to_have_text("Last downloaded: never")
 
     download = download_as(page, "and the files it uses (.zip)")
     assert download.suggested_filename == "Sam Okafor - Week 3 - Lab.zip"
@@ -52,7 +51,7 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     # The name is kept for next time, and so is the form.
     dialog = window(page)
     expect(dialog.get_by_label("Your name, for files you hand in")).to_have_value("Sam Okafor")
-    expect(dialog.locator(".handin-last")).to_have_text("Last downloaded: today")
+    expect(dialog.locator(".download-last")).to_have_text("Last downloaded: today")
     assert page.errors == []
 
 
@@ -92,8 +91,8 @@ def test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_
     # Only the forms that apply are offered, with a line for someone asked for a .zip.
     expect(dialog.get_by_role("radio", name="Essay and the files it uses (.zip)")).to_have_count(0)
     expect(dialog.locator("input:disabled")).to_have_count(0)
-    expect(dialog.locator(".handin-files-box")).to_have_count(0)
-    expect(dialog.locator(".handin-no-files")).to_contain_text("Essay")
+    expect(dialog.locator(".download-files-box")).to_have_count(0)
+    expect(dialog.locator(".download-no-files")).to_contain_text("Essay")
     expect(dialog.get_by_label("File name")).to_have_value("Essay.ipynb")
     # A name the student writes is the one used.
     download = download_as(page, "(.html)", file_name="Essay for marking")
