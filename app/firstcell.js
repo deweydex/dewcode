@@ -1,4 +1,4 @@
-// The cell to try in the band under the mark: the first thing on a first visit.
+// The cell to try in the intro: the first thing on a first visit.
 //
 // It has no Python of its own, which would take as much memory again: it runs
 // in the Python of the notebook under it, in names of its own, so that

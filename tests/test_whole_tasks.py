@@ -45,7 +45,7 @@ def run_all(page, last):
 
 @needs_python
 def test_a_first_visit(page):
-    # The cell in the band is changed and run before anything else is read.
+    # The cell in the intro is changed and run before anything else is read.
     page.goto("")
     first = page.locator("#intro")
     set_code(page, first.get_by_role("textbox", name="Python, a cell to try"), 'name = "Aoife"\nprint("Hello,", name)')

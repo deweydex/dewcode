@@ -94,7 +94,7 @@ async function makeOwnCopy(notebook) {
   toast(`This is your own copy now. It saves itself ${whereKept()}.`);
 }
 
-// What was typed in the band's cell, as the start of a notebook of the
+// What was typed in the intro's cell, as the start of a notebook of the
 // student's own, with the cursor in it.
 async function carryOn(code) {
   await work.ready().catch(() => {});
@@ -144,7 +144,7 @@ const PAGE_BODIES = {
 };
 
 // The notebook opened or changed last in this browser, or the Tour when there
-// is none: on a first visit, under the band with the cell to try (intro.js).
+// is none: on a first visit, under the intro with its cell to try (intro.js).
 async function newest() {
   await work.ready().catch(() => {});
   const list = work.tree.notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
@@ -157,7 +157,9 @@ async function route() {
   if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
   const arg = rest.join("/");
   // A notebook left for a file isn't over: it waits behind the file, so its
-  // names and outputs are there when the student comes back.
+  // names and outputs are there when the student comes back. Losing them for a
+  // look at a file would teach students not to look. Only one waits, as each
+  // holds a Python of its own.
   let saved = null;
   if (open?.rest && head === "f") {
     const lent = open.lent();

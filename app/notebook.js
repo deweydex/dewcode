@@ -1030,7 +1030,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     openReference: panel.openReference,
     goTo,
     headings: () => outlineNow().map((h) => h.text),
-    // For the cell in the band under the mark (app/firstcell.js).
+    // For the cell in the intro (app/firstcell.js).
     draw: (container, output) => showOutput(container, output),
     own: () => own && !deleted,
     // Whether code is running, for the folder on the computer (app/folder.js).

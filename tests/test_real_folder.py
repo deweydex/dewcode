@@ -3,7 +3,8 @@
 The browser's own window can't be driven from a test, so showDirectoryPicker is
 replaced by one that hands over a folder in the browser's private file system.
 It is the same kind of folder to dewcode: the same calls read, write, watch and
-delete in it.
+delete in it. What no test here can do is press the buttons in the browser's own
+window, or stand in for OneDrive.
 """
 
 import json

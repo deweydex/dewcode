@@ -9,7 +9,8 @@ real app, so they can be made again whenever its look or its words change:
 It needs what the browser tests need (Playwright, its Chromium, a local
 Pyodide; without one Python comes from the network) and ffmpeg. Each clip
 becomes three files in clips/: name.webm, name.mp4 for a browser that can't
-play the first, and name.webp, the still that shows until it plays. Nothing
+play the first, and name.webp, the still that shows until it plays. (A GIF of
+one clip came to 182 KB, where the .webm is 38.) Nothing
 else has to be updated: the page (app/features.js) names its clips by id, and
 a test checks that the files are there and under budget. Look at the sheets
 before you commit.

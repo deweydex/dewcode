@@ -1,4 +1,4 @@
-"""Principle 4: the documentation runs. Every cell of the Tour and of
+"""The documentation runs. Every cell of the Tour and of
 each example runs without an error it didn't mean to show."""
 
 import json

@@ -16,7 +16,7 @@ import { ago, sizeWords } from "./words.js";
 import { stillPages } from "./pagefiles.js";
 import { notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./downloads.js";
 
-const SHARE_WARN_LENGTH = 8000;
+const SHARE_WARN_LENGTH = 8000;   // a guess, not yet tried in the apps and course sites links are sent through
 const LAST_KEY = "dewcode:downloaded";
 const lastDownloads = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || "{}"); } catch { return {}; } };
 

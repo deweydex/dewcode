@@ -61,7 +61,8 @@
      (80 unless a reader chooses otherwise); a paragraph of prose holds seven
      eighths as many, about 70, the comfortable measure for reading. Code is
      set at a share of the text size, so enlarging the text gives the same
-     lines, larger. */
+     lines, larger. A small laptop, 1366 pixels wide, has room for about 58
+     with the column and the panel both open. */
   --columns: 80;
   --code-scale: 0.85;
   --code-size: calc(var(--text-size) * var(--code-scale));
@@ -1254,7 +1255,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 #main { scroll-margin-top: var(--bar); }
 .cell, .cell-prose h1, .cell-prose h2, .cell-prose h3 { scroll-margin-top: calc(var(--bar) + 1.5rem); }
 
-/* ---------- The band under the bar, opened from the mark ---------- */
+/* ---------- The intro, under the bar, opened from the mark ---------- */
 
 .intro { container-type: inline-size; position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
 .intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.6rem 1.25rem 0 calc(var(--gutter) + 1.25rem); }
@@ -1309,7 +1310,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-foot { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding-top: 0.8rem; padding-bottom: 1.2rem; font-size: 0.88rem; }
 .intro-foot .byline { margin-left: auto; color: var(--pencil); }
 
-/* The band's own width, which the column takes from. */
+/* The intro's own width, which the column takes from. */
 @container (max-width: 46rem) {
   .intro-inner { padding-left: 1.25rem; }
   .intro-first { grid-template-columns: minmax(0, 1fr); }

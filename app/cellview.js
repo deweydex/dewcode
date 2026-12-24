@@ -31,6 +31,7 @@ export function cellView(cell, acts) {
   const state = runState(cell, root, { tip: "Clear what the cell showed", clear: acts.clear });
 
   // The grip, to the left of the cell: drag it, or Tab to it and use the arrows.
+  // Alt with the arrows is taken: it moves a line in the editor.
   const grip = button("cell-grip", { "aria-label": `Move this ${label} cell: drag it, or press the up and down arrows`, "data-tip": "Drag to move it", "data-key": "\u2191 \u2193", onpointerdown: acts.drag }, icon("grip"));
   grip.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;

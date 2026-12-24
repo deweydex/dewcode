@@ -3,9 +3,9 @@
 // holds the browser's offer to install dewcode as an app.
 //
 // dewcode's own files are small, so they are kept on every visit. Python is
-// about 40 MB, so it is kept only once a notebook has started it, or when
-// dewcode runs as an installed app: someone who only reads the home page
-// doesn't download it.
+// about 30 MB, so it is kept only once a notebook has started it, or when
+// dewcode runs as an installed app: someone who only reads the pages about
+// dewcode doesn't download it.
 
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
@@ -102,6 +102,9 @@ export function startOffline() {
   });
   window.addEventListener("appinstalled", () => { offer = null; keepStorage(); rememberInstalled("event"); changed(); });
   if (installed()) { keepStorage(); if (!installedSaid) rememberInstalled("event"); }
+  // The browser's own list, in Chrome and Edge, which has dewcode in it because
+  // the manifest names itself under related_applications. Nothing else can say
+  // that the app was removed.
   navigator.getInstalledRelatedApps?.().then((apps) => {
     if (apps.length) rememberInstalled("list");
     else if (installedSaid === "list") rememberInstalled(null);

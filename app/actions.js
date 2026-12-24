@@ -1,7 +1,11 @@
 // Every action dewcode offers, in one list: its word, the words students use
 // for it instead, whose it is, where it lives and its key. Menus, Find and
 // Show me are all drawn from this list, so a word can't drift in one place
-// and not another (DESIGN.md, A Place for Every Control, rule 4).
+// and not another.
+//
+// A control lives with what it acts on. Every ⋯ keeps one order: show or hide;
+// what only this kind of thing does; copy, rename, move; then Delete, last. A
+// word that ends in … promises a window. A key is given only where it works.
 //
 // The list says nothing about how an action is done. A page that can do some
 // of them provides handlers for those ids (provide, below): the notebook page

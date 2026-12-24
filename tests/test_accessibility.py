@@ -1,7 +1,9 @@
 """Every screen under axe's rules for accessibility, and the keyboard alone.
 
-axe finds a part of what can go wrong: DESIGN.md, Accessibility, says what it
-can't tell. It is in requirements-dev.txt, and no page of dewcode loads it.
+axe can say that a control has a name, and not whether the name helps. It can't
+tell whether the order of things makes sense, or how a page sounds from start to
+finish. Nobody has used dewcode with a screen reader yet, and that needs a
+person. axe is in requirements-dev.txt, and no page of dewcode loads it.
 """
 
 import json
@@ -83,7 +85,7 @@ def my_work(page):
     yield "a name that can't be used"
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Where to go in dewcode").click()
-    yield "coming back, with the band open"
+    yield "coming back, with the intro open"
     page.get_by_role("button", name="Where to go in dewcode").click()
     page.locator(".bar").get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Download or share…").click()
