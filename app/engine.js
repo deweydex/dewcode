@@ -10,7 +10,7 @@
 //   await engine.change(steps);   // the student changed the tree in the column
 //
 // A run gives { ok, ms }, and says so when it was cut short:
-//   restarted   Python was started again under it
+//   restarted   Python was started again under it, or stopped by itself
 //   neverRan    it was stopped, or Python could not start, before its turn
 //               came. why: what to tell the student, if there is something.
 //
@@ -63,7 +63,7 @@ export class Engine {
     worker.onmessage = (e) => { if (worker === this.worker) this.receive(e.data); };
     worker.onerror = (e) => {
       const why = e.message || "unknown error";
-      if (this.starting) this.failed(why); else this.onStatus(`Python stopped: ${why}`, "error");
+      if (this.starting) this.failed(why); else this.died(why);
     };
     if (this.isolated) {
       // Byte 0 is Python's Stop flag; the number at byte 4 says which run
@@ -93,6 +93,30 @@ export class Engine {
     this.end("Python could not start");
     this.onStatus("Python could not start", "error");
     settle(couldNotStart());
+  }
+
+  // Python stopped by itself, as it does when it has no memory left. The next
+  // run starts another.
+  died(cause) {
+    console.error(`Python stopped: ${cause}`);
+    this.cutShort("Python stopped, so names made by earlier cells are gone. Press Run to start it again.");
+    this.onStatus("Python stopped", "error");
+  }
+
+  // Ends Python and everything it was to run. words: what is said under code
+  // that had begun; code still waiting for Python to start has done nothing,
+  // so nothing is said there.
+  cutShort(words) {
+    const runs = [...this.runs.values()];
+    this.runs.clear();
+    const begun = !this.starting;
+    this.end("Python restarted");
+    for (const { handlers, resolve } of runs) {
+      if (begun) handlers.onOutput({ type: "error", ename: "Stopped", text: words, hint: "" });
+      resolve(begun ? { ok: false, ms: 0, restarted: true } : NEVER_RAN);
+    }
+    this.onVariables([]);
+    this.onRestart();
   }
 
   // Ends the worker, if there is one. What it was asked goes unanswered.
@@ -214,16 +238,8 @@ export class Engine {
   // Starts Python afresh, and gives what start() does. words: what is said
   // under code this cuts short.
   restart(words = "Stopped. Python was started again while this was running.") {
-    const runs = [...this.runs.values()];
-    this.runs.clear();
     const { starting } = this;
-    this.end("Python restarted");
-    for (const { handlers, resolve } of runs) {
-      if (!starting) handlers.onOutput({ type: "error", ename: "Stopped", text: words, hint: "" });
-      resolve(starting ? NEVER_RAN : { ok: false, ms: 0, restarted: true });
-    }
-    this.onVariables([]);
-    this.onRestart();
+    this.cutShort(words);
     const ready = this.start();
     starting?.(ready);   // whoever waited for the start this cut short waits for this one
     return ready;
