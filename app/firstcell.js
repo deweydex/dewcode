@@ -5,9 +5,8 @@
 // nothing it makes is there when that notebook's cells run. Run can be pressed
 // before Python is ready, and the words beside it say what is happening.
 
-import { el, icon } from "./ui.js";
+import { askIn, el, icon } from "./ui.js";
 import { createEditor } from "./editor.js";
-import { askIn } from "./notebook.js";
 import { couldNotStart } from "./engine.js";
 
 const CODE = 'name = "Sam"\nprint("Hello,", name)';
