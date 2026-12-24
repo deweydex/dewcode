@@ -480,10 +480,10 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   // Settings opens in a notebook's panel; from a page with none, the newest
   // notebook opens first.
-  let pending = null;   // "settings" or a notebook's id to open Download or share… for, once its page is up
+  let asked = null;   // what the next page to open should do: { what: "settings", "download" or "write", id }
   function openSettings() {
     if (library.onSettings) library.onSettings();
-    else { pending = "settings"; location.hash = "#/"; }
+    else { asked = { what: "settings" }; location.hash = "#/"; }
   }
 
   // A notebook's row menu and the bar's ⋯ share these: the same words, in the same order.
@@ -516,7 +516,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   // that notebook opens first.
   function downloadOrShare(id) {
     if (id === currentId() && library.onKeep) { library.onKeep(); return; }
-    pending = id;
+    asked = { what: "download", id };
     location.hash = `#/n/${id}`;
   }
 
@@ -582,7 +582,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   async function newFile(folder) {
     const item = await things.newFile(folder);
     if (!item) return;
-    if (item.kind === "file") pending = item.id;
+    if (item.kind === "file") asked = { what: "write", id: item.id };
     openMade(`#/${item.kind === "file" ? "f" : "n"}/${item.id}`);
   }
 
@@ -891,12 +891,13 @@ export function libraryView({ root, toggle, starters = [] }) {
     remove: (id) => remove(id),
     onSettings: null,
     settingsShown: (on) => settingsButton.setAttribute("aria-expanded", String(on)),
-    // What a notebook's page should do once it is up: open Settings, or
-    // Download or share… for that notebook.
-    takePending(id) {
-      const was = pending;
-      if (was === "settings" || was === id) pending = null;
-      return was === "settings" ? "settings" : was === id ? (route.startsWith("#/f/") ? "write" : "download") : null;
+    // What a page should do once it is up, if it was opened for that: show
+    // "settings", show Download or share… ("download"), or be ready to "write" in.
+    takeAsked(id) {
+      if (!asked || (asked.id && asked.id !== id)) return null;
+      const { what } = asked;
+      asked = null;
+      return what;
     },
     setName(text) {
       name = text;

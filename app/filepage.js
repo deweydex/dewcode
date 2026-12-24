@@ -433,7 +433,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   drawBar();
   draw();
   bar.take({ onHeading: goToHeading });
-  const asked = library.takePending(id);
+  const asked = library.takeAsked(id);
   if (asked === "write") editor?.focus();
   else if (asked === "settings") panel.open("settings");
 

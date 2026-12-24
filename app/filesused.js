@@ -8,32 +8,44 @@
 //
 // tree is My work (app/tree.js), and bytesFor(ids) gives what files hold.
 
+import { python } from "../vendor/editor.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
 import { fileNameOf, isLive } from "./tree.js";
 import { typeOf } from "./textfile.js";
 
 // ------------------------------------------------------------------ Python
 
-// A line that writes what it names, rather than reading it.
-const WRITES = /\.(to_csv|to_excel|to_json|to_parquet|to_html|savefig|write_text|write_bytes)\s*\(|\bopen\s*\([^)]*,\s*(mode\s*=\s*)?["'][wax]b?\+?["']|\.open\s*\(\s*(mode\s*=\s*)?["'][wax]/;
+const WRITERS = new Set(["to_csv", "to_excel", "to_json", "to_parquet", "to_html", "savefig", "write_text", "write_bytes"]);
 const LOOKS_LIKE_A_FILE = /^[^:<>|*?\n]{1,120}\.[A-Za-z0-9]{1,6}$/;
 
-// What Python code names, line by line: [{ path, how }], how being "imported",
-// "written" or "read". Most of what is between quotes is no path at all; that
-// is for the caller to find out. import helper names helper.py, or a folder
-// called helper.
+// What Python code names: [{ path, how }], how being "imported", "written" or
+// "read". Most of what is between quotes is no path at all; that is for the
+// caller to find out. import helper names helper.py, or a folder called helper.
 function namedInPython(source) {
   const out = [];
-  for (const line of source.split("\n")) {
-    const imports = line.match(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w., ]+))/);
-    if (imports) {
-      const modules = (imports[1] || imports[2]).split(",").map((name) => name.trim().split(/[\s.]/)[0]).filter(Boolean);
-      out.push(...modules.flatMap((name) => [`${name}.py`, name]).map((path) => ({ path, how: "imported" })));
-      continue;
+  const text = (node) => source.slice(node.from, node.to);
+  // Whether a string is given to something that writes: open(it, "w"), Path(it).write_text().
+  const written = (string) => {
+    for (let call = string.parent; call && !/Statement|Script/.test(call.name); call = call.parent) {
+      if (call.name !== "CallExpression") continue;
+      const name = text(call.firstChild).split(".").at(-1).trim();
+      if (WRITERS.has(name)) return true;
+      if (name === "open" && call.lastChild.getChildren("String").some((s) => s.from !== string.from && /^["'][wax]b?\+?["']$/.test(text(s)))) return true;
     }
-    const how = WRITES.test(line) ? "written" : "read";
-    for (const [, , path] of line.matchAll(/(["'])((?:\\.|(?!\1)[^\\])+)\1/g)) if (path.length < 200) out.push({ path, how });
-  }
+    return false;
+  };
+  python().language.parser.parse(source).iterate({ enter({ name, node }) {
+    if (name === "ImportStatement") {
+      for (let at = node.firstChild; at; at = at.nextSibling) {
+        if (at.name !== "VariableName" || !["from", "import", ","].includes(at.prevSibling.name)) continue;
+        for (const path of [`${text(at)}.py`, text(at)]) out.push({ path, how: "imported" });
+        if (node.firstChild.name === "from") break;
+      }
+    } else if (name === "String" || (name === "FormatString" && !node.getChild("FormatReplacement"))) {
+      const [, , path] = text(node).match(/^\w*("""|'''|"|')([^]*)\1$/) || [];
+      if (path && path.length < 200) out.push({ path, how: written(node) ? "written" : "read" });
+    }
+  } });
   return out;
 }
 

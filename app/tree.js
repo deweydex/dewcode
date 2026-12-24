@@ -11,8 +11,8 @@
 // folder's id, or null for the top.
 //
 // A plan is { patches: [{ id, ...fields }], contents: [{ id, body }], drop:
-// [ids], fresh: [ids whose contents Python must be given again], quiet: true
-// when only other tabs need hear }. A patch for a new item is the whole item.
+// [ids], fresh: [ids whose contents Python must be given again], cellsOnly:
+// true when the tree looks the same after it }. A patch for a new item is the whole item.
 
 import { newId } from "./store.js";
 import { toIpynb, fromIpynb } from "./formats.js";

@@ -94,17 +94,18 @@ export async function getContents(ids) {
 }
 
 // One change to the tree, all or nothing: items to put, contents to put, and
-// ids whose item and contents go for good. Whoever asked with onWrite hears of
-// each one, once it is written, but for a quiet one (when a notebook was opened).
+// ids whose item and contents go for good. The folder on the computer hears of
+// each one, once it is written, but for what it doesn't keep: when a notebook
+// was opened.
 const writers = new Set();
 export function onWrite(fn) { writers.add(fn); }
-export async function write({ items = [], contents = [], drop = [], quiet = false }) {
+export async function write({ items = [], contents = [], drop = [], forFolder = true }) {
   await transact(["items", "contents"], "readwrite", (itemStore, contentStore) => {
     for (const item of items) itemStore.put(item);
     for (const c of contents) contentStore.put(c);
     for (const id of drop) { itemStore.delete(id); contentStore.delete(id); }
   });
-  if (!quiet) for (const fn of writers) fn();
+  if (forFolder) for (const fn of writers) fn();
 }
 
 // What is known of the folder on the computer: every record, and changes to
