@@ -221,10 +221,6 @@ def run_again(page, cell):
     page.wait_for_function("el => el.dataset.state === 'ran'", arg=cell.element_handle(), timeout=PYTHON_START)
 
 
-def show_as(page, view):
-    page.get_by_role("group", name="Show the notebook as").get_by_role("button", name=view).click()
-
-
 @needs_python
 def test_the_notice_is_where_a_module_was_used_last_and_its_button_puts_it_right(page, tmp_path):
     named_notebook(page, "Lab")
@@ -323,7 +319,7 @@ def test_a_module_deleted_or_moved_after_import_says_where_it_is_and_offers_no_r
 
 
 @needs_python
-def test_controls_are_told_and_run_the_file_reads_the_module_as_it_is(page):
+def test_controls_are_told_of_a_changed_module(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "import os\nif not os.path.exists('tools.py'): open('tools.py', 'w').write('def f(n): return n\\n')\nimport tools"))
     controls = run(page, add_cell(page, "python", "from ipywidgets import interact\n@interact(n=(1, 9))\ndef show(n):\n    print(tools.f(n))"))
@@ -331,11 +327,4 @@ def test_controls_are_told_and_run_the_file_reads_the_module_as_it_is(page):
     expect(notices(page)).to_have_count(0)
     controls.locator("input[type=range]").press("ArrowRight")
     expect(notice_of(controls)).to_contain_text("tools.py")
-    # Run the file starts Python again, so it reads the file as it is now.
-    show_as(page, "File")
-    page.locator(".file-cell .run-button").click()
-    expect(page.locator(".file-cell .widget-output")).to_have_text("500", timeout=PYTHON_START)
-    expect(notices(page)).to_have_count(0)
-    show_as(page, "Cells")
-    expect(notices(page)).to_have_count(0)
     assert page.errors == []

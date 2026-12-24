@@ -1,0 +1,236 @@
+// What a page needs to run code, a notebook's or a .py file's: its Python and
+// the chip that says how Python is; Stop; what the code prints, shows and asks,
+// under what was run; the names it has made; and the shell.
+//
+//   const runner = codeRunner({ files, runButton, viewOf, … });
+//   bar.put([runButton, runner.stopButton, runner.chip], runner.statusLine);
+//   await runner.carryOut(cell, (handlers) => runner.engine.run({ … }, handlers));
+//
+// A cell here is whatever has code and what it showed: a notebook's cell, or a
+// whole file. { source, outputs } and, once it has run, { count, at, ms, ok,
+// stale } (app/cells.js).
+//
+// files        what Python starts with, and
+// onChanges    what the code changed in My work, as in app/engine.js
+// runButton    the bar's Run, which gives its place to Stop while code runs
+// viewOf(cell) where it is drawn, { output, root, showState }, or undefined
+// shell        { note, paths }: the words over an empty shell, and its paths
+// handlers()   what the page can do, for the chip's menu (app/actions.js)
+// here()       who looks for a file, for one that isn't there (app/missing.js)
+// under(o, container)   anything more to go under an error
+// own()        the notebook's .ipynb for Python, if it needs it afresh, and
+// neverRan()   code was given it and never ran
+// modules      the notices of changed modules (app/modulenotice.js), or null
+// changed()    what is under a control of interact()'s is different
+// onRestart()  Python began again, so what cells show is from before
+// onStop()     Stop was pressed
+
+import { Engine } from "./engine.js";
+import { menuFrom } from "./actions.js";
+import { notRun } from "./cells.js";
+import { interactControls } from "./interact.js";
+import { missingFile } from "./missing.js";
+import { appendOutput, keepOutput } from "./outputs.js";
+import { shellView } from "./shell.js";
+import { askIn, el, icon, menu, toast } from "./ui.js";
+
+const nothing = () => {};
+
+export function codeRunner({
+  files, onChanges, runButton, viewOf, shell: { note, paths }, handlers, here,
+  under = () => null, own = () => null, neverRan = nothing, modules = null, changed = nothing, onRestart = nothing, onStop = nothing,
+}) {
+  let running = false;
+  let linesRunning = 0;   // the shell's, which wait for one another in Python
+  let runs = 0;           // since Python last started
+
+  const engine = new Engine({
+    files, onChanges,
+    onStatus: showStatus,
+    onVariables: showNames,
+    onRestart: () => {
+      controls.forget();
+      runs = 0;
+      shell.restarted("Python started again. Names made before this are gone.");
+      onRestart();
+    },
+    onModules: (now) => modules?.changed(now),
+  });
+
+  // ------------------------------------------------------------ in the bar
+
+  // Python's chip: how Python is, in words while it is busy and as "Python"
+  // once ready, and a menu. The status is announced from a line outside the
+  // button, so a screen reader hears each change without the button being
+  // renamed under its focus.
+  const dot = el("span", { class: "status-dot" });
+  const word = el("span", { class: "chip-word" });
+  const statusLine = el("span", { class: "visually-hidden", role: "status" });
+  const chip = el("button", { type: "button", class: "python-chip", "aria-haspopup": "menu", onclick: () => openMenu() },
+    dot, word, el("span", { class: "chip-caret", "aria-hidden": "true" }, "\u25be"));
+  let status = "";
+  function showStatus(text, state) {
+    status = text;
+    dot.dataset.state = state;
+    word.textContent = state === "ready" || state === "none" ? "Python" : text;
+    chip.dataset.tip = text;
+    chip.setAttribute("aria-label", `Python: ${text}`);
+    statusLine.textContent = text;
+  }
+  function openMenu() { menu(chip, [{ note: status }, ...menuFrom("python", handlers())]); }
+
+  const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => stop() }, icon("stop"), "Stop");
+  function syncStop() {
+    if (busy() === !stopButton.hidden) return;
+    // The keyboard stays on whichever of the two is showing.
+    const had = document.activeElement === runButton || document.activeElement === stopButton;
+    stopButton.hidden = !busy();
+    runButton.hidden = busy();
+    if (had) (busy() ? stopButton : runButton.isConnected ? runButton : chip).focus();
+  }
+
+  // ------------------------------------------------------------ what code shows
+
+  const showOutput = (container, o, cell = null) => appendOutput(container, o, {
+    controls: () => controls.view(o, cell),
+    under: () => [under(o, container), missingFile(o, here())],
+  });
+
+  function renderOutputs(cell) {
+    const view = viewOf(cell);
+    if (!view) return;
+    view.output.replaceChildren();
+    for (const o of cell.outputs || []) showOutput(view.output, o);
+  }
+
+  // A line of the shell has its output with it.
+  const outputOf = (cell) => cell.output || viewOf(cell)?.output;
+
+  function collect(cell, o) {
+    if (controls.receive(o)) return;
+    const output = keepOutput(cell.outputs, o);
+    const container = outputOf(cell);
+    if (container) showOutput(container, output, cell);
+  }
+
+  function askInput(cell, prompt, answer) {
+    askIn(outputOf(cell), prompt, (value) => {
+      collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
+      answer(value);
+    });
+  }
+
+  const hears = (cell) => ({
+    onOutput: (o) => collect(cell, o),
+    onInput: (prompt, answer) => askInput(cell, prompt, answer),
+    onModules: (used) => modules?.used(cell, used),
+  });
+
+  const controls = interactControls({
+    call: (id, values, cell, onOutput) => engine.callWidget(id, values, { ...hears(cell), onOutput }),
+    draw: showOutput,
+    changed,
+    onBusy: () => syncStop(),
+  });
+
+  // ------------------------------------------------------------ running
+
+  const busy = () => running || controls.busy();
+
+  // One thing runs at a time; asked for another, this says so.
+  function stillRunning() {
+    if (running) toast("The code is still running. Wait for it, or press Stop.");
+    return running;
+  }
+
+  // Runs what a cell holds: begin(handlers) sets it going and gives its result
+  // (app/engine.js says what is in one).
+  async function carryOut(cell, begin) {
+    running = true;
+    syncStop();
+    const { output, root } = viewOf(cell);
+    const { outputs, source } = cell;
+    letGo(cell);
+    cell.outputs = [];
+    output.replaceChildren();
+    root.classList.remove("failed");
+    let result;
+    try {
+      result = await begin(hears(cell));
+    } finally {
+      running = false;
+      syncStop();
+    }
+    if (result.neverRan) {   // what it showed before still stands
+      cell.outputs = outputs;
+      renderOutputs(cell);
+      if (result.why) showOutput(output, { type: "note", text: result.why });
+      neverRan();
+    } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
+    else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
+    viewOf(cell)?.showState();
+    return result;
+  }
+
+  // A line of the shell (app/shell.js), on the names the page's code has made.
+  async function runLine(code, line) {
+    linesRunning++;
+    running = true;
+    syncStop();
+    try {
+      const { neverRan: never, why } = await engine.run({ kind: "python", code, number: line.number, own: own(), shell: true }, hears(line));
+      if (never) neverRan();
+      if (why) showOutput(line.output, { type: "note", text: why });
+    } finally {
+      linesRunning--;
+      running = linesRunning > 0;
+      syncStop();
+    }
+  }
+
+  function stop() {
+    onStop();
+    engine.stop();
+  }
+
+  function restart() {
+    showStatus("Starting Python again…", "busy");
+    return engine.restart();
+  }
+
+  // What Python still held for a cell: its controls, and the modules it used.
+  function letGo(cell) {
+    controls.forget(cell);
+    modules?.used(cell, []);
+  }
+
+  function clear(cell) {
+    letGo(cell);
+    Object.assign(cell, notRun());
+    renderOutputs(cell);
+    viewOf(cell)?.showState();
+  }
+
+  // ------------------------------------------------------------ names, and the shell
+
+  // Both stay as they are while the panel shows something else.
+  const names = el("div");
+  function showNames(variables) {
+    if (!variables.length) { names.replaceChildren(el("p", { class: "panel-note" }, "Names your code makes appear here after it runs.")); return; }
+    names.replaceChildren(el("table", { class: "var-table" }, ...variables.map(({ name, type, value }) =>
+      el("tr", {}, el("td", {}, name), el("td", {}, el("div", { class: "type" }, type), el("div", { class: "value" }, value))))));
+  }
+  showNames([]);
+
+  const complete = (code, line, column) => engine.complete(code, line, column);
+  const shell = shellView({ run: runLine, ready: () => linesRunning > 0 || !stillRunning(), note, complete, paths });
+
+  return {
+    engine, chip, statusLine, stopButton, names, shell, complete,
+    showStatus, openMenu, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, letGo, clear,
+    dispose() {
+      shell.dispose();
+      engine.terminate();
+    },
+  };
+}

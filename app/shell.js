@@ -1,27 +1,29 @@
-// The shell, under the names in the panel: one line of Python after another,
-// on the names the cells have made, with each answer above the next line.
-// Nothing typed here goes in the notebook.
+// The shell: one line of Python after another, on the names the page's code has
+// made, with each answer above the next line. Nothing typed here goes in the
+// notebook or the file. It is under the names in a notebook's panel, and under
+// a .py file.
 //
-//   const shell = shellView({ run, ready, complete, paths });
+//   const shell = shellView({ run, ready, note, complete, paths });
 //   box.append(shell.root);
 //
 // run(code, line)   runs what was typed. line is { number, outputs, output }:
 //                   where its answer is kept and drawn, as a cell's is
 // ready()           whether a line can run now; if not, it has said why
+// note              the words over it while it is empty
 // complete, paths   as in app/editor.js
 
 import { createEditor, highlightInto } from "./editor.js";
 import { goesOn } from "./pythonlines.js";
 import { el } from "./ui.js";
 
-export function shellView({ run, ready, complete, paths }) {
+export function shellView({ run, ready, note: words, complete, paths }) {
   let count = 0;        // lines run, so that an error can say which it is in
   const typed = [];     // each of them, for the up arrow
   let at = 0;           // which of them is in the box; typed.length: a new one
   let unfinished = "";  // the new one, while an earlier one is in its place
 
   const prompt = () => el("span", { class: "shell-prompt", "aria-hidden": "true" }, ">>>");
-  const note = el("p", { class: "panel-note" }, "Type a line of Python to try something on the names your cells have made. Nothing typed here goes in the notebook.");
+  const note = el("p", { class: "panel-note" }, words);
   const log = el("div", { class: "shell-log", role: "log", "aria-label": "Lines run in the shell" });
   const clearButton = el("button", { type: "button", class: "quiet", hidden: "", "aria-label": "Clear the shell", onclick: () => {
     log.replaceChildren();
@@ -78,8 +80,10 @@ export function shellView({ run, ready, complete, paths }) {
   return {
     root,
     focus() { editor.focus(); toEnd(); },
-    // Python began again, so the names the lines above made are gone.
-    restarted() { if (log.childElementCount) log.append(el("p", { class: "panel-note" }, "Python started again. Names made before this are gone.")); },
+    // The names the lines above made are gone, which the words say, once.
+    restarted(words) {
+      if (log.childElementCount && !log.lastElementChild.matches(".panel-note")) log.append(el("p", { class: "panel-note" }, words));
+    },
     dispose() { editor.destroy(); },
   };
 }

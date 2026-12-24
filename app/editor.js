@@ -1,7 +1,7 @@
 // The editor inside a cell: CodeMirror 6, set up once for every kind of cell.
 
 import {
-  EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder, Decoration, ViewPlugin,
+  EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder,
   EditorState, Compartment, Prec, defaultKeymap, history, historyKeymap, indentWithTab,
   indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle, indentUnit, syntaxTree,
   closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, searchKeymap, highlightSelectionMatches,
@@ -56,11 +56,9 @@ onSettings((s) => {
 // row dragged in from the column types its path.
 // pictures: async (file) => its name, or null, for a text cell: a picture
 // pasted or dropped in is kept on the cell and named in the words.
-// sections: a pattern for the lines that start a part of the file (File view's
-// # %% lines), which are drawn with a rule over them. label: what a screen
-// reader calls the editor. indent: what one step in is, where it isn't four
-// spaces. readOnly: words to select and copy, not to change.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, sections, label, indent = "    ", readOnly = false }) {
+// label: what a screen reader calls the editor. indent: what one step in is,
+// where it isn't four spaces. readOnly: words to select and copy, not to change.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, label, indent = "    ", readOnly = false }) {
   const s = loadSettings();
   // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
@@ -104,7 +102,6 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   // In a table with tabs between its cells, Tab types one.
   if (language === "plain" && indent === "\t") extensions.push(Prec.high(keymap.of([{ key: "Tab", run: (view) => { view.dispatch(view.state.replaceSelection("\t"), { scrollIntoView: true, userEvent: "input.type" }); return true; } }])));
   if (hint) extensions.push(placeholder(hint));
-  if (sections) extensions.push(sectionLines(sections));
   const sources = [];
   if (paths) {
     sources.push((context) => {
@@ -213,25 +210,6 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;
-}
-
-function sectionLines(pattern) {
-  const mark = Decoration.line({ class: "cm-section" });
-  const draw = (view) => {
-    const found = [];
-    for (const { from, to } of view.visibleRanges) {
-      for (let at = from; at <= to;) {
-        const line = view.state.doc.lineAt(at);
-        if (pattern.test(line.text)) found.push(mark.range(line.from));
-        at = line.to + 1;
-      }
-    }
-    return Decoration.set(found);
-  };
-  return ViewPlugin.fromClass(class {
-    constructor(view) { this.decorations = draw(view); }
-    update(u) { if (u.docChanged || u.viewportChanged) this.decorations = draw(u.view); }
-  }, { decorations: (plugin) => plugin.decorations });
 }
 
 // What a row dragged from the column carries (dropping.js): its id.

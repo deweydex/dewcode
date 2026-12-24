@@ -272,7 +272,12 @@ async function showFile(id, here, saved) {
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
   column.show(here, { from });
-  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from });
+  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from, reopen: () => {
+    if (location.hash !== here) return;
+    const kept = open.dispose();
+    open = null;
+    showFile(id, here, kept);
+  } });
   shownAt = here;
   doPending(here);
 }

@@ -206,7 +206,7 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
 }
 
 // One cell as its part of the .py, a line each: the # %% line, then its code,
-// or its words commented out. File view (fileview.js) shows the same.
+// or its words commented out.
 export function cellAsPy(cell) {
   // Words that start with %% would read as a # %% line, so they go in as #%%.
   const commented = (text) => text.split("\n").map((l) => (l.startsWith("%%") ? `#${l}` : l ? `# ${l}` : "#"));

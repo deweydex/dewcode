@@ -226,17 +226,17 @@ def film(page, x, y):
 
 # A student's work, written straight into the store. What it holds is made up.
 SEED = """async (tree) => {
-  const w = await import('/app/work.js'); const s = await import('/app/store.js');
+  const w = await import('/app/work.js'); const c = await import('/app/cells.js');
   await w.ready();
   const made = {};
   for (const t of tree) {
     const parent = t.in ? made[t.in] : null;
     const at = [t.in, t.name].filter(Boolean).join('/');
     if (t.cells) {
-      const nb = s.blankNotebook(t.name, t.cells.map(([kind, source, extra]) => s.newCell(kind, source, extra || {})), parent);
+      const nb = c.blankNotebook(t.name, t.cells.map(([kind, source, extra]) => c.newCell(kind, source, extra || {})), parent);
       await w.saveNotebook(nb); await w.markOpened(nb.id); made[at] = nb.id;
-    } else if (t.text !== undefined) made[at] = (await w.run(() => w.planNewFile(parent, t.name, new TextEncoder().encode(t.text)))).item.id;
-    else made[at] = (await w.run(() => w.planNewFolder(parent, t.name))).item.id;
+    } else if (t.text !== undefined) made[at] = (await w.run(() => w.tree.planNewFile(parent, t.name, new TextEncoder().encode(t.text)))).item.id;
+    else made[at] = (await w.run(() => w.tree.planNewFolder(parent, t.name))).item.id;
   }
   return made;
 }"""
@@ -358,6 +358,29 @@ def answer_a_question(page):
     take.type("16", rate=6)
     take.still()
     take.press("Enter", wait=ran(page, c), then=1.8)
+    return take
+
+
+@clip("file")
+def run_a_python_file(page):
+    open_work(page, file("times.py", "times = [71, 93, 103, 94]\n\nfor time in times:\n    if time > 90:\n        print(time, 'minutes')\n"), notebook("Lab", ["python", "1"]), python=False)
+    page.get_by_role("tree").get_by_text("times.py").click()
+    page.locator(".file-cell").wait_for()
+    page.reload()   # by itself, with no notebook behind it
+    page.locator(".file-cell").wait_for()
+    fold_column(page)
+    page.locator(".file-cell .cm-content").click()   # Python starts
+    idle(page)
+    shell = page.locator(".program .py-shell")
+    take = film(page, *corner(page.locator(".file-page .nb-name"), left=44, top=44))
+    take.look(1)
+    take.click(page.locator(".file-cell .run-button"), wait=lambda: (page.locator(".file-cell .output .stream").wait_for(), idle(page)), then=0.3)
+    take.pan(y=take.y + 190, seconds=0.5)
+    take.look(1)
+    take.click(shell.locator(".cm-content"), then=0.2)
+    take.type("max(times)")
+    take.press("Enter", wait=lambda: shell.locator(".output .result").wait_for(), then=2)
+    take.still()
     return take
 
 
@@ -699,20 +722,6 @@ def hand_it_in(page):
         take.let_go()
         take.settle()
         take.look(1.4)
-    return take
-
-
-@clip("file")
-def one_python_file(page):
-    open_work(page, folder("Week 3"), notebook("Lab", ["text", "## Question 1\nHow many films are over 90 minutes?"], ["python", "films = [71, 93, 103, 94]\nlong = [f for f in films if f > 90]"], ["python", "print(len(long))"], inside="Week 3"), python=False)
-    fold_column(page)
-    caret_at_end(page, cell(page, 1))
-    take = film(page, *corner(page.locator(".nb-name"), left=44, top=44))
-    switch = page.locator(".view-switch")
-    take.look(1)
-    take.click(switch.get_by_text("File", exact=True), then=2.4)
-    take.still()
-    take.click(switch.get_by_text("Cells", exact=True), then=1.4)
     return take
 
 

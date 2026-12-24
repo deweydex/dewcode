@@ -543,13 +543,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-clear { margin-left: auto; font-size: 0.78rem; padding: 0.15em 0.45em; color: var(--pencil); }
 .cell.code-hidden .cell-foot { display: none; }
 
-/* File view: the whole notebook as one Python file, a rule over each # %% line. */
-.file-cell { margin-top: 1.1rem; }
+/* A .py file: its text, Run and what it shows, as one cell, and the shell. */
+.program > .cell { padding-left: 0; }
+.program > .cell::before { display: none; }
 .cell.current.file-cell .run-button { border-radius: var(--radius); }
-.file-skips { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--pencil); }
-.cm-line.cm-section { border-top: 1px solid var(--rule-strong); }
-.cm-line.cm-section, .cm-line.cm-section span { color: var(--accent); font-weight: 700; }
-.cm-line.cm-section:first-child { border-top-color: transparent; }
 
 /* Code sits in a tinted block; its border is a reader's choice, from none to the strongest. */
 :root { --code-border: color-mix(in srgb, var(--rule) 55%, var(--paper)); --code-border-width: 1px; }
@@ -856,7 +853,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .share-banner, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }

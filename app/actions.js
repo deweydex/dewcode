@@ -33,8 +33,6 @@ export const ACTIONS = [
   // This notebook: Run all in the bar, the rest in its ⋯ (the bar's and its row's).
   { id: "run-all", word: "Run all", owner: "notebook", where: "The bar", place: { control: "run-all" },
     also: "run everything execute all run all cells runtime" },
-  { id: "file-view", word: "Show as one Python file", owner: "notebook", where: "By the notebook's name", place: { control: "file-view" },
-    also: "file view script py cells view switch python file whole notebook vscode" },
   { id: "clear-all", word: "Clear all outputs", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 1 },
     also: "erase outputs remove results clean" },
   { id: "show-hidden", word: "Show all hidden code and output", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 1 },
@@ -57,6 +55,8 @@ export const ACTIONS = [
   // This file: one that isn't a notebook. Its row's menu, and the bar's ⋯ while it is open.
   { id: "back-to-notebook", word: "Back to the notebook", owner: "file", where: "The bar", place: { control: "back-to-notebook" },
     also: "return close file go back notebook" },
+  { id: "run-file", word: "Run", owner: "file", where: "The bar, and under a .py file", place: { control: "run-file" }, key: "Shift+Enter",
+    also: "run file execute script program python py thonny idle" },
   { id: "file-as", word: "Show its text", owner: "file", where: "By the file's name", place: { control: "file-as" },
     also: "table text view source picture page switch" },
   { id: "file-path", word: "Copy path", owner: "file", where: "This file's ⋯, and every row's", place: { menu: "file", group: 1 },
@@ -136,7 +136,7 @@ export const ACTIONS = [
   // The panel on the right, opened from the bar's right end, over the panel.
   { id: "variables", word: "Variables", owner: "panel", where: "The bar", place: { control: "variables" },
     also: "names values inspector" },
-  { id: "shell", word: "Shell", owner: "panel", where: "Variables, in the bar", place: { control: "variables" },
+  { id: "shell", word: "Shell", owner: "panel", where: "Variables, in the bar, and under a .py file", place: { control: "shell" },
     also: "repl console prompt terminal interactive try a line of python thonny idle" },
   { id: "reference", word: "Reference", owner: "panel", where: "The bar", place: { control: "reference" },
     also: "docs documentation help syntax examples cheat sheet" },

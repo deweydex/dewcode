@@ -200,10 +200,6 @@ def test_a_notebook_in_two_tabs_shows_in_each_what_was_typed_in_the_other(page):
     page.get_by_role("menuitem", name="Delete").click()
     expect(other.locator("#cells .cell")).to_have_count(2)
     expect(cells(other).first).to_have_text("a new cell")
-    # As one file, too.
-    other.get_by_role("button", name="File", exact=True).click()
-    set_code(page, cells(page).first, "seen in the file")
-    expect(other.locator("#cells .cm-content").first).to_contain_text("seen in the file")
     # Nothing was in question, so there is one notebook.
     expect(page.get_by_role("treeitem")).to_have_count(1)
     assert page.errors == []

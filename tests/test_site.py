@@ -10,6 +10,7 @@ from playwright.sync_api import expect
 def test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section(page):
     page.goto("#/about")
     links = page.get_by_role("navigation", name="Pages about dewcode")
+    links.wait_for()
     pages = [a.get_attribute("href") for a in links.get_by_role("link").all() if a.get_attribute("href") != "#/"]
     assert len(pages) > 1
     for address in pages:

@@ -20,6 +20,7 @@ export const FEATURES = [
   { id: "write", title: "Writing and running code", features: [
     { id: "run", title: "Run a cell", words: "A cell is a box for code. Type some code, then press Run or Shift+Enter, and the answer appears under the cell. The number beside Run goes up by 1 each time you run a cell.", tour: "Changing a cell" },
     { id: "input", title: "Answer a question from your code", words: "Your code can ask a question with input(). When the code runs, a box appears under the cell. Type an answer and press Enter, and the code carries on.", tour: "Typing an answer: input()" },
+    { id: "file", title: "Run a Python file", words: "A Python file, with a name that ends in .py, holds one whole program. Open the file from My work and press Run. What the program prints appears under the code. Below that is a shell, where you can type one line of Python and see the answer straight away.", tour: "A Python file", show: "new-file" },
     { id: "suggest", title: "Choose from suggestions as you type", words: "As you type, dewcode suggests Python's own names, the names in your code, and the names of your files. In the clip, a file name appears inside the quotes of read_csv(), which reads a table from a file. Press Enter to choose the highlighted suggestion.", tour: "Files and folders" },
     { id: "errors", title: "Find out what went wrong", words: "When your code has a mistake, Python shows an error message under the cell, and dewcode adds a sentence about what to check. In the clip, the name length has a spelling mistake. With the spelling corrected, the cell runs.", tour: "When something goes wrong" },
   ] },
@@ -45,7 +46,6 @@ export const FEATURES = [
   ] },
   { id: "out", title: "Handing in and sharing your work", features: [
     { id: "share", title: "Hand in a notebook with the files your code uses", words: "Press ⋯ at the top of the notebook and choose Download or share… to make a file to hand in. dewcode finds the files your code uses, and puts everything in one .zip file. The name of the .zip file starts with your own name, so your teacher can see whose work has arrived.", tour: "Keeping your work", show: "download" },
-    { id: "file", title: "See a notebook as one Python file", words: "Press File, beside the name of the notebook, to see all the cells as one Python file. Press Cells to go back to separate cells.", tour: "The notebook as one Python file", show: "file-view" },
   ] },
   { id: "yours", title: "Changing how dewcode looks", features: [
     { id: "look", title: "Choose the colours, text size and fonts", words: "Press Settings at the top of the page to change the theme (light or dark), the colours, the text size, the fonts and the spacing. The page changes as you choose, and dewcode remembers your choices for next time.", tour: "Make it yours", show: "settings" },
