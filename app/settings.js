@@ -1,13 +1,16 @@
 // The reader's settings: how the page looks and how the editor behaves.
 //
-// They are kept in localStorage under one key and applied as attributes and
-// values on <html>, which the stylesheet reads. index.html applies them in a
-// small inline script before the page draws, so a reader who chose the dark
-// theme never sees a white flash; this module applies them again on change.
+// They are kept in localStorage, only those that differ from the defaults, so
+// a changed default reaches everyone who didn't choose otherwise. The page's
+// look is made from them as attributes and values on <html>, which the
+// stylesheet reads. The look is kept too, and index.html puts it on again
+// before the page draws, so a reader who chose the dark theme never sees a
+// white flash.
 
 const KEY = "dewcode:settings";
+const LOOK = "dewcode:look";
 
-export const DEFAULTS = {
+const DEFAULTS = {
   theme: "auto",          // auto | light | dark
   accent: "ink",          // ink | sea | moss | heather | rust | slate (style/dewcode.css)
   font: "serif",          // serif (Literata) | atkinson | lexend | dyslexic | system | mono
@@ -40,68 +43,51 @@ export const ACCENTS = [
 
 const listeners = new Set();
 
-// Only what differs from the defaults is kept, marked with this version, so a
-// changed default reaches everyone who didn't choose otherwise. Older kept
-// settings are brought forward (index.html does the same before the page draws):
-// - Before version 2 every setting was kept, so a kept "atkinson" was the old
-//   default, not a choice: it is let go.
-// - Before version 3 the code size was in pixels and the line width in rem.
-//   The code size becomes its share of the text size, so it grows with the
-//   text; the line width is let go, as the line is now set in characters.
-const VERSION = 3;
-
-export function migrate(s) {
-  const version = s.version || 1;
-  if (version < 2 && s.font === "atkinson") delete s.font;
-  if (version < 3) {
-    if (s.codeSize) s.codeScale = Math.min(1.1, Math.max(0.7, Math.round(s.codeSize / (s.textSize || 18) * 20) / 20));
-    delete s.codeSize;
-    delete s.width;
-  }
-  delete s.version;
-  return s;
-}
-
-function kept() {
-  return migrate(JSON.parse(localStorage.getItem(KEY) || "{}"));
-}
-
 export function loadSettings() {
-  try {
-    return { ...DEFAULTS, ...kept() };
-  } catch {
-    return { ...DEFAULTS };
-  }
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* nothing kept can be read */ }
+  return Object.fromEntries(Object.entries(DEFAULTS).map(([key, usual]) => [key, kept[key] ?? usual]));
 }
 
-export function applySettings(s, root = document.documentElement) {
-  const set = (name, value, fallback) => {
-    if (value === fallback) root.removeAttribute(`data-${name}`);
-    else root.setAttribute(`data-${name}`, value);
+// An attribute is there only where the choice isn't the usual one: null
+// takes it off.
+function lookOf(s) {
+  const chosen = (key) => (s[key] === DEFAULTS[key] ? null : s[key]);
+  return {
+    "data-theme": chosen("theme"),
+    "data-accent": chosen("accent"),
+    "data-font": chosen("font"),
+    "data-contrast": chosen("contrast"),
+    "data-spacing": chosen("spacing"),
+    "data-cursor": chosen("cursor"),
+    "data-borders": chosen("borders"),
+    "data-kinds": chosen("kindColours"),
+    "data-web-view": chosen("webView"),
+    "data-run-word": s.runWord ? "on" : null,
+    "data-corner-labels": s.cornerLabels ? null : "current",
+    "data-run-number": s.runNumber ? null : "off",
+    "--text-size": `${s.textSize}px`,
+    "--code-scale": String(s.codeScale),
+    "--columns": String(s.columns),
+    "--sidebar-width": s.sidebarWidth ? `${s.sidebarWidth}px` : null,
   };
-  set("theme", s.theme, "auto");
-  set("accent", s.accent, "ink");
-  set("font", s.font, "serif");
-  set("contrast", s.contrast, "normal");
-  set("spacing", s.spacing, "cozy");
-  set("cursor", s.cursor, "thin");
-  set("borders", s.borders, "faint");
-  set("kinds", s.kindColours, "standard");
-  set("web-view", s.webView, "tabs");
-  set("run-word", s.runWord ? "on" : "off", "off");
-  set("corner-labels", s.cornerLabels ? "all" : "current", "all");
-  set("run-number", s.runNumber ? "on" : "off", "on");
-  root.style.setProperty("--text-size", `${s.textSize}px`);
-  root.style.setProperty("--code-scale", String(s.codeScale));
-  root.style.setProperty("--columns", String(s.columns));
-  if (s.sidebarWidth) root.style.setProperty("--sidebar-width", `${s.sidebarWidth}px`);
-  else root.style.removeProperty("--sidebar-width");
+}
+
+export function applySettings(s) {
+  const root = document.documentElement;
+  const look = lookOf(s);
+  for (const [name, value] of Object.entries(look)) {
+    if (name.startsWith("--")) root.style.setProperty(name, value ?? "");
+    else if (value === null) root.removeAttribute(name);
+    else root.setAttribute(name, value);
+  }
+  try { localStorage.setItem(LOOK, JSON.stringify(look)); } catch { /* private window: still applies */ }
 }
 
 export function updateSettings(change) {
   const next = { ...loadSettings(), ...change };
   const differs = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== DEFAULTS[k]));
-  try { localStorage.setItem(KEY, JSON.stringify({ ...differs, version: VERSION })); } catch { /* private window: still applies */ }
+  try { localStorage.setItem(KEY, JSON.stringify(differs)); } catch { /* private window: still applies */ }
   applySettings(next);
   for (const fn of listeners) fn(next);
   return next;

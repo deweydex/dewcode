@@ -207,8 +207,6 @@ export class Engine {
     Atomics.notify(flag, 0);
   }
 
-  get canInterrupt() { return this.isolated; }
-
   // Stop the running cell. Python keeps its names when it can be interrupted;
   // otherwise it starts again, and the cell's output says so.
   stop() {

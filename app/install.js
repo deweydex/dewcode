@@ -1,8 +1,9 @@
 // Installing dewcode as an app, offered in three places: a row at the foot
 // of the column (until it's installed), a button in the bar (while the
 // browser offers to install), and, where the browser can't keep work in a
-// folder (app/keep.js), one notice after a student's first notebook saves. Where the browser makes no offer (Safari, or Chrome that
-// hasn't decided yet), Install shows the steps for this browser instead.
+// folder (app/keep.js), one notice after a student's first notebook saves.
+// Where the browser makes no offer (Safari, or Chrome that hasn't decided
+// yet), Install shows the steps for this browser instead.
 
 import { el, icon } from "./ui.js";
 import { hasApp, installOffer, install, onOfflineChange } from "./offline.js";
