@@ -24,6 +24,7 @@ import { copyText, el, icon, menu } from "./ui.js";
 import { count, number, sizeWords } from "./words.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
+import { bytesToBase64 } from "./formats.js";
 import { saver } from "./saver.js";
 import { pageView, isPage } from "./pageview.js";
 import { menuFrom, provide } from "./actions.js";
@@ -335,8 +336,11 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     return prose;
   }
 
-  // Addresses for bytes, let go when the page is drawn again or left.
+  // Addresses for bytes, let go when the page is drawn again or left. A drawing
+  // is its own address: at one of dewcode's, opened in a tab, a script in it
+  // could read My work.
   function urlOf(held, type) {
+    if (type === "image/svg+xml") return `data:${type};base64,${bytesToBase64(held)}`;
     const url = URL.createObjectURL(new Blob([held], { type }));
     urls.push(url);
     return url;
