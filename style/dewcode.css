@@ -552,8 +552,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* Text cells read as writing on the page, not as code. */
 .cell[data-kind="text"] .cell-editor { background: transparent; border-style: dashed; }
 .cell[data-kind="text"].rendered .cell-editor { display: none; }
-/* Nothing in a notebook can be laid over the page around it. */
-.cell-prose, .rich { contain: paint; }
+/* Nothing in a notebook can be laid over the page around it. The margin is for the
+   ring around a link that has the focus. */
+.cell-prose, .rich { contain: paint; overflow-clip-margin: 6px; }
 .cell-prose { padding: 0.35rem 0.1rem 0.2rem; border-radius: var(--radius); }
 /* Writing goes round the kind and ⋯ at the cell's top right, where code fades under them. */
 .cell[data-kind="text"] .cell-prose::before { content: ""; float: right; width: 7.2rem; height: 1.5rem; }
