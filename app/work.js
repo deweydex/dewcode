@@ -14,10 +14,7 @@
 
 import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
 import { contentsOf } from "./saver.js";
-<<<<<<< HEAD
 import { tellStudent } from "./telling.js";
-=======
->>>>>>> origin/main
 import { DAY } from "./words.js";
 import { Tree, ROOT, isLive, bytesOf, sameBytes, joinPlans } from "./tree.js";
 import { brokenBy as pathsBroken } from "./filesused.js";
