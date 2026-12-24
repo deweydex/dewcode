@@ -37,14 +37,15 @@ const LANGUAGES = {
 
 const gutters = new Compartment();
 const activeLine = new Compartment();
-const editors = new Set();
+const editors = new Map();   // each editor on the page, and its language
 
-function gutterExtension(s) { return s.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []; }
+// Lines of code are numbered, not lines of a note.
+function gutterExtension(s, language) { return s.lineNumbers && language !== "text" ? [lineNumbers(), highlightActiveLineGutter()] : []; }
 function activeExtension(s) { return s.activeLine ? highlightActiveLine() : []; }
 
 onSettings((s) => {
-  for (const view of editors) {
-    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s)), activeLine.reconfigure(activeExtension(s))] });
+  for (const [view, language] of editors) {
+    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language)), activeLine.reconfigure(activeExtension(s))] });
   }
 });
 
@@ -87,7 +88,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     indentUnit.of(indent),
     EditorState.readOnly.of(readOnly),
     EditorState.tabSize.of(4),
-    gutters.of(gutterExtension(s)),
+    gutters.of(gutterExtension(s, language)),
     activeLine.of(activeExtension(s)),
     LANGUAGES[language](),
     EditorView.lineWrapping,
@@ -206,7 +207,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     }));
   }
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
-  editors.add(view);
+  editors.set(view, language);
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;

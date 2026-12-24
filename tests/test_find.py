@@ -4,7 +4,7 @@ and lines, settings, the Reference, the Tour and Recently deleted."""
 
 import re
 
-from helpers import add_cell
+from helpers import add_cell, panel
 from mywork import find, item, lab_beside_week_2, named_notebook, option, row_menu
 from playwright.sync_api import expect
 
@@ -93,13 +93,12 @@ def test_headings_settings_reference_and_answers(page):
     # A setting opens the panel at it, its control focused.
     find(page, "line numbers")
     page.keyboard.press("Enter")
-    expect(page.get_by_role("tab", name="Settings")).to_have_attribute("aria-selected", "true")
-    expect(page.locator("#panel-part :focus")).to_have_count(1)
+    expect(panel(page, "Settings").get_by_label("Line numbers", exact=True)).to_be_focused()
     # A topic of the Reference opens there, in its language.
     results = find(page, "slicing")
     expect(option(results, "Slicing").locator(".find-detail")).to_have_text("Python: Text")
     page.keyboard.press("Enter")
-    expect(page.get_by_role("tab", name="Reference")).to_have_attribute("aria-selected", "true")
+    expect(panel(page, "Reference")).to_be_visible()
     expect(page.locator(".ref-entry summary", has_text="Slicing")).to_be_focused()
     # A section of the Tour opens the Tour there.
     results = find(page, "where your files are")

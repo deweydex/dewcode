@@ -70,9 +70,11 @@
   --prose-char: 0.45em;      /* Literata: an average character of English */
   --prose: calc(var(--columns) * 0.875 * var(--prose-char));
   --line: 1.65;              /* a serif wants a little more air */
+  /* The room line numbers take: two figures, and a little on each side. */
+  --numbers: calc(2 * var(--mono-advance) * var(--code-size) + 0.7rem);
   /* The width of a notebook's cells: the columns of code, plus the editor's
-     padding (0.75rem a side) and border. */
-  --measure: calc(var(--columns) * var(--mono-advance) * var(--code-size) + 1.5rem + 4px);
+     padding (0.75rem a side), its border and its line numbers. */
+  --measure: calc(var(--columns) * var(--mono-advance) * var(--code-size) + 1.5rem + 4px + var(--numbers));
   --gutter: 2rem;            /* room to breathe left of the cells, where the grip shows */
   --radius: 6px;
   --cursor-width: 2px;
@@ -82,7 +84,7 @@
 /* Some browsers place letters on whole pixels, so a column of code is its
    width rounded up; the measure allows for that, so 80 characters still fit. */
 @supports (width: round(up, 1.5px, 1px)) {
-  :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px); }
+  :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px + var(--numbers)); }
 }
 
 :root[data-theme="dark"] {
@@ -126,14 +128,13 @@
   :root[data-contrast="high"]:not([data-theme]) { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --mark-ink: #7a3c14; }
 }
 
-:root[data-spacing="compact"] { --code-line: 1.35; }
-:root[data-spacing="relaxed"] { --code-line: 1.75; }
+:root[data-line-numbers="off"] { --numbers: 0rem; }
 :root[data-cursor="medium"] { --cursor-width: 3px; }
 :root[data-cursor="thick"] { --cursor-width: 5px; }
 :root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; --prose-char: 0.4em; }
 :root[data-font="lexend"] { --font-body: "Lexend", system-ui, sans-serif; --line: 1.6; --prose-char: 0.46em; }
 :root[data-font="dyslexic"] { --font-body: "OpenDyslexic", system-ui, sans-serif; --line: 1.7; --prose-char: 0.68em; }
-:root[data-font="dyslexic"] :is(.bar, .view-switch, .panel-head, .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
+:root[data-font="dyslexic"] :is(.bar, .view-switch, .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
 :root[data-font="dyslexic"] :is(.nb-name, .cell-prose h1) { font-size: 1.6rem; }
 :root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; --prose-char: 0.632em; }
 :root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; --prose-char: 0.44em; }
@@ -714,6 +715,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-content { padding: 0.55rem 0 !important; caret-color: var(--ink); }
 .cm-line { padding: 0 0.75rem !important; }
 .cm-cursor { border-left-width: var(--cursor-width) !important; border-left-color: var(--ink) !important; }
+.cm-lineNumbers .cm-gutterElement { min-width: var(--numbers) !important; padding: 0 0.2rem 0 0.4rem !important; }
 .cm-gutters { background: transparent !important; border: none !important; color: var(--pencil) !important; }
 .cm-activeLine { background: color-mix(in srgb, var(--accent-wash) 55%, transparent) !important; }
 .cm-activeLineGutter { background: transparent !important; color: var(--ink) !important; }
@@ -735,19 +737,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   flex: none; border-left: 1px solid var(--rule); background: var(--paper);
   position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto; display: flex; flex-direction: column;
 }
-/* The same height as the column's Notebooks row, so the two line up under the bar. */
-.panel-head, .panel-head [role="tablist"] { display: flex; align-items: stretch; }
-.panel-head { min-height: 3rem; border-bottom: 1px solid var(--rule); padding: 0 0.25rem 0 0.5rem; position: sticky; top: 0; background: var(--paper); z-index: 1; }
-.panel [role="tab"] {
-  border: none; border-radius: 0; border-bottom: 3px solid transparent; padding: 0.2rem 0.55rem 0; color: var(--pencil); font-size: 0.85rem;
-}
-.panel .close { align-self: center; }
-.panel [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
-.panel [role="tab"]:hover { color: var(--ink); }
-.panel .close { margin-left: auto; }
-.panel [role="tabpanel"] { padding: 0.9rem 1rem 2rem; font-size: 0.88rem; }
+.panel:focus { outline: none; }
+.panel-part { padding: 0.9rem 1rem 2rem; font-size: 0.88rem; }
 .panel h3 { font-size: 0.82rem; color: var(--pencil); font-weight: 700; margin: 1.2rem 0 0.4rem; }
-.panel h3:first-child { margin-top: 0; }
+.panel h3:first-child, .panel h2 + h3 { margin-top: 0; }
+.setting output { color: var(--pencil); margin-left: 0.3em; }
 .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
 .setting select, .setting input[type="range"] { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.2em 0.3em; accent-color: var(--accent); }
 .setting-note { font-size: 0.78rem; color: var(--pencil); margin: 0.3rem 0 0.2rem; }

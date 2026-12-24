@@ -229,8 +229,8 @@ def test_the_page_is_set_in_characters(page):
     add_cell(page, "text", "A paragraph long enough to fill more than one line of the page. " * 4)
     page.keyboard.press("Escape")
     add_cell(page, "javascript", "1 + 1")
-    for size in (18, 22):
-        page.evaluate("s => localStorage.setItem('dewcode:settings', JSON.stringify({ textSize: s, version: 3 }))", size)
+    for size, numbers in ((18, True), (22, True), (18, False)):
+        page.evaluate("([s, n]) => localStorage.setItem('dewcode:settings', JSON.stringify({ textSize: s, lineNumbers: n }))", [size, numbers])
         page.reload()
         page.wait_for_selector(".cell-prose p")
         page.evaluate("document.fonts.ready")

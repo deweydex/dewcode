@@ -385,7 +385,7 @@ def test_the_reference_puts_an_example_in_the_file(page):
     lab(page, ("tools.py", b"x = 1\n"), ("notes.txt", b"words"))
     open_file(page, "tools.py")
     page.get_by_role("button", name="Reference").click()
-    panel = page.get_by_role("tabpanel")
+    panel = page.locator("#panel")
     panel.locator("summary", has_text="f-strings").first.click()
     panel.get_by_role("button", name="Insert this example").locator("visible=true").first.click()
     expect(words(page, "tools.py")).to_contain_text('f"')

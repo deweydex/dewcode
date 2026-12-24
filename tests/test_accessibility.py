@@ -151,7 +151,7 @@ def a_notebook(page):
     open_settings(page)
     yield "Settings"
     page.locator(".cell").first.get_by_role("button", name="Edit").click()
-    page.get_by_role("tab", name="Reference").click()
+    page.locator(".bar-panel").get_by_role("button", name="Reference").click()
     page.locator(".panel summary").first.click()
     yield "words being written, and the Reference beside them"
     page.get_by_role("button", name="More for this cell").first.click()
@@ -255,8 +255,10 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     settings = page.locator(".bar").get_by_role("button", name="Settings")
     settings.focus()
     page.keyboard.press("Enter")
-    tab_to(page, page.get_by_role("button", name="Close the panel"))
-    page.keyboard.press("Enter")
+    expect(page.locator("#panel")).to_be_focused()
+    tab_to(page, page.get_by_label("Font", exact=True))
+    page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()
     expect(settings).to_be_focused()
     # What was pressed goes with the cell, and the next cell is there.
     more.focus()

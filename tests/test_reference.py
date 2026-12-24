@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, output, run
+from helpers import PYTHON_START, add_cell, new_notebook, open_settings, output, panel, run
 from playwright.sync_api import expect
 
 REFERENCE = Path(__file__).resolve().parent.parent / "reference"
@@ -106,10 +106,8 @@ def test_the_python_examples_run(page):
 
 
 def open_reference(page):
-    if not page.locator(".panel").is_visible():
+    if not panel(page, "Reference").is_visible():
         page.get_by_role("button", name="Reference", exact=True).click()
-    else:
-        page.get_by_role("tab", name="Reference").click()
     page.wait_for_selector(".ref-section")
 
 
@@ -142,8 +140,8 @@ def test_the_reference_opens_on_the_current_cells_language_and_finds(page):
     expect(page.locator(".ref-index .ref-entry[open] h4")).to_have_text(first)
     # Once the reader picks a language it stays, whatever cell they are in.
     page.locator(".ref-languages button", has_text="JavaScript").click()
-    page.get_by_role("tab", name="Settings").click()
-    page.get_by_role("tab", name="Reference").click()
+    open_settings(page)
+    open_reference(page)
     expect(page.locator(".ref-languages [aria-pressed=true]")).to_have_text("JavaScript")
 
 
