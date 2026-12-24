@@ -6,7 +6,7 @@
 // and whoever opens the same thing before then is given it (left, below).
 
 import { getContents } from "./store.js";
-import { toast } from "./ui.js";
+import { tellStudent } from "./telling.js";
 
 const PAUSE = 500;    // after the last change
 const AGAIN = 5000;   // after a save that failed
@@ -78,7 +78,7 @@ export function saver({ id, name, body, write, atOnce, holds, say, saved, done }
     if (failed) {
       typed = true;
       say("Not saved");
-      closeNotice ||= toast(`${name()} couldn't be saved: ${why(failed)}. dewcode tries again every few seconds. To be safe, download ${name()}: the download has what you typed.`, { timeout: 0 });
+      closeNotice ||= tellStudent(`${name()} couldn't be saved: ${why(failed)}. dewcode tries again every few seconds. To be safe, download ${name()}: the download has what you typed.`);
       timer = setTimeout(flush, AGAIN);
       return false;
     }
@@ -146,8 +146,10 @@ export const contentOf = async (id) => (await contentsOf([id])).get(id);
 // The window is closing or loading again. What is waiting is written at once,
 // since a save that waits its turn may not start before the page has gone.
 // While saves are failing the browser asks first.
-window.addEventListener("beforeunload", (e) => {
-  if ([...waiting.values()].some((one) => one.failing())) e.preventDefault();
-  for (const one of waiting.values()) one.closing();
-});
-window.addEventListener("pagehide", () => { for (const one of waiting.values()) one.closing(); });
+export function startSaving() {
+  window.addEventListener("beforeunload", (e) => {
+    if ([...waiting.values()].some((one) => one.failing())) e.preventDefault();
+    for (const one of waiting.values()) one.closing();
+  });
+  window.addEventListener("pagehide", () => { for (const one of waiting.values()) one.closing(); });
+}

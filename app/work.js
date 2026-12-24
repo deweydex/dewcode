@@ -14,6 +14,7 @@
 
 import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
 import { contentsOf } from "./saver.js";
+import { tellStudent } from "./telling.js";
 import { Tree, ROOT, isLive, bytesOf, sameBytes, joinPlans } from "./tree.js";
 import { brokenBy as pathsBroken } from "./filesused.js";
 
@@ -26,7 +27,6 @@ export let tree = new Tree();
 let loading = null;
 let python = null;              // { engine, notebook }: the open notebook's Python, and the notebook if it is the student's
 const listeners = new Set();
-const bothKept = new Set();     // told when a file changed in two places, and both are kept
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dewcode-work") : null;
 
 // The store is written in one order: what Python changed and what the column
@@ -42,10 +42,9 @@ export const settled = () => writing;
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function tell() { for (const fn of listeners) fn(); }
-// fn({ id, name, other }): the file that kept its name, and what the other
-// version of it is called now.
-export function onBothKept(fn) { bothKept.add(fn); return () => bothKept.delete(fn); }
-const tellBoth = (what) => { for (const fn of bothKept) fn(what); };
+// Something was written in two places at once, another tab or code being one of
+// them: name is what the page wrote, and other what the rest is called now.
+const tellBothKept = ({ name, other }) => tellStudent(`${name} was changed somewhere else while you were writing in it. Both are kept: ${name} is yours, and ${other} is the other one.`);
 function changed() { tell(); channel?.postMessage("changed"); }
 // Another dewcode tab changed something: read the tree again. Its Python keeps
 // its own copy. The page on show looks at what it holds (written, below).
@@ -145,7 +144,7 @@ export function save(id, body, { known, by, name = null }) {
       if (!sameBytes(bytesOf(item, there), bytesOf(item, body))) {
         const other = tree.freeCopy(item.name, item.kind, item.parent);
         await commit(joinPlans(plan, file ? tree.planNewFile(item.parent, other, there) : tree.planNewNotebook({ ...blankNotebook(other, there.cells), parent: item.parent })));
-        tellBoth({ id, name: item.name, other });
+        tellBothKept({ name: item.name, other });
         return written;
       }
     }
@@ -229,7 +228,7 @@ export function fromPython(reported) {
     if (ownLost) back.push({ op: "write", path: tree.pathOf(own.id), bytes: bytesOf(tree.get(own.id), { cells: own.cells }), readonly: true });
     if (back.length) python?.engine.change(back).catch(() => {});
     if (plan.patches?.length) await apply(plan);
-    both.forEach(({ id, name, other }) => tellBoth({ id, name, other }));
+    both.forEach(tellBothKept);
   });
 }
 

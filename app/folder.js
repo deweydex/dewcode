@@ -20,6 +20,7 @@ import { look, pull, push, Changed, FOLDER } from "./disk.js";
 import { here } from "./offline.js";
 import * as work from "./work.js";
 import { isWaiting, anyWaiting, flushAll } from "./saver.js";
+import { tellStudent } from "./telling.js";
 
 let handle = null;
 let now = { kind: "none", name: "", left: [], held: [], error: "" };
@@ -33,19 +34,15 @@ let sending = false;       // the pass being made began with something to send
 let observer = null;
 const wrote = new Map();   // paths dewcode wrote itself, and when
 const listeners = new Set();
-const notices = new Set();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dewcode-folder") : null;
 
 export const canUseFolder = () => typeof window.showDirectoryPicker === "function";
 export const state = () => now;
 export const inUse = () => now.kind !== "none";
 export function onFolderChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-// Told what a student should hear: a sentence, once.
-export function onNotice(fn) { notices.add(fn); }
 export function lendBusy(fn) { busy = fn; }
 
 const tell = () => { for (const fn of listeners) fn(now); };
-const say = (words) => { for (const fn of notices) fn(words); };
 function set(change) { now = { ...now, ...change }; tell(); }
 
 // Where a notebook or a file is saved, under its title; null while it is on its way.
@@ -234,12 +231,12 @@ function report(seen, first) {
   const more = (list) => (list.length > 1 ? ` The same was done for ${list.length - 1} more.` : "");
   if (seen.both.length) {
     const [{ kept, other }] = seen.both;
-    say(`${kept} was changed here and in your ${now.name} folder. Both are kept: ${kept} is the one from here, and ${other} the one from the folder.${more(seen.both)}`);
+    tellStudent(`${kept} was changed here and in your ${now.name} folder. Both are kept: ${kept} is the one from here, and ${other} the one from the folder.${more(seen.both)}`);
   } else if (seen.met.length && !first) {
     const [{ kept, other }] = seen.met;
-    say(`There were two called ${kept}. Both are kept: ${kept} is the one from your ${now.name} folder, and ${other} the one from here.${more(seen.met)}`);
+    tellStudent(`There were two called ${kept}. Both are kept: ${kept} is the one from your ${now.name} folder, and ${other} the one from here.${more(seen.met)}`);
   } else if (seen.removed) {
-    say(`${seen.removed === 1 ? "Something was" : `${seen.removed} things were`} removed from your ${now.name} folder. ${seen.removed === 1 ? "It is" : "They are"} in Recently deleted.`);
+    tellStudent(`${seen.removed === 1 ? "Something was" : `${seen.removed} things were`} removed from your ${now.name} folder. ${seen.removed === 1 ? "It is" : "They are"} in Recently deleted.`);
   }
 }
 
