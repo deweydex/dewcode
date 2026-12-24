@@ -151,6 +151,18 @@ export function toast(text, { action, onAction, timeout = 6000 } = {}) {
   return () => box.remove();
 }
 
+// What every button that copies does: it copies, and says so in a notice.
+// code: the text is code, too long to repeat in the notice.
+export async function copyText(text, { code = false } = {}) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(code ? "Code copied." : `Copied ${text}`);
+  } catch {
+    if (code) toast("Copying didn't work. Select the code and copy it instead.");
+    else toast(`Copying didn't work. Select this and copy it: ${text}`, { timeout: 0 });
+  }
+}
+
 export function download(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: filename });

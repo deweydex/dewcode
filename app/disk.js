@@ -282,7 +282,7 @@ function read(path, bytes) {
       const { notebook, files } = fromIpynb(json);
       const stem = name.slice(0, -6);
       const given = json.metadata?.dewcode?.name;
-      return { kind: "notebook", name: typeof given === "string" && !given.includes("/") && safe(given) === stem ? given : stem, body: { cells: notebook.cells, format: 1 }, packed: files };
+      return { kind: "notebook", name: typeof given === "string" && !given.includes("/") && safe(given) === stem ? given : stem, body: { cells: notebook.cells }, packed: files };
     } catch { /* not a notebook: a file */ }
   }
   return { kind: "file", name, body: bytes, packed: [] };
@@ -577,7 +577,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
   const items = new Map((await allItems()).map((i) => [i.id, i]));
   const base = new Map((await diskRecords()).filter((b) => b.id !== FOLDER).map((b) => [b.id, b]));
   const live = (item) => !!item && !item.deleted;
-  const out = { again: false, wrote: 0, held: [] };
+  const out = { again: false, held: [] };
   const save = async (...records) => { for (const r of records) base.set(r.id, r); await writeDisk({ put: records }); };
   const forget = async (id) => { base.delete(id); await writeDisk({ drop: [id] }); };
   const agrees = async (b) => { const s = await statOf(root, b.path); return !!s && s.mtime === b.mtime && s.size === b.size; };
@@ -622,7 +622,6 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       if (!(await agrees(b))) { out.again = true; continue; }
       onWrote(b.path);
       try { await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path)); } catch (err) { heldUp(err, { what: "delete", was: b.path }); continue; }
-      out.wrote++;
     }
     await forget(b.id);
   }
@@ -660,7 +659,6 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       }
       await save(...moved);
     }
-    out.wrote++;
   }
 
   const files = [...items.values()].filter((i) => i.kind !== "folder" && live(i));
@@ -688,7 +686,6 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
         // Saved by another program just before it moved: it counts as changed.
         b = { ...b, path, name, parent, mtime: at.changed ? -1 : at.mtime, size: at.size ?? b.size };
         await save(b);
-        out.wrote++;
         if (at.changed) { out.again = true; continue; }
       } else if (b) { b = { ...b, name, parent }; await save(b); }
       else b = { id: item.id, path, dir: false, name, parent, hash: null, updated: 0 };
@@ -699,7 +696,6 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
     if (hash !== b.hash) {
       onWrote(b.path);
       try { b = { ...b, ...(await putFile(root, b.path, bytes, isNew ? null : b)), hash }; } catch (err) { heldUp(err, { what: "save", was: b.path, id: item.id }); continue; }
-      out.wrote++;
     }
     await save({ ...b, updated: item.updated });
   }
@@ -714,7 +710,6 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       if (!missing(err) && err.name !== "InvalidModificationError") { heldUp(err, { what: "delete", was: b.path, dir: true }); continue; }
     }
     await forget(b.id);
-    out.wrote++;
   }
   return out;
 }

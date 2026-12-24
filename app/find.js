@@ -331,13 +331,11 @@ export function findView({ library, current, go, starters = [] }) {
     const r = results[i];
     if (!r || r.group === "none") return;
     close({ clear: true });
-    if (r.action) { if (inColumn) showMe(r.action); else perform(r.action); return; }
+    if (r.group === "answer" && r.go === "trash") { library.reveal("trash"); return; }
+    const action = r.action || r.go;   // an answer can name the action to do
+    if (action) { if (inColumn) showMe(action); else perform(action); return; }
+    if (r.group === "answer") return;
     if (inColumn) { showInColumn(r); return; }
-    if (r.group === "answer") {
-      if (r.go === "trash") library.reveal("trash");
-      else if (r.go) { if (inColumn) showMe(r.go); else perform(r.go); }
-      return;
-    }
     if (r.group === "deleted") { library.putBack(r.id); return; }
     if (r.id) {
       const item = work.tree.get(r.id);

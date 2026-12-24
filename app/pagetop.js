@@ -30,9 +30,7 @@ export function titleBlock({ name, label, whereTip, viewsLabel }) {
 // panel's buttons on the right, and what the column asks of the page. On a
 // wide window the page's buttons start where its title does, over what they
 // act on, and follow it as the column and the panel open and shut.
-//
-// onResize: told each time the page has changed its width.
-export function pageBar({ library, label, title, area, panel, onResize = () => {} }) {
+export function pageBar({ library, label, title, area, panel }) {
   const tools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": label });
   // The bar's places, in order. Install is outside the panel's width.
   const [slot, install, end] = ["slot", "install", "end"].map((place) => document.getElementById(`masthead-${place}`));
@@ -45,7 +43,6 @@ export function pageBar({ library, label, title, area, panel, onResize = () => {
     const edge = title.input.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
     const shift = wide.matches ? edge - slot.getBoundingClientRect().left : 0;
     tools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
-    onResize();
   }
   const wide = window.matchMedia("(min-width: 64rem)");
   wide.addEventListener("change", measure);

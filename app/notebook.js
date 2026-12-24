@@ -19,7 +19,7 @@ import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { loadSettings, updateSettings, onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
-import { el, icon, menu, toast, ask, askIn, download, slug } from "./ui.js";
+import { copyText, el, icon, menu, toast, ask, askIn, download, slug } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./keep.js";
 import { saver } from "./saver.js";
@@ -228,8 +228,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   main.replaceChildren(workbench);
   const javaScript = javaScriptIn(workbench);
-  const bar = pageBar({ library, label: "This notebook", title, area, panel,
-    onResize: () => { for (const cell of nb.cells) scheduleCorner(cell); } });   // lines rewrap, and may reach a cell's corner
+  const bar = pageBar({ library, label: "This notebook", title, area, panel });
 
   // The bar, the column and the browser's tab are this notebook's while it is
   // on show, and again when it comes back from a file (wake, below).
@@ -253,7 +252,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const mark = newId();
   const newName = () => (nb.name === savedName ? null : nb.name);
   const keeper = saver({
-    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells, format: 1 }), holds: () => nb,
+    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells }), holds: () => nb,
     say: (words) => { title.saved.textContent = words; }, saved: () => savedWords(nb.id),
     write: async (body) => {
       const name = newName();
@@ -469,7 +468,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       body.append(host);
       const hints = { python: "Write Python here. Shift+Enter runs it and moves on.", text: "Write notes here. # makes a heading, **two stars** make bold, $x^2$ is maths, and a picture can be pasted in.", sql: "Write SQL here. Shift+Enter runs it and moves on.", javascript: "Write JavaScript here. Shift+Enter runs it and moves on." };
       const language = cell.kind === "text" ? "text" : cell.kind;
-      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, paths: cell.kind === "python" || cell.kind === "javascript" ? paths : null, pictures: cell.kind === "text" ? (file) => addPicture(cell, file) : null, hint: hints[cell.kind], onLayout: () => scheduleCorner(cell), onChange: (t) => { cell.source = t; edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell.source, language, keys, onFocus, complete, paths: cell.kind === "python" || cell.kind === "javascript" ? paths : null, pictures: cell.kind === "text" ? (file) => addPicture(cell, file) : null, hint: hints[cell.kind], onChange: (t) => { cell.source = t; edited(cell); } }));
     }
     if (cell.kind === "text") {
       // Clicking the words makes the cell the current one, and nothing more.
@@ -509,7 +508,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       active = i;
       tabButtons.forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
       [...panes.children].forEach((p, j) => p.classList.toggle("active", j === i));
-      scheduleCorner(cell);
       if (focus) view.editors[i]?.focus();
       return view.editors[i];
     };
@@ -530,7 +528,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       tabs.append(tab);
       const host = el("div", { class: "cell-editor" });
       panes.append(el("div", { class: "web-pane", id: `pane-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, el("div", { class: "web-pane-label", "aria-hidden": "true" }, label), host));
-      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, paths, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onLayout: () => scheduleCorner(cell), onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
+      view.editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, paths, onFocus: () => { onFocus(); if (active !== i) show(i); }, hint, onChange: (t) => { cell[field] = t; setCount(); edited(cell); } }));
     });
     // Tabs or side by side: a button in the corner, by the kind, as the
     // choice is about the whole cell. Side by side, each part is named over
@@ -542,7 +540,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       split.replaceChildren(icon(isSplit ? "tabs" : "split"));
       split.setAttribute("aria-label", words);
       split.dataset.tip = isSplit ? "Show as tabs, one part at a time" : "Side by side: all three parts at once";
-      scheduleCorner(cell);
     };
     label();
     view.syncWebView = label;
@@ -550,49 +547,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     body.append(el("div", { class: "web-editors" }, el("div", { class: "web-bar" }, tabs), panes));
     show(0);
     view.showPart = (i) => show(i);
-  }
-
-  // A cell's corner is clear until the code or words under it reach it;
-  // then it takes the colour behind it, so what runs under it fades out
-  // rather than showing through the kind's name. Measured, as only the text's
-  // own boxes say how far a line reaches.
-  const cornersDue = new Set();
-  let cornerFrame = 0;
-  function scheduleCorner(cell) {
-    cornersDue.add(cell.id);
-    if (!cornerFrame) cornerFrame = requestAnimationFrame(() => {
-      cornerFrame = 0;
-      for (const id of cornersDue) { const view = views.get(id); if (view) checkCorner(view); }
-      cornersDue.clear();
-    });
-  }
-  function checkCorner(view) {
-    const box = view.corner.getBoundingClientRect();
-    if (!box.width || !view.root.isConnected) return;
-    const range = document.createRange();
-    let reached = false;
-    let onActive = false;
-    let below = box.bottom;
-    for (const block of view.root.querySelectorAll(".cm-content, .cell-prose")) {
-      for (const line of block.children) {
-        const r = line.getBoundingClientRect();
-        if (r.top >= box.bottom) break;
-        if (r.bottom <= box.top || !r.width) continue;
-        range.selectNodeContents(line);
-        let here = false;
-        for (const t of range.getClientRects()) {
-          if (t.right > box.left && t.top < box.bottom && t.bottom > box.top) { here = true; below = Math.max(below, t.bottom); }
-        }
-        if (!here) continue;
-        reached = true;
-        if (line.classList.contains("cm-activeLine")) onActive = true;
-      }
-    }
-    view.corner.classList.toggle("reached", reached);
-    view.corner.classList.toggle("on-active", reached && onActive);
-    // The corner is shorter than a line of code: its cover reaches down to
-    // the foot of the lines it meets.
-    view.corner.style.setProperty("--cover", `${Math.ceil(below - box.bottom)}px`);
   }
 
   function edited(cell) {
@@ -632,11 +586,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     const view = views.get(cell.id);
     if (!cell.source.trim()) return;
     view.prose.replaceChildren(renderMarkdown(cell.source, cell.attachments));
-    typeset(view.prose).then(() => scheduleCorner(cell));
+    typeset(view.prose);
     scheduleOutline();
     view.root.classList.add("rendered");
     view.textButton.textContent = "Edit";
-    scheduleCorner(cell);
   }
 
   // A picture pasted or dropped into a text cell is kept on the cell, under a
@@ -661,7 +614,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     view.root.classList.remove("rendered");
     view.textButton.textContent = "Display";
     view.editors[0].focus();
-    scheduleCorner(cell);
   }
 
   // Display from the button, or Escape: write the words out and keep the keyboard on the
@@ -1220,11 +1172,11 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     menu(anchor, menuFrom("cell", cellHandlers(cell)));
   }
 
-  async function copyCode(cell) {
+  function copyCode(cell) {
     const text = cell.kind === "web"
       ? [cell.source, cell.css?.trim() && `<style>\n${cell.css}\n</style>`, cell.js?.trim() && `<script>\n${cell.js}\n</script>`].filter(Boolean).join("\n\n")
       : cell.source;
-    try { await navigator.clipboard.writeText(text); toast("Code copied."); } catch { toast("Copying didn't work. Select the code and copy it instead."); }
+    copyText(text, { code: true });
   }
 
   // The page full size in a tab of its own. It runs in a sandboxed frame, as
@@ -1383,9 +1335,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       said.append(`, and there is nothing called ${base} in My work. Add it with + at the top of the column, or drag it there from your computer.`);
       return box;
     }
-    const copy = (path) => el("button", { type: "button", class: "quiet", onclick: async (e) => {
-      try { await navigator.clipboard.writeText(path); e.currentTarget.textContent = "Copied"; } catch { e.currentTarget.textContent = "Select and copy"; }
-    } }, "Copy that path");
+    const copy = (path) => el("button", { type: "button", class: "quiet", onclick: () => copyText(path) }, "Copy that path");
     const pathFrom = (item) => [`From ${from}, its path is `, code(`"${work.tree.relativePath(item.id, folder)}"`), "."];
     const capitals = (item) => (fileNameOf(item) === base ? [] : [` Its name is `, code(fileNameOf(item)), `: the capitals differ, and ${counts} counts them.`]);
     if (found.length === 1) {
@@ -1760,7 +1710,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     return `Put in a new ${KINDS[kind].label} cell below.`;
   }
 
-  const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
+  const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) { showCount(cell); views.get(cell.id)?.syncWebView?.(); } });
 
   // ------------------------------------------------------------ download or share
 

@@ -19,7 +19,7 @@
 // In a notebook's sidebar each example has Insert, which the notebook handles:
 // into the current cell when it is the right kind, or into a new cell below.
 
-import { el, icon } from "./ui.js";
+import { copyText, el, icon } from "./ui.js";
 import { renderMarkdown } from "./markdown.js";
 import { highlightInto } from "./editor.js";
 import { colourPicker } from "./colour.js";
@@ -185,10 +185,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     const code = el("code", {});
     highlightInto(code, example.code, example.lang);
     const kindLabel = { python: "Python", sql: "SQL", javascript: "JavaScript", html: "HTML", css: "CSS" }[example.lang] || example.lang;
-    const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this example", onclick: async () => {
-      try { await navigator.clipboard.writeText(example.code); tell("Copied."); copy.textContent = "Copied"; } catch { copy.textContent = "Select and copy"; }
-      setTimeout(() => { copy.textContent = "Copy"; }, 1600);
-    } }, "Copy");
+    const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this example", onclick: () => copyText(example.code, { code: true }) }, "Copy");
     const tools = el("div", { class: "ref-tools" }, el("span", { class: "ref-lang" }, kindLabel));
     if (insert) {
       tools.append(el("button", { type: "button", class: "quiet small", "aria-label": "Insert this example",

@@ -11,7 +11,6 @@ export const PRELOADED = ["numpy", "pandas", "matplotlib", "sqlite3", "pillow", 
 
 export const LINKS = {
   source: "https://github.com/deweydex/dewcode",
-  issues: "https://github.com/deweydex/dewcode/issues",
   newIssue: "https://github.com/deweydex/dewcode/issues/new",
   // Give feedback's three doors: a question, an error, a page that is wrong
   // or hard to follow. The two reports open the forms in .github/ISSUE_TEMPLATE.

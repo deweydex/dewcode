@@ -152,6 +152,12 @@ def test_what_was_deleted_is_found_and_put_back(page):
     results = find(page, "essay")
     gone = option(results, "Old essay")
     expect(gone.locator(".find-detail")).to_contain_text("was in My work, today")
+    # The question, asked with Shift held, is answered as it is without.
+    results = find(page, "deleted")
+    expect(results.locator(".find-answer")).to_be_visible()
+    page.keyboard.press("Shift+Enter")
+    expect(item(page, "Recently deleted")).to_have_attribute("aria-expanded", "true")
+    find(page, "essay")
     page.keyboard.press("Enter")
     expect(item(page, "Old essay")).to_be_visible()
     expect(item(page, "Recently deleted")).to_have_count(0)

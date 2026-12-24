@@ -20,7 +20,7 @@ import { getContent, newId } from "./store.js";
 import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { sidePanel } from "./panel.js";
-import { el, icon, menu, toast } from "./ui.js";
+import { copyText, el, icon, menu } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { saver } from "./saver.js";
@@ -384,9 +384,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     reading.dataset.code = `${from?.name} ${code}`;
     const block = el("code", {});
     highlightInto(block, code, "python");
-    const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this code", onclick: async () => {
-      try { await navigator.clipboard.writeText(code); toast("Code copied."); } catch { toast("Copying didn't work. Select the code and copy it instead."); }
-    } }, "Copy");
+    const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this code", onclick: () => copyText(code, { code: true }) }, "Copy");
     reading.replaceChildren(el("div", { class: "file-reading-head" }, el("span", {}, from ? `To use it in ${from.name}` : "To use it in a notebook in the same folder"), copy),
       el("pre", { tabindex: "0", role: "group", "aria-label": "Code that reads this file" }, block));
   }

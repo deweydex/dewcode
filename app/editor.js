@@ -51,7 +51,6 @@ onSettings((s) => {
 // language: one of LANGUAGES. keys: { run, runAndNext, escape } handlers;
 // escape gives true if it did something.
 // complete: async (code, line, column) => [{label, type}] for Python, or null.
-// onLayout: called when the text, the cursor's line or the editor's size changes.
 // paths: { choices(typed) => [{label, kind}], dropped(id) => path or null }, so
 // that a string offers the files reachable from the notebook's folder, and a
 // row dragged in from the column types its path.
@@ -61,7 +60,7 @@ onSettings((s) => {
 // # %% lines), which are drawn with a rule over them. label: what a screen
 // reader calls the editor. indent: what one step in is, where it isn't four
 // spaces. readOnly: words to select and copy, not to change.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, onLayout, hint, complete, paths, pictures, sections, label, indent = "    ", readOnly = false }) {
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, sections, label, indent = "    ", readOnly = false }) {
   const s = loadSettings();
   // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
@@ -97,7 +96,6 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
       if (update.docChanged) onChange?.(update.state.doc.toString());
       if (update.focusChanged && update.view.hasFocus) onFocus?.();
       if (update.docChanged || update.selectionSet || update.focusChanged) update.view.setTabFocusMode(false);  // Tab indents again
-      if (update.docChanged || update.selectionSet || update.geometryChanged) onLayout?.();
     }),
   ];
   // In a table with tabs between its cells, Tab types one.

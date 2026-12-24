@@ -20,7 +20,7 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
-import { el, icon, menu, download, toast, openKeys, ago } from "./ui.js";
+import { copyText, el, icon, menu, download, toast, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
 import { handInName } from "./formats.js";
@@ -41,7 +41,6 @@ const OPENED = "dewcode:folders-open";
 const WIDTH = "dewcode:library-width";
 const WIDTH_MIN = 192;
 const widthMax = () => Math.max(WIDTH_MIN, Math.round(window.innerWidth * 0.5));
-const KIND_WORD = { folder: "folder", notebook: "notebook", file: "file" };
 const ALL_KEY = "dewcode:downloaded-all";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -605,18 +604,14 @@ export function libraryView({ root, toggle, starters = [] }) {
     const full = work.tree.pathOf(id);
     const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, words), el("code", { class: "menu-path" }, path));
     return {
-      "copy-path": { run: () => copyPath(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
-      "copy-full-path": { run: () => copyPath(full), label: () => line("Copy full path", full) },
+      "copy-path": { run: () => copyText(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
+      "copy-full-path": { run: () => copyText(full), label: () => line("Copy full path", full) },
     };
   }
 
   function pathItems(id) {
     const h = pathHandlers(id);
     return [{ label: h["copy-path"].label(), run: h["copy-path"].run }, { label: h["copy-full-path"].label(), run: h["copy-full-path"].run }, null];
-  }
-
-  async function copyPath(path) {
-    try { await navigator.clipboard.writeText(path); toast(`Copied ${path}`); } catch { toast(`Copying didn't work. The path is ${path}`, { timeout: 0 }); }
   }
 
   // ---------------------------------------------------------------- making things
@@ -725,7 +720,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (!row || !item) return;
     const label = row.querySelector(":scope > .tree-row .tree-name");
     renaming = id;
-    const input = el("input", { class: "tree-rename", id: label.id, value: item.name, spellcheck: "false", "aria-label": `New name for the ${KIND_WORD[item.kind]} ${item.name}` });
+    const input = el("input", { class: "tree-rename", id: label.id, value: item.name, spellcheck: "false", "aria-label": `New name for the ${item.kind} ${item.name}` });
     const note = el("p", { class: "tree-error", role: "alert", style: `--level: ${Number(row.getAttribute("aria-level"))}` });
     label.replaceWith(input);
     row.querySelector(":scope > .tree-row").after(note);

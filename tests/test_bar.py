@@ -1,7 +1,7 @@
 """The bar: on a wide window its buttons start where the notebook's title
 starts, and the cells sit centred, still as the column and the panel open;
 on a narrow one it keeps to one line, its icons named by their tips.
-And a cell's corner covers the code under it only when the code reaches it."""
+And a long line of code fades under its cell's kind."""
 
 from helpers import add_cell, new_notebook
 from playwright.sync_api import expect
@@ -72,12 +72,10 @@ def test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_the
     expect(page.locator("#dewcode-tip")).to_have_text("Variables")
 
 
-def test_a_cells_corner_covers_the_code_only_where_the_code_reaches_it(page):
+def test_a_long_line_of_code_does_not_show_through_the_cells_kind(page):
     page.set_viewport_size({"width": 1440, "height": 900})
     new_notebook(page)
-    cell = add_cell(page, "javascript", "1 + 1")
-    corner = cell.locator(".cell-corner")
-    expect(corner).not_to_have_class("cell-corner reached")
-    cell.locator(".cm-content").press("End")
-    page.keyboard.insert_text("  // " + "a long comment that runs on " * 4)
-    expect(corner).to_have_class("cell-corner reached on-active")
+    kind = add_cell(page, "javascript", "1 + 1").locator(".cell-kind")
+    alone = kind.screenshot()
+    page.keyboard.insert_text("  // " + "a long line that runs on " * 12)
+    assert kind.screenshot() == alone

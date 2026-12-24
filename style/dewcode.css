@@ -467,11 +467,13 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   padding-left: 1.4rem; border-radius: 0 var(--radius) 0 0; --behind: var(--paper-sunk);
 }
 .cell[data-kind="text"] .cell-corner, .cell[data-kind="web"] .cell-corner { --behind: var(--paper); }
-.cell-corner.reached { background: linear-gradient(to right, transparent, var(--behind) 1.2rem); }
-.cell-corner.reached::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--cover, 0); background: inherit; pointer-events: none; }
-/* On the cursor's line the colour behind is that line's, so no band shows. */
-.cell-corner.reached.on-active { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
-.cell[data-kind="text"] .cell-corner.reached.on-active { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
+/* Always there, over the first line's own box: on a short line it is the colour
+   that is there already. On the cursor's line it is that line's. */
+.cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
+.cell:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
+.cell[data-kind="text"]:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
+/* A Web cell has its tabs there, not code. */
+.cell[data-kind="web"] .cell-corner::before { display: none; }
 .cell-corner button { border: 0; background: none; border-radius: 5px; padding: 0.15em 0.4em; font-size: 0.75rem; line-height: 1.3; }
 .cell-corner button:hover { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 .cell-corner .cell-kind { font-weight: 400; color: color-mix(in srgb, var(--kind) var(--tint), var(--ink)); }
