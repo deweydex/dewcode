@@ -21,6 +21,24 @@ test("a folder lists folders, then notebooks, then files, each by name with numb
   assert.deepEqual(tree.childrenOf(null).map((i) => i.name), ["Week 2", "week 10", "Zoo", "a9.txt", "a10.txt", "b.txt"]);
 });
 
+test("things are found by name anywhere, nearest the top first, and by when they were opened", () => {
+  const tree = myWork(file("top", null, "Helper.py"), file("gone", null, "helper.py"), { ...notebook("last", "data", "Last"), opened: 9 }, { ...notebook("first", null, "First"), opened: 3 });
+  const without = tree.after(tree.planDelete("gone"));
+  assert.deepEqual(without.named("HELPER.py").map((i) => i.id), ["top", "helper"]);
+  assert.deepEqual(without.named("lab.ipynb").map((i) => i.id), ["lab"]);
+  assert.deepEqual(tree.recent(3).map((i) => i.id), ["last", "first"]);
+  assert.deepEqual(tree.recent(1).map((i) => i.id), ["last"]);
+  assert.ok(tree.isInside("cat", "week3") && tree.isInside("images", "week3"));
+  assert.ok(!tree.isInside("week3", "week3") && !tree.isInside("marks", "week3") && !tree.isInside(null, "week3"));
+});
+
+test("a file holds its own bytes, and a notebook's holds its .ipynb", () => {
+  const bytes = words("a,b");
+  assert.equal(bytesOf({ kind: "file", name: "x.csv" }, bytes), bytes);
+  assert.equal(bytesOf({ kind: "file", name: "x.csv" }, undefined).length, 0);
+  assert.equal(JSON.parse(new TextDecoder().decode(bytesOf({ kind: "notebook", name: "Lab" }, { cells: [] }))).metadata.dewcode.name, "Lab");
+});
+
 test("a path in code finds the thing it names, from the folder the code runs in", () => {
   const tree = myWork();
   const cases = [

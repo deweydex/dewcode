@@ -29,7 +29,8 @@ const withEnding = (name, kind) => (kind === "notebook" ? `${name}.ipynb` : name
 export const fileNameOf = (item) => withEnding(item.name, item.kind);
 
 const fold = (text) => text.toLocaleLowerCase();
-const byName = (a, b) => ORDER[a.kind] - ORDER[b.kind] || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const byName = (a, b) => ORDER[a.kind] - ORDER[b.kind] || compare(a.name, b.name);
 const article = (item) => ({ folder: "a folder", notebook: "a notebook", file: "a file" })[item.kind];
 
 // A file's name in two: marks and .csv. A name that starts with its only dot,
@@ -86,21 +87,22 @@ export function joinPlans(...plans) {
 export class Tree {
   // items: every item, deleted ones too.
   constructor(items = []) {
-    this.items = new Map();
-    for (const item of items) this.items.set(item.id, item);
+    this.items = new Map(items.map((item) => [item.id, item]));
+    this.inFolder = Map.groupBy(items.filter(isLive), (item) => item.parent);   // in no order
+    this.sorted = new Map();
   }
 
   get(id) { return this.items.get(id); }
 
   // What is in a folder (null for the top), sorted: folders, notebooks,
-  // files, by name. Worked out once, since the column and paths ask often.
+  // files, by name.
   childrenOf(folder) {
-    if (!this.inFolder) {
-      this.inFolder = Map.groupBy([...this.items.values()].filter(isLive), (item) => item.parent);
-      for (const list of this.inFolder.values()) list.sort(byName);
-    }
-    return this.inFolder.get(folder) || [];
+    if (!this.sorted.has(folder)) this.sorted.set(folder, (this.inFolder.get(folder) || []).toSorted(byName));
+    return this.sorted.get(folder);
   }
+
+  // The thing in a folder whose file has exactly this name.
+  childNamed(folder, name) { return this.inFolder.get(folder)?.find((item) => fileNameOf(item) === name); }
 
   // Everything in a folder at any depth, each folder before what it holds.
   inside(folder) { return this.childrenOf(folder).flatMap((item) => [item, ...(item.kind === "folder" ? this.inside(item.id) : [])]); }
@@ -164,7 +166,7 @@ export class Tree {
         at = this.get(at).parent;
         continue;
       }
-      const next = this.childrenOf(at).find((item) => fileNameOf(item) === part);
+      const next = this.childNamed(at, part);
       if (!next) return undefined;
       at = next.id;
     }
@@ -209,7 +211,7 @@ export class Tree {
   // regard to capitals, since Windows and macOS would not tell them apart.
   clash(name, kind, folder, except = null) {
     const wanted = fold(withEnding(name, kind));
-    return this.childrenOf(folder).find((item) => item.id !== except && fold(fileNameOf(item)) === wanted) || null;
+    return this.inFolder.get(folder)?.find((item) => item.id !== except && fold(fileNameOf(item)) === wanted) || null;
   }
 
   // Why a name can't be used in a folder, in a sentence, or null when it can.
@@ -242,9 +244,17 @@ export class Tree {
   // The tree with a plan carried out. A change to something that has gone
   // since the plan was made is passed over.
   after({ patches = [], drop = [] }) {
-    const next = new Tree(this.items.values());
-    for (const patch of patches) if (next.items.has(patch.id) || patch.kind) next.items.set(patch.id, { ...next.items.get(patch.id), ...patch });
-    for (const id of drop) next.items.delete(id);
+    const next = new Tree();
+    next.items = new Map(this.items);
+    next.inFolder = new Map(this.inFolder);
+    const set = (id, item) => {
+      const was = next.items.get(id);
+      if (isLive(was)) next.inFolder.set(was.parent, next.inFolder.get(was.parent).filter((other) => other !== was));
+      if (item) next.items.set(id, item); else next.items.delete(id);
+      if (isLive(item)) next.inFolder.set(item.parent, [...(next.inFolder.get(item.parent) || []), item]);
+    };
+    for (const patch of patches) if (next.items.has(patch.id) || patch.kind) set(patch.id, { ...next.items.get(patch.id), ...patch });
+    for (const id of drop) set(id, null);
     return next;
   }
 
@@ -347,7 +357,7 @@ export class Tree {
     const folderFor = (path) => {
       let at = null;
       for (const name of path.slice(ROOT.length).split("/").filter(Boolean)) {
-        const there = tree.childrenOf(at).find((item) => fileNameOf(item) === name) || make(planNew("folder", at, name));
+        const there = tree.childNamed(at, name) || make(planNew("folder", at, name));
         if (there.kind !== "folder") return undefined;
         at = there.id;
       }
@@ -362,7 +372,7 @@ export class Tree {
       const folder = folderFor(path.slice(0, cut));
       if (folder === undefined) continue;
       const name = path.slice(cut + 1);
-      const item = tree.childrenOf(folder).find((child) => fileNameOf(child) === name);
+      const item = tree.childNamed(folder, name);
       if (item && item.id === own) continue;
       const cells = /\.ipynb$/i.test(name) && item?.kind !== "file" ? cellsIn(bytes) : null;
       if (item?.kind === "notebook") {
