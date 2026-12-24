@@ -20,6 +20,7 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
+import { draggableEdge } from "./edge.js";
 import { copyText, el, icon, menu, download, toast, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
@@ -38,9 +39,6 @@ import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
 const WIDE = "(min-width: 64rem)";
 const FOLDED = "dewcode:rail";
 const OPENED = "dewcode:folders-open";
-const WIDTH = "dewcode:library-width";
-const WIDTH_MIN = 192;
-const widthMax = () => Math.max(WIDTH_MIN, Math.round(window.innerWidth * 0.5));
 const ALL_KEY = "dewcode:downloaded-all";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -149,7 +147,6 @@ export function libraryView({ root, toggle, starters = [] }) {
     const words = off ? "Show your notebooks and files" : "Hide your notebooks and files";
     toggle.setAttribute("aria-label", words);
     toggle.dataset.tip = words;
-    if (!handle.hidden) tellWidth(width());
   }
   toggle.addEventListener("click", () => {
     if (wide.matches) {
@@ -167,56 +164,8 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   // ---------------------------------------------------------------- its width
 
-  // Like the sidebar's edge: drag it, or focus it and use the arrow keys; a
-  // double-click goes back to the width in text units. Kept between visits.
-  const handle = el("div", { class: "library-handle", role: "separator", tabindex: "0", hidden: "", "aria-orientation": "vertical",
-    "aria-controls": "library", "aria-label": "Column width", "data-tip": "Drag to change the column's width" });
+  const handle = draggableEdge(root, { side: "right", setting: "libraryWidth", least: 192, most: 0.5, label: "Column width", tip: "Drag to change the column's width" });
   root.after(handle);
-  const width = () => Math.round(root.getBoundingClientRect().width);
-  function tellWidth(w) {
-    handle.setAttribute("aria-valuenow", String(w));
-    handle.setAttribute("aria-valuemin", String(WIDTH_MIN));
-    handle.setAttribute("aria-valuemax", String(widthMax()));
-  }
-  function setWidth(px, save = true) {
-    const w = Math.min(widthMax(), Math.max(WIDTH_MIN, Math.round(px)));
-    document.documentElement.style.setProperty("--library-width", `${w}px`);
-    tellWidth(w);
-    if (save) keep(WIDTH, String(w));
-  }
-  const saved = Number(localStorage.getItem(WIDTH));
-  if (saved) setWidth(saved, false);
-  handle.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    handle.setPointerCapture(e.pointerId);
-    const startX = e.clientX;
-    const start = width();
-    handle.classList.add("dragging");
-    const move = (ev) => setWidth(start + ev.clientX - startX, false);
-    const up = (ev) => {
-      handle.releasePointerCapture(ev.pointerId);
-      handle.classList.remove("dragging");
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      setWidth(width());
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-  });
-  handle.addEventListener("keydown", (e) => {
-    const step = e.shiftKey ? 64 : 16;
-    if (e.key === "ArrowRight") setWidth(width() + step);
-    else if (e.key === "ArrowLeft") setWidth(width() - step);
-    else if (e.key === "Home") setWidth(WIDTH_MIN);
-    else if (e.key === "End") setWidth(widthMax());
-    else return;
-    e.preventDefault();
-  });
-  handle.addEventListener("dblclick", () => {
-    document.documentElement.style.removeProperty("--library-width");
-    try { localStorage.removeItem(WIDTH); } catch { /* nothing kept */ }
-    tellWidth(width());
-  });
   showFolded();
 
   // ---------------------------------------------------------------- drawing
