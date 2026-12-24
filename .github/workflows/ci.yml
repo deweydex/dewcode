@@ -48,7 +48,7 @@ jobs:
       - name: Install the test tools
         run: |
           pip install -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps --no-shell chromium
 
       - name: Lint
         run: |
