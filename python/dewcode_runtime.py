@@ -68,13 +68,14 @@ def setup(emit, read_input, stoppable) -> None:
 
 
 def place(folder: str) -> None:
-    """Run code in this folder from now on, and import from it first."""
+    """Run code in this folder from now on, and import from it first: once a
+    cell has run (run_cell). Before that, Python's own imports would run a file
+    here with a library's name, a jedi.py in a .zip from someone else."""
     global _placed
-    while _placed in sys.path:
-        sys.path.remove(_placed)
-    sys.path.insert(0, folder)
     os.chdir(folder)
-    importlib.invalidate_caches()
+    if _placed in sys.path:
+        sys.path[sys.path.index(_placed)] = folder
+        importlib.invalidate_caches()
     _placed = folder
 
 
@@ -340,6 +341,8 @@ def _telling_modules(what):
 
 async def run_cell(code: str, filename: str, show_last: bool = True) -> bool:
     """Run a Python cell. True when it finished without an error."""
+    if _placed not in sys.path:
+        sys.path.insert(0, _placed)
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     try:
         with _telling_modules(code), _stop_allowed():

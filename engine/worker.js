@@ -215,7 +215,7 @@ const handlers = {
     }
     // dewcode's own Python, and all it imports, before any file of the
     // student's can be found: one called numbers.py would be taken for Python's.
-    pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    pyodide.runPython("import sys; sys.path.remove(''); sys.path.insert(0, '/home/pyodide')");
     runtime = pyodide.pyimport("dewcode_runtime");
     runtime.setup(emit, readInput, stoppable);
 
