@@ -20,7 +20,7 @@ import { CellsInFile, fileText } from "./fileview.js";
 import { loadSettings, updateSettings, onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
 import { el, icon, menu, toast, ask, askIn, download, slug } from "./ui.js";
-import { installBarButton } from "./install.js";
+import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./keep.js";
 import { saver } from "./saver.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
@@ -76,12 +76,10 @@ function pictureName(cell, fileName, type) {
 }
 
 // mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
-// masthead, mastheadEnd: the bar's middle, for the notebook's buttons, and its
-// right end, for the panel's.
 // library: the column on the left (library.js), which this fills with headings.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "own", unsaved = false, onCopy, library }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, library }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -141,52 +139,46 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // ------------------------------------------------------------ the title
 
-  // The notebook's name is the page's title, above the cells, with where it
-  // is kept under it. The bar keeps to what acts on the notebook.
-  const nameInput = el("input", { class: "nb-name", value: nb.name, "aria-label": "Notebook name", spellcheck: "false", readonly: mode === "tour" ? "" : undefined });
-  // The name is the notebook's file name in its folder, so it can't be one
+  // The notebook's name is its file name in its folder, so it can't be one
   // already there; a name that can't be used is said under it, and let go
   // when the title is left.
-  const nameNote = el("p", { class: "name-note", role: "alert", hidden: "" });
+  const title = titleBlock({ name: nb.name, label: "Notebook name", whereTip: "The folder this notebook's code runs in", viewsLabel: "Show the notebook as" });
+  title.input.readOnly = mode === "tour";
+  title.saved.hidden = !own;
+  title.saved.textContent = own ? savedWords(nb.id) || "" : "";
+  title.where.textContent = runsAt();
   let savedName = nb.name;   // the name as the store has it
-  nameInput.addEventListener("input", () => {
-    const wanted = nameInput.value.trim() || "Untitled notebook";
-    const problem = own ? work.tree.nameProblem(wanted, "notebook", work.tree.get(nb.id)?.parent ?? null, nb.id) : null;
-    nameNote.hidden = !problem;
-    nameNote.textContent = problem || "";
-    if (problem) { nameInput.setAttribute("aria-invalid", "true"); return; }
-    nameInput.removeAttribute("aria-invalid");
-    nb.name = wanted;
-    document.title = `${nb.name} · dewcode`;
-    library.setName(nb.name);
+  const problemWith = (wanted) => (own ? work.tree.nameProblem(wanted, "notebook", folderHere(), nb.id) : null);
+  const typedName = () => title.input.value.trim() || "Untitled notebook";
+  title.input.addEventListener("input", () => {
+    const problem = problemWith(typedName());
+    title.sayProblem(problem);
+    if (problem) return;
+    nb.name = typedName();
+    sayName();
     scheduleSave();
   });
-  nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") nameInput.blur(); });
-  nameInput.addEventListener("blur", () => {
-    if (!nameNote.hidden) { nameInput.value = nb.name; nameNote.hidden = true; nameInput.removeAttribute("aria-invalid"); }
+  title.input.addEventListener("blur", () => {
+    if (!problemWith(typedName())) return;
+    title.input.value = nb.name;
+    title.sayProblem(null);
   });
-  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords(notebook.id) || "" : "");
   // Kept in a folder on the computer, it is saved once it is there.
   const offFolder = onFolderChange(() => keeper.saySaved());
-  // Where the code runs, as a path, over the title: the folder code's own
-  // paths start from.
-  const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
   // The notebook as cells, or as one Python file: two ways to see the page
   // under it, so the switch is by the title.
   const viewButton = (toFile, label, tip) => el("button", { type: "button", "aria-pressed": String(!toFile), "data-tip": tip, onclick: () => setView(toFile) }, label);
-  const viewSwitch = el("div", { class: "segmented view-switch", role: "group", "aria-label": "Show the notebook as" },
-    viewButton(false, "Cells", "The notebook in cells"), viewButton(true, "File", "The whole notebook as one Python file"));
-  const titleBlock = el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, el("h1", {}, nameInput), nameNote, mode === "own" ? savedNote : null), viewSwitch);
+  title.views.append(viewButton(false, "Cells", "The notebook in cells"), viewButton(true, "File", "The whole notebook as one Python file"));
   // Renamed or deleted from the column, or from another tab.
   const offWork = work.onChange(() => {
     if (!own || deleted) return;
     const item = work.tree.get(nb.id);
     if (!item) return;
     if (item.deleted) { deleted = true; keeper.stop(); return; }
-    whereLine.firstChild.textContent = runsAt();
+    title.where.textContent = runsAt();
     if (item.name !== savedName) {
       savedName = nb.name = item.name;
-      if (document.activeElement !== nameInput) nameInput.value = item.name;
+      if (document.activeElement !== title.input) title.input.value = item.name;
       if (!resting) sayName();
     }
     look();
@@ -226,11 +218,6 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   labelRunAll();
   const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => stop() }, icon("stop"), "Stop");
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
-  // Run all, Python's chip and ⋯: one group, which on a wide window starts
-  // where the notebook's title starts (alignBar, below).
-  const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, pythonChip, moreButton);
-  // Install sits left of the panel's buttons, outside the panel's width.
-  const installSlot = document.getElementById("masthead-install");
   // Says where a cell moved to, for a screen reader; the page shows it already.
   const announcer = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
@@ -241,29 +228,15 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   main.replaceChildren(workbench);
   const javaScript = javaScriptIn(workbench);
-  takeBar();
+  const bar = pageBar({ library, label: "This notebook", title, area, panel,
+    onResize: () => { for (const cell of nb.cells) scheduleCorner(cell); } });   // lines rewrap, and may reach a cell's corner
 
   // The bar, the column and the browser's tab are this notebook's while it is
   // on show, and again when it comes back from a file (wake, below).
   function takeBar() {
-    barTools.replaceChildren(runAllButton, stopButton, pythonChip, moreButton);
-    masthead.replaceChildren(barTools, statusLine);
-    installSlot?.replaceChildren(installBarButton());
-    mastheadEnd.replaceChildren(...Object.values(panel.buttons));
+    bar.put([runAllButton, stopButton, pythonChip, moreButton], statusLine);
+    bar.take({ onHeading: goToHeading, onKeep: () => openKeepDialog() });
     sayName();
-    library.onKeep = () => openKeepDialog();
-    library.onHeading = (i) => goToHeading(i);
-    library.onSettings = () => panel.openHere("settings");
-  }
-  function leaveBar() {
-    // A dialog or menu left open would sit over the next page and block it.
-    for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
-    document.querySelector(".menu")?.remove();
-    barTools.style.marginLeft = "";
-    library.onHeading = null; library.onKeep = null; library.onSettings = null;
-    library.settingsShown(false);
-    mastheadEnd.replaceChildren();
-    installSlot?.replaceChildren();
   }
 
   if (mode !== "own") {
@@ -281,7 +254,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const newName = () => (nb.name === savedName ? null : nb.name);
   const keeper = saver({
     id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells, format: 1 }), holds: () => nb,
-    say: (words) => { savedNote.textContent = words; }, saved: () => savedWords(nb.id),
+    say: (words) => { title.saved.textContent = words; }, saved: () => savedWords(nb.id),
     write: async (body) => {
       const name = newName();
       nb.written = await work.save(nb.id, body, { known: nb.written, by: mark, name });
@@ -752,7 +725,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   function layout() {
     const keep = cellsRoot.querySelector(".read-only-note");
-    const parts = [titleBlock];
+    const parts = [title.block];
     if (keep) parts.push(keep);
     // What is already in its place isn't touched: a web page that is taken out
     // and put back starts again, and the window can lose its place. A cell
@@ -838,9 +811,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (!!file === toFile) return;
     // The page stays where it is, unless its title has been scrolled past:
     // then it goes to the same place in the other view.
-    const scrolled = titleBlock.getBoundingClientRect().bottom < barBottom();
+    const scrolled = title.block.getBoundingClientRect().bottom < barBottom();
     if (toFile) showFile(); else showCells();
-    [...viewSwitch.children].forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === toFile)));
+    [...title.views.children].forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === toFile)));
     labelRunAll();
     panel.changed("reference");
     announcer.textContent = toFile ? "Shown as one Python file." : "Shown as cells.";
@@ -1181,7 +1154,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       "show-hidden": { run: () => showAllHidden(), when: () => cells() && nb.cells.some((c) => c.hideCode || c.hideOutput) },
       "copy-path": own ? library.pathHandlers(nb.id)["copy-path"] : null,
       "copy-full-path": own ? library.pathHandlers(nb.id)["copy-full-path"] : null,
-      rename: { run: () => { nameInput.focus(); nameInput.select(); }, when: () => mode !== "tour" },
+      rename: { run: () => { title.input.focus(); title.input.select(); }, when: () => mode !== "tour" },
       duplicate: own ? { run: () => library.duplicate(nb.id) } : null,
       move: own ? { run: () => library.chooseMove(nb.id) } : null,
       download: { run: () => openKeepDialog() },
@@ -1810,7 +1783,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     },
     control(name) {
       const view = current && views.get(current.id);
-      return { "run-all": runAllButton, "file-view": viewSwitch.children[file ? 0 : 1], stop: stopButton, ...panel.buttons,
+      return { "run-all": runAllButton, "file-view": title.views.children[file ? 0 : 1], stop: stopButton, ...panel.buttons,
         "run-cell": view?.root.querySelector(".run-button"), clear: view?.clearButton }[name] || null;
     },
   };
@@ -1828,31 +1801,10 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   doAsked();
 
   layout();
+  takeBar();
   if (nb.cells.length) setCurrent(nb.cells[0]);
 
-  // On a wide window the bar's group starts where the title starts, so Run
-  // all sits over the notebook it runs. It follows the page as the column
-  // and the panel open and shut. Corners are measured again then too, as
-  // lines rewrap.
-  const wide = window.matchMedia("(min-width: 64rem)");
-  const alignBar = () => {
-    // The title's words, not its box, which reaches a little to their left.
-    const style = getComputedStyle(nameInput);
-    const edge = nameInput.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
-    const shift = wide.matches && nameInput.isConnected && !resting ? edge - masthead.getBoundingClientRect().left : 0;
-    barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
-  };
-  const onResize = () => {
-    alignBar();
-    for (const cell of nb.cells) scheduleCorner(cell);
-  };
-  const resized = new ResizeObserver(() => requestAnimationFrame(onResize));
-  resized.observe(area);
-  wide.addEventListener("change", onResize);
-  document.fonts?.ready.then(() => { if (!disposed) onResize(); });
-
-  // What Find asks of the page.
-  // A heading, or a line of a cell: scrolled to, with the caret there.
+  // For Find: a heading, or a line of a cell, scrolled to, with the caret there.
   function goTo({ heading, cell: id, line }) {
     if (heading !== undefined) { outline = outlineNow(); goToHeading(heading); return; }
     const cell = nb.cells.find((c) => c.id === id);
@@ -1890,7 +1842,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     // change to the file (app/work.js).
     rest() {
       at = window.scrollY;
-      leaveBar();
+      bar.leave();
       unprovide();
       resting = true;
       panel.rest();
@@ -1901,13 +1853,12 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       resting = false;
       for (const other of [...main.children]) if (other !== workbench) other.remove();
       workbench.hidden = false;
+      panel.wake();
       takeBar();
       unprovide = provide("page", doings);
-      panel.wake();
       library.setHeadings(outlineNow().map(({ level, text }) => ({ level, text })));
       scheduleOutline();
       for (const view of views.values()) for (const editor of view.editors) editor.requestMeasure();
-      onResize();
       window.scrollTo(0, at);
       doAsked();
     },
@@ -1918,9 +1869,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     dispose() {
       if (disposed) return;
       disposed = true;
-      resized.disconnect();
-      wide.removeEventListener("change", onResize);
-      if (!resting) leaveBar();
+      bar.dispose();
       // A new notebook left as it was made, empty and unnamed, isn't kept:
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a

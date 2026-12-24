@@ -233,7 +233,7 @@ async function route() {
   }
   if (location.hash !== here) return;  // moved on while it loaded
   library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
-  open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, unsaved: !!unsaved, library, onCopy: makeOwnCopy });
+  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, library, onCopy: makeOwnCopy });
   intro.notebook(open);
   shownAt = here;
   doPending(here);
@@ -251,7 +251,7 @@ async function showFile(id, here, saved) {
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
   library.show(here, { from });
-  open = openFile({ main, masthead, mastheadEnd, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
+  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
   shownAt = here;
   doPending(here);
 }

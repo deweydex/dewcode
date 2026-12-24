@@ -21,7 +21,7 @@ import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { sidePanel } from "./panel.js";
 import { el, icon, menu, toast } from "./ui.js";
-import { installBarButton } from "./install.js";
+import { pageBar, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { saver } from "./saver.js";
 import { pageView, isPage } from "./pageview.js";
@@ -65,7 +65,7 @@ const TAKES = { python: ["python"], sql: ["sql"], javascript: ["javascript"], ht
 // writing (app/work.js). unsaved: another page left them so and couldn't save
 // them, which this page goes on trying to do. notebook: what the notebook it
 // was opened from lends (lent() in notebook.js) with its address as hash, or null.
-export function openFile({ main, masthead, mastheadEnd, item, bytes, written = item.written, unsaved = false, library, notebook = null }) {
+export function openFile({ main, item, bytes, written = item.written, unsaved = false, library, notebook = null }) {
   const id = item.id;
   let name = item.name;
   let from = notebook;
@@ -84,44 +84,31 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
 
   // ------------------------------------------------------------ the title
 
-  const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this file is in" }));
-  const nameInput = el("input", { class: "nb-name", value: name, "aria-label": "File's name", spellcheck: "false" });
-  const nameNote = el("p", { class: "name-note", role: "alert", hidden: "" });
-  const savedNote = el("p", { class: "saved-note", "aria-live": "polite" });
-  const viewSwitch = el("div", { class: "segmented view-switch", role: "group", "aria-label": "Show the file as" });
+  const title = titleBlock({ name, label: "File's name", whereTip: "The folder this file is in", viewsLabel: "Show the file as" });
   const problemWith = (wanted) => work.tree.nameProblem(wanted, "file", work.tree.get(id)?.parent ?? null, id);
-  const sayProblem = (problem) => {
-    nameNote.hidden = !problem;
-    nameNote.textContent = problem || "";
-    if (problem) nameInput.setAttribute("aria-invalid", "true"); else nameInput.removeAttribute("aria-invalid");
-  };
-  nameInput.addEventListener("input", () => sayProblem(problemWith(nameInput.value)));
-  nameInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") nameInput.blur();
-    if (e.key === "Escape") { nameInput.value = name; sayProblem(null); nameInput.blur(); }
+  title.input.addEventListener("input", () => title.sayProblem(problemWith(title.input.value)));
+  title.input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { title.input.value = name; title.sayProblem(null); title.input.blur(); }
   });
   // A file is renamed once, when its title is left, not letter by letter: its
   // name is what other code finds it by, and that is asked about first.
-  nameInput.addEventListener("blur", async () => {
-    const wanted = nameInput.value.trim();
+  title.input.addEventListener("blur", async () => {
+    const wanted = title.input.value.trim();
     if (disposed) return;
     if (wanted !== name && !problemWith(wanted)) await library.rename(id, wanted);
     if (disposed) return;
-    nameInput.value = name;
-    sayProblem(null);
+    title.input.value = name;
+    title.sayProblem(null);
   });
 
   // ------------------------------------------------------------ the bar
 
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this file", "data-tip": "More for this file", "aria-haspopup": "menu", onclick: (e) => fileMenu(e.currentTarget) }, icon("more"));
-  const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This file" });
   let backLink = null;
   function drawBar() {
     backLink = from && el("a", { class: "bar-back", href: from.hash, "data-tip": `Back to ${from.name}, as you left it` }, el("span", { "aria-hidden": "true" }, "\u2039"), el("span", { class: "bar-back-name" }, from.name));
-    barTools.replaceChildren(...[backLink, ...(from?.tools || []), moreButton].filter(Boolean));
-    masthead.replaceChildren(...[barTools, from?.status].filter(Boolean));
+    bar.put([backLink, ...(from?.tools || []), moreButton].filter(Boolean), from?.status);
   }
-  const installSlot = document.getElementById("masthead-install");
 
   function fileMenu(anchor) {
     const own = library.fileHandlers(id);
@@ -130,20 +117,20 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     menu(anchor, items);
   }
   function rename() {
-    nameInput.focus();
+    title.input.focus();
     const dot = name.lastIndexOf(".");
-    nameInput.setSelectionRange(0, dot > 0 ? dot : name.length);
+    title.input.setSelectionRange(0, dot > 0 ? dot : name.length);
   }
 
   // ------------------------------------------------------------ the page
 
   const reading = el("div", { class: "file-reading", hidden: "" });
   const body = el("div", { class: "file-body" });
-  const page = el("div", { class: "notebook file-page" },
-    el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, el("h1", {}, nameInput), nameNote, savedNote), viewSwitch), reading, body);
+  const page = el("div", { class: "notebook file-page" }, title.block, reading, body);
   const area = el("div", { class: "notebook-area" }, page);
   const panel = sidePanel({ language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null), library });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
+  const bar = pageBar({ library, label: "This file", title, area, panel });
   // The notebook this was opened from stays where it is, hidden: taken out of
   // the page, its frames would lose what is in them.
   for (const other of [...main.children]) if (!other.hidden) other.remove();
@@ -165,8 +152,8 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
 
   function show() {
     const ways = words && kind.view ? [kind.view, "text"] : [];
-    viewSwitch.hidden = ways.length < 2;
-    viewSwitch.replaceChildren(...ways.map((way) => el("button", { type: "button", "aria-pressed": String(way === view), "data-tip": VIEWS[way]?.[1] || "The file as it is written, to change",
+    title.views.hidden = ways.length < 2;
+    title.views.replaceChildren(...ways.map((way) => el("button", { type: "button", "aria-pressed": String(way === view), "data-tip": VIEWS[way]?.[1] || "The file as it is written, to change",
       onclick: () => setView(way) }, VIEWS[way]?.[0] || "Text")));
     showReading();
     letUrlsGo();
@@ -187,7 +174,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       editor = null;
       view = way;
       show();
-      viewSwitch.querySelector("[aria-pressed=true]")?.focus();
+      title.views.querySelector("[aria-pressed=true]")?.focus();
     }
     if (focus) editor?.focus();
   }
@@ -236,7 +223,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   const mark = newId();
   const keeper = saver({
     id, name: () => name, body: typed, holds: () => ({ bytes: typed(), written }),
-    say: (now) => { savedNote.textContent = now; }, saved: () => savedWords(id),
+    say: (now) => { title.saved.textContent = now; }, saved: () => savedWords(id),
     write: async (bytes) => { written = await work.save(id, bytes, { known: written, by: mark }); kept(bytes); },
     atOnce: async (bytes) => { written = await work.saveAtOnce(id, bytes, { by: mark }); kept(bytes); },
     done: () => {
@@ -259,7 +246,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     if (now.name !== name) {
       const [was, before] = [languageOf(name), kindOf(name)];
       name = now.name;
-      if (document.activeElement !== nameInput) nameInput.value = name;
+      if (document.activeElement !== title.input) title.input.value = name;
       document.title = `${name} · dewcode`;
       if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) {
         if (keeper.pending()) base = typed();
@@ -424,7 +411,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     const at = doc.line(Math.min(Math.max(line + 1, 1), doc.lines));
     editor.dispatch({ selection: { anchor: at.from } });
     const place = editor.coordsAtPos(at.from);
-    if (place) window.scrollBy(0, place.top - masthead.closest(".masthead").getBoundingClientRect().bottom - 32);
+    if (place) window.scrollBy(0, place.top - document.querySelector(".masthead").getBoundingClientRect().bottom - 32);
     editor.focus();
   }
 
@@ -438,26 +425,13 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
 
   // ------------------------------------------------------------ start
 
-  const wide = window.matchMedia("(min-width: 64rem)");
-  const alignBar = () => {
-    const style = getComputedStyle(nameInput);
-    const edge = nameInput.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
-    const shift = wide.matches && nameInput.isConnected ? edge - masthead.getBoundingClientRect().left : 0;
-    barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
-  };
-  const showWhere = () => { whereLine.firstChild.textContent = `${work.tree.pathOf(work.tree.get(id)?.parent ?? null)}/`; };
+  const showWhere = () => { title.where.textContent = `${work.tree.pathOf(work.tree.get(id)?.parent ?? null)}/`; };
   const offFolder = onFolderChange(() => keeper.saySaved());
-  const resized = new ResizeObserver(() => requestAnimationFrame(alignBar));
   document.title = `${name} · dewcode`;
-  installSlot?.replaceChildren(installBarButton());
-  mastheadEnd.replaceChildren(panel.buttons.reference);
-  library.onHeading = goToHeading;
-  library.onSettings = () => panel.openHere("settings");
   showWhere();
   drawBar();
   draw();
-  resized.observe(area);
-  alignBar();
+  bar.take({ onHeading: goToHeading });
   const asked = library.takePending(id);
   if (asked === "write") editor?.focus();
   else if (asked === "settings") panel.open("settings");
@@ -469,7 +443,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       return {
         ...own, "file-rename": { run: () => rename() }, ...(from?.handlers() || {}),
         "back-to-notebook": from ? { run: () => { location.hash = from.hash; }, word: () => `Back to ${from.name}` } : null,
-        "file-as": !viewSwitch.hidden ? { run: () => setView(other), word: () => (other === "text" ? "Show its text" : `Show as a ${other === "words" ? "page to read" : other}`) } : null,
+        "file-as": !title.views.hidden ? { run: () => setView(other), word: () => (other === "text" ? "Show its text" : `Show as a ${other === "words" ? "page to read" : other}`) } : null,
         reference: { run: () => panel.open("reference") },
       };
     },
@@ -477,7 +451,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       if (which === "file") { fileMenu(moreButton); return true; }
       return which === "python" && from ? from.openMenu() : false;
     },
-    control: (which) => ({ "back-to-notebook": backLink, "file-as": viewSwitch.querySelector("[aria-pressed=false]"), ...panel.buttons, stop: from?.stop })[which] || null,
+    control: (which) => ({ "back-to-notebook": backLink, "file-as": title.views.querySelector("[aria-pressed=false]"), ...panel.buttons, stop: from?.stop })[which] || null,
   });
 
   if (unsaved) edited(); else look();
@@ -499,18 +473,10 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       if (disposed) return Promise.resolve();
       const saved = keeper.flush();
       disposed = true;
-      for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
-      document.querySelector(".menu")?.remove();
-      barTools.style.marginLeft = "";
-      resized.disconnect();
+      bar.dispose();
       offWork();
       offFolder();
       unprovide();
-      library.onHeading = null;
-      library.onSettings = null;
-      library.settingsShown(false);
-      mastheadEnd.replaceChildren();
-      installSlot?.replaceChildren();
       letUrlsGo();
       made?.dispose();
       editor?.destroy();
