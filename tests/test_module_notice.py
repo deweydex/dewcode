@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run, until
 from playwright.sync_api import expect
-from test_folders import add_files, item, move_to, named_notebook, new_folder, notebook_here, open_row, row_menu
-from test_real_folder import STAND_IN, look, start, write
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 import dewcode_modules as modules
+from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run, until
+from mywork import add_files, item, move_to, named_notebook, new_folder, notebook_here, open_row, row_menu
+from realfolder import STAND_IN, look, start, write
 
 
 class Notebook:

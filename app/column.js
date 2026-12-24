@@ -422,14 +422,15 @@ export function columnView({ root, toggle, examples = [] }) {
   }
 
   // To Recently deleted, with Undo. A keyboard that was in the column goes on
-  // from the row beside it.
+  // from the row beside it, unless it has gone somewhere else by then.
   async function remove(id) {
     const item = work.tree.get(id);
     if (!item) return;
-    const next = root.contains(document.activeElement) ? view.besides(id) : null;
+    const inColumn = () => root.contains(document.activeElement);
+    const next = inColumn() ? view.besides(id) : null;
     const { count: inside } = await work.run(() => work.tree.planDelete(id));
     toast(`Deleted ${item.name}${inside ? `, with the ${count(inside, "thing")} in it` : ""}.`, { action: "Undo", onAction: () => putBack(id), timeout: 10000 });
-    if (next) view.focusRow(next);
+    if (next && (inColumn() || document.activeElement === document.body)) view.focusRow(next);
   }
 
   async function putBack(id) {

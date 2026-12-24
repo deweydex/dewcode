@@ -6,18 +6,14 @@ import json
 
 from conftest import ROOT
 from helpers import add_cell, new_notebook, wait_for_notebook
+from mywork import add_menu, expect_inside, named_notebook, new_folder, notebook_here, tree
 from playwright.sync_api import expect
-from test_folders import add_menu, expect_inside, named_notebook, new_folder, notebook_here
 
 EXAMPLES = json.loads((ROOT / "examples" / "index.json").read_text())
 
 
 def column(page):
     return page.get_by_role("navigation", name="Notebooks and files")
-
-
-def tree(page):
-    return page.get_by_role("tree", name="My work")
 
 
 def names(page):

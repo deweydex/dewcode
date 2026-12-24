@@ -4,9 +4,8 @@ bar's right end;
 right-click on a cell; and Show me, which opens where an action lives."""
 
 from helpers import add_cell, new_notebook, open_settings, settings_button
+from mywork import find, item, named_notebook, option
 from playwright.sync_api import expect
-from test_find import find, option
-from test_folders import item, named_notebook
 
 
 def menu_words(page):

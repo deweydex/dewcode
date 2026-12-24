@@ -20,8 +20,8 @@ import zipfile
 import pytest
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, wait_for_notebook
+from mywork import item, lab, open_file
 from playwright.sync_api import expect
-from test_open_files import item, lab, open_file
 
 OPENED = {
     "an image that fails": "<img src=x onerror=\"RAN\">",

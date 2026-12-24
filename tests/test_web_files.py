@@ -2,25 +2,13 @@
 as Python does: shown under the cell, in a tab, and in every download."""
 
 import json
-import struct
 import zipfile
-import zlib
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, output, run, set_code
+from helpers import add_cell, download_as, new_notebook, output, press_in_page, run, set_code
+from mywork import add_files, item, named_notebook, new_folder, notebook_here, picture
 from playwright.sync_api import expect
-from test_folders import add_files, item, named_notebook, new_folder, notebook_here
-
-
-def png(width: int, height: int = 4) -> bytes:
-    """A plain picture this wide, so a test can tell which one is showing."""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = (b"\0" + b"\x27\x47\xb5" * width) * height
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-
 
 CAT, DOG, PAPER = 40, 60, 80  # each picture's width
 
@@ -32,8 +20,8 @@ TOOLS_JS = 'function double(n) { return n * 2; }\n\nfunction slip() { return noS
 def lab(page, tmp_path):
     """My work holds images (cat.png, paper.png) and Week 3 (dog.png, marks.csv,
     look.css, type.css, tools.js), with the notebook Lab in Week 3 on show."""
-    files = {"images": {"cat.png": png(CAT), "paper.png": png(PAPER)},
-             "Week 3": {"dog.png": png(DOG), "marks.csv": "name,mark\nAoife,71\nZoë,64\n".encode(),
+    files = {"images": {"cat.png": picture(CAT, 4), "paper.png": picture(PAPER, 4)},
+             "Week 3": {"dog.png": picture(DOG, 4), "marks.csv": "name,mark\nAoife,71\nZoë,64\n".encode(),
                         "look.css": LOOK_CSS.encode(), "type.css": b"h1 { color: rgb(1, 2, 3); }\n", "tools.js": TOOLS_JS.encode()}}
     named_notebook(page, "Start")
     for folder, held in files.items():
@@ -137,10 +125,8 @@ show("said", new URL(pet.src).pathname.split("/").pop());"""
     assert width(shown.locator("#a")) == width(shown.locator("#b img")) == paper_behind(shown.locator("#c")) == DOG
     # Asked what a picture shows, the page answers as it would on a website.
     expect(shown.locator("#said")).to_have_text("dog.png")
-    # A click reaches a frame only once the browser has drawn it.
-    shown.locator("body").evaluate("() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))")
     for seen in (CAT, DOG):
-        shown.locator("#pet").click()
+        press_in_page(shown.locator("#pet"))
         assert width(shown.locator("#pet")) == seen
     expect(cell.locator(".output .error")).to_have_count(0)
     assert lab.errors == []
@@ -197,11 +183,11 @@ def test_a_link_never_leaves_the_page_blank(page):
     run(page, cell)
     shown = page_of(cell)
     said = cell.locator(".output .link-note")
-    shown.get_by_role("link", name="About").click()
+    press_in_page(shown.get_by_role("link", name="About"))
     expect(said).to_contain_text("about.html")
-    shown.get_by_role("link", name="Elsewhere").click()
+    press_in_page(shown.get_by_role("link", name="Elsewhere"))
     expect(said.get_by_role("link")).to_have_attribute("href", "https://example.com/")
-    shown.get_by_role("link", name="End").click()
+    press_in_page(shown.get_by_role("link", name="End"))
     expect(shown.get_by_role("heading", name="Home")).to_be_visible()
     expect(said).to_have_count(1)
 
@@ -235,7 +221,7 @@ def test_a_page_downloaded_as_separate_files_opens_with_no_dewcode(lab, tmp_path
     # Its code climbs out of Week 3, so the .zip starts from the folder above
     # and every path still leads where it did.
     assert {"Week 3/index.html", "Week 3/dog.png", "Week 3/marks.csv", "Week 3/type.css", "images/cat.png", "images/paper.png"} <= names
-    assert (folder / "images" / "cat.png").read_bytes() == png(CAT)
+    assert (folder / "images" / "cat.png").read_bytes() == picture(CAT, 4)
     assert 'src="../images/cat.png"' in (folder / "Week 3" / "index.html").read_text()
     # Opened as a plain file, where a browser lets no script read another
     # file: the page has its marks all the same.

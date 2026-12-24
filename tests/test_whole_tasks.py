@@ -19,9 +19,8 @@ from helpers import (
     set_code,
     wait_for_notebook,
 )
+from mywork import add_files, item, made, new_folder, open_row, picture, title
 from playwright.sync_api import expect
-from test_folders import add_files, item, new_folder, open_row
-from test_open_files import made, picture, title
 
 
 def code(source):

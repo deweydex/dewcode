@@ -102,19 +102,20 @@ export function loadKatex({ styles = true } = {}) {
 
 const OPTIONS = { throwOnError: false, trust: false, strict: "ignore", errorColor: "var(--error, #b3261e)" };
 
-// Draw the maths marked inside root. output "mathml" needs no styles or fonts,
-// for a page kept outside dewcode. Resolves once it is drawn.
-export async function typeset(root, { output = "htmlAndMathml" } = {}) {
-  const marks = root.querySelectorAll(".math:not([data-typeset])");
-  if (!marks.length) return;
+const undrawn = (root) => root.querySelectorAll(".math:not([data-typeset])");
+
+// Draw the maths marked inside root. Resolves once it is drawn.
+export async function typeset(root) {
+  if (!undrawn(root).length) return;
   let katex;
-  try { katex = await loadKatex({ styles: output !== "mathml" }); } catch { return; }
-  for (const mark of root.querySelectorAll(".math:not([data-typeset])")) drawMaths(katex, mark, output);
+  try { katex = await loadKatex(); } catch { return; }
+  for (const mark of undrawn(root)) drawMaths(katex, mark, "htmlAndMathml");
 }
 
-// The same, when KaTeX is already in hand: for building a page in one go.
-export function typesetWith(katex, root, { output = "mathml" } = {}) {
-  for (const mark of root.querySelectorAll(".math:not([data-typeset])")) drawMaths(katex, mark, output);
+// The same for a page kept outside dewcode, with KaTeX already in hand: as
+// MathML, which needs no styles or fonts.
+export function typesetWith(katex, root) {
+  for (const mark of undrawn(root)) drawMaths(katex, mark, "mathml");
 }
 
 function drawMaths(katex, mark, output) {

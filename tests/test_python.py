@@ -6,8 +6,8 @@ What Python shows and says is in tests/test_runtime.py, with no browser."""
 import pytest
 from conftest import PagesHandler, needs_python, serving
 from helpers import add_cell, new_notebook, output, run
+from mywork import add_files
 from playwright.sync_api import expect
-from test_folders import add_files
 
 pytestmark = needs_python
 

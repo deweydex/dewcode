@@ -7,24 +7,8 @@ import re
 
 from conftest import ROOT
 from helpers import add_cell
+from mywork import find, item, lab_beside_week_2, named_notebook, option, row_menu
 from playwright.sync_api import expect
-from test_folders import item, named_notebook, row_menu
-from test_paths import lab_beside_week_2
-
-MOD = "Control"
-
-
-def find(page, typed):
-    """Open Find with the keyboard, type, and return the results box."""
-    page.keyboard.press(f"{MOD}+k")
-    field = page.get_by_role("combobox", name="Find a notebook, file, heading or setting")
-    expect(field).to_be_focused()
-    field.fill(typed)
-    return page.get_by_label("Results", exact=True)  # a list to choose from, or a line that says there is none
-
-
-def option(results, label):
-    return results.get_by_role("option").filter(has=results.page.locator(".find-label", has_text=label)).first
 
 
 def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_path):
