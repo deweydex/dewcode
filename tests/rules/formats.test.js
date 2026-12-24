@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toIpynb, fromIpynb, toPackedIpynb, toPy, fromPy, toShareCode, fromShareCode, INTERACT } from "../../app/formats.js";
-import { blankNotebook, newCell } from "../../app/store.js";
+import { blankNotebook, newCell } from "../../app/cells.js";
 
 // Every kind of cell, with what is hardest to carry in each.
 const everything = () => blankNotebook("Week 3 café", [

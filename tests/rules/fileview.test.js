@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CellsInFile, fileText } from "../../app/fileview.js";
 import { fromPy } from "../../app/formats.js";
-import { newCell } from "../../app/store.js";
+import { newCell } from "../../app/cells.js";
 
 const start = (kinds = ["text", "python", "sql", "web"]) => {
   const cells = [

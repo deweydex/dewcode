@@ -274,8 +274,8 @@ def open_work(page, *tree, python=True):
 
 
 def fold_column(page):
-    if page.locator("#library").is_visible():
-        page.locator(".library-toggle").click()
+    if page.locator("#column").is_visible():
+        page.locator(".column-toggle").click()
 
 
 def cell(page, n):
@@ -636,7 +636,7 @@ def get_it_back(page):
     take.pictures.clear()
     take.look(0.5)
     take.move(row.locator(".tree-name"), 0.4)
-    take.click(row.locator(".library-more"), then=0.3, seconds=0.2)
+    take.click(row.locator(".column-more"), then=0.3, seconds=0.2)
     take.click(page.get_by_role("menuitem", name="Delete", exact=True), wait=lambda: page.locator(".toast").wait_for(), then=0.8)
     take.pan(y=WINDOW[1] - FRAME[1], seconds=0.4)
     take.look(0.6)
@@ -656,7 +656,7 @@ def keep_in_a_folder(page):
     window = page.locator("dialog.keep")
     take = film(page, 0, WINDOW[1] - FRAME[1])
     take.look(0.5)
-    take.click(page.locator(".library-foot").get_by_role("button", name="Keep in a folder…"), wait=lambda: window.wait_for(), then=0)
+    take.click(page.locator(".column-foot").get_by_role("button", name="Keep in a folder…"), wait=lambda: window.wait_for(), then=0)
     take.pictures.pop()
     box = window.bounding_box()
     take.pan(x=box["x"] + box["width"] / 2 - FRAME[0] / 2, y=max(0, box["y"] - 20), seconds=0.5)

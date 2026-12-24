@@ -113,7 +113,7 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
     page.locator(".toast button", has_text="Undo").click()
     expect(page.locator("#cells .output:not(:empty)")).to_have_count(2)
 
-    page.locator(".library-foot").get_by_role("button", name="Help").click()
+    page.locator(".column-foot").get_by_role("button", name="Help").click()
     page.get_by_role("menuitem", name="Keys").click()
     expect(page.get_by_role("dialog", name="Keys")).to_contain_text("Shift+Enter")
     page.get_by_role("dialog").get_by_role("button", name="Close").click()

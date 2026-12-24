@@ -199,7 +199,7 @@ def test_python_runs_offline_once_a_notebook_has_opened(pages):
 
 def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(page):
     page.goto("")
-    row = page.locator(".library-foot").get_by_role("button", name="Install dewcode")
+    row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
     bar = page.get_by_role("button", name="Install", exact=True)
     expect(bar).to_be_hidden()
     # With no offer from the browser, the row says how to install in this one.
@@ -241,7 +241,7 @@ def test_once_installed_dewcode_stops_offering_to_install(page):
     # The browser says it installed dewcode: the column's row goes at once,
     # and stays gone on the next visit in a tab.
     page.goto("")
-    row = page.locator(".library-foot").get_by_role("button", name="Install dewcode")
+    row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
     expect(row).to_be_visible()
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     expect(row).to_be_hidden()
@@ -256,7 +256,7 @@ def test_the_browsers_list_of_apps_says_whether_dewcode_is_installed(page):
     # that it has been removed, which brings the row back.
     page.add_init_script("navigator.getInstalledRelatedApps = async () => JSON.parse(localStorage.getItem('test-apps') || '[]')")
     page.goto("")
-    row = page.locator(".library-foot").get_by_role("button", name="Install dewcode")
+    row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
     expect(row).to_be_visible()
     page.evaluate("localStorage.setItem('test-apps', JSON.stringify([{ platform: 'webapp' }]))")
     page.reload()
@@ -275,7 +275,7 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
     page.add_init_script("Object.defineProperty(navigator, 'standalone', { value: true })")
     new_notebook(page)
     expect(page.locator(".saved-note")).to_have_text("Saved on this computer")
-    expect(page.locator(".library-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
+    expect(page.locator(".column-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
     page.goto("#/about")
     expect(page.locator(".offline-slot")).to_contain_text("installed app")
     assert "browser" not in page.locator("main h2#where + ul").inner_text()

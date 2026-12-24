@@ -24,7 +24,7 @@ def test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help(page):
     assert menu_words(page) == ["Restart Python", "Restart and run all"]
     page.keyboard.press("Escape")
     # Help is a small menu: the Tour, Keys and Find, then dewcode's own pages.
-    foot = page.locator(".library-foot")
+    foot = page.locator(".column-foot")
     foot.get_by_role("button", name="Help").click()
     assert menu_words(page) == ["Tour", "Keys", "Find", "What dewcode can do", "Teach with dewcode", "About dewcode"]
     # At the foot of the window, a menu opens upwards, to be seen whole.
@@ -47,7 +47,7 @@ def test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help(page):
 def test_a_notebooks_row_and_the_bar_say_the_same_words(page):
     named_notebook(page, "Lab")
     add_cell(page, "python", "x = 1")
-    item(page, "Lab").locator(":scope > .tree-row .library-more").click()
+    item(page, "Lab").locator(":scope > .tree-row .column-more").click()
     row = menu_words(page)
     page.keyboard.press("Escape")
     assert row[2:] == ["Rename", "Duplicate", "Move to…", "Download or share…", "Delete"]
@@ -117,7 +117,7 @@ def test_find_does_an_action_or_shows_where_it_lives(page):
 def test_download_or_share_from_another_notebooks_row_opens_it_there(page):
     named_notebook(page, "First")
     named_notebook(page, "Second")
-    item(page, "First").locator(":scope > .tree-row .library-more").click()
+    item(page, "First").locator(":scope > .tree-row .column-more").click()
     page.get_by_role("menuitem", name="Download or share…").click()
     expect(page.locator(".nb-name")).to_have_value("First")
     expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()

@@ -1,11 +1,11 @@
 // What can be done to a thing in My work, a folder, a notebook or a file:
 // a new file, a copy, a new name, another place, gone for good. Each asks
 // what has to be asked first: a name that is taken, a path in someone's code
-// that would no longer find its file. The column (library.js) calls these and
+// that would no longer find its file. The column (column.js) calls these and
 // then shows where the thing is now.
 
 import * as work from "./work.js";
-import { blankNotebook } from "./store.js";
+import { blankNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";
@@ -168,7 +168,7 @@ export async function chooseFolder(id) {
     const here = item.parent === (folder?.id ?? null);
     const input = el("input", { type: "radio", name: "move-to", value: folder?.id ?? "", id: `move-${folder?.id ?? "top"}`, disabled: here ? "" : undefined });
     return el("li", { role: "none", style: `--level: ${depth}` }, input,
-      el("label", { for: input.id }, icon("folder"), folder?.name ?? "My work", here ? el("span", { class: "library-sub" }, "here now") : null));
+      el("label", { for: input.id }, icon("folder"), folder?.name ?? "My work", here ? el("span", { class: "column-sub" }, "here now") : null));
   };
   const optionsIn = (folder, depth) => [option(folder, depth),
     ...work.tree.childrenOf(folder?.id ?? null).filter((child) => child.kind === "folder" && child.id !== id).flatMap((child) => optionsIn(child, depth + 1))];

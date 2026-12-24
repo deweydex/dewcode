@@ -189,11 +189,11 @@ button, .button { white-space: nowrap; }
  * as the column, so the column hangs from it. */
 .masthead-corner { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; }
 @media (min-width: 64rem) {
-  .masthead-corner { width: calc(min(var(--library-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
-  body.library-folded .masthead-corner { border-right-color: transparent; }
+  .masthead-corner { width: calc(min(var(--column-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
+  body.column-folded .masthead-corner { border-right-color: transparent; }
 }
-.library-toggle { padding: 0.4em; }
-.library-toggle .icon { width: 1.15rem; height: 1.15rem; }
+.column-toggle { padding: 0.4em; }
+.column-toggle .icon { width: 1.15rem; height: 1.15rem; }
 .wordmark {
   font: inherit; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; color: var(--ink); display: inline-flex; align-items: baseline;
   border: 1px solid transparent; background: none; padding: 0.05em 0.35em; border-radius: var(--radius); gap: 0;
@@ -333,7 +333,7 @@ button, .button { white-space: nowrap; }
 .shown-here { outline: 3px solid var(--accent) !important; outline-offset: 2px; animation: shown-here 0.6s ease-in-out 3; }
 @keyframes shown-here { 50% { outline-color: color-mix(in srgb, var(--accent) 25%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .shown-here { animation: none; } }
-.library-foot-row[data-here] { color: var(--ink); background: var(--accent-wash); }
+.column-foot-row[data-here] { color: var(--ink); background: var(--accent-wash); }
 
 /* The notebook's name, as the page's title, with where it is kept under it. */
 .nb-head { margin: 0 0 0.4rem var(--gutter); display: flex; align-items: center; gap: 1.25rem; }
@@ -828,7 +828,7 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; padd
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .library, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .masthead, .column, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -910,7 +910,7 @@ main:focus { outline: none; }
 .column-edge::after { content: ""; width: 3px; height: 100%; background: transparent; transition: background 120ms; }
 .column-edge:hover::after, .column-edge:focus-visible::after, .column-edge.dragging::after { background: var(--accent); }
 .column-edge:focus-visible { outline: none; }
-.library-handle { margin-left: -9px; }
+.column-handle { margin-left: -9px; }
 .sidebar-handle { margin-right: -9px; }
 .sidebar-handle + .sidebar { border-left-color: var(--rule); }
 @media (max-width: 60rem) {
@@ -1075,41 +1075,41 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 /* ---------- The column: My work, the Tour, Give feedback ---------- */
 
 /* In text units until the reader drags its edge, then in pixels (app/edge.js). */
-:root { --library-width: 20rem; }
+:root { --column-width: 20rem; }
 /* How much of the window the column takes, for centring the cells: none
    while it is folded, or on a narrow window, where it opens over the page. */
 :root { --left: 0px; }
 @media (min-width: 64rem) {
-  :root { --left: min(var(--library-width), 50vw); }
-  body.library-folded { --left: 0px; }
+  :root { --left: min(var(--column-width), 50vw); }
+  body.column-folded { --left: 0px; }
 }
 
 .shell { flex: 1; display: flex; min-height: 0; align-items: flex-start; }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-self: stretch; }
-.library {
-  flex: none; width: var(--library-width); max-width: 50vw; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
+.column {
+  flex: none; width: var(--column-width); max-width: 50vw; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
   border-right: 1px solid var(--rule); padding: 0 0.55rem 0 0.65rem; font-size: 0.88rem; background: var(--paper);
   display: flex; flex-direction: column;
 }
 /* Tour, Keys and Give feedback, at the column's foot. */
-.library-foot {
+.column-foot {
   margin-top: auto; position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule);
   display: flex; flex-direction: column; padding: 0.4rem 0 0.6rem;
 }
-.library-foot-row {
+.column-foot-row {
   display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; border-radius: var(--radius);
   color: var(--ink); text-decoration: none; font: inherit; border: 0; background: transparent; text-align: left; width: 100%;
 }
-.library-foot-row:hover { background: var(--paper-sunk); }
-.library-foot-row .icon { width: 1.05rem; height: 1.05rem; color: var(--pencil); flex: none; }
-.library-foot-row[aria-current="page"], .library-foot-row[aria-expanded="true"] { background: var(--accent-wash); font-weight: 700; }
+.column-foot-row:hover { background: var(--paper-sunk); }
+.column-foot-row .icon { width: 1.05rem; height: 1.05rem; color: var(--pencil); flex: none; }
+.column-foot-row[aria-current="page"], .column-foot-row[aria-expanded="true"] { background: var(--accent-wash); font-weight: 700; }
 /* Download all: its word, and under it when it last happened, in rust once
    there are week-old changes it does not have. */
-.library-foot-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.library-foot-note { font-size: 0.75rem; color: var(--pencil); white-space: normal; }
+.column-foot-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.column-foot-note { font-size: 0.75rem; color: var(--pencil); white-space: normal; }
 .download-all { align-items: flex-start; }
 .download-all .icon { margin-top: 0.15rem; }
-.download-all.stale .library-foot-note { color: var(--mark-ink); }
+.download-all.stale .column-foot-note { color: var(--mark-ink); }
 
 .feedback {
   position: fixed; z-index: 60; width: min(21rem, calc(100vw - 1rem)); background: var(--paper); color: var(--ink);
@@ -1129,13 +1129,13 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .install-notice { left: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); }
 .install-notice p { font-size: 0.86rem; color: var(--ink); }
 /* The My work row is as tall as the sidebar's tabs, so the two line up. */
-.library-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }
-.library-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }
-.library-head .work-root { font-family: var(--font-code); font-weight: 400; margin-left: 0.3em; }
-.library-add { padding: 0.3em; }
-.library-add .icon { width: 1rem; height: 1rem; }
-.library-sub { color: var(--pencil); font-size: 0.75rem; white-space: nowrap; }
-.library-empty { color: var(--pencil); font-size: 0.82rem; padding: 0.3rem 0.5rem; }
+.column-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }
+.column-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }
+.column-head .work-root { font-family: var(--font-code); font-weight: 400; margin-left: 0.3em; }
+.column-add { padding: 0.3em; }
+.column-add .icon { width: 1rem; height: 1rem; }
+.column-sub { color: var(--pencil); font-size: 0.75rem; white-space: nowrap; }
+.column-empty { color: var(--pencil); font-size: 0.82rem; padding: 0.3rem 0.5rem; }
 
 /* My work in a folder on the computer (app/keep.js): which folder, under the
    heading; what in it isn't shown, under the tree; and the window that sets
@@ -1164,13 +1164,13 @@ dialog.keep progress { width: 100%; accent-color: var(--accent); }
 
 /* Recent: the three notebooks opened last, each with the folder it is in. */
 .recent { border-bottom: 1px solid var(--rule); padding: 0.3rem 0 0.5rem; }
-.library-subhead { font-size: 0.75rem; font-weight: 700; color: var(--pencil); padding: 0.5rem 0.5rem 0.2rem; margin: 0; }
+.column-subhead { font-size: 0.75rem; font-weight: 700; color: var(--pencil); padding: 0.5rem 0.5rem 0.2rem; margin: 0; }
 .recent-list { list-style: none; margin: 0; padding: 0; }
 .recent-list a { display: flex; align-items: center; gap: 0.45em; padding: 0.3rem 0.5rem; color: var(--ink); text-decoration: none; border-radius: var(--radius); }
 .recent-list a:hover { background: var(--paper-sunk); }
 .recent-list a[aria-current] { font-weight: 700; }
 .recent-list .icon { width: 1rem; height: 1rem; color: var(--pencil); flex: none; }
-.recent-list .library-sub { margin-left: auto; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.recent-list .column-sub { margin-left: auto; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 
 /* The tree. Each level steps in by a little under a line's height. */
 .work-tree, .work-tree ul { list-style: none; margin: 0; padding: 0; }
@@ -1198,11 +1198,11 @@ a.tree-name { cursor: pointer; }
 .tree-error { color: var(--error); font-size: 0.78rem; margin: 0 0 0.3rem calc(1.4rem + (var(--level, 1) - 1) * 0.85rem); }
 .tree-error:empty { display: none; }
 .drop-target { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--accent); }
-.library-keep, .library-put-back { padding: 0.25em; color: var(--pencil); flex: none; }
-.library-keep .icon, .library-put-back .icon { width: 0.95rem; height: 0.95rem; }
-.library-more { padding: 0.25em; margin-right: 0.1rem; opacity: 0; flex: none; }
-.library-more .icon { width: 0.95rem; height: 0.95rem; }
-.tree-row:hover .library-more, .tree-item:focus-visible > .tree-row .library-more, .tree-item.current > .tree-row .library-more, .library-more[aria-expanded="true"] { opacity: 1; }
+.column-keep, .column-put-back { padding: 0.25em; color: var(--pencil); flex: none; }
+.column-keep .icon, .column-put-back .icon { width: 0.95rem; height: 0.95rem; }
+.column-more { padding: 0.25em; margin-right: 0.1rem; opacity: 0; flex: none; }
+.column-more .icon { width: 0.95rem; height: 0.95rem; }
+.tree-row:hover .column-more, .tree-item:focus-visible > .tree-row .column-more, .tree-item.current > .tree-row .column-more, .column-more[aria-expanded="true"] { opacity: 1; }
 
 /* The column's questions: the same name, a broken path, Move to…. */
 dialog.ask p { margin: 0 0 0.75rem; }
@@ -1247,7 +1247,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 
 /* On a narrower window the column is folded until its button opens it over the page. */
 @media (max-width: 63.99rem) {
-  .library { position: fixed; left: 0; top: var(--bar); bottom: 0; height: auto; width: min(18rem, 86vw); z-index: 35; box-shadow: 2px 0 12px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .column { position: fixed; left: 0; top: var(--bar); bottom: 0; height: auto; width: min(18rem, 86vw); z-index: 35; box-shadow: 2px 0 12px color-mix(in srgb, var(--ink) 18%, transparent); }
 }
 
 /* A heading chosen in the column lands below the bar. */

@@ -175,7 +175,7 @@ def test_download_all_keeps_my_work_and_brings_it_back(page, tmp_path):
     new_folder(page, "Week 2")
     page.locator("#add-files").set_input_files(str(handout(tmp_path / "Week 3.zip")))
     expect(item(page, "Week 3")).to_be_visible()
-    foot = page.locator(".library-foot")
+    foot = page.locator(".column-foot")
     expect(foot.locator(".download-all")).to_contain_text("Last downloaded: never")
     with page.expect_download() as info:
         foot.get_by_role("button", name="Download all").click()
@@ -208,7 +208,7 @@ def test_download_all_keeps_my_work_and_brings_it_back(page, tmp_path):
 def test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts(page):
     page.clock.install(time=datetime.datetime(2026, 9, 1, 9, 0))
     named_notebook(page, "Start")
-    line = page.locator(".download-all .library-foot-note")
+    line = page.locator(".download-all .column-foot-note")
     expect(line).to_have_text("Last downloaded: never")
     page.clock.fast_forward(8 * 24 * 60 * 60 * 1000)
     page.reload()

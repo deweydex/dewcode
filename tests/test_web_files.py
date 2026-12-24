@@ -8,7 +8,7 @@ import zlib
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, output, run, set_code
+from helpers import add_cell, download_as, new_notebook, output, press_in_page, run, set_code
 from playwright.sync_api import expect
 from test_folders import add_files, item, named_notebook, new_folder, notebook_here
 
@@ -137,10 +137,8 @@ show("said", new URL(pet.src).pathname.split("/").pop());"""
     assert width(shown.locator("#a")) == width(shown.locator("#b img")) == paper_behind(shown.locator("#c")) == DOG
     # Asked what a picture shows, the page answers as it would on a website.
     expect(shown.locator("#said")).to_have_text("dog.png")
-    # A click reaches a frame only once the browser has drawn it.
-    shown.locator("body").evaluate("() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))")
     for seen in (CAT, DOG):
-        shown.locator("#pet").click()
+        press_in_page(shown.locator("#pet"))
         assert width(shown.locator("#pet")) == seen
     expect(cell.locator(".output .error")).to_have_count(0)
     assert lab.errors == []
@@ -197,11 +195,11 @@ def test_a_link_never_leaves_the_page_blank(page):
     run(page, cell)
     shown = page_of(cell)
     said = cell.locator(".output .link-note")
-    shown.get_by_role("link", name="About").click()
+    press_in_page(shown.get_by_role("link", name="About"))
     expect(said).to_contain_text("about.html")
-    shown.get_by_role("link", name="Elsewhere").click()
+    press_in_page(shown.get_by_role("link", name="Elsewhere"))
     expect(said.get_by_role("link")).to_have_attribute("href", "https://example.com/")
-    shown.get_by_role("link", name="End").click()
+    press_in_page(shown.get_by_role("link", name="End"))
     expect(shown.get_by_role("heading", name="Home")).to_be_visible()
     expect(said).to_have_count(1)
 
@@ -283,7 +281,7 @@ def test_a_hand_in_and_a_page_to_read_hold_the_pages_files(lab, tmp_path):
 def test_moving_a_picture_a_page_shows_warns_first(lab):
     add_cell(lab, "web", '<img src="../images/cat.png">')
     lab.wait_for_selector(".saved-note:text('Saved in this browser')")
-    item(lab, "images").locator(":scope > .tree-row .library-more").click()
+    item(lab, "images").locator(":scope > .tree-row .column-more").click()
     lab.get_by_role("menuitem", name="Move to…").click()
     lab.get_by_role("dialog").get_by_label("Week 3").check()
     lab.get_by_role("dialog").get_by_role("button", name="Move").click()

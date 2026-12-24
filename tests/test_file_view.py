@@ -71,7 +71,7 @@ def test_edits_in_the_file_come_back_as_cells_and_are_kept(page):
     replace_line(page, "Some words", "# ## A heading")
     page.keyboard.press("ControlOrMeta+End")
     page.keyboard.insert_text("\n# %%\nd = 4")
-    expect(page.locator(".library")).to_contain_text("A heading")
+    expect(page.locator(".column")).to_contain_text("A heading")
     to_cells(page)
     now = cells(page)
     assert [c[1] for c in now[:3]] == ids  # the same cells, edited

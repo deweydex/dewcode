@@ -7,7 +7,7 @@ import struct
 import zlib
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
+from helpers import add_cell, new_notebook, output, press_in_page, run, set_code, wait_for_notebook
 from playwright.sync_api import expect
 from test_real_folder import STAND_IN, ipynb, look, start, wait_text, write
 
@@ -29,7 +29,7 @@ def add_files(page, *files):
 
 
 def row_menu(page, name, choice):
-    item(page, name).locator(":scope > .tree-row .library-more").click()
+    item(page, name).locator(":scope > .tree-row .column-more").click()
     page.get_by_role("menuitem", name=choice, exact=True).click()
 
 
@@ -46,7 +46,7 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     expect(page.locator(".cell[data-kind=text]")).to_contain_text("Notes")
     expect(item(page, "lab.py")).to_be_visible()
     # Only a .py is offered it.
-    item(page, "notes.txt").locator(":scope > .tree-row .library-more").click()
+    item(page, "notes.txt").locator(":scope > .tree-row .column-more").click()
     expect(page.get_by_role("menuitem", name="Rename")).to_be_visible()
     expect(page.get_by_role("menuitem", name="Open as a notebook")).to_have_count(0)
     assert page.errors == []
@@ -497,16 +497,16 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
     set_code(page, words(page, "index.html"), '<link rel="stylesheet" href="style.css"><h1>Start</h1><a href="about.html#us">About</a> <a href="gone.html">Gone</a>')
     expect(heading).to_have_text("Start")
     # A link shows the other page in its place, and there is a way back.
-    made(page).get_by_role("link", name="About").click()
+    press_in_page(made(page).get_by_role("link", name="About"))
     expect(heading).to_have_text("About us")
     expect(page.locator(".file-made .stream")).to_have_text("about ran\n")
     expect(title(page)).to_have_value("index.html")
-    made(page).get_by_role("link", name="Home").click()
+    press_in_page(made(page).get_by_role("link", name="Home"))
     expect(heading).to_have_text("Start")
-    made(page).get_by_role("link", name="Gone").click()
+    press_in_page(made(page).get_by_role("link", name="Gone"))
     expect(page.locator(".file-made .link-note")).to_contain_text("there is no page there")
     expect(heading).to_have_text("Start")
-    made(page).get_by_role("link", name="About").click()
+    press_in_page(made(page).get_by_role("link", name="About"))
     expect(heading).to_have_text("About us")
     page.get_by_role("link", name="Change about.html").click()
     expect(title(page)).to_have_value("about.html")

@@ -27,7 +27,7 @@ LOOKS = [("light", "normal", EVERY_RULE), ("dark", "normal", COLOUR), ("light", 
 # What axe finds that is right as it is: the rule, where, and why.
 RIGHT_AS_IT_IS = [
     ("label-content-name-mismatch", "[role=treeitem]", "a row of the column holds the rows inside it, and is called by its own name alone"),
-    ("region", ".library-handle", "the column's edge stands between two landmarks, and says which one it moves"),
+    ("region", ".column-handle", "the column's edge stands between two landmarks, and says which one it moves"),
     ("region", "[role=menu]", "a menu is over the page while it is open, and gives the keyboard back to its button"),
     ("region", ".tip", "a tip is read with the control it describes, wherever it is on the page"),
     ("empty-table-header", ".output th", "pandas leaves the corner of a table empty, and what code makes is shown as it is"),

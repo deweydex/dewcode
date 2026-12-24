@@ -105,6 +105,19 @@ def download_as(page, form, file_name=None):
     return info.value
 
 
+def press_in_page(target):
+    """Click something in the page a Web cell or an .html file makes. Such a page
+    is a frame of its own, and for a moment after it shows, the browser doesn't
+    yet send it what the mouse does. Nobody is that quick, but a test is. So, as
+    a person would, this points until the page answers, and then clicks."""
+    for _ in range(50):
+        target.hover()
+        if target.evaluate("(it) => it.matches(':hover')"):
+            break
+        target.page.wait_for_timeout(100)
+    target.click()
+
+
 def until(page, script, arg=None, timeout=10_000):
     """Wait until an async function in the page gives something true.
 

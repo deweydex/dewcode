@@ -12,7 +12,8 @@
 // fromPython() writes that here. Something a cell deletes goes to Recently
 // deleted, like something deleted in the column.
 
-import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
+import { allItems, write, getItem, getContent, getContents } from "./store.js";
+import { blankNotebook, newId } from "./cells.js";
 import { contentsOf } from "./saver.js";
 import { tellStudent } from "./telling.js";
 import { DAY } from "./words.js";

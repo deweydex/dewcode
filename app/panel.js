@@ -2,7 +2,7 @@
 // of its own (a notebook's Variables), then the Reference and Settings; the
 // edge it is made wider by; and the buttons in the bar that open it.
 //
-//   const panel = sidePanel({ own: { variables: (box) => … }, language, insert, library });
+//   const panel = sidePanel({ own: { variables: (box) => … }, language, insert, column });
 //   workbench.append(area, panel.handle, panel.aside);
 //   panel.open("variables");
 //
@@ -19,7 +19,7 @@ import { el, icon } from "./ui.js";
 
 const ICONS = { variables: "variables", reference: "book" };
 
-export function sidePanel({ own = {}, language, insert, library }) {
+export function sidePanel({ own = {}, language, insert, column }) {
   const parts = { ...own, reference: drawReference, settings: (box) => box.append(settingsPanel(draw)) };
   const ids = Object.keys(parts);
   let active = ids[0];
@@ -31,7 +31,7 @@ export function sidePanel({ own = {}, language, insert, library }) {
 
   // A button for each part, named for what it shows. The one whose part is
   // open stays pressed; pressing it again shuts the panel. The button for
-  // Settings is the column's (app/library.js), as it is there on every page.
+  // Settings is the column's (app/column.js), as it is there on every page.
   const buttons = {};
   for (const id of ids.filter((id) => id !== "settings")) {
     buttons[id] = el("button", {
@@ -58,7 +58,7 @@ export function sidePanel({ own = {}, language, insert, library }) {
   }
   function showPressed() {
     for (const [id, button] of Object.entries(buttons)) button.setAttribute("aria-expanded", String(shows(id)));
-    library.settingsShown(shows("settings"));
+    column.settingsShown(shows("settings"));
   }
 
   function draw() {

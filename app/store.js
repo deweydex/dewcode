@@ -63,11 +63,6 @@ function transact(stores, mode, work) {
   }));
 }
 
-export function newId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 10);
-}
-
 export function allItems() {
   return transact("items", "readonly", (items) => items.getAll());
 }
@@ -125,12 +120,4 @@ export async function getNotebook(id) {
   const [item, body] = await Promise.all([getItem(id), getContent(id)]);
   if (!item || item.kind !== "notebook" || item.deleted) return undefined;
   return { id, parent: item.parent, name: item.name, updated: item.updated, written: item.written, cells: body?.cells || [] };
-}
-
-export function blankNotebook(name = "Untitled notebook", cells = [], parent = null) {
-  return { id: newId(), parent, name, updated: Date.now(), cells };
-}
-
-export function newCell(kind, source = "", extra = {}) {
-  return { id: newId(), kind, source, outputs: [], ...extra };
 }
