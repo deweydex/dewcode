@@ -96,8 +96,26 @@ def test_cells_share_names_and_the_last_line_shows_its_value(py):
 def test_a_file_shows_only_what_it_prints_and_knows_its_own_path(py, tmp_path):
     assert py.run("import os\nhere = os.path.basename(__file__)\nhere", runtime.run_file)
     assert py.shown == []
-    py.run("here, '__file__' in globals()")
-    assert py.shown[0]["text/plain"] == "('Lab.py', False)"
+    py.run("here")   # a line of the shell, on the file's names
+    assert py.shown[0]["text/plain"] == "'Lab.py'"
+
+
+def test_each_run_of_a_file_starts_from_nothing(py, tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.modules, "_work", str(tmp_path))
+    tools = tmp_path / "parts" / "tools.py"   # in a folder, which Python remembers too
+    tools.parent.mkdir()
+    tools.write_text("RATE = 1")
+    code = """import os, sys
+import matplotlib.pyplot as plt
+from parts import tools
+found = (plt.rcParams['lines.linewidth'], sys.path[:], os.getcwd(), 'left' in globals())"""
+    assert py.run(code, runtime.run_file)
+    found = runtime.user_ns["found"]
+    assert py.run("left = 1; plt.rcParams['lines.linewidth'] = 9; sys.path.append('/x'); os.chdir('parts')")
+    tools.write_text("RATE = 22")
+    assert py.run(code, runtime.run_file)
+    assert runtime.user_ns["found"] == found
+    assert runtime.user_ns["tools"].RATE == 22
 
 
 def test_the_band_s_cell_shares_no_names_with_the_notebook(py):
@@ -207,7 +225,7 @@ def test_a_library_that_couldn_t_be_fetched_is_not_called_unknown(py):
     runtime.not_fetched("scipy")
     py.run("import scipy_that_did_not_come")
     assert "dewcode has scipy, but couldn't fetch it" in py.error["hint"]
-    assert "run the cell again" in py.error["hint"]
+    assert "press Run again" in py.error["hint"]
 
 
 # ---------------------------------------------------------------- SQL

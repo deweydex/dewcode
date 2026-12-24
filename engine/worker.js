@@ -1,4 +1,4 @@
-/* Python for one notebook, in a Web Worker.
+/* Python for one notebook or one .py file, in a Web Worker.
  *
  * The page (app/engine.js) starts this worker, sends it "init", then one
  * message per cell to run. Python runs here, off the page's thread, so the page
@@ -8,7 +8,7 @@
  * Messages out: status, stream, display, note, error, input, modules, done, reply, fatal
  *
  * The student's work is copied in at init, under /work (app/work.js), and
- * held in memory. Code runs in the open notebook's folder, which is first on
+ * held in memory. Code runs in the notebook's or the file's folder, which is first on
  * sys.path, so open("data.csv") and import helper find what sits beside the
  * notebook. The notebook's own .ipynb is read-only to code. After each cell
  * and each widget call, done carries what the code changed, so the page can
@@ -110,10 +110,11 @@ function removeTree(path) {
 }
 
 // Code runs in this folder, and may not write this file, the notebook's own.
-function place(cwd, readonly) {
+// file: the name of the .py file it is, for one and not a notebook.
+function place({ cwd, readonly, file }) {
   const FS = pyodide.FS;
   FS.mkdirTree(cwd);
-  runtime.place(cwd);
+  runtime.place(cwd, file);
   if (readonly) { try { FS.chmod(readonly, 0o444); } catch { /* not there yet */ } }
 }
 
@@ -136,7 +137,7 @@ function step(s) {
   else if (s.op === "write") writeFile(s.path, new Uint8Array(s.bytes), s.readonly);
   else if (s.op === "move") move(s.from, s.to);
   else if (s.op === "remove") removeTree(s.path);
-  else if (s.op === "place") place(s.cwd, s.readonly);
+  else if (s.op === "place") place(s);
 }
 
 function finished(msg, ok, started) {
@@ -225,7 +226,7 @@ const handlers = {
     for (const entry of work.entries) {
       if (entry.dir) FS.mkdirTree(entry.path); else writeFile(entry.path, entry.bytes, false);
     }
-    place(work.cwd, work.readonly);
+    place(work);
     snapshot = scan();
     status("Python is ready", "ready");
     post({ type: "ready" });
@@ -243,7 +244,7 @@ const handlers = {
       } catch { /* its folder is being moved: the next run writes it */ }
     }
     if (msg.kind === "python") await fetchLibraries(msg.code);
-    status(msg.file ? "Running the file" : msg.shell ? "Running" : `Running cell ${msg.number}`);
+    status(msg.file ? `Running ${msg.filename}` : msg.shell ? "Running" : `Running cell ${msg.number}`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
     else if (msg.file) ok = await runtime.run_file(msg.code, msg.filename);

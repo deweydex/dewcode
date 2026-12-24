@@ -28,7 +28,7 @@ The code is in four layers. Each uses only the ones before it.
 
 | Layer | What it knows | Files in `app/` |
 |---|---|---|
-| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `fileview` `pythonlines` `topics` `colours` `zip` `words` `config` |
+| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `zip` `words` `config` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
 | **Running** | Code: Python's worker, and the closed-off frame for JavaScript | `engine` `javascript`, with `engine/worker.js` and `python/` |
 | **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
@@ -42,7 +42,8 @@ Every file begins with a few lines on what it is for. Read those first.
   checks that nothing else wrote the notebook meanwhile. If something did, both
   versions are kept. The notebook then goes into the browser's storage, other
   tabs hear about it, and the line under the title says "Saved".
-- **Run is pressed.** `notebook.js` sends the code to the worker. The worker
+- **Run is pressed.** `runner.js`, which a notebook and a `.py` file (`program.js`)
+  share, sends the code to the page's own worker. The worker
   loads any package it imports, then runs it among the names all the cells
   share. What it prints, shows or fails at comes back as messages, and
   `outputs.js` draws each as it arrives. If the code wrote or deleted files, the

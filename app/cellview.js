@@ -160,8 +160,8 @@ export function cellView(cell, acts) {
 
 // The words beside Run, and Clear: the order the cell ran in, then how long it
 // took and when, or that it changed since it ran, failed, or hasn't run. The
-// state is always in words as well as colour. File view's file has them too,
-// without a number.
+// state is always in words as well as colour. A .py file has them too
+// (program.js), without a number.
 export function runState(cell, root, { tip, clear, numbered = true }) {
   const number = numbered ? el("span", { class: "cell-count" }) : null;
   const said = el("span", { class: "run-state" });

@@ -26,7 +26,11 @@ const KEEP_DAYS = 30;
 export let tree = new Tree();
 
 let loading = null;
-let python = null;              // { engine, notebook }: the open notebook's Python, and the notebook if it is the student's
+// The Pythons there are, a page's each: engine -> { notebook, file, onTheirWay }.
+// notebook is the notebook the page shows, if it is the student's, and file the
+// id of the .py file. onTheirWay holds the lists of steps sent to this Python
+// and not yet taken, in order.
+const pythons = new Map();
 const listeners = new Set();
 const channel = new BroadcastChannel("dewcode-work");
 
@@ -62,31 +66,33 @@ export function ready() { return (loading ||= load().catch((err) => { loading = 
 
 // ------------------------------------------------------------------ carrying a plan out
 
-const onTheirWay = new Set();   // lists of steps sent to Python and not yet taken, in order
-
-// Sends steps to Python, each write with its bytes: those the plan gives, or
-// those in the store. The open notebook's code can't write its own file.
-async function tellPython(steps, contents = []) {
+// Sends each Python its steps, stepsFor(page), each write with its bytes: those
+// given, or those in the store. A notebook's code can't write its own file.
+async function tellPythons(stepsFor, contents = []) {
+  const told = [...pythons].map(([engine, page]) => ({ engine, page, steps: stepsFor(page) })).filter(({ steps }) => steps.length);
+  if (!told.length) return;
   const given = new Map(contents.map((c) => [c.id, c.body]));
-  const read = await getContents(steps.filter((s) => s.op === "write" && !given.has(s.item.id)).map((s) => s.item.id));
-  if (!python) return;
-  const full = steps.map(({ item, ...step }) => (item ? { ...step, bytes: bytesOf(item, given.get(item.id) ?? read.get(item.id)), readonly: item.id === python.notebook?.id } : step));
-  onTheirWay.add(full);
-  const taken = () => onTheirWay.delete(full);
-  python.engine.change(full).then(taken, taken);
+  const wanted = new Set(told.flatMap(({ steps }) => steps).filter((s) => s.op === "write" && !given.has(s.item.id)).map((s) => s.item.id));
+  const read = await getContents([...wanted]);
+  for (const { engine, page, steps } of told) {
+    const full = steps.map(({ item, ...step }) => (item ? { ...step, bytes: bytesOf(item, given.get(item.id) ?? read.get(item.id)), readonly: item.id === page.notebook?.id } : step));
+    page.onTheirWay.add(full);
+    const taken = () => page.onTheirWay.delete(full);
+    engine.change(full).then(taken, taken);
+  }
 }
 
 // The steps to Python, and the change to the store, together (see the top).
 async function commit(plan) {
   await ready();
   const next = tree.after(plan);
-  if (python) {
+  await tellPythons(({ notebook, file }) => {
     const steps = tree.stepsTo(next, plan.fresh);
-    const own = python.notebook?.id;
-    // The open notebook's code runs in its folder, wherever that is now.
-    if (isLive(next.get(own)) && tree.pathOf(own) !== next.pathOf(own)) steps.push({ op: "place", cwd: next.pathOf(next.get(own).parent), readonly: next.pathOf(own) });
-    if (steps.length) await tellPython(steps, plan.contents);
-  }
+    const own = notebook?.id ?? file;
+    // A page's code runs in its folder, wherever that is now.
+    if (isLive(next.get(own)) && tree.pathOf(own) !== next.pathOf(own)) steps.push({ op: "place", ...placeOf(next, own) });
+    return steps;
+  }, plan.contents);
   return inStoresTurn(() => apply(plan));
 }
 
@@ -197,36 +203,52 @@ export async function bytesFor(ids) {
 
 // ------------------------------------------------------------------ Python
 
-// While a notebook is open, its Python, and the notebook if it is the
-// student's own (the Tour and a shared notebook have no place in the tree).
-export function usePython(engine, notebook = null) { python = engine ? { engine, notebook } : null; }
+// A page's Python hears of every change from here on, until the page leaves it.
+// notebook: the one the page shows, if it is the student's own (the Tour and a
+// shared notebook have no place in the tree). file: the id of a .py file's page.
+export function usePython(engine, { notebook = null, file = null }) {
+  pythons.set(engine, { notebook, file, onTheirWay: pythons.get(engine)?.onTheirWay || new Set() });
+}
+export const leavePython = (engine) => pythons.delete(engine);
+const openNotebooks = () => [...pythons.values()].map(({ notebook }) => notebook).filter(Boolean);
 
-// Everything Python starts with: the tree, notebooks as .ipynb files, the
-// folder its code runs in, and the notebook's own file, which it may read but
-// not write.
-export async function pythonFiles(notebookId) {
+// The folder an item's code runs in; and a notebook's own file, which its code
+// may read but not write, or the name of a .py file.
+function placeOf(inTree, id) {
+  const { kind, name, parent } = inTree.get(id);
+  return { cwd: inTree.pathOf(parent), ...(kind === "notebook" ? { readonly: inTree.pathOf(id) } : { file: name }) };
+}
+
+// Everything Python starts with: the tree, notebooks as .ipynb files, and the
+// place of the notebook or .py file it runs, or the top for one with none.
+export async function pythonFiles(id) {
   await ready();
   const all = tree.inside(null);
   const bodies = await getContents(all.filter((i) => i.kind !== "folder").map((i) => i.id));
   // Without what was deleted while its contents were read, as an empty
   // notebook is when another opens in its place.
   const entries = all.filter((i) => isLive(tree.get(i.id))).map((i) => ({ path: tree.pathOf(i.id), ...(i.kind === "folder" ? { dir: true } : { bytes: bytesOf(i, bodies.get(i.id)) }) }));
-  const own = tree.get(notebookId);
-  return { entries, cwd: isLive(own) ? tree.pathOf(own.parent) : ROOT, readonly: isLive(own) ? tree.pathOf(own.id) : null };
+  return { entries, ...(isLive(tree.get(id)) ? placeOf(tree, id) : { cwd: ROOT }) };
 }
 
-// What a cell changed, from Python: { removed, dirs, files: [{ path, bytes }] },
-// paths under /work without it.
-export function fromPython(reported) {
-  const steps = [...onTheirWay].flat();   // on their way as the report arrives
+// What code changed, from the Python that ran it: { removed, dirs, files:
+// [{ path, bytes }] }, paths under /work without it. Another page's Python is
+// told of it, as of any change.
+export function fromPython(engine, reported) {
+  const from = pythons.get(engine);
+  const steps = [...(from?.onTheirWay || [])].flat();   // on their way as the report arrives
   return inStoresTurn(async () => {
-    const own = python?.notebook;
+    const own = from?.notebook;
     const { plan, both, ownLost } = tree.planFromCode(reported, { steps, own: own?.id });
     const back = both.map(({ path, bytes }) => ({ op: "write", path, bytes }));
     // The open notebook's own file was deleted by code: it comes back.
     if (ownLost) back.push({ op: "write", path: tree.pathOf(own.id), bytes: bytesOf(tree.get(own.id), { cells: own.cells }), readonly: true });
-    if (back.length) python?.engine.change(back).catch(() => {});
-    if (plan.patches?.length) await apply(plan);
+    if (back.length) engine.change(back).catch(() => {});
+    if (plan.patches?.length) {
+      const next = tree.after(plan);
+      await tellPythons((page) => (page === from ? [] : tree.stepsTo(next, (plan.contents || []).map((c) => c.id))), plan.contents);
+      await apply(plan);
+    }
     both.forEach(tellBothKept);
   });
 }
@@ -237,7 +259,7 @@ export function fromPython(reported) {
 // working (filesused.js).
 export async function brokenBy(plan) {
   await ready();
-  const own = python?.notebook;
-  const bodies = await getContents(tree.notebooks().map((n) => n.id).filter((id) => id !== own?.id));
-  return pathsBroken(tree, tree.after(plan), (id) => (id === own?.id ? own.cells : bodies.get(id)?.cells || []));
+  const open = new Map(openNotebooks().map((notebook) => [notebook.id, notebook]));   // as they are on the page
+  const bodies = await getContents(tree.notebooks().map((n) => n.id).filter((id) => !open.has(id)));
+  return pathsBroken(tree, tree.after(plan), (id) => (open.get(id) || bodies.get(id))?.cells || []);
 }

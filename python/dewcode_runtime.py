@@ -22,6 +22,7 @@ import io
 import json
 import linecache
 import os
+import random
 import re
 import sqlite3
 import sys
@@ -36,10 +37,10 @@ _emit = None          # emit(kind, json_text)            } what the page gives
 _read_input = None    # read_input(prompt) -> str | None   } setup(), before
 _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
-_file = None          # the name of the file running, while File view's Run the file does
-_files = set()        # every such name, so an error in one shows its lines
+_file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _told = False         # whether the page was last told of a changed module
 _placed = None        # the folder code runs in, first on sys.path
+_first_path = []      # sys.path as Python started with it
 _missed = ""          # libraries this cell imports that couldn't be fetched
 
 # The student's names. Every Python cell runs in this one namespace, so a name
@@ -55,6 +56,7 @@ user_ns["db"] = db
 
 def setup(emit, read_input, stoppable) -> None:
     global _emit, _read_input, _stoppable
+    _first_path[:] = sys.path
     _emit = emit
     _read_input = read_input
     _stoppable = stoppable
@@ -67,11 +69,13 @@ def setup(emit, read_input, stoppable) -> None:
     widgets.install()
 
 
-def place(folder: str) -> None:
+def place(folder: str, file: str | None = None) -> None:
     """Run code in this folder from now on, and import from it first: once a
     cell has run (run_cell). Before that, Python's own imports would run a file
-    here with a library's name, a jedi.py in a .zip from someone else."""
-    global _placed
+    here with a library's name, a jedi.py in a .zip from someone else. file is
+    the name of the .py file this Python is for, if it is for one."""
+    global _placed, _file
+    _file = file
     os.chdir(folder)
     if _placed in sys.path:
         sys.path[sys.path.index(_placed)] = folder
@@ -363,18 +367,31 @@ async def run_cell(code: str, filename: str, show_last: bool = True) -> bool:
 
 
 async def run_file(code: str, filename: str) -> bool:
-    """Run a whole notebook as one Python file. As anywhere else Python runs a
-    file, a value on a line of its own isn't shown, and __file__ is its path.
+    """Run a .py file from nothing, as anywhere else Python runs one: a value on
+    a line of its own isn't shown, and __file__ is its path. Its names stay
+    after it, for the shell and Variables.
     """
-    global _file
-    _files.add(filename)
-    _file = filename
-    user_ns["__file__"] = os.path.join(os.getcwd(), filename)
-    try:
-        return await run_cell(code, filename, show_last=False)
-    finally:
-        _file = None
-        user_ns.pop("__file__", None)
+    _start_afresh()
+    user_ns["__file__"] = os.path.join(_placed, filename)
+    return await run_cell(code, filename, show_last=False)
+
+
+def _start_afresh() -> None:
+    """Put things as they are when Python starts, without the wait: no names, no
+    module of the student's read, no figure, style or seed left from before, and
+    code standing in its own folder."""
+    user_ns.clear()
+    user_ns.update({"__name__": "__main__", "__builtins__": builtins})
+    modules.forget()
+    widgets.forget()
+    os.chdir(_placed)
+    sys.path[:] = _first_path
+    random.seed()
+    if "numpy" in sys.modules:
+        sys.modules["numpy"].random.seed()
+    if "matplotlib.pyplot" in sys.modules:
+        sys.modules["matplotlib.pyplot"].close("all")
+        sys.modules["matplotlib"].rcdefaults()
 
 
 async def run_aside(code: str, filename: str) -> bool:
@@ -461,9 +478,9 @@ def _report(exc: BaseException, sql: bool = False) -> None:
         text = f"{type(exc).__name__}: {exc}"
     else:
         te = traceback.TracebackException(type(exc), exc, exc.__traceback__)
-        # Only the student's own lines: dewcode's and Pyodide's frames say nothing to them.
+        # Only the student's own lines, in modules of theirs too: dewcode's and Pyodide's frames say nothing to them.
         te.stack = traceback.StackSummary.from_list(
-            [frame for frame in te.stack if frame.filename.startswith(("<cell", "<shell")) or frame.filename in _files]
+            [frame for frame in te.stack if frame.filename.startswith(("<cell", "<shell", "/work/")) or frame.filename == _file]
         )
         text = "".join(te.format()).rstrip()
     _send("error", {"ename": type(exc).__name__, "evalue": str(exc),
@@ -476,8 +493,8 @@ def hint_for(exc: BaseException) -> str:
     if isinstance(exc, NameError):
         name = getattr(exc, "name", None) or (message.split("'")[1] if "'" in message else "that name")
         if _file:
-            return (f"Python doesn't know the name {name!r} yet. A file runs from the top, so the line that "
-                    "makes it has to come before this one; otherwise check the spelling, capitals included.")
+            return (f"Python doesn't know the name {name!r} yet. The line that makes it has to run "
+                    "before this one; otherwise check the spelling, capitals included.")
         return (f"Python doesn't know the name {name!r} yet. If a cell above makes it, run that cell "
                 "first; otherwise check the spelling, capitals included.")
     if isinstance(exc, IndentationError):
@@ -488,10 +505,10 @@ def hint_for(exc: BaseException) -> str:
                 "on this line or the one before.")
     if isinstance(exc, ModuleNotFoundError) and _missed:
         return (f"dewcode has {_missed}, but couldn't fetch it. A library comes from the internet the first time "
-                "it is imported: check that this computer is online, then run the cell again.")
+                "it is imported: check that this computer is online, then press Run again.")
     if isinstance(exc, ModuleNotFoundError):
-        return ("Python found nothing of that name to import. A .py file of your own has to be in the folder "
-                "this notebook's code runs in. A pure-Python library can be installed first: "
+        return ("Python found nothing of that name to import. A .py file of your own has to be in the same folder as "
+                f"{'this file' if _file else 'this notebook'}. A pure-Python library can be installed first: "
                 "run  import micropip; await micropip.install('its-name')")
     if isinstance(exc, ZeroDivisionError):
         return "A number was divided by zero somewhere on this line."
@@ -499,9 +516,6 @@ def hint_for(exc: BaseException) -> str:
         return ("That key isn't there. For a pandas table, check the column's exact name with "
                 "df.columns; for a dictionary, with d.keys().")
     if isinstance(exc, sqlite3.OperationalError) and "no such table" in message:
-        if _file:
-            return ("That table doesn't exist yet. In a file, SQL cells are comments and make no tables: "
-                    "db.execute() can run the same words from Python.")
         return "That table doesn't exist yet. Run the cell that makes it, or check the spelling."
     if isinstance(exc, sqlite3.OperationalError) and "syntax error" in message:
         return "SQL couldn't read the statement near the word it names. Check commas and quote marks."

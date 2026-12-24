@@ -8,15 +8,14 @@
 import { el, icon } from "./ui.js";
 import * as work from "./work.js";
 
-// places(): what can have a notice under it: [{ cell, notice, run, button }].
-// notice is the element for it, run what to call what was run ("this cell"),
-// and button { word, tip, press } what reads the file afresh.
-export function moduleNotices(places) {
+// places(): what can have a notice under it: [{ cell, notice }], notice the
+// element for it. restartAndRunTo(cell): what reads the files afresh.
+export function moduleNotices({ places, restartAndRunTo }) {
   let changed = {};          // the modules whose file has changed: name -> { file, gone }
   const at = new Map();      // each of those a cell has used -> the cell that used it last
 
   function draw() {
-    for (const { cell, notice, run, button } of places()) {
+    for (const { cell, notice } of places()) {
       const mine = [...at].filter(([name, where]) => where === cell && changed[name]).map(([name]) => changed[name]).sort((a, b) => (a.file < b.file ? -1 : 1));
       // Drawn again only when it says something else, so a screen reader
       // doesn't hear it twice.
@@ -25,9 +24,9 @@ export function moduleNotices(places) {
       notice.dataset.says = says;
       const [old, gone] = [false, true].map((which) => mine.filter((m) => m.gone === which).map((m) => m.file));
       notice.replaceChildren(...(mine.length ? [el("div", {},
-        old.length ? oldNotice(old, run) : null,
-        gone.length ? goneNotice(gone, run) : null,
-        old.length ? el("button", { type: "button", "data-tip": button.tip, onclick: button.press }, icon("restart"), button.word) : null)] : []));
+        old.length ? oldNotice(old) : null,
+        gone.length ? goneNotice(gone) : null,
+        old.length ? el("button", { type: "button", "data-tip": "Start Python afresh, then run each cell from the top down to this one", onclick: () => restartAndRunTo(cell) }, icon("restart"), "Restart and run to here") : null)] : []));
     }
   }
 
@@ -51,18 +50,18 @@ export function moduleNotices(places) {
 
 const list = (files) => files.flatMap((file, i) => [i === 0 ? "" : i === files.length - 1 ? " and " : ", ", el("code", {}, file)]);
 
-function oldNotice(files, run) {
+function oldNotice(files) {
   const [has, them, version] = files.length === 1 ? ["has", "it", "version"] : ["have", "them", "versions"];
-  return el("p", {}, ...list(files), ` ${has} changed since Python read ${them}, so ${run} used the old ${version}. `,
+  return el("p", {}, ...list(files), ` ${has} changed since Python read ${them}, so this cell used the old ${version}. `,
     el("span", { class: "why" }, "Python reads a file once, the first time it is imported, and keeps that copy until it restarts."));
 }
 
 // A module whose file was moved, renamed or deleted works until Python
 // restarts. A button to restart would only take the working copy away, so
 // there is none: the words say where the file went.
-function goneNotice(files, run) {
+function goneNotice(files) {
   const [copy, them] = files.length === 1 ? ["copy", "it"] : ["copies", "them"];
-  const p = el("p", {}, "Python can't find ", ...list(files), ` now. ${run[0].toUpperCase()}${run.slice(1)} used the ${copy} it read before, and importing ${them} will fail once Python restarts.`);
+  const p = el("p", {}, "Python can't find ", ...list(files), ` now. This cell used the ${copy} it read before, and importing ${them} will fail once Python restarts.`);
   for (const file of files) {
     const base = file.split("/").pop();
     const [there, ...others] = base === "__init__.py" ? [] : work.tree.named(base).filter((i) => i.kind === "file");

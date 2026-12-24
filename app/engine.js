@@ -4,7 +4,7 @@
 //   const engine = new Engine({ onStatus, files, onChanges });
 //   await engine.run({ kind: "python", code, number, own }, { onOutput, onInput });
 //   await engine.callWidget(widgetId, values, { onOutput });   // an interact() control changed
-//   await engine.runFile({ code, filename, own }, { onOutput, onInput });   // File view's Run the file
+//   await engine.runFile({ code, filename }, { onOutput, onInput });   // a .py file, with none of the names there were
 //   engine.stop();      // interrupt, or start Python again if it cannot be interrupted
 //   engine.restart();   // forget every name and table; Python that could not start tries again
 //   await engine.change(steps);   // the student changed the tree in the column
@@ -99,7 +99,7 @@ export class Engine {
   // run starts another.
   died(cause) {
     console.error(`Python stopped: ${cause}`);
-    this.cutShort("Python stopped, so names made by earlier cells are gone. Press Run to start it again.");
+    this.cutShort("Python stopped, so the names your code had made are gone. Press Run to start it again.");
     this.onStatus("Python stopped", "error");
   }
 
@@ -189,9 +189,10 @@ export class Engine {
     return this.send({ type: "run", kind, code, number, filename: `<${shell ? "shell" : "cell"} ${number}>`, own, aside, shell }, handlers);
   }
 
-  // The whole notebook as one Python file, under the name it would have.
-  runFile({ code, filename, own = null }, handlers) {
-    return this.send({ type: "run", kind: "python", file: true, code, filename, own }, handlers);
+  // A .py file, from nothing: names made before it are gone, and it reads its
+  // modules as they now are.
+  runFile({ code, filename }, handlers) {
+    return this.send({ type: "run", kind: "python", file: true, code, filename }, handlers);
   }
 
   callWidget(widget, values, handlers) {
@@ -230,7 +231,7 @@ export class Engine {
       if (Atomics.load(flag, 0) === 0) { Atomics.store(flag, 0, 2); Atomics.notify(flag, 0); }
       return;
     }
-    this.restart("Stopped. Python had to start again, so names made by earlier cells are gone: run those cells again.");
+    this.restart("Stopped. Python had to start again, so the names your code had made are gone.");
   }
 
   // Starts Python afresh, and gives what start() does. words: what is said

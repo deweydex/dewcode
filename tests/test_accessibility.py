@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from conftest import needs_python
 from helpers import PYTHON_START, add_cell, new_notebook, open_settings
-from mywork import item, lab, open_file, picture, row_menu, view
+from mywork import add_files, item, lab, open_file, picture, row_menu, view
 from playwright.sync_api import expect
 
 AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
@@ -155,9 +155,11 @@ def a_notebook(page):
     page.get_by_role("button", name="More for this cell").first.click()
     yield "a cell's menu"
     page.keyboard.press("Escape")
-    page.get_by_role("button", name="File", exact=True).click()
-    page.locator(".file-cell").wait_for()
-    yield "File view"
+    add_files(page, [{"name": "ages.py", "mimeType": "text/x-python", "buffer": b"print(ages)"}])
+    page.get_by_role("tree").get_by_text("ages.py").click()
+    page.locator(".file-cell .run-button").click()
+    page.locator(".file-cell .error").wait_for(timeout=PYTHON_START)
+    yield "a .py file with an error under it"
 
 
 @pytest.mark.parametrize("walk", [pages_about_dewcode, my_work, pytest.param(a_notebook, marks=needs_python)])

@@ -95,7 +95,12 @@ def install(work: str = _work) -> None:
 
 
 def forget() -> None:
-    """Drop every reading, as Restart does."""
+    """Drop every module read from My work, so the next import reads it afresh."""
+    for name, module in list(sys.modules.items()):
+        about = getattr(module, "__dict__", {})
+        # A folder of modules has no file of its own, only a path.
+        if any(isinstance(p, str) and _inside(p) for p in (about.get("__file__"), *(about.get("__path__") or ()))):
+            del sys.modules[name]
     _read.clear()
     _came.clear()
 

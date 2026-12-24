@@ -32,7 +32,7 @@ def test_code_runs_where_the_service_worker_is_blocked_and_what_can_t_work_says_
     loop.locator(".run-button").click()
     expect(loop.locator(".output")).to_contain_text("begun")
     page.locator(".stop").click()
-    expect(loop.locator(".output")).to_contain_text("names made by earlier cells are gone")
+    expect(loop.locator(".output")).to_contain_text("names your code had made are gone")
     assert "NameError" in output(run(page, add_cell(page, "python", "n")))
 
 

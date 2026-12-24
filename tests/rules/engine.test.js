@@ -109,7 +109,7 @@ test("where the page can't interrupt Python, Stop starts it again and says what 
   await soon();
   engine.stop();
   await soon();
-  assert.match(first.told[0].text, /names made by earlier cells are gone/);
+  assert.match(first.told[0].text, /names your code had made are gone/);
   assert.equal(first.end.restarted, true);
   assert.equal(workers.length, 2);
 });

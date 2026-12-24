@@ -6,13 +6,14 @@ import { el } from "./ui.js";
 
 // The title: the folder the page's file is in, its name in a box to change,
 // what is wrong with a name typed there, whether it is saved, and room for
-// the ways to look at it. When a name typed is taken up is the page's to say.
-export function titleBlock({ name, label, whereTip, viewsLabel }) {
+// the ways to look at it, if viewsLabel names them. When a name typed is taken
+// up is the page's to say.
+export function titleBlock({ name, label, whereTip, viewsLabel = null }) {
   const where = el("code", { "data-tip": whereTip });
   const input = el("input", { class: "nb-name", value: name, "aria-label": label, spellcheck: "false" });
   const note = el("p", { class: "name-note", role: "alert", hidden: "" });
   const saved = el("p", { class: "saved-note", "aria-live": "polite" });
-  const views = el("div", { class: "segmented view-switch", role: "group", "aria-label": viewsLabel });
+  const views = viewsLabel && el("div", { class: "segmented view-switch", role: "group", "aria-label": viewsLabel });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
   return {
     where, input, saved, views,

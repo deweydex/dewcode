@@ -167,10 +167,6 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
         expect(cell.locator(".output")).to_contain_text("from last week")   # what it showed is not lost
         expect(cell.locator(".cell-count")).to_have_text("[3]")
         expect(page.locator(".stop")).to_be_hidden()
-    page.get_by_role("group", name="Show the notebook as").get_by_role("button", name="File").click()
-    page.locator(".file-cell .run-button").click()
-    expect(page.locator(".file-cell .output")).to_contain_text("Python could not start")
-    page.get_by_role("group", name="Show the notebook as").get_by_role("button", name="Cells").click()
     page.reload()
     expect(cell.locator(".output")).to_have_text("from last week")
     # Once it can be reached, Run is all it takes.
