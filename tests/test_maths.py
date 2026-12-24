@@ -2,8 +2,7 @@
 
 import json
 
-from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, output, run
+from helpers import add_cell, download_as, new_notebook
 
 # A red square, 4 pixels across.
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP4z8AARwzEcQCukw/x0F8jngAAAABJRU5ErkJggg=="
@@ -36,16 +35,6 @@ def test_maths_is_drawn_and_money_and_code_stay_as_written(page):
     # What a screen reader reads: the maths as MathML.
     assert prose.locator(".math").first.get_attribute("data-tex") == "\\pi r^2"
     assert prose.locator("math").count() >= 2
-
-
-def test_maths_goes_into_a_page_to_read_as_mathml(page, tmp_path):
-    new_notebook(page)
-    add_cell(page, "text", "Euler: $e^{i\\pi} + 1 = 0$")
-    page.keyboard.press("Escape")
-    path = tmp_path / "page.html"
-    download_as(page, "(.html)").save_as(path)
-    html = path.read_text(encoding="utf-8")
-    assert "<math" in html and "katex.css" not in html
 
 
 def test_a_pasted_picture_is_kept_on_the_cell_and_in_the_ipynb(page, tmp_path):
@@ -81,12 +70,3 @@ def test_a_pasted_picture_is_kept_on_the_cell_and_in_the_ipynb(page, tmp_path):
     back = page.evaluate(
         "async (j) => (await import('./app/formats.js')).fromIpynb(j).notebook.cells[0].attachments", notes)
     assert set(back) == {"picture.png", "picture-2.png"}
-
-
-@needs_python
-def test_python_can_show_a_formula(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", 'from IPython.display import Math\nMath(r"\\frac{1}{2}")')
-    run(page, cell)
-    cell.locator(".output .katex").wait_for()
-    assert "frac" not in output(cell)

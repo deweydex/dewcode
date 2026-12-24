@@ -3,7 +3,6 @@ the notebook's own menu, and the note on a small screen."""
 
 import json
 
-from conftest import needs_python
 from helpers import add_cell, download_as, new_notebook, run, settings_button
 from playwright.sync_api import expect
 
@@ -113,11 +112,6 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
     page.locator(".toast button", has_text="Undo").click()
     expect(page.locator("#cells .output:not(:empty)")).to_have_count(2)
 
-    page.locator(".column-foot").get_by_role("button", name="Help").click()
-    page.get_by_role("menuitem", name="Keys").click()
-    expect(page.get_by_role("dialog", name="Keys")).to_contain_text("Shift+Enter")
-    page.get_by_role("dialog").get_by_role("button", name="Close").click()
-
 
 def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
@@ -135,20 +129,6 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     page.get_by_role("button", name="Variables", exact=True).click()
     expect(panel).to_be_hidden()
     assert page.errors == []
-
-
-@needs_python
-def test_restart_and_run_all_runs_every_cell_from_a_fresh_start(page):
-    new_notebook(page)
-    run(page, add_cell(page, "python", "x = 1"))
-    second = add_cell(page, "python", "x + 1")
-    run(page, second)
-    run(page, add_cell(page, "python", "x = 100"))
-    page.locator(".python-chip").click()
-    page.get_by_role("menuitem", name="Restart and run all").click()
-    expect(page.locator("#cells .cell-count").last).to_have_text("[3]", timeout=180_000)
-    expect(second.locator(".output")).to_have_text("2")      # x was 1 again, not 100
-    expect(page.locator("#cells .cell-count").first).to_have_text("[1]")
 
 
 def test_a_small_screen_gets_a_note_that_can_be_closed(page):

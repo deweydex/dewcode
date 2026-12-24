@@ -4,7 +4,7 @@ bar's right end;
 right-click on a cell; and Show me, which opens where an action lives."""
 
 from helpers import add_cell, new_notebook, settings_button
-from mywork import find, item, named_notebook, option
+from mywork import find, named_notebook, option
 from playwright.sync_api import expect
 
 
@@ -57,14 +57,4 @@ def test_find_does_an_action_or_shows_where_it_lives(page):
     find(page, "preferences")
     page.keyboard.press("Shift+Enter")
     expect(settings_button(page)).to_be_focused()
-    assert page.errors == []
-
-
-def test_download_or_share_from_another_notebooks_row_opens_it_there(page):
-    named_notebook(page, "First")
-    named_notebook(page, "Second")
-    item(page, "First").locator(":scope > .tree-row .column-more").click()
-    page.get_by_role("menuitem", name="Download or share…").click()
-    expect(page.locator(".nb-name")).to_have_value("First")
-    expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
     assert page.errors == []

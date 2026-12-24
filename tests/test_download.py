@@ -6,7 +6,7 @@ import json
 import zipfile
 
 from helpers import add_cell, download_as
-from mywork import lab_beside_week_2, named_notebook
+from mywork import lab_beside_week_2, row_menu
 from playwright.sync_api import expect
 
 
@@ -55,37 +55,36 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     assert page.errors == []
 
 
-def test_a_notebook_alone_is_first_when_it_uses_no_files_and_the_last_choice_is_kept(page, tmp_path):
-    named_notebook(page, "Essay")
-    add_cell(page, "python", "print('no files here')")
-    dialog = window(page)
-    expect(dialog.get_by_role("radio", name="Essay alone (.ipynb)")).to_be_checked()
-    # Only the forms that apply are offered, with a line for someone asked for a .zip.
-    expect(dialog.get_by_role("radio", name="Essay and the files it uses (.zip)")).to_have_count(0)
-    expect(dialog.locator("input:disabled")).to_have_count(0)
-    expect(dialog.locator(".download-files-box")).to_have_count(0)
-    expect(dialog.locator(".download-no-files")).to_contain_text("Essay")
-    expect(dialog.get_by_label("File name")).to_have_value("Essay.ipynb")
-    # A name the student writes is the one used.
-    download = download_as(page, "(.html)", file_name="Essay for marking")
-    assert download.suggested_filename == "Essay for marking.html"
-    dialog = window(page)
-    expect(dialog.get_by_role("radio", name="A page to read (.html)")).to_be_checked()
-    expect(dialog.get_by_label("File name")).to_have_value("Essay.html")
-    assert page.errors == []
-
-
-def test_a_notebook_sent_alone_for_want_of_files_does_not_leave_out_the_next_ones(page, tmp_path):
+def test_the_likeliest_form_is_offered_first_and_a_choice_is_kept(page, tmp_path):
     lab_beside_week_2(page, tmp_path)
     add_cell(page, "python", "print('no files here')")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    dialog = window(page)
+    # No files, so alone. Only the forms that apply are offered, with a line
+    # for someone asked for a .zip.
+    expect(dialog.get_by_role("radio", name="Lab alone (.ipynb)")).to_be_checked()
+    expect(dialog.get_by_role("radio", name="Lab and the files it uses (.zip)")).to_have_count(0)
+    expect(dialog.locator("input:disabled")).to_have_count(0)
+    expect(dialog.locator(".download-files-box")).to_have_count(0)
+    expect(dialog.locator(".download-no-files")).to_contain_text("Lab")
+    # Sent alone for want of files doesn't leave out the files used later.
     download_as(page, "alone (.ipynb)")
     add_cell(page, "python", 'marks = open("../Week 2/marks.csv").read()')
-    dialog = window(page)
-    expect(dialog.get_by_role("radio", name="Lab and the files it uses (.zip)")).to_be_checked()
+    expect(window(page).get_by_role("radio", name="Lab and the files it uses (.zip)")).to_be_checked()
     # Chosen with the files in sight, alone is a choice, and is kept.
     download_as(page, "alone (.ipynb)")
     expect(window(page).get_by_role("radio", name="Lab alone (.ipynb)")).to_be_checked()
+    # So is any other form. A name the student writes is the one used, once.
+    download = download_as(page, "(.html)", file_name="Lab for marking")
+    assert download.suggested_filename == "Lab for marking.html"
+    dialog = window(page)
+    expect(dialog.get_by_role("radio", name="A page to read (.html)")).to_be_checked()
+    expect(dialog.get_by_label("File name")).to_have_value("Week 3 - Lab.html")
+    assert download_as(page, "The whole of Week 3 (.zip)").suggested_filename == "Week 3.zip"
+    # From another notebook's row, it opens at that notebook.
+    row_menu(page, "Start", "Download or share…")
+    expect(page.locator(".nb-name")).to_have_value("Start")
+    expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
     assert page.errors == []
 
 
@@ -105,9 +104,3 @@ def test_on_a_laptop_the_download_button_is_in_sight_and_stays_put(page, tmp_pat
     dialog.get_by_role("button", name="Copy a link").click()
     expect(dialog.get_by_role("status")).to_be_in_viewport(ratio=1)
     assert page.errors == []
-
-
-def test_the_whole_folder_goes_as_one_zip_named_for_it(page, tmp_path):
-    lab_beside_week_2(page, tmp_path)
-    download = download_as(page, "The whole of Week 3 (.zip)")
-    assert download.suggested_filename == "Week 3.zip"

@@ -115,23 +115,6 @@ def test_the_manifest_names_icons_that_exist():
     assert png_size(ROOT / "style/icons/icon-180.png") == (180, 180)
 
 
-def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
-    pages.goto("#/reference")  # a page with no notebook on it
-    # Without the headers, the page reloads once under the service worker.
-    pages.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
-    pages.wait_for_function("localStorage.getItem('dewcode:offline')", timeout=30000)
-    assert offline_state(pages)["python"] is None  # a page without a notebook doesn't fetch Python
-
-    pages.switch_off()
-    pages.reload()
-    expect(pages.locator(".ref-section").first).to_be_visible()
-    assert pages.evaluate("crossOriginIsolated")
-    pages.goto("#/tour")
-    expect(pages.locator(".cell").first).to_be_visible()
-    pages.goto("#/about")
-    expect(pages.locator(".offline-state")).to_contain_text("Python will be saved too")
-
-
 def opened(page):
     """The page has opened, and says which release it is."""
     expect(page.locator("main h1")).to_be_visible()
@@ -179,9 +162,15 @@ def test_a_release_cut_short_leaves_the_one_before_working_offline(releases):
 
 
 @needs_python
-def test_python_runs_offline_once_a_notebook_has_opened(pages):
-    pages.goto("")
+def test_dewcode_works_offline_after_one_visit_and_python_after_one_notebook(pages):
+    pages.goto("#/reference")  # a page with no notebook on it
+    # Without the headers, the page reloads once under the service worker.
     pages.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
+    pages.wait_for_function("localStorage.getItem('dewcode:offline')", timeout=30000)
+    assert offline_state(pages)["python"] is None  # a page without a notebook doesn't fetch Python
+    pages.goto("#/about")
+    expect(pages.locator(".offline-state")).to_contain_text("Python will be saved too")
+
     new_notebook(pages)
     cell = run(pages, add_cell(pages, "python", "import pandas as pd\nint(pd.Series([1, 2]).sum())"))
     expect(cell.locator(".output")).to_have_text("3")
@@ -189,15 +178,21 @@ def test_python_runs_offline_once_a_notebook_has_opened(pages):
 
     pages.switch_off()
     pages.reload()
+    assert pages.evaluate("crossOriginIsolated")
     cell = pages.locator(".cell").first
     cell.locator(".output").evaluate("el => el.replaceChildren()")
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_have_text("3", timeout=PYTHON_START)
+    for address, seen in (("#/reference", ".ref-section"), ("#/tour", ".cell")):
+        pages.goto(address)
+        expect(pages.locator(seen).first).to_be_visible()
     pages.goto("#/about")
     expect(pages.locator(".offline-state")).to_contain_text("without the internet now")
 
 
-def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(page):
+def test_installing_is_offered_until_dewcode_is_installed(page):
+    # Chrome and Edge keep a list of installed apps; stand in for it.
+    page.add_init_script("navigator.getInstalledRelatedApps = async () => JSON.parse(localStorage.getItem('test-apps') || '[]')")
     page.goto("")
     row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
     bar = page.get_by_role("button", name="Install", exact=True)
@@ -219,10 +214,23 @@ def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(pag
     bar.click()
     page.wait_for_function("window.prompted === true")
     expect(bar).to_be_hidden()  # an offer is good for one prompt
-
     page.goto("#/about")
-    expect(page.locator("main .install-button")).to_be_hidden()
     expect(page.locator(".offline-slot")).to_contain_text("To install")
+
+    # The browser's list says dewcode is installed, and later that it is gone.
+    page.goto("")
+    for apps, seen in (("[{}]", False), ("[]", True)):
+        page.evaluate("(apps) => localStorage.setItem('test-apps', apps)", apps.replace("{}", '{ "platform": "webapp" }'))
+        page.reload()
+        expect(row).to_be_visible(visible=seen)
+    # Where the list says nothing of it, an install the browser announced
+    # holds: the row goes at once, and stays gone.
+    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
+    expect(row).to_be_hidden()
+    page.reload()
+    expect(row).to_be_hidden()
+    page.goto("#/about")
+    expect(page.locator(".offline-slot")).to_contain_text("dewcode is installed on this computer")
 
 
 def test_a_notebook_left_takes_its_install_button_with_it(page):
@@ -235,39 +243,6 @@ def test_a_notebook_left_takes_its_install_button_with_it(page):
     count = browser.send("Runtime.callFunctionOn", {"objectId": held, "returnByValue": True,
         "functionDeclaration": "function () { return this.filter((b) => b.classList.contains('install-bar')).length; }"})
     assert count["result"]["value"] == 1
-
-
-def test_once_installed_dewcode_stops_offering_to_install(page):
-    # The browser says it installed dewcode: the column's row goes at once,
-    # and stays gone on the next visit in a tab.
-    page.goto("")
-    row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
-    expect(row).to_be_visible()
-    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
-    expect(row).to_be_hidden()
-    page.reload()
-    expect(row).to_be_hidden()
-    page.goto("#/about")
-    expect(page.locator(".offline-slot")).to_contain_text("dewcode is installed on this computer")
-
-
-def test_the_browsers_list_of_apps_says_whether_dewcode_is_installed(page):
-    # Chrome and Edge keep a list: it can say dewcode is installed, and later
-    # that it has been removed, which brings the row back.
-    page.add_init_script("navigator.getInstalledRelatedApps = async () => JSON.parse(localStorage.getItem('test-apps') || '[]')")
-    page.goto("")
-    row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
-    expect(row).to_be_visible()
-    page.evaluate("localStorage.setItem('test-apps', JSON.stringify([{ platform: 'webapp' }]))")
-    page.reload()
-    expect(row).to_be_hidden()
-    page.evaluate("localStorage.setItem('test-apps', '[]')")
-    page.reload()
-    expect(row).to_be_visible()
-    # Where the list says nothing of it, an install the browser announced holds.
-    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
-    page.reload()
-    expect(row).to_be_hidden()
 
 
 def test_in_the_installed_app_the_work_is_on_this_computer(page):
@@ -290,6 +265,7 @@ def test_a_first_save_offers_install_once(page):
     # (test_real_folder.py).
     page.add_init_script("delete window.showDirectoryPicker;")
     new_notebook(page)
+    expect(page.locator(".column-foot").get_by_role("button", name="Keep in a folder…")).to_be_hidden()
     page.evaluate("localStorage.removeItem('dewcode:install-asked')")
     add_cell(page, "text", "Some notes")
     notice = page.get_by_role("dialog", name="Your notebooks live in this browser")

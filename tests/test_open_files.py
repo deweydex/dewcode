@@ -86,28 +86,20 @@ def test_the_notebook_left_for_a_file_keeps_its_python_and_sees_the_edit_at_once
     cell = add_cell(page, "python", "import tools\nprint(tools.double(kept))")
     run(page, cell)
     assert "82" in output(cell)
-    # Another notebook is another Python: this one is over.
-    page.goto("#/new")
-    page.wait_for_selector(".empty-notebook")
-    expect(page.locator(".workbench")).to_have_count(1)
-    assert page.errors == []
-
-
-@needs_python
-def test_running_code_can_be_stopped_from_a_files_page(page):
-    lab(page, ("notes.txt", b"words"))
-    cell = add_cell(page, "python", "n = 5\nprint('going')\nwhile True:\n    pass")
-    page.locator(".python-chip", has_text=re.compile("^Python")).wait_for(timeout=180_000)
-    cell.locator(".run-button").click()
-    expect(cell.locator(".output")).to_contain_text("going")  # n has its value by now
+    # Code that is running can be stopped from a file's page.
+    loop = add_cell(page, "python", "print('going')\nwhile True:\n    pass")
+    loop.locator(".run-button").click()
+    expect(loop.locator(".output")).to_contain_text("going")
     open_file(page, "notes.txt")
     page.get_by_role("button", name="Stop").click()
     expect(page.get_by_role("button", name="Stop")).to_be_hidden()
     back(page)
-    expect(cell.locator(".output")).to_contain_text("Stopped")
-    cell = add_cell(page, "python", "print(n)")
-    run(page, cell)
-    assert "5" in output(cell)
+    expect(loop.locator(".output")).to_contain_text("Stopped")
+    assert "41" in output(run(page, add_cell(page, "python", "kept")))
+    # Another notebook is another Python: this one is over.
+    page.goto("#/new")
+    page.wait_for_selector(".empty-notebook")
+    expect(page.locator(".workbench")).to_have_count(1)
     assert page.errors == []
 
 

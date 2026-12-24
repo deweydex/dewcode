@@ -17,7 +17,6 @@ from mywork import (
     item,
     named_notebook,
     new_folder,
-    notebook_here,
     open_row,
     row_menu,
 )
@@ -85,22 +84,6 @@ def test_one_notebook_added_opens_and_several_things_are_added_and_said(page, tm
     assert page.errors == []
 
 
-def test_a_folders_own_add_files_puts_a_zip_in_that_folder(page, tmp_path):
-    named_notebook(page, "Start")
-    new_folder(page, "Term 1")
-    notebook_here(page, "Term 1", "Notes")
-    zipped = str(handout(tmp_path / "Week 3.zip"))
-    # From the +, a handout goes at the top, whatever is on show.
-    add_files(page, [zipped])
-    expect(page.locator(".toast")).to_contain_text("Added Week 3 to My work")
-    row_menu(page, "Week 3", "Delete")
-    # From the folder's own menu, in the folder.
-    add_files(page, [zipped], folder="Term 1")
-    expect(page.locator(".toast")).to_contain_text("Added Week 3 to Term 1")
-    expect_inside(page, "Term 1", ["Week 3", "Notes"])
-    assert page.errors == []
-
-
 def test_files_dropped_on_the_page_are_added_and_not_typed_into_a_cell(page):
     named_notebook(page, "Start")
     cell = add_cell(page, "python", "x = 1")
@@ -133,6 +116,10 @@ def test_a_folder_from_the_computer_is_copied_in_with_what_it_holds(page, tmp_pa
     open_row(page, "pages")
     expect(item(page, "index.html")).to_be_visible()
     expect(item(page, ".git")).to_have_count(0)
+    # From a folder's own menu, what is added goes in that folder.
+    add_files(page, [str(handout(tmp_path / "Week 3.zip"))], folder="Project")
+    expect(page.locator(".toast")).to_contain_text("Added Week 3 to Project")
+    expect_inside(page, "Project", ["pages", "Week 3", "notes"])
     assert page.errors == []
 
 

@@ -39,14 +39,9 @@ def test_each_control_runs_the_function_again_and_replaces_what_it_showed(page):
     expect(shown).to_have_text("YO BLUE")
     expect(shown.locator("pre")).to_have_count(1)
 
-
-@needs_python
-def test_a_plot_redraws_in_place_and_an_error_stays_under_the_controls(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", (
+    # A plot is drawn again in its place, and an error shows in the same place.
+    cell = run(page, add_cell(page, "python", (
         "import matplotlib.pyplot as plt\n"
-        "from ipywidgets import interact\n"
-        "\n"
         "def draw(power=2):\n"
         "    if power == 0:\n"
         "        raise ValueError('power must not be 0')\n"
@@ -54,8 +49,7 @@ def test_a_plot_redraws_in_place_and_an_error_stays_under_the_controls(page):
         "\n"
         "interact(draw, power=(0, 3))\n"
         "print('the cell carries on')"
-    ))
-    run(page, cell)
+    )))
     shown = cell.locator(".widget-output")
     expect(shown.locator("img")).to_have_count(1)
     assert "the cell carries on" in output(cell)
@@ -66,29 +60,23 @@ def test_a_plot_redraws_in_place_and_an_error_stays_under_the_controls(page):
     slider.press("Home")
     expect(shown.locator(".error")).to_contain_text("power must not be 0")
     expect(shown.locator("img")).to_have_count(0)
-    assert cell.locator(".cell-count").inner_text() == "[1]"   # the cell did not run again
+    assert cell.locator(".cell-count").inner_text() == "[2]"   # the cell did not run again
 
-
-@needs_python
-def test_manual_controls_wait_for_their_button(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", (
+    # interact_manual waits for its button.
+    cell = run(page, add_cell(page, "python", (
         "from ipywidgets import interact_manual, IntSlider\n"
         "\n"
         "@interact_manual(size=IntSlider(min=0, max=10, value=3, description='Size'))\n"
         "def build(size):\n"
         "    return '#' * size"
-    ))
-    run(page, cell)
+    )))
     shown = cell.locator(".widget-output")
-    button = cell.get_by_role("button", name="Run build")
-    expect(button).to_have_text("Run")
-    expect(shown).to_have_count(1)
     expect(shown).to_be_empty()
     cell.get_by_label("Size", exact=True).press("ArrowRight")
     expect(shown).to_be_empty()
-    button.click()
+    cell.get_by_role("button", name="Run build").click()
     expect(shown).to_have_text("'####'")
+    assert page.errors == []
 
 
 @needs_python

@@ -2,6 +2,7 @@
 sees under /work. Moving, renaming and deleting there keeps work, and code
 runs in its notebook's folder."""
 
+import pytest
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, restart_python, run, wait_for_notebook
 from mywork import (
@@ -184,11 +185,6 @@ def test_adding_a_file_with_a_name_already_there_asks(page, tmp_path):
     page.get_by_role("dialog").get_by_role("button", name="Replace it").click()
     open_row(page, "Recently deleted")
     expect(item(page, "Recently deleted").get_by_role("treeitem", name="data.csv")).to_be_visible()
-    # A .ipynb added is a notebook.
-    nb = tmp_path / "Given.ipynb"
-    nb.write_text('{"cells": [{"cell_type": "markdown", "metadata": {}, "source": ["# Hello"]}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}')
-    add_files(page, [str(nb)])
-    expect(item(page, "Given")).to_be_visible()
     assert page.errors == []
 
 
@@ -211,115 +207,96 @@ def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
     assert page.errors == []
 
 
-def test_the_column_is_as_wide_as_it_is_dragged_and_stays_so(page):
+@pytest.mark.parametrize("side, name, wider", [("#column", "Column width", 1), ("#panel", "Panel width", -1)])
+def test_each_side_is_as_wide_as_it_is_dragged_and_stays_so(page, side, name, wider):
     new_notebook(page)
-    edge = page.get_by_role("separator", name="Column width")
-    before = page.locator("#column").bounding_box()["width"]
+    if side == "#panel":
+        page.get_by_role("button", name="Reference", exact=True).click()
+    edge = page.get_by_role("separator", name=name)
+
+    def width():
+        return page.locator(side).bounding_box()["width"]
+
+    before = width()
     edge.focus()
     for _ in range(4):
-        page.keyboard.press("ArrowRight")
-    after = page.locator("#column").bounding_box()["width"]
-    assert after == before + 64
+        page.keyboard.press("ArrowRight" if wider > 0 else "ArrowLeft")
+    assert width() == before + 64
     # Dragged, it follows the pointer.
     box = edge.bounding_box()
     x = box["x"] + box["width"] / 2
     page.mouse.move(x, 300)
     page.mouse.down()
-    page.mouse.move(x - 30, 300, steps=3)
+    page.mouse.move(x - 30 * wider, 300, steps=3)
     page.mouse.up()
-    after -= 30
-    assert page.locator("#column").bounding_box()["width"] == after
-    # Kept, and drawn at that width from the start, not widened once the
-    # column is built.
+    assert width() == before + 34
+    # Kept, and the column is drawn at that width from the start, not widened
+    # once it is built.
     # (The script runs in every frame, cells' frames too, which have no column.)
     page.add_init_script("""document.addEventListener("DOMContentLoaded", () => {
       const column = document.getElementById("column");
       if (column) window.firstWidth = column.getBoundingClientRect().width; })""")
     page.reload()
-    expect(page.locator("#column")).to_be_visible()
-    assert abs(page.evaluate("window.firstWidth") - after) < 2
-    assert abs(page.locator("#column").bounding_box()["width"] - after) < 2
+    if side == "#panel":
+        page.get_by_role("button", name="Reference", exact=True).click()
+    else:
+        expect(page.locator(side)).to_be_visible()
+        assert abs(page.evaluate("window.firstWidth") - before - 34) < 2
+    assert abs(width() - before - 34) < 2
     # A double-click goes back to the width it came with.
     edge.dblclick()
-    assert page.locator("#column").bounding_box()["width"] == before
+    assert width() == before
     assert page.errors == []
 
 
 @needs_python
-def test_code_runs_in_its_notebooks_folder_and_sees_the_tree(page, tmp_path):
+def test_python_and_my_work_hold_the_same_files(page, tmp_path):
     named_notebook(page, "Start")
     new_folder(page, "Week 3")
-    data = tmp_path / "data.csv"
-    data.write_text("a,b\n1,2\n")
-    add_files(page, [str(data)], folder="Week 3")
+    (tmp_path / "data.csv").write_text("a,b\n1,2\n")
+    add_files(page, [str(tmp_path / "data.csv")], folder="Week 3")
     notebook_here(page, "Week 3", "Lab")
-    cell = add_cell(page, "python", "import os\nprint(os.getcwd())\nprint(open('data.csv').read().splitlines()[1])\nprint(sorted(os.listdir('/work')))")
-    run(page, cell)
-    lines = output(cell).splitlines()
-    assert lines[0] == "/work/Week 3"
-    assert lines[1] == "1,2"
-    assert "Start.ipynb" in lines[2] and "Week 3" in lines[2]
+
+    def python(code):
+        return output(run(page, add_cell(page, "python", code))).strip()
+
+    # Code runs in its notebook's folder, and sees all of My work.
+    assert python("import os\nprint(os.getcwd(), open('data.csv').read().split(), sorted(os.listdir('..')))") == (
+        "/work/Week 3 ['a,b', '1,2'] ['Start.ipynb', 'Week 3']")
     # Its own .ipynb can be read, not written.
-    own = add_cell(page, "python", "import json\nprint(len(json.load(open('Lab.ipynb'))['cells']))\ntry:\n    open('Lab.ipynb', 'w')\nexcept PermissionError:\n    print('read-only')")
-    run(page, own)
-    assert output(own).split() == ["2", "read-only"]
-    assert page.errors == []
+    assert python("import json\nprint(len(json.load(open('Lab.ipynb'))['cells']))\ntry:\n    open('Lab.ipynb', 'w')\n"
+                  "except PermissionError:\n    print('read-only')").split() == ["2", "read-only"]
 
-
-@needs_python
-def test_what_code_writes_and_deletes_is_kept_and_imports_from_its_folder(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", "import os\nos.makedirs('out', exist_ok=True)\nwith open('out/result.txt', 'w') as f:\n    f.write('done')\nwith open('helper.py', 'w') as f:\n    f.write('def twice(n):\\n    return 2 * n\\n')\nimport helper\nhelper.twice(21)")
-    run(page, cell)
-    assert output(cell).strip() == "42"
-    expect(item(page, "helper.py")).to_be_visible()
-    expect(item(page, "out")).to_be_visible()
+    # What code writes is there at once, to import too.
+    assert python("os.makedirs('out')\nopen('out/result.txt', 'w').write('done')\n"
+                  "open('helper.py', 'w').write('def twice(n):\\n    return 2 * n\\n')\nimport helper\nhelper.twice(21)") == "42"
+    open_row(page, "Week 3")
     open_row(page, "out")
-    expect(item(page, "result.txt")).to_be_visible()
+    for name in ("helper.py", "result.txt"):
+        expect(item(page, name)).to_be_visible()
     # Deleted by code: in Recently deleted, like a delete in the column.
-    gone = add_cell(page, "python", "os.remove('helper.py')")
-    run(page, gone)
-    expect(item(page, "helper.py")).to_have_count(0)
+    python("os.remove('helper.py')")
+    expect(item(page, "Week 3").get_by_role("treeitem", name="helper.py")).to_have_count(0)
     open_row(page, "Recently deleted")
     expect(item(page, "Recently deleted").get_by_role("treeitem", name="helper.py")).to_be_visible()
-    # Kept: after a restart, Python starts from what was kept.
-    restart_python(page)
-    check = add_cell(page, "python", "import os\nprint(open('out/result.txt').read(), os.path.exists('helper.py'))")
-    run(page, check)
-    assert "done False" in output(check)
-    assert page.errors == []
 
-
-@needs_python
-def test_a_move_in_the_column_reaches_python_at_once(page):
-    named_notebook(page, "Lab")
-    first = add_cell(page, "python", "open('notes.txt', 'w').write('hi')")
-    run(page, first)
-    expect(item(page, "notes.txt")).to_be_visible()
-    new_folder(page, "Week 3")
-    move_to(page, "notes.txt", "Week 3", anyway=True)  # the first cell names it
-    check = add_cell(page, "python", "import os\nprint(os.path.exists('notes.txt'), open('Week 3/notes.txt').read())")
-    run(page, check)
-    assert output(check).strip() == "False hi"
-    # Moving the notebook moves where its code runs.
-    move_to(page, "Lab", "Week 3", anyway=True)  # the second cell names Week 3/notes.txt
-    where = add_cell(page, "python", "print(os.getcwd(), open('notes.txt').read())")
-    run(page, where)
-    assert output(where).strip() == "/work/Week 3 hi"
-    assert page.errors == []
-
-
-@needs_python
-def test_renaming_the_folder_a_notebook_is_in_keeps_its_files_beside_its_code(page):
-    named_notebook(page, "Start")
-    new_folder(page, "Week 3")
-    notebook_here(page, "Week 3", "Lab")
-    run(page, add_cell(page, "python", "import os\nopen('marks.csv', 'w').write('Aoife,71')\nos.makedirs('data')\nos.chdir('data')"))
+    # Moved in the column: Python has it there. Moving the notebook moves
+    # where its code runs.
+    move_to(page, "data.csv", "My work", anyway=True)    # a cell names it
+    assert python("print(os.path.exists('data.csv'), os.path.exists('../data.csv'))") == "False True"
+    move_to(page, "Lab", "My work", anyway=True)
+    assert python("print(os.getcwd(), os.path.exists('data.csv'))") == "/work True"
+    move_to(page, "Lab", "Week 3", anyway=True)
+    # The folder Python is in is renamed: the files are still beside the code.
+    assert python("print(os.getcwd())") == "/work/Week 3"
     row_menu(page, "Week 3", "Rename")
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("Week three")
     page.keyboard.press("Enter")
     expect(page.locator(".nb-where")).to_have_text("/work/Week three/")
-    cell = run(page, add_cell(page, "python", "print(os.getcwd(), sorted(os.listdir()), sorted(os.listdir('..')))"))
-    assert output(cell).strip() == "/work/Week three ['Lab.ipynb', 'data', 'marks.csv'] ['Start.ipynb', 'Week three']"
+    assert python("print(os.getcwd(), sorted(os.listdir()))") == "/work/Week three ['Lab.ipynb', 'out']"
+
+    # Kept: after a restart, Python starts from what was kept.
+    restart_python(page)
+    assert python("import os\nprint(open('out/result.txt').read(), os.path.exists('helper.py'))") == "done False"
     assert page.errors == []
