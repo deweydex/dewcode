@@ -113,6 +113,8 @@ def my_work(page):
     open_file(page, "dot.png")
     yield "a picture"
     open_file(page, "page.html")
+    yield "a page that waits for Run"
+    page.locator(".file-made").get_by_role("button", name="Run").click()
     page.locator(".file-page iframe").wait_for()
     yield "an .html file, and the page it makes"
     page.set_viewport_size({"width": 390, "height": 800})

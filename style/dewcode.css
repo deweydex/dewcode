@@ -523,9 +523,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :root[data-run-word="on"] .cell:not(.current) .run-button { color: var(--accent); }
 :root[data-run-word="on"] .cell:not(.current) .run-word { position: static; width: auto; height: auto; clip: auto; }
-.cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
-.cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
-.cell.current .run-button .icon path { fill: currentColor; }
+.page-waits .run-button, .cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
+.page-waits .run-button .icon, .cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
+.page-waits .run-button .icon path, .cell.current .run-button .icon path { fill: currentColor; }
 .run-more { display: none; font: inherit; border: 0; padding: 0 0.45em; border-radius: 0 var(--radius) var(--radius) 0; }
 .cell.current .run-more { display: inline-flex; align-items: center; color: var(--accent-ink); background: var(--accent); border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); }
 .cell.current .run-more:hover { filter: brightness(1.12); }
@@ -547,7 +547,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
 .program > .cell { padding-left: 0; }
 .program > .cell::before { display: none; }
-.cell.current.file-cell .run-button { border-radius: var(--radius); }
+.page-waits .run-button, .cell.current.file-cell .run-button { border-radius: var(--radius); }
 
 /* Code sits in a tinted block; its border is a reader's choice, from none to the strongest. */
 :root { --code-border: color-mix(in srgb, var(--rule) 55%, var(--paper)); --code-border-width: 1px; }
