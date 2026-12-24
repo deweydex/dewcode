@@ -15,7 +15,7 @@
 //
 // Two tabs share one folder: they take turns, and tell each other.
 
-import { onWrite, diskRecord, writeDisk } from "./store.js";
+import * as store from "./store.js";
 import { look, pull, push, Changed, FOLDER } from "./disk.js";
 import { here } from "./offline.js";
 import * as work from "./work.js";
@@ -84,7 +84,7 @@ export const isCurrent = async (chosen) => !!handle && now.kind === "on" && hand
 // Nothing is deleted from either. Gives { notebooks, files, met }.
 export async function connect(chosen, { onStep } = {}) {
   await passing?.catch(() => {});
-  await navigator.locks.request("dewcode-folder", () => writeDisk({ clear: true, put: [{ id: FOLDER, handle: chosen, name: chosen.name }] }));
+  await navigator.locks.request("dewcode-folder", () => store.writeDisk({ clear: true, put: [{ id: FOLDER, handle: chosen, name: chosen.name }] }));
   handle = chosen;
   set({ kind: "on", name: chosen.name, left: [], error: "" });
   const result = await run("look", { onStep, first: true });
@@ -109,7 +109,7 @@ export async function reconnect() {
 // Back to the browser alone. The folder keeps its files, and My work its own.
 export async function leave() {
   await passing?.catch(() => {});
-  await navigator.locks.request("dewcode-folder", () => writeDisk({ clear: true }));
+  await navigator.locks.request("dewcode-folder", () => store.writeDisk({ clear: true }));
   stop();
   channel?.postMessage({ type: "folder" });
 }
@@ -129,7 +129,7 @@ function stop() {
 // Read what is known of the folder: as dewcode opens, and when another tab
 // chose one or let it go.
 async function recall() {
-  const known = await diskRecord(FOLDER).catch(() => null);
+  const known = await store.diskRecord(FOLDER).catch(() => null);
   if (!known) { if (inUse()) stop(); return; }
   handle = known.handle;
   if (!(await allowed(handle).catch(() => false))) { set({ kind: "ask", name: known.name }); return; }
@@ -140,7 +140,7 @@ async function recall() {
 
 export async function startFolder() {
   if (!canUseFolder()) return;
-  onWrite(() => {
+  store.onWrite(() => {
     if (!inUse()) return;
     pending = true;
     if (now.kind === "on" || now.kind === "trouble") soon("push", 200);
@@ -197,7 +197,7 @@ function run(kind = queued || "push", how = {}) {
 
 async function pass(looking, { onStep, first = false } = {}) {
   // Another tab may have let the folder go, or chosen another.
-  const known = await diskRecord(FOLDER);
+  const known = await store.diskRecord(FOLDER);
   if (!known || !handle || !(await handle.isSameEntry(known.handle))) { queued = null; setTimeout(recall, 0); return null; }
   const held = (id) => busy(id) || isWaiting(id);
   let seen = null;
@@ -208,14 +208,14 @@ async function pass(looking, { onStep, first = false } = {}) {
     if (looking) {
       await flushAll();
       pending = false;
-      try { seen = await pull(handle, { held }); } catch (err) {
+      try { seen = await pull(handle, { store, work, held }); } catch (err) {
         if (!(err instanceof Changed)) throw err;
         await new Promise((done) => setTimeout(done, 300));
         continue;
       }
       report(seen, first);
     }
-    const sent = await push(handle, { looked: looking, onStep, onWrote: (...paths) => { for (const p of paths) wrote.set(p, Date.now()); } });
+    const sent = await push(handle, { store, looked: looking, onStep, onWrote: (...paths) => { for (const p of paths) wrote.set(p, Date.now()); } });
     if (sent.again && !looking) { looking = true; continue; }
     if (sent.again || seen?.again) setTimeout(() => soon("look", 0), 3000);
     kept = sent.held;
