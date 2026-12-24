@@ -15,19 +15,17 @@
 // code, the folder on the computer or another tab writes it too, both are kept.
 
 import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
-import { referenceView } from "./reference.js";
 import { renderMarkdown, typeset, headingsIn } from "./markdown.js";
 import { getContent, newId } from "./store.js";
 import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
-import { settingsPanel } from "./settingspanel.js";
-import { drawSidebar, focusTab, sidebarHandle } from "./panel.js";
+import { sidePanel } from "./panel.js";
 import { el, icon, menu, toast } from "./ui.js";
 import { installBarButton } from "./install.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { saver } from "./saver.js";
 import { pageView, isPage } from "./pageview.js";
-import { menuFrom, provide, wordOf } from "./actions.js";
+import { menuFrom, provide } from "./actions.js";
 import {
   kindOf, languageOf, endingOf, readWords, writeWords, withEndings, differenceOf, indentOf,
   hasLineOf, separatorOf, SEPARATORS, readTable, isNumber, codeToRead, sizeWords,
@@ -123,8 +121,6 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     barTools.replaceChildren(...[backLink, ...(from?.tools || []), moreButton].filter(Boolean));
     masthead.replaceChildren(...[barTools, from?.status].filter(Boolean));
   }
-  const panelButton = el("button", { type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar", "data-panel": "reference", "data-word-tip": "", onclick: () => togglePanel("reference") },
-    icon("book"), el("span", { class: "bar-word" }, wordOf("reference")));
   const installSlot = document.getElementById("masthead-install");
 
   function fileMenu(anchor) {
@@ -146,9 +142,8 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   const page = el("div", { class: "notebook file-page" },
     el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, whereLine, el("h1", {}, nameInput), nameNote, savedNote), viewSwitch), reading, body);
   const area = el("div", { class: "notebook-area" }, page);
-  const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
-  const handle = sidebarHandle(sidebar);
-  const workbench = el("div", { class: "workbench", "data-file": id }, area, handle, sidebar);
+  const panel = sidePanel({ language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null), library });
+  const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
   // The notebook this was opened from stays where it is, hidden: taken out of
   // the page, its frames would lose what is in them.
   for (const other of [...main.children]) if (!other.hidden) other.remove();
@@ -269,9 +264,8 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) {
         if (keeper.pending()) base = typed();
         view = null;
-        reference = null;
         draw();
-        renderSidebar();
+        panel.newReference();
       }
     }
     showReading();
@@ -434,38 +428,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     editor.focus();
   }
 
-  // ------------------------------------------------------------ the panel: the Reference and Settings
-
-  let activeTab = "reference";
-  let reference = null;
-  function toggleSidebar(on) {
-    sidebar.hidden = !on;
-    handle.hidden = !on;
-    showPressed();
-    renderSidebar();
-  }
-  function togglePanel(tab) {
-    const shut = !sidebar.hidden && activeTab === tab;
-    activeTab = tab;
-    toggleSidebar(!shut);
-    if (!shut) focusTab(sidebar);
-  }
-  function openPanel(tab) { activeTab = tab; toggleSidebar(true); }
-  function showPressed() {
-    panelButton.setAttribute("aria-expanded", String(!sidebar.hidden && activeTab === "reference"));
-    library.settingsShown(!sidebar.hidden && activeTab === "settings");
-  }
-  function renderSidebar() {
-    if (sidebar.hidden) return;
-    drawSidebar(sidebar, { tabs: [["reference", wordOf("reference")], ["settings", wordOf("settings")]], active: activeTab, close: () => toggleSidebar(false),
-      show: (tab) => { activeTab = tab; showPressed(); renderSidebar(); }, fill: activeTab === "settings" ? (panel) => panel.append(settingsPanel(() => renderSidebar())) : fillReference });
-  }
-  function fillReference(panel) {
-    const takes = words && !looking && TAKES[languageOf(name)];
-    reference ||= referenceView({ language: REFERENCE_FOR[endingOf(name)] || "python", insert: takes ? insertExample : null });
-    panel.classList.add("reference-panel");
-    panel.append(reference);
-  }
+  // An example from the Reference goes in at the cursor, if it is in the file's language.
   function insertExample({ code, lang, block }) {
     if (!TAKES[languageOf(name)]?.includes(lang)) return `That doesn't go in a .${endingOf(name)} file. Copy it instead.`;
     if (!editor) setView("text");
@@ -487,9 +450,9 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   const resized = new ResizeObserver(() => requestAnimationFrame(alignBar));
   document.title = `${name} · dewcode`;
   installSlot?.replaceChildren(installBarButton());
-  mastheadEnd.replaceChildren(panelButton);
+  mastheadEnd.replaceChildren(panel.buttons.reference);
   library.onHeading = goToHeading;
-  library.onSettings = () => { openPanel("settings"); focusTab(sidebar); };
+  library.onSettings = () => panel.openHere("settings");
   showWhere();
   drawBar();
   draw();
@@ -497,7 +460,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   alignBar();
   const asked = library.takePending(id);
   if (asked === "write") editor?.focus();
-  else if (asked === "settings") openPanel("settings");
+  else if (asked === "settings") panel.open("settings");
 
   const unprovide = provide("page", {
     handlers: () => {
@@ -507,30 +470,21 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
         ...own, "file-rename": { run: () => rename() }, ...(from?.handlers() || {}),
         "back-to-notebook": from ? { run: () => { location.hash = from.hash; }, word: () => `Back to ${from.name}` } : null,
         "file-as": !viewSwitch.hidden ? { run: () => setView(other), word: () => (other === "text" ? "Show its text" : `Show as a ${other === "words" ? "page to read" : other}`) } : null,
-        reference: { run: () => openPanel("reference") },
+        reference: { run: () => panel.open("reference") },
       };
     },
     openMenu(which) {
       if (which === "file") { fileMenu(moreButton); return true; }
       return which === "python" && from ? from.openMenu() : false;
     },
-    control: (which) => ({ "back-to-notebook": backLink, "file-as": viewSwitch.querySelector("[aria-pressed=false]"), reference: panelButton, stop: from?.stop })[which] || null,
+    control: (which) => ({ "back-to-notebook": backLink, "file-as": viewSwitch.querySelector("[aria-pressed=false]"), ...panel.buttons, stop: from?.stop })[which] || null,
   });
 
   if (unsaved) edited(); else look();
   return {
     file: { id },
-    openSetting(label) {
-      openPanel("settings");
-      const control = [...sidebar.querySelectorAll(".setting [aria-label]")].find((c) => c.getAttribute("aria-label") === label);
-      const target = control?.matches("input, select, button") ? control : control?.querySelector("button, input, select");
-      target?.scrollIntoView({ block: "nearest" });
-      target?.focus();
-    },
-    openReference(language, entry, section) {
-      openPanel("reference");
-      return reference.showEntry(language, entry, section);
-    },
+    openSetting: panel.openSetting,
+    openReference: panel.openReference,
     goTo() {},
     // The notebook behind this page was deleted, and its Python went with it.
     notebookGone() {

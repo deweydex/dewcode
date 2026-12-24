@@ -1,10 +1,10 @@
-// The notebook page: the cells, its buttons in the bar and the sidebar; Download
+// The notebook page: the cells and its buttons in the bar; Download
 // or share is download.js. main.js calls openNotebook() and later dispose().
 
 import { Engine } from "./engine.js";
 import { javaScriptIn } from "./javascript.js";
 import { createEditor, insertAtCursor } from "./editor.js";
-import { referenceView, KIND_FOR } from "./reference.js";
+import { KIND_FOR } from "./reference.js";
 import { renderMarkdown, typeset, latexAsMarkdown, headingsIn } from "./markdown.js";
 import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
 import { filledIn, oneFolderIn, PAGE_MOST } from "./pagefiles.js";
@@ -18,8 +18,7 @@ import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { loadSettings, updateSettings, onSettings } from "./settings.js";
-import { settingsPanel } from "./settingspanel.js";
-import { drawSidebar, focusTab, sidebarHandle } from "./panel.js";
+import { sidePanel } from "./panel.js";
 import { el, icon, menu, toast, ask, askIn, download, slug } from "./ui.js";
 import { installBarButton } from "./install.js";
 import { offerOnce } from "./keep.js";
@@ -109,7 +108,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const own = mode === "own";
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
-    onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
+    onVariables: (vars) => { variables = vars; panel.changed("variables"); },
     onRestart: () => {
       forgetWidgets();
       noticeAt.clear();
@@ -227,15 +226,6 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   labelRunAll();
   const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => stop() }, icon("stop"), "Stop");
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
-  // What opens the panel on the right sits at the right of the bar, above it:
-  // a button for each of its parts, named for what it shows. The one whose
-  // part is open stays pressed; pressing it again shuts the panel.
-  const panelButton = (id, label, iconName) => el("button", {
-    type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "sidebar",
-    "data-panel": id, "data-word-tip": "", onclick: () => togglePanel(id),
-  }, icon(iconName), el("span", { class: "bar-word" }, label));
-  // Settings opens the panel too, from the bar's right end (library.js).
-  const panelButtons = [panelButton("variables", wordOf("variables"), "variables"), panelButton("reference", wordOf("reference"), "book")];
   // Run all, Python's chip and ⋯: one group, which on a wide window starts
   // where the notebook's title starts (alignBar, below).
   const barTools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": "This notebook" }, runAllButton, stopButton, pythonChip, moreButton);
@@ -246,9 +236,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
   const area = el("div", { class: "notebook-area" }, cellsRoot);
-  const sidebar = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
-  const handle = sidebarHandle(sidebar);
-  const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, handle, sidebar, announcer);
+  // The Reference opens on the language of the cell being worked on.
+  const panel = sidePanel({ own: { variables: drawVariables }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, library });
+  const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   main.replaceChildren(workbench);
   const javaScript = javaScriptIn(workbench);
   takeBar();
@@ -259,11 +249,11 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     barTools.replaceChildren(runAllButton, stopButton, pythonChip, moreButton);
     masthead.replaceChildren(barTools, statusLine);
     installSlot?.replaceChildren(installBarButton());
-    mastheadEnd.replaceChildren(panelButtons[0], panelButtons[1]);
+    mastheadEnd.replaceChildren(...Object.values(panel.buttons));
     sayName();
     library.onKeep = () => openKeepDialog();
     library.onHeading = (i) => goToHeading(i);
-    library.onSettings = () => { openPanel("settings"); focusTab(sidebar); };
+    library.onSettings = () => panel.openHere("settings");
   }
   function leaveBar() {
     // A dialog or menu left open would sit over the next page and block it.
@@ -852,7 +842,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (toFile) showFile(); else showCells();
     [...viewSwitch.children].forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === toFile)));
     labelRunAll();
-    if (activeTab === "reference") renderSidebar();
+    panel.changed("reference");
     announcer.textContent = toFile ? "Shown as one Python file." : "Shown as cells.";
     if (!scrolled) return;
     if (toFile) goToLine(file.editor.state.doc.lineAt(file.editor.state.selection.main.head).number - 1);
@@ -1199,8 +1189,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       stop: { run: () => stop(), when: () => busy },
       restart: { run: () => restart() },
       "restart-run-all": { run: () => restartAndRun(nb.cells), when: () => cells() && !resting },
-      variables: { run: () => openPanel("variables") },
-      reference: { run: () => openPanel("reference") },
+      variables: { run: () => panel.open("variables") },
+      reference: { run: () => panel.open("reference") },
     };
   }
 
@@ -1757,65 +1747,13 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     return engine.restart();
   }
 
-  // ------------------------------------------------------------ sidebar
+  // ------------------------------------------------------------ the panel's own part, and what it asks
 
-  // Files are in the column on the left, with the notebooks.
-  let activeTab = "variables";
-  const TABS = [["variables", "Variables"], ["reference", "Reference"], ["settings", "Settings"]];
-  // The Reference is built once and kept, so its search and scroll survive
-  // switching tabs. It opens on the language of the cell being worked on,
-  // until the reader chooses one.
-  let reference = null;
-  let referenceChosen = false;
-  const REFERENCE_FOR = { python: "python", sql: "sql", javascript: "javascript", web: "web" };
-
-  function toggleSidebar(force) {
-    const open = force ?? sidebar.hidden;
-    sidebar.hidden = !open;
-    handle.hidden = !open;
-    showPressed();
-    if (open) renderSidebar();
-  }
-
-  function togglePanel(id) {
-    if (!sidebar.hidden && activeTab === id) { toggleSidebar(false); return; }
-    openPanel(id);
-    focusTab(sidebar);
-  }
-
-  function showPressed() {
-    for (const b of panelButtons) b.setAttribute("aria-expanded", String(!sidebar.hidden && b.dataset.panel === activeTab));
-    if (!resting) library.settingsShown(!sidebar.hidden && activeTab === "settings");
-  }
-
-  function openPanel(id) {
-    activeTab = id;
-    toggleSidebar(true);
-  }
-
-  function renderSidebar() {
-    if (sidebar.hidden || resting) return;
-    drawSidebar(sidebar, { tabs: TABS, active: activeTab, close: () => toggleSidebar(false),
-      show: (id) => { activeTab = id; showPressed(); renderSidebar(); },
-      fill: { variables: renderVariables, reference: renderReference, settings: renderSettings }[activeTab] });
-  }
-
-  function renderVariables(panel) {
-    if (!variables.length) { panel.append(el("p", { class: "panel-note" }, "Names your code makes appear here after a cell runs.")); return; }
+  function drawVariables(box) {
+    if (!variables.length) { box.append(el("p", { class: "panel-note" }, "Names your code makes appear here after a cell runs.")); return; }
     const table = el("table", { class: "var-table" });
     for (const v of variables) table.append(el("tr", {}, el("td", {}, v.name), el("td", {}, el("div", { class: "type" }, v.type), el("div", { class: "value" }, v.value))));
-    panel.append(table);
-  }
-
-  function renderReference(panel) {
-    const follow = REFERENCE_FOR[current?.kind] || "python";
-    if (!reference) {
-      reference = referenceView({ language: follow, onLanguage: () => { referenceChosen = true; }, insert: insertExample });
-    } else if (!referenceChosen) {
-      reference.setLanguage(follow);
-    }
-    panel.classList.add("reference-panel");
-    panel.append(reference);
+    box.append(table);
   }
 
   // An example from the Reference goes into the cell being worked on when it
@@ -1849,10 +1787,6 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     return `Put in a new ${KINDS[kind].label} cell below.`;
   }
 
-  function renderSettings(panel) {
-    panel.append(settingsPanel(() => renderSidebar()));
-  }
-
   const offSettings = onSettings(() => { for (const cell of [...nb.cells, fileCell]) { showCount(cell); views.get(cell.id)?.syncWebView?.(); scheduleCorner(cell); } });
 
   // ------------------------------------------------------------ download or share
@@ -1876,7 +1810,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     },
     control(name) {
       const view = current && views.get(current.id);
-      return { "run-all": runAllButton, "file-view": viewSwitch.children[file ? 0 : 1], stop: stopButton, variables: panelButtons[0], reference: panelButtons[1],
+      return { "run-all": runAllButton, "file-view": viewSwitch.children[file ? 0 : 1], stop: stopButton, ...panel.buttons,
         "run-cell": view?.root.querySelector(".run-button"), clear: view?.clearButton }[name] || null;
     },
   };
@@ -1888,7 +1822,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   // Asked for from the column before this page was up.
   function doAsked() {
     const asked = library.takePending(nb.id);
-    if (asked === "settings") setTimeout(() => openPanel("settings"), 0);
+    if (asked === "settings") setTimeout(() => panel.open("settings"), 0);
     else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
   }
   doAsked();
@@ -1918,22 +1852,6 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   document.fonts?.ready.then(() => { if (!disposed) onResize(); });
 
   // What Find asks of the page.
-  // A setting: the panel opens at Settings with that setting's control focused.
-  function openSetting(label) {
-    activeTab = "settings";
-    toggleSidebar(true);
-    const control = [...sidebar.querySelectorAll(".setting [aria-label]")].find((c) => c.getAttribute("aria-label") === label);
-    const target = control?.matches("input, select, button") ? control : control?.querySelector("button, input, select");
-    target?.scrollIntoView({ block: "nearest" });
-    target?.focus();
-  }
-  // A topic of the Reference: the panel opens at it, in its language.
-  function openReference(language, entry, section) {
-    activeTab = "reference";
-    referenceChosen = true;
-    toggleSidebar(true);
-    return reference.showEntry(language, entry, section);
-  }
   // A heading, or a line of a cell: scrolled to, with the caret there.
   function goTo({ heading, cell: id, line }) {
     if (heading !== undefined) { outline = outlineNow(); goToHeading(heading); return; }
@@ -1956,8 +1874,8 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   return {
     notebook: nb,
     engine,
-    openSetting,
-    openReference,
+    openSetting: panel.openSetting,
+    openReference: panel.openReference,
     goTo,
     headings: () => outlineNow().map((h) => h.text),
     // For the cell in the band under the mark (app/firstcell.js).
@@ -1975,8 +1893,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       leaveBar();
       unprovide();
       resting = true;
-      sidebar.replaceChildren();
-      sidebar.id = "";
+      panel.rest();
       keeper.flush();
       workbench.hidden = true;
     },
@@ -1984,11 +1901,9 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       resting = false;
       for (const other of [...main.children]) if (other !== workbench) other.remove();
       workbench.hidden = false;
-      sidebar.id = "sidebar";
       takeBar();
       unprovide = provide("page", doings);
-      showPressed();
-      renderSidebar();
+      panel.wake();
       library.setHeadings(outlineNow().map(({ level, text }) => ({ level, text })));
       scheduleOutline();
       for (const view of views.values()) for (const editor of view.editors) editor.requestMeasure();
