@@ -337,10 +337,14 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
 
 def test_typing_in_a_shared_notebook_keeps_every_letter_and_the_cursor(page):
     shared_notebook(page)
+    expect(page.locator(".saved-note")).to_have_text("Not saved yet")
     page.locator(".cell .cm-content").click()
     page.keyboard.press("ControlOrMeta+End")
+    top = page.locator(".cell").bounding_box()["y"]
     page.keyboard.type("\nlet week = 'typed as the copy was being made'", delay=8)
     expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    expect(banner(page)).to_contain_text("This is your own copy now.")
+    assert page.locator(".cell").bounding_box()["y"] == top   # nothing moved under the typing
     page.keyboard.type(" // and after")
     expect(page.locator(".saved-note")).to_have_text("Saving…")
     expect(page.locator(".saved-note")).to_have_text("Saved in this browser")

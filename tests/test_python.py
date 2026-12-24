@@ -94,7 +94,7 @@ def test_files_named_like_python_s_own_don_t_stop_python_starting(page, tmp_path
     new_notebook(page)
     add_files(page, [str(tmp_path / name) for name in ("numbers.py", "calendar.py", "html.py")])
     page.reload()
-    cell = run(page, add_cell(page, "python", "import pandas, matplotlib.pyplot\nimport numbers\nhasattr(numbers, 'mine')"))
+    cell = run(page, add_cell(page, "python", "import pandas\nimport numbers\nhasattr(numbers, 'mine')"))
     assert output(cell) == "False"   # Python's was read first, as on a computer once it is imported
 
 

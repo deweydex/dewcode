@@ -1150,8 +1150,10 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .feedback p.install-steps { color: var(--ink); font-size: 0.92rem; margin-bottom: 0.5rem; }
 .feedback .dialog-actions { margin-top: 0.75rem; }
 .feedback .dialog-actions .icon { width: 1rem; height: 1rem; }
-/* Once, after the first save: low on the left, near Install at the column's foot. */
+/* Once, after the first save: at the top of the column's foot, or low on the
+   left when the column is closed. */
 .install-notice { left: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); }
+.column-foot .install-notice { position: static; width: auto; margin: 0.35rem 0 0.6rem; box-shadow: none; }
 .install-notice p { font-size: 0.86rem; color: var(--ink); }
 /* The My work row is as tall as the panel's tabs, so the two line up. */
 .column-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }

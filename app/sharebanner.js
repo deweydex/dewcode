@@ -52,9 +52,10 @@ export function shareBanner({ nb, earlier, keep, dismissed }) {
 
   return {
     root,
-    // The copy is made. The banner stays as it is until it is dismissed, so
-    // that the cells keep their place under somebody who is typing.
+    // The copy is made. The banner stays, and as tall as it was, until it is
+    // dismissed, so that the cells keep their place under somebody typing.
     kept() {
+      root.style.minHeight = `${root.getBoundingClientRect().height}px`;
       heading.textContent = "This is your own copy now.";
       words.textContent = `It is in My work, ${whereKept()}, and saves itself as you go.`;
       const had = root.contains(document.activeElement) && document.activeElement !== fileButton;

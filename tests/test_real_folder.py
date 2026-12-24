@@ -302,5 +302,10 @@ def test_a_first_save_offers_a_folder_once(folder):
     new_notebook(page)
     add_cell(page, "python", "x = 1")
     notice = page.get_by_role("dialog", name="Keep your work in a folder?")
+    # It covers neither the cells nor the button it is about.
+    page.set_viewport_size({"width": 1536, "height": 730})   # an HD laptop, as Windows sets it up
+    box = notice.bounding_box()
+    assert box["x"] + box["width"] < page.locator(".cell").bounding_box()["x"]
+    assert box["y"] + box["height"] <= page.locator(".column-foot").get_by_role("button", name="Keep in a folder…").bounding_box()["y"]
     notice.get_by_role("button", name="Show me how").click()
     expect(window(page)).to_contain_text("Where to put the folder")
