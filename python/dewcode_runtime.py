@@ -463,7 +463,7 @@ def _report(exc: BaseException, sql: bool = False) -> None:
         te = traceback.TracebackException(type(exc), exc, exc.__traceback__)
         # Only the student's own lines: dewcode's and Pyodide's frames say nothing to them.
         te.stack = traceback.StackSummary.from_list(
-            [frame for frame in te.stack if frame.filename.startswith("<cell") or frame.filename in _files]
+            [frame for frame in te.stack if frame.filename.startswith(("<cell", "<shell")) or frame.filename in _files]
         )
         text = "".join(te.format()).rstrip()
     _send("error", {"ename": type(exc).__name__, "evalue": str(exc),

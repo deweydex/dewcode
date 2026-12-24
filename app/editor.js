@@ -49,7 +49,7 @@ onSettings((s) => {
 });
 
 // language: one of LANGUAGES. keys: { run, runAndNext, escape } handlers;
-// escape gives true if it did something.
+// escape gives true if it did something, and so do enter, up and down.
 // complete: async (code, line, column) => [{label, type}] for Python, or null.
 // paths: { choices(typed) => [{label, kind}], dropped(id) => path or null }, so
 // that a string offers the files reachable from the notebook's folder, and a
@@ -66,6 +66,9 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   const runKeys = Prec.highest(keymap.of([
     { key: "Shift-Enter", run: () => { if (!keys.runAndNext) return false; keys.runAndNext(); return true; } },
     { key: "Mod-Enter", run: () => { if (!keys.run) return false; keys.run(); return true; } },
+    // In the shell. A list of names that is open has these keys first.
+    ...[["Enter", "enter"], ["ArrowUp", "up"], ["ArrowDown", "down"]].filter(([, name]) => keys[name]).map(([key, name]) => (
+      { key, run: (view) => !view.dom.querySelector(".cm-tooltip-autocomplete") && keys[name]() })),
     // Tab indents, so the way out of code by keyboard is Escape, then Tab. An
     // Escape that closes a list of names or the search is only that.
     { key: "Escape", run: (view) => {

@@ -141,7 +141,11 @@ def a_notebook(page):
     page.get_by_role("button", name="Run all").click()
     expect(page.locator(".output .error")).to_be_visible(timeout=PYTHON_START)
     page.get_by_role("button", name="Variables").click()
-    yield "each kind of cell with its output, and Variables"
+    page.locator(".py-shell .cm-content").click()
+    page.keyboard.type("1 / 0")
+    page.keyboard.press("Enter")
+    page.locator(".py-shell .error").wait_for()
+    yield "each kind of cell with its output, Variables and the shell"
     open_settings(page)
     yield "Settings"
     page.locator(".cell").first.get_by_role("button", name="Edit").click()

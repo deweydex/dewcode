@@ -193,6 +193,7 @@ export function openKeys() {
     [`${mod}+Z`, "Undo typing in a cell"],
     ["\u2191 \u2193 on a cell's grip", "Move the cell up or down"],
     [`${mod}+K`, "Find a notebook, a file, a setting or something to do"],
+    ["\u2191 \u2193 in the shell", "Bring back a line already run"],
     ["Shift+F10, or the menu key", "Open the ⋯ of the cell or row you are on"],
   ];
   const dialog = el("dialog", { "aria-labelledby": "keys-title" },

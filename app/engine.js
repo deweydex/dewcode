@@ -184,9 +184,9 @@ export class Engine {
 
   // own: { path, bytes }, the notebook's .ipynb as it now stands, when it has
   // changed since Python last had it. aside: in names of its own, which the
-  // notebook's cells never see.
-  run({ kind, code, number, own = null, aside = false }, handlers) {
-    return this.send({ type: "run", kind, code, number, filename: `<cell ${number}>`, own, aside }, handlers);
+  // notebook's cells never see. shell: a line from the shell, not a cell.
+  run({ kind, code, number, own = null, aside = false, shell = false }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<${shell ? "shell" : "cell"} ${number}>`, own, aside, shell }, handlers);
   }
 
   // The whole notebook as one Python file, under the name it would have.

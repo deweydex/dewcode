@@ -243,7 +243,7 @@ const handlers = {
       } catch { /* its folder is being moved: the next run writes it */ }
     }
     if (msg.kind === "python") await fetchLibraries(msg.code);
-    status(msg.file ? "Running the file" : `Running cell ${msg.number}`);
+    status(msg.file ? "Running the file" : msg.shell ? "Running" : `Running cell ${msg.number}`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
     else if (msg.file) ok = await runtime.run_file(msg.code, msg.filename);
