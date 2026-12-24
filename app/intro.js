@@ -80,7 +80,7 @@ export function introView({ root, toggle, carryOn }) {
   // page is what shows. The plain address only passes through on its way to a
   // notebook.
   window.addEventListener("hashchange", (e) => {
-    if (!root.hidden && !/^(#\/?(help)?)?$/.test(new URL(e.oldURL).hash)) setOpen(false);
+    if (!root.hidden && !/^(#\/?)?$/.test(new URL(e.oldURL).hash)) setOpen(false);
   });
   root.addEventListener("click", (e) => {
     if (e.target.closest("a[href^='#']")) setOpen(false);
@@ -111,7 +111,7 @@ export function introView({ root, toggle, carryOn }) {
 
   let last = null;
   try { last = localStorage.getItem(KEY); } catch { /* storage refused: treat as a first visit */ }
-  if (last ? last === "open" : /^(#\/?(tour|help)?)?$/.test(location.hash)) {
+  if (last ? last === "open" : /^(#\/?(tour)?)?$/.test(location.hash)) {
     const was = toggle.getAttribute("aria-expanded");
     work.ready().catch(() => {}).then(() => { if (toggle.getAttribute("aria-expanded") === was) setOpen(true, { remember: false }); });
   }
@@ -125,7 +125,7 @@ export function introView({ root, toggle, carryOn }) {
 
 // The dewcode drop (dewnote's drop, so the two belong together), with the
 // curly braces of code cut out of it. The braces are the page showing through.
-export function drop() {
+function drop() {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "140 70 232 358");

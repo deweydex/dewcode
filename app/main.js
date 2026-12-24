@@ -8,8 +8,7 @@
 //   #/f/<id>        one of the student's files (app/filepage.js); the notebook
 //                   it was opened from waits behind it, its Python alive
 //   #/start/<file>  a copy of an example, then that copy
-//   #/tour          the Tour, a notebook of how dewcode works (changes not kept);
-//                   #/help, its old address, goes there
+//   #/tour          the Tour, a notebook of how dewcode works (changes not kept)
 //   #/share/<code>  a notebook someone shared (changes not kept)
 //   #/reference     the Reference, on its own page
 //   #/features      what dewcode can do, with a clip of each thing
@@ -173,7 +172,6 @@ async function route() {
   const here = location.hash;
   const toNewest = async () => { const to = await newest(); if (location.hash === here) location.replace(to); };
   if (head === "") { await toNewest(); return; }
-  if (head === "help") { location.replace("#/tour"); return; }
   const page = PAGES.find((p) => p.id === head);
   if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "new") {
@@ -235,7 +233,7 @@ async function route() {
   }
   if (location.hash !== here) return;  // moved on while it loaded
   library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
-  open = openNotebook({ main, masthead, mastheadEnd, notebook: nb, mode, unsaved: !!unsaved, library, onCopy: makeOwnCopy });
+  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, library, onCopy: makeOwnCopy });
   intro.notebook(open);
   shownAt = here;
   doPending(here);
@@ -253,7 +251,7 @@ async function showFile(id, here, saved) {
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
   library.show(here, { from });
-  open = openFile({ main, masthead, mastheadEnd, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
+  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
   shownAt = here;
   doPending(here);
 }

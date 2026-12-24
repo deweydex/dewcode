@@ -225,6 +225,18 @@ def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(pag
     expect(page.locator(".offline-slot")).to_contain_text("To install")
 
 
+def test_a_notebook_left_takes_its_install_button_with_it(page):
+    for _ in range(4):
+        new_notebook(page)
+    # Every one of them the browser still holds, on the page or not.
+    browser = page.context.new_cdp_session(page)
+    kind = browser.send("Runtime.evaluate", {"expression": "HTMLButtonElement.prototype"})["result"]["objectId"]
+    held = browser.send("Runtime.queryObjects", {"prototypeObjectId": kind})["objects"]["objectId"]
+    count = browser.send("Runtime.callFunctionOn", {"objectId": held, "returnByValue": True,
+        "functionDeclaration": "function () { return this.filter((b) => b.classList.contains('install-bar')).length; }"})
+    assert count["result"]["value"] == 1
+
+
 def test_once_installed_dewcode_stops_offering_to_install(page):
     # The browser says it installed dewcode: the column's row goes at once,
     # and stays gone on the next visit in a tab.

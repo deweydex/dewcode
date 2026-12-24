@@ -41,7 +41,7 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.locator(".nb-name").fill("Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
-    page.goto("#/help")  # the Tour's old address
+    page.goto("#/tour")
     expect(page.locator(".nb-name")).to_have_value("Tour")
     page.goto("")
     expect(page.locator(".nb-name")).to_have_value("Mine")
