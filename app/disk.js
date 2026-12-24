@@ -251,10 +251,24 @@ export async function look(root, known = () => false) {
 // the store keeps it. A notebook keeps the name it was given in dewcode if the
 // file's name was made from it.
 function read(path, bytes) {
+<<<<<<< HEAD
   const { kind, name, notebook, files } = readThing({ name: baseOf(path), bytes });
   if (kind === "file") return { kind, name, body: bytes, packed: [] };
   const given = String(notebook.name);
   return { kind, name: !given.includes("/") && safe(given) === name ? given : name, body: { cells: notebook.cells }, packed: files };
+=======
+  const name = baseOf(path);
+  if (/\.ipynb$/i.test(name)) {
+    try {
+      const json = JSON.parse(text(bytes));
+      const { notebook, files } = fromIpynb(json);
+      const stem = name.slice(0, -6);
+      const given = json.metadata?.dewcode?.name;
+      return { kind: "notebook", name: typeof given === "string" && !given.includes("/") && safe(given) === stem ? given : stem, body: { cells: notebook.cells }, packed: files };
+    } catch { /* not a notebook: a file */ }
+  }
+  return { kind: "file", name, body: bytes, packed: [] };
+>>>>>>> origin/main
 }
 
 // Two fingerprints of an item: hash, of the bytes of its file, and says, of
@@ -331,6 +345,7 @@ function stillSo(plan, seen, now, held) {
 
 // ------------------------------------------------------------------ push
 
+<<<<<<< HEAD
 // What changed in My work, out to the folder, in four passes. Before a file is
 // written over, moved or deleted it is looked at, and left alone if the
 // folder's has changed since the two agreed: again then asks for a pull. What
@@ -517,4 +532,149 @@ class ToFolder {
       if (done) await this.forget(r.id);
     }
   }
+=======
+// What changed in My work, out to the folder. Before a file is written over,
+// moved or deleted it is looked at, and left alone if the folder's has changed
+// since the two agreed: { again: true } then asks for a pull. What can't be
+// done because another program has the file open is in held, and the rest goes.
+export async function push(root, { looked = false, onStep = () => {}, onWrote = () => {} } = {}) {
+  const items = new Map((await allItems()).map((i) => [i.id, i]));
+  const base = new Map((await diskRecords()).filter((b) => b.id !== FOLDER).map((b) => [b.id, b]));
+  const live = (item) => !!item && !item.deleted;
+  const out = { again: false, held: [] };
+  const save = async (...records) => { for (const r of records) base.set(r.id, r); await writeDisk({ put: records }); };
+  const forget = async (id) => { base.delete(id); await writeDisk({ drop: [id] }); };
+  const agrees = async (b) => { const s = await statOf(root, b.path); return !!s && s.mtime === b.mtime && s.size === b.size; };
+  const parentOf = (item) => (item.parent && live(items.get(item.parent)) ? item.parent : null);
+  const pathFor = (parent) => (parent ? base.get(parent)?.path : "");
+  // The browser's name for a file held open differs from one computer to the
+  // next, so it is any refusal but the ones that stop everything: no
+  // permission, no room, no folder.
+  const heldUp = (err, what) => {
+    if (err instanceof Changed) out.again = true;
+    else if (!(err instanceof DOMException) || missing(err) || ["NotAllowedError", "QuotaExceededError"].includes(err.name)) throw err;
+    else out.held.push(what);
+  };
+
+  // A free path in the folder for an item, numbered where another item or a
+  // file that isn't shown has the name. One a deleted folder still holds is
+  // free, and a new folder takes over one that is there already. null: there is
+  // something there that My work hasn't seen, so the folder is looked at first.
+  const freePath = async (dir, name, self, isDir = false) => {
+    const used = new Map([...base.values()].filter((b) => b.id !== self).map((b) => [fold(b.path), b]));
+    const own = self ? fold(base.get(self).path) : null;
+    for (let n = 1; ; n++) {
+      const path = join(dir, n === 1 ? name : numbered(name, n));
+      const holder = used.get(fold(path));
+      if (holder?.dir && !live(items.get(holder.id))) { await forget(holder.id); return path; }
+      if (holder) continue;
+      if (fold(path) === own) return path;
+      const there = await whatIsAt(root, path);
+      if (!there || (there.dir && isDir && looked && !self)) return path;
+      if (!looked || (!there.dir && !whyLeftOut(baseOf(path), there.size))) return null;
+    }
+  };
+  // The name an item's file should have, when it had to be numbered and the
+  // other has since gone.
+  const free = async (path, self) => ![...base.values()].some((b) => b.id !== self && fold(b.path) === fold(path)) && !(await whatIsAt(root, path));
+  const misnamed = async (b, name) => baseOf(b.path) !== name && fold(baseOf(b.path)) !== fold(name) && await free(join(dirOf(b.path), name), b.id);
+
+  // Files deleted here go first, so what replaces one can have its name.
+  for (const b of [...base.values()]) {
+    if (b.dir || live(items.get(b.id))) continue;
+    if (await statOf(root, b.path)) {
+      if (!(await agrees(b))) { out.again = true; continue; }
+      onWrote(b.path);
+      try { await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path)); } catch (err) { heldUp(err, { what: "delete", was: b.path }); continue; }
+    }
+    await forget(b.id);
+  }
+
+  const level = (item) => { let n = 0; for (let i = item; i && n < 200; i = items.get(parentOf(i))) n++; return n; };
+  const folders = [...items.values()].filter((i) => i.kind === "folder" && live(i)).sort((a, b) => level(a) - level(b));
+  for (const item of folders) {
+    const parent = parentOf(item);
+    const dir = pathFor(parent);
+    if (dir === undefined) { out.again = true; continue; }
+    const b = base.get(item.id);
+    if (b && b.name === item.name && b.parent === parent && !(await misnamed(b, safe(item.name)))) continue;
+    const path = await freePath(dir, safe(item.name), b ? item.id : null, true);
+    if (path === null) { out.again = true; continue; }
+    onWrote(path);
+    if (!b || b.path === path) {
+      await dirAt(root, path, true);
+      await save({ id: item.id, path, dir: true, name: item.name, parent });
+    } else {
+      onWrote(b.path);
+      // A file changed there and not yet read is moved with the rest, and
+      // still counts as changed: its time is set to one no file has.
+      const inside = [...base.values()].filter((x) => x.path.startsWith(`${b.path}/`));
+      let at = null;
+      try { at = await moveDir(root, b.path, path, new Map(inside.map((x) => [x.path, x]))); } catch (err) {
+        if (missing(err)) { await forget(item.id); out.again = true; } else heldUp(err, { what: "move", was: b.path, to: path, dir: true });
+        continue;
+      }
+      const moved = [{ ...b, path, name: item.name, parent }];
+      for (const x of inside) {
+        const now = at.get(x.path);
+        const unread = !x.dir && (!now || now.changed);
+        if (unread) out.again = true;
+        moved.push({ ...x, path: path + x.path.slice(b.path.length), ...(x.dir ? {} : unread ? { mtime: -1 } : { mtime: now.mtime, size: now.size }) });
+      }
+      await save(...moved);
+    }
+  }
+
+  const files = [...items.values()].filter((i) => i.kind !== "folder" && live(i));
+  const due = [];
+  for (const i of files) {
+    const b = base.get(i.id);
+    if (!b || b.name !== fileNameOf(i) || b.parent !== parentOf(i) || b.updated !== i.updated || await misnamed(b, fileName(i))) due.push(i);
+  }
+  for (const [n, item] of due.entries()) {
+    onStep(n, due.length);
+    const parent = parentOf(item);
+    const dir = pathFor(parent);
+    if (dir === undefined) { out.again = true; continue; }
+    let b = base.get(item.id);
+    const isNew = !b;
+    if (b && !(await agrees(b))) { out.again = true; continue; }
+    const name = fileNameOf(item);
+    if (!b || b.name !== name || b.parent !== parent || baseOf(b.path) !== fileName(item)) {
+      const path = await freePath(dir, fileName(item), b ? item.id : null);
+      if (path === null) { out.again = true; continue; }
+      if (b && path !== b.path) {
+        onWrote(b.path, path);
+        let at = null;
+        try { at = await moveFile(root, b.path, path, b); } catch (err) { heldUp(err, { what: "move", was: b.path, to: path }); continue; }
+        // Saved by another program just before it moved: it counts as changed.
+        b = { ...b, path, name, parent, mtime: at.changed ? -1 : at.mtime, size: at.size ?? b.size };
+        await save(b);
+        if (at.changed) { out.again = true; continue; }
+      } else if (b) { b = { ...b, name, parent }; await save(b); }
+      else b = { id: item.id, path, dir: false, name, parent, hash: null, updated: 0 };
+    }
+    if (b.updated === item.updated) continue;
+    const bytes = bytesOf(item, await getContent(item.id));
+    const hash = await hashOf(bytes);
+    if (hash !== b.hash) {
+      onWrote(b.path);
+      try { b = { ...b, ...(await putFile(root, b.path, bytes, isNew ? null : b)), hash }; } catch (err) { heldUp(err, { what: "save", was: b.path, id: item.id }); continue; }
+    }
+    await save({ ...b, updated: item.updated });
+  }
+  onStep(due.length, due.length);
+
+  // Folders deleted here, deepest first. One that still holds something
+  // dewcode doesn't show stays on the computer.
+  for (const b of [...base.values()].filter((x) => x.dir && !live(items.get(x.id))).sort((x, y) => depth(y.path) - depth(x.path))) {
+    if ([...base.values()].some((r) => r.path.startsWith(`${b.path}/`))) { out.again = true; continue; }
+    onWrote(b.path);
+    try { await (await dirAt(root, dirOf(b.path))).removeEntry(baseOf(b.path)); } catch (err) {
+      if (!missing(err) && err.name !== "InvalidModificationError") { heldUp(err, { what: "delete", was: b.path, dir: true }); continue; }
+    }
+    await forget(b.id);
+  }
+  return out;
+>>>>>>> origin/main
 }
