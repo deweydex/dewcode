@@ -2,6 +2,7 @@
 // or share is download.js. main.js calls openNotebook() and later dispose().
 
 import { Engine } from "./engine.js";
+import { javaScriptIn } from "./javascript.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
 import { renderMarkdown, typeset, latexAsMarkdown, headingsIn } from "./markdown.js";
@@ -33,6 +34,10 @@ export const KINDS = {
   // two parts; with JavaScript as the third it is a Web cell again.
   web: { label: "Web", a: "a", runs: true },
 };
+
+// What a run leaves on a cell: as it is before one, and as it is now.
+const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false });
+const resultOf = ({ outputs, count, ms, ok, stale }) => ({ outputs, count, ms, ok, stale });
 
 // Pictures in text cells: past a megabyte one is drawn again smaller, and
 // past five it is too large to keep.
@@ -108,7 +113,17 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; if (activeTab === "variables") renderSidebar(); },
-    onRestart: () => { forgetWidgets(); noticeAt.clear(); modulesChanged({}); ipynbChanged = false; pythonUsed = false; },
+    onRestart: () => {
+      forgetWidgets();
+      noticeAt.clear();
+      modulesChanged({});
+      ipynbChanged = false;
+      pythonUsed = false;
+      // The numbers begin again, and what the cells show is from before.
+      runCounter = 0;
+      file?.cells.allStale();
+      for (const cell of nb.cells) if (cell.count) { cell.stale = true; showCount(cell); }
+    },
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(changes),
     onModules: (changed) => modulesChanged(changed),
@@ -126,7 +141,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     choices: (typed) => work.tree.pathChoices(typed, folderHere()),
     dropped: (id) => (isLive(work.tree.get(id)) ? work.tree.relativePath(id, folderHere()) : null),
   };
-  engine.start().catch(() => {});
+  engine.start();
 
   // ------------------------------------------------------------ the title
 
@@ -213,7 +228,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     runAllButton.dataset.tip = file ? "Start Python afresh and run the file, top to bottom" : "Run every cell, top to bottom";
   }
   labelRunAll();
-  const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => { stopAll = true; engine.stop(); } }, icon("stop"), "Stop");
+  const stopButton = el("button", { type: "button", class: "stop", hidden: "", "data-tip": "Stop the code that is running", onclick: () => stop() }, icon("stop"), "Stop");
   const moreButton = el("button", { type: "button", class: "quiet", "aria-label": "More for this notebook", "data-tip": "More for this notebook", "aria-haspopup": "menu", onclick: (e) => notebookMenu(e.currentTarget) }, icon("more"));
   // What opens the panel on the right sits at the right of the bar, above it:
   // a button for each of its parts, named for what it shows. The one whose
@@ -238,6 +253,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   const handle = sidebarHandle(sidebar);
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, handle, sidebar, announcer);
   main.replaceChildren(workbench);
+  const javaScript = javaScriptIn(workbench);
   takeBar();
 
   // The bar, the column and the browser's tab are this notebook's while it is
@@ -334,24 +350,12 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     keeper.sayNews("Changed somewhere else just now, and shown as it is.");
   }
 
-  // ------------------------------------------------------------ JavaScript cells
+  // ------------------------------------------------------------ Web cells
 
-  // One sandboxed frame per notebook, so JavaScript cells share their values
-  // the way Python cells do, and none of them can reach this page or its storage.
-  const jsFrame = el("iframe", { sandbox: "allow-scripts", hidden: "", title: "JavaScript cells", srcdoc: JS_FRAME });
-  workbench.append(jsFrame);
-  const jsReady = new Promise((resolve) => { jsFrame.addEventListener("load", resolve, { once: true }); });
-  let jsWaiting = null;
-  const webFrames = new Map();
+  const webFrames = new Map();   // cell id -> the frame its page is in
 
   function onFrameMessage(e) {
     const data = e.data || {};
-    if (e.source === jsFrame.contentWindow && data.dc === 1 && jsWaiting && data.id === jsWaiting.id) {
-      if (data.kind === "done") { const w = jsWaiting; jsWaiting = null; w.resolve(data.ok); }
-      else if (data.kind === "stream") w_out({ type: "stream", name: data.name, text: data.text });
-      else if (data.kind === "result") w_out({ type: "display", data: { "text/plain": data.text } });
-      else if (data.kind === "error") w_out({ type: "error", ename: "Error", text: data.text, hint: "" });
-    }
     if (data.dcweb !== 1) return;
     for (const [id, frame] of webFrames) {
       if (e.source !== frame.contentWindow) continue;
@@ -370,17 +374,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       }
     }
   }
-  const w_out = (o) => jsWaiting?.output(o);
   window.addEventListener("message", onFrameMessage);
-
-  async function runJavaScript(cell, output) {
-    await jsReady;
-    const id = Math.random().toString(36).slice(2);
-    return new Promise((resolve) => {
-      jsWaiting = { id, resolve, output };
-      jsFrame.contentWindow.postMessage({ dc: 1, id, code: cell.source }, "*");
-    });
-  }
 
   // The page, with the files it uses in it. What a cell above has just written
   // is in My work first, so its picture is there to show.
@@ -641,7 +635,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   }
 
   function edited(cell) {
-    if (cell.ran && !cell.stale) { cell.stale = true; showCount(cell); }
+    if (cell.count && !cell.stale) { cell.stale = true; showCount(cell); }
     if (cell.kind === "text") scheduleOutline();
     scheduleSave();
   }
@@ -845,7 +839,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function fileEdited(text) {
     fileCell.source = text;
     nb.cells = file.cells.read(text);
-    fileCell.stale = fileCell.ran && text !== ranText;
+    fileCell.stale = fileCell.count && text !== ranText;
     showCount(fileCell);
     showSkips();
     scheduleOutline();
@@ -879,7 +873,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       hint: "Write Python here. A line that starts # %% starts a new cell.", onChange: fileEdited });
     view.editors = [file.editor];
     fileCell.source = text;
-    fileCell.stale = fileCell.ran && text !== ranText;
+    fileCell.stale = fileCell.count && text !== ranText;
     showCount(fileCell);
     showSkips();
     layout();
@@ -931,39 +925,19 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   async function runFile() {
     if (running) { toast("The code is still running. Wait for it, or press Stop."); return; }
-    running = true;
-    stopAll = false;
-    syncStop();
     const view = views.get(fileCell.id);
     const text = fileCell.source;
-    forgetWidgets(fileCell);
-    modulesUsed(fileCell, []);
-    fileCell.outputs = [];
-    view.output.replaceChildren();
-    view.root.classList.remove("failed");
     // The output is what a run is for: it is brought into sight.
     const show = () => { if (file && view.output.getBoundingClientRect().bottom > innerHeight - 48) view.foot.scrollIntoView({ block: "center" }); };
+    const done = carryOut(fileCell, (handlers) => {
+      if (pythonUsed) restart();   // the file runs once Python is there again
+      pythonUsed = true;
+      return engine.runFile({ code: text, filename: fileName(), own: ownIpynb() }, handlers);
+    });
     show();
-    let result = { ok: false, ms: 0 };
-    try {
-      if (pythonUsed) await restart();
-      if (stopAll) collect(fileCell, { type: "error", ename: "Stopped", text: "Stopped.", hint: "" });
-      else {
-        pythonUsed = true;
-        result = await engine.runFile({ code: text, filename: fileName(), own: ownIpynb() }, {
-          onOutput: (o) => collect(fileCell, o),
-          onInput: (prompt, answer) => askInput(fileCell, prompt, answer),
-          onModules: (used) => modulesUsed(fileCell, used),
-        });
-      }
-    } finally {
-      running = false;
-      syncStop();
-    }
-    if (result.ok && !fileCell.outputs.length) collect(fileCell, { type: "note", text: "The file ran and showed nothing. A file shows only what it is told to: a value on a line of its own, which a cell would show, needs print() here." });
-    ranText = text;
-    Object.assign(fileCell, { count: 1, at: Date.now(), ms: result.ms, ok: result.ok, ran: true, stale: fileCell.source !== text });
-    showCount(fileCell);
+    const { ok, neverRan } = await done;
+    if (!neverRan) ranText = text;
+    if (ok && !fileCell.outputs.length) collect(fileCell, { type: "note", text: "The file ran and showed nothing. A file shows only what it is told to: a value on a line of its own, which a cell would show, needs print() here." });
     show();
   }
 
@@ -1131,18 +1105,26 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // A cell keeps its words when its kind changes; its output belonged to the
   // old kind, so it goes. A Web cell's CSS and JavaScript are kept in case it changes back.
   function changeKind(cell, kind) {
-    const before = cell.kind;
-    if (kind === before) return;
+    if (kind === cell.kind) return;
+    const { kind: before, source, hideCode, hideOutput } = cell;
+    const was = resultOf(cell);
+    const changes = { kind, ...notRun() };
+    if (kind === "web") changes.css = cell.css ?? "";
+    if (!KINDS[kind].runs) changes.hideCode = changes.hideOutput = false;
+    change(cell, changes);
+    toast(`Now ${KINDS[kind].a} ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => {
+      setView(false);
+      change(cell, { kind: before, hideCode, hideOutput, ...was, stale: !!was.count && (was.stale || cell.source !== source) });
+    } });
+  }
+  // What a cell is, changed: it is drawn afresh.
+  function change(cell, changes) {
     dropView(cell);
     modulesUsed(cell, []);
-    cell.kind = kind;
-    if (kind === "web" && cell.css == null) cell.css = "";
-    if (!KINDS[kind].runs) { delete cell.hideCode; delete cell.hideOutput; }
-    Object.assign(cell, { outputs: [], count: null, ms: null, ok: undefined, stale: false, ran: false });
+    Object.assign(cell, changes);
     layout();
     focusCell(cell);
     scheduleSave();
-    toast(`Now ${KINDS[kind].a} ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => { setView(false); changeKind(cell, before); } });
   }
 
   function applyHidden(cell) {
@@ -1168,14 +1150,13 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function clearCell(cell) {
     forgetWidgets(cell);
     modulesUsed(cell, []);
-    Object.assign(cell, { outputs: [], count: null, ms: null, ok: undefined, stale: false });
+    Object.assign(cell, notRun());
     renderOutputs(cell);
     showCount(cell);
-    views.get(cell.id)?.root.classList.remove("failed");
   }
 
   function clearAllOutputs() {
-    const saved = nb.cells.map((c) => [c, { outputs: c.outputs, count: c.count, ms: c.ms, ok: c.ok, stale: c.stale }]);
+    const saved = nb.cells.map((c) => [c, resultOf(c)]);
     nb.cells.forEach(clearCell);
     scheduleSave();
     toast("Every output cleared.", { action: "Undo", onAction: () => {
@@ -1184,21 +1165,21 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     } });
   }
 
-  async function restartAndRunAll() {
+  // Python reads every file as it now is, and has the names a cell needs when
+  // it gets to it.
+  async function restartAndRun(cells) {
     stopAll = true;
+    javaScript.stop();
     await restart();
-    await runAll();
+    await runCells(cells);
   }
 
-  // Restart, and the cells again from the first to this one: Python reads every
-  // file as it now is, and has the names this cell needs when it gets to it.
-  async function restartAndRunTo(cell) {
-    stopAll = true;
-    // The button is about to go: the keyboard stays with the cell.
+  // From the notice under a cell, whose button is about to go: the keyboard
+  // stays with the cell.
+  function restartAndRunTo(cell) {
     const { foot, codeStub } = views.get(cell.id);
     (cell.hideCode ? codeStub : foot.querySelector(".run-button")).focus();
-    await restart();
-    await runRange(0, nb.cells.indexOf(cell));
+    return restartAndRun(nb.cells.slice(0, nb.cells.indexOf(cell) + 1));
   }
 
   // What this notebook's page can do, for its menus, Find and Show me.
@@ -1218,9 +1199,9 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       move: own ? { run: () => library.chooseMove(nb.id) } : null,
       download: { run: () => openKeepDialog() },
       delete: own ? { run: () => library.remove(nb.id) } : null,
-      stop: { run: () => { stopAll = true; engine.stop(); }, when: () => busy },
+      stop: { run: () => stop(), when: () => busy },
       restart: { run: () => restart() },
-      "restart-run-all": { run: () => restartAndRunAll(), when: () => cells() && !resting },
+      "restart-run-all": { run: () => restartAndRun(nb.cells), when: () => cells() && !resting },
       variables: { run: () => openPanel("variables") },
       reference: { run: () => openPanel("reference") },
     };
@@ -1239,8 +1220,8 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     const more = () => views.get(cell.id)?.corner.querySelector(".cell-more");
     return {
       "run-cell": { run: () => runCell(cell), when: runs },
-      "run-above": { run: () => runRange(0, i()), when: runs },
-      "run-below": { run: () => runRange(i(), nb.cells.length - 1), when: runs },
+      "run-above": { run: () => runCells(nb.cells.slice(0, i() + 1)), when: runs },
+      "run-below": { run: () => runCells(nb.cells.slice(i())), when: runs },
       clear: { run: () => { clearCell(cell); scheduleSave(); }, when: () => runs() && !views.get(cell.id)?.clearButton.hidden },
       "hide-code": { run: () => setHidden(cell, "hideCode", !cell.hideCode), when: runs, word: () => (cell.hideCode ? "Show code" : "Hide code") },
       "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
@@ -1704,42 +1685,48 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   async function runCell(cell) {
     if (cell.kind === "text") { renderText(cell); return true; }
     if (running) { toast("A cell is still running. Wait for it, or press Stop."); return false; }
+    const { ok } = await carryOut(cell, async (handlers) => {
+      if (cell.kind === "web") { await renderWeb(cell, views.get(cell.id)); return { ok: true, ms: 0 }; }
+      if (cell.kind === "javascript") return javaScript.run(cell.source, handlers.onOutput);
+      pythonUsed = true;
+      return engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb() }, handlers);
+    });
+    scheduleSave();
+    return ok;
+  }
+
+  // Runs what a cell holds, or the whole file: begin(handlers) sets it going
+  // and gives its result (app/engine.js says what is in one).
+  async function carryOut(cell, begin) {
     running = true;
     syncStop();
-    const view = views.get(cell.id);
+    const { output, root } = views.get(cell.id);
+    const { outputs, source } = cell;
     forgetWidgets(cell);
     modulesUsed(cell, []);
     cell.outputs = [];
-    view.output.replaceChildren();
-    view.root.classList.remove("failed");
-    let ok = true;
-    let ms = 0;
-    const started = performance.now();
+    output.replaceChildren();
+    root.classList.remove("failed");
+    let result;
     try {
-      if (cell.kind === "web") { await renderWeb(cell, view); }
-      else if (cell.kind === "javascript") { ok = await runJavaScript(cell, (o) => collect(cell, o)); ms = Math.round(performance.now() - started); }
-      else {
-        pythonUsed = true;
-        const result = await engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb() }, {
-          onOutput: (o) => collect(cell, o),
-          onInput: (prompt, answer) => askInput(cell, prompt, answer),
-          onModules: (used) => modulesUsed(cell, used),
-        });
-        ok = result.ok; ms = result.ms;
-      }
+      result = await begin({
+        onOutput: (o) => collect(cell, o),
+        onInput: (prompt, answer) => askInput(cell, prompt, answer),
+        onModules: (used) => modulesUsed(cell, used),
+      });
     } finally {
       running = false;
       syncStop();
     }
-    cell.count = ++runCounter;
-    cell.at = Date.now();
-    cell.ms = ms;
-    cell.ok = ok;
-    cell.ran = true;
-    cell.stale = false;
+    if (result.neverRan) {   // what it showed before still stands
+      cell.outputs = outputs;
+      renderOutputs(cell);
+      if (result.why) appendOutput(output, { type: "note", text: result.why });
+      ipynbChanged = true;   // Python never had the .ipynb it would have been given
+    } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
+    else Object.assign(cell, { count: ++runCounter, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
     showCount(cell);
-    scheduleSave();
-    return ok;
+    return result;
   }
 
   // Code that reads this notebook's own .ipynb finds it as it is now.
@@ -1749,25 +1736,28 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     return { path: work.tree.pathOf(nb.id), bytes: bytesOf({ kind: "notebook", name: nb.name }, nb) };
   }
 
-  async function runRange(from, to) {
+  // One after another, until one fails or Stop is pressed: those that were
+  // there as it began, and still are.
+  async function runCells(cells) {
     stopAll = false;
-    for (let i = from; i <= to && i < nb.cells.length; i++) {
-      const cell = nb.cells[i];
-      if (!KINDS[cell.kind].runs) { if (cell.kind === "text") renderText(cell); continue; }
-      const ok = await runCell(cell);
-      if (!ok || stopAll) break;
+    for (const cell of [...cells]) {
+      if (!nb.cells.includes(cell)) continue;
+      if (!await runCell(cell) || stopAll) break;
     }
   }
 
-  function runAll() { return runRange(0, nb.cells.length - 1); }
-  function runWhole() { return file ? runFile() : runAll(); }
+  function runWhole() { return file ? runFile() : runCells(nb.cells); }
 
-  async function restart() {
+  // The running cell ends, and those that were to follow it don't run.
+  function stop() {
+    stopAll = true;
+    engine.stop();
+    javaScript.stop();
+  }
+
+  function restart() {
     showStatus("Starting Python again…", "busy");
-    runCounter = 0;
-    file?.cells.allStale();
-    for (const cell of nb.cells) { if (cell.count) { cell.stale = true; showCount(cell); } }
-    await engine.restart();
+    return engine.restart();
   }
 
   // ------------------------------------------------------------ sidebar
@@ -2028,6 +2018,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       } else keeper.flush();
       offSettings();
       window.removeEventListener("message", onFrameMessage);
+      javaScript.dispose();
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
       offWork();
@@ -2224,30 +2215,3 @@ export function settingsPanel(rerender) {
 }
 
 function formatMs(ms) { return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`; }
-
-// The frame JavaScript cells run in. It has no access to the page: it is
-// sandboxed without allow-same-origin, so it cannot read dewcode's storage.
-const JS_FRAME = `<!doctype html><meta charset="utf-8"><script>
-const send = (m) => parent.postMessage(Object.assign({ dc: 1 }, m), "*");
-const show = (v) => { if (typeof v === "string") return v; try { const s = JSON.stringify(v, null, 2); return s === undefined ? String(v) : s; } catch (e) { return String(v); } };
-let current = null;
-for (const level of ["log", "info", "warn", "error"]) {
-  const original = console[level];
-  console[level] = (...args) => { send({ id: current, kind: "stream", name: level === "log" || level === "info" ? "stdout" : "stderr", text: args.map(show).join(" ") + "\\n" }); original.apply(console, args); };
-}
-addEventListener("error", (e) => send({ id: current, kind: "error", text: String(e.message) }));
-addEventListener("unhandledrejection", (e) => send({ id: current, kind: "error", text: String(e.reason) }));
-addEventListener("message", async (e) => {
-  if (e.source !== parent || !e.data || e.data.dc !== 1) return;
-  current = e.data.id;
-  try {
-    let result = (0, eval)(e.data.code);
-    if (result && typeof result.then === "function") result = await result;
-    if (result !== undefined) send({ id: current, kind: "result", text: show(result) });
-    send({ id: current, kind: "done", ok: true });
-  } catch (err) {
-    send({ id: current, kind: "error", text: (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err)) });
-    send({ id: current, kind: "done", ok: false });
-  }
-});
-</script>`;

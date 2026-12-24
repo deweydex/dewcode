@@ -70,8 +70,11 @@ export function installRow() {
   return row;
 }
 
-// The button in the bar, only while the browser offers to install.
-export function installBarButton() {
+// The button in the bar, only while the browser offers to install: one, which
+// each page puts in its bar.
+let barButton = null;
+export const installBarButton = () => (barButton ||= makeBarButton());
+function makeBarButton() {
   const button = el("button", { type: "button", class: "quiet panel-button install-bar", "data-tip": "Install dewcode as an app" },
     icon("install"), "Install");
   button.addEventListener("click", () => startInstall(button));

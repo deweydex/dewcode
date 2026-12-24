@@ -6,8 +6,13 @@
 //   await engine.callWidget(widgetId, values, { onOutput });   // an interact() control changed
 //   await engine.runFile({ code, filename, own }, { onOutput, onInput });   // File view's Run the file
 //   engine.stop();      // interrupt, or start Python again if it cannot be interrupted
-//   engine.restart();   // forget every name and table
+//   engine.restart();   // forget every name and table; Python that could not start tries again
 //   await engine.change(steps);   // the student changed the tree in the column
+//
+// A run gives { ok, ms }, and says so when it was cut short:
+//   restarted   Python was started again under it
+//   neverRan    it was stopped, or Python could not start, before its turn
+//               came. why: what to tell the student, if there is something.
 //
 // onModules(changed) hears which modules have changed since Python read them,
 // { name: { file, gone } }, as soon as that is known; a run's own onModules
@@ -24,6 +29,13 @@ const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
 const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_modules.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
+// What a student is told when Python could not start.
+export const couldNotStart = () => (navigator.onLine
+  ? `Python could not start. Press Run to try again. If it keeps happening, your network may be blocking ${new URL(PYODIDE_URL).host}, where Python comes from.`
+  : "Your computer is offline, and Python needs the internet to start for the first time. Connect to the internet, then press Run.");
+
+const NEVER_RAN = { ok: false, ms: 0, neverRan: true };
+
 export class Engine {
   constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {}, onModules = () => {} } = {}) {
     this.onStatus = onStatus;
@@ -33,22 +45,25 @@ export class Engine {
     this.onChanges = onChanges;
     this.onModules = onModules;
     this.worker = null;
-    this.ready = null;
-    // Everything sent to Python and not yet done, by id: cells and widget
-    // calls. The worker takes them one at a time, in the order sent.
+    this.ready = null;        // start()'s promise, while Python is starting or has started
+    this.starting = null;     // what settles it, until Python has started or failed to
+    // Everything to be run and not yet done, by id: cells and widget calls.
+    // The worker takes them one at a time, in the order sent.
     this.runs = new Map();    // id -> { resolve, handlers }
     this.asks = new Map();
     this.nextId = 1;
     this.isolated = self.crossOriginIsolated === true;
   }
 
+  // Gives null once Python is ready, or why it could not start, in words for
+  // the student. Asked again after that, it tries again.
   start() {
     if (this.ready) return this.ready;
-    this.worker = new Worker(WORKER_URL);
-    this.worker.onmessage = (e) => this.receive(e.data);
-    this.worker.onerror = (e) => {
-      this.onStatus(`Python stopped: ${e.message || "unknown error"}`, "error");
-      this.readyReject?.(new Error(e.message || "Python stopped"));  // if it was still starting
+    const worker = this.worker = new Worker(WORKER_URL);
+    worker.onmessage = (e) => { if (worker === this.worker) this.receive(e.data); };
+    worker.onerror = (e) => {
+      const why = e.message || "unknown error";
+      if (this.starting) this.failed(why); else this.onStatus(`Python stopped: ${why}`, "error");
     };
     if (this.isolated) {
       // Byte 0 is Python's Stop flag; the number at byte 4 says which run
@@ -56,8 +71,7 @@ export class Engine {
       this.interruptBuffer = new SharedArrayBuffer(8);
       this.inputBuffer = new SharedArrayBuffer(8 + 64 * 1024);
     }
-    this.ready = new Promise((resolve, reject) => { this.readyResolve = resolve; this.readyReject = reject; });
-    const worker = this.worker;
+    this.ready = new Promise((resolve) => { this.starting = resolve; });
     // init is sent once the student's work has been read; changes from the
     // column can follow it at once, without waiting for Python to be ready.
     this.posted = this.files().catch(() => null).then((work) => {
@@ -71,10 +85,31 @@ export class Engine {
     return this.ready;
   }
 
+  // Python could not start: the student hears so where they pressed Run, and
+  // the browser's console has the cause, for whoever looks into it.
+  failed(cause) {
+    console.error(`Python could not start: ${cause}`);
+    const settle = this.starting;
+    this.end("Python could not start");
+    this.onStatus("Python could not start", "error");
+    settle(couldNotStart());
+  }
+
+  // Ends the worker, if there is one. What it was asked goes unanswered.
+  end(why) {
+    clearInterval(this.stopTimer);
+    this.worker?.terminate();
+    this.worker = null;
+    this.ready = null;
+    this.starting = null;
+    for (const ask of this.asks.values()) ask.reject(new Error(why));
+    this.asks.clear();
+  }
+
   receive(msg) {
     switch (msg.type) {
       case "status": this.onStatus(msg.text, msg.state); return;
-      case "ready": this.readyResolve(); return;
+      case "ready": this.starting(null); this.starting = null; return;
       case "reply": {
         const ask = this.asks.get(msg.ask);
         this.asks.delete(msg.ask);
@@ -84,7 +119,7 @@ export class Engine {
       case "fatal": {
         if (msg.ask && this.asks.has(msg.ask)) { this.asks.get(msg.ask).reject(new Error(msg.text)); this.asks.delete(msg.ask); return; }
         const run = this.runs.get(msg.id);
-        if (!run) { this.onStatus(`Python could not start: ${msg.text}`, "error"); this.readyReject?.(new Error(msg.text)); return; }
+        if (!run) { if (this.starting) this.failed(msg.text); return; }
         run.handlers.onOutput({ type: "error", ename: "Error", text: msg.text, hint: "" });
         this.finish(msg.id, { ok: false, ms: 0 });
         return;
@@ -112,14 +147,14 @@ export class Engine {
     run?.resolve(result);
   }
 
-  get busy() { return this.runs.size > 0; }
-
-  async send(message, handlers) {
-    await this.start();
+  send(message, handlers) {
     const id = this.nextId++;
     return new Promise((resolve) => {
       this.runs.set(id, { resolve, handlers });
-      this.worker.postMessage({ ...message, id });
+      this.start().then((why) => {
+        if (why) this.finish(id, { ...NEVER_RAN, why });
+        else if (this.runs.has(id)) this.worker.postMessage({ ...message, id });
+      });
     });
   }
 
@@ -153,7 +188,11 @@ export class Engine {
   // Stop the running cell. Python keeps its names when it can be interrupted;
   // otherwise it starts again, and the cell's output says so.
   stop() {
-    if (!this.busy) return;
+    if (!this.runs.size) return;
+    if (this.starting) {   // nothing has reached Python, so what waits for it is let go
+      for (const id of [...this.runs.keys()]) this.finish(id, NEVER_RAN);
+      return;
+    }
     if (this.isolated) {
       const [running] = this.runs.keys();
       const stopFlag = new Uint8Array(this.interruptBuffer, 0, 1);
@@ -169,41 +208,31 @@ export class Engine {
       if (Atomics.load(flag, 0) === 0) { Atomics.store(flag, 0, 2); Atomics.notify(flag, 0); }
       return;
     }
-    const [first] = this.runs.values();
-    first.handlers.onOutput({
-      type: "error", ename: "Stopped",
-      text: "Stopped. Python had to start again, so names made by earlier cells are gone: run those cells again.",
-      hint: "",
-    });
-    this.restart();
+    this.restart("Stopped. Python had to start again, so names made by earlier cells are gone: run those cells again.");
   }
 
-  restart() {
-    clearInterval(this.stopTimer);
+  // Starts Python afresh, and gives what start() does. words: what is said
+  // under code this cuts short.
+  restart(words = "Stopped. Python was started again while this was running.") {
     const runs = [...this.runs.values()];
     this.runs.clear();
-    this.worker?.terminate();
-    this.worker = null;
-    this.ready = null;
-    for (const ask of this.asks.values()) ask.reject(new Error("Python restarted"));
-    this.asks.clear();
-    for (const run of runs) run.resolve({ ok: false, ms: 0, stopped: true });
+    const { starting } = this;
+    this.end("Python restarted");
+    for (const { handlers, resolve } of runs) {
+      if (!starting) handlers.onOutput({ type: "error", ename: "Stopped", text: words, hint: "" });
+      resolve(starting ? NEVER_RAN : { ok: false, ms: 0, restarted: true });
+    }
     this.onVariables([]);
     this.onRestart();
-    return this.start();
+    const ready = this.start();
+    starting?.(ready);   // whoever waited for the start this cut short waits for this one
+    return ready;
   }
 
-  terminate() {
-    this.worker?.terminate();
-    this.worker = null;
-    this.ready = null;
-    this.posted = null;
-    for (const ask of this.asks.values()) ask.reject(new Error("Python stopped"));
-    this.asks.clear();
-  }
+  terminate() { this.end("Python stopped"); }
 
   async ask(type, extra = {}, transfer = []) {
-    await this.start();
+    if (!this.ready || await this.ready) throw new Error("Python isn't there to ask");
     const ask = this.nextId++;
     return new Promise((resolve, reject) => {
       this.asks.set(ask, { resolve, reject });
