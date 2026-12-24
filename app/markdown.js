@@ -127,3 +127,22 @@ function drawMaths(katex, mark, output) {
   mark.dataset.typeset = "";
   mark.setAttribute("data-tex", tex);
 }
+
+// The headings in a text cell's Markdown, outside code blocks: # to ###, as
+// plain text without the * and ` marks.
+export function headingsIn(source) {
+  const found = [];
+  let fence = null;
+  for (const [at, line] of source.split("\n").entries()) {
+    const f = line.match(/^\s*(`{3,}|~{3,})/);
+    if (f) { if (!fence) fence = f[1][0]; else if (f[1][0] === fence) fence = null; continue; }
+    if (fence) continue;
+    const m = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/);
+    if (m) found.push({ level: m[1].length, text: plain(m[2]), line: at });
+  }
+  return found;
+}
+
+function plain(text) {
+  return text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\$/g, "").trim();
+}
