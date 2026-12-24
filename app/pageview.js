@@ -8,6 +8,7 @@
 // dewcode draws that file in a frame of its own, so a page gets nothing it
 // couldn't be given by its own name.
 
+import { isLive, joinPath } from "./tree.js";
 import * as work from "./work.js";
 import { getContent } from "./store.js";
 import { framePage } from "./webpage.js";
@@ -36,8 +37,8 @@ export function pageView({ id, text }) {
   const node = el("section", { class: "file-made", "aria-label": "The page it makes" },
     el("div", { class: "page-head" }, back, where, change), said);
 
-  const folder = () => work.get(at)?.parent ?? null;
-  const nameOf = (which) => work.relativePath(which, work.get(id)?.parent ?? null);
+  const folder = () => work.tree.get(at)?.parent ?? null;
+  const nameOf = (which) => work.tree.relativePath(which, work.tree.get(id)?.parent ?? null);
 
   function sayWhere() {
     back.hidden = !trail.length;
@@ -45,13 +46,13 @@ export function pageView({ id, text }) {
     where.replaceChildren(...(at === id ? ["The page it makes"] : [el("code", {}, nameOf(at))]));
     change.hidden = at === id;
     change.href = `#/f/${at}`;
-    change.textContent = `Change ${work.get(at)?.name}`;
+    change.textContent = `Change ${work.tree.get(at)?.name}`;
   }
 
   async function draw() {
     const mine = ++turn;
     clearTimeout(timer);
-    if (at !== id && !work.isLive(work.get(at))) { at = id; trail = []; }
+    if (at !== id && !isLive(work.tree.get(at))) { at = id; trail = []; }
     await work.settled();
     const html = at === id ? text() : readWords(await getContent(at).catch(() => null) || new Uint8Array())?.text ?? "";
     const page = html.trim() ? await filledIn({ source: html }, folder(), { blank: true }) : null;
@@ -64,7 +65,7 @@ export function pageView({ id, text }) {
     // So the page below stays still until the new one says how tall it is.
     said.style.minHeight = frame ? `${said.offsetHeight}px` : "";
     tooBig = page.tooBig;
-    frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: `${work.get(at).name}, the page` });
+    frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: `${work.tree.get(at).name}, the page` });
     frame.srcdoc = made;
     said.replaceChildren(frame, ...page.missing.map(missing), ...(tooBig.length
       ? [el("p", { class: "note" }, `Left out: ${tooBig.map((i) => i.name).join(", ")}. A page shown here can carry ${PAGE_MOST / 1024 / 1024} MB of files.`)] : []));
@@ -75,12 +76,12 @@ export function pageView({ id, text }) {
   function missing({ path, folder: base, from = null, line = null }) {
     const code = (words) => el("code", {}, words);
     const cut = path.lastIndexOf("/") + 1;
-    const found = work.named(path.slice(cut)).filter((i) => i.kind === "file");
-    const who = from || work.get(at);
-    const there = work.resolve(path, base);
-    const said = el("p", {}, `${who.name} looked for `, code(path.slice(cut)), " in ", code(work.joinPath(work.folderPath(base), path.slice(0, cut))));
+    const found = work.tree.named(path.slice(cut)).filter((i) => i.kind === "file");
+    const who = from || work.tree.get(at);
+    const there = work.tree.resolve(path, base);
+    const said = el("p", {}, `${who.name} looked for `, code(path.slice(cut)), " in ", code(joinPath(work.tree.pathOf(base), path.slice(0, cut))));
     if (there?.kind === "file") said.append(". It is there, but its name was put together as the JavaScript ran, and a page here is given only the files named in full in its code: write the whole name in quotes somewhere in it.");
-    else if (found.length) said.append(`, and it isn't there. From ${who.name}, its path is `, code(`"${work.relativePath(found[0].id, base)}"`), ".");
+    else if (found.length) said.append(`, and it isn't there. From ${who.name}, its path is `, code(`"${work.tree.relativePath(found[0].id, base)}"`), ".");
     else said.append(`, and there is nothing called ${path.slice(cut)} in My work. Add it with + at the top of the column.`);
     if (line) said.append(` It is named on line ${line}.`);
     return el("div", { class: "error", role: "alert", "data-path": path }, el("div", { class: "missing" }, said));
@@ -99,8 +100,8 @@ export function pageView({ id, text }) {
       return;
     }
     // A folder's address is its index.html, as on a website.
-    const there = work.resolve(path, folder());
-    const item = there?.kind === "folder" ? work.resolve("index.html", there.id) : there;
+    const there = work.tree.resolve(path, folder());
+    const item = there?.kind === "folder" ? work.tree.resolve("index.html", there.id) : there;
     if (item?.kind === "file" && isPage(item.name)) {
       if (item.id === at) return;
       trail.push(at);
@@ -127,7 +128,7 @@ export function pageView({ id, text }) {
     else if (data.kind === "log") print(data.name === "stderr" ? "stderr" : "stdout", String(data.text));
     else if (data.kind === "error") said.append(el("div", { class: "error", role: "alert" }, el("pre", {}, String(data.text))));
     else if (data.kind === "missing" && typeof data.path === "string") {
-      if (tooBig.includes(work.resolve(data.path, folder()))) return;
+      if (tooBig.includes(work.tree.resolve(data.path, folder()))) return;
       if (![...said.querySelectorAll("[data-path]")].some((box) => box.dataset.path === data.path)) said.append(missing({ path: data.path, folder: folder() }));
     } else if (data.kind === "link" && typeof data.to === "string") follow(data.to);
   }

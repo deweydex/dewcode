@@ -1,7 +1,7 @@
 // The addresses a web page's code names: found, and nothing else touched.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inHtml, inCss, inJs, inSet, pathIn, firstScript, pathsOnPage } from "../../app/addresses.js";
+import { inHtml, inCss, inJs, inSet, pathIn, firstScript } from "../../app/addresses.js";
 
 // What was found, as address:line, and the text with NEW put in place of each.
 function changed(read, text) {
@@ -48,9 +48,7 @@ test("an address is a path only when it could name a file here", () => {
   for (const address of ["https://x.org/a.png", "//x.org/a", "data:,a", "#top", "mailto:a@b.c", "", "?page=2"]) assert.equal(pathIn(address), null, address);
 });
 
-test("a Web cell's three parts are read together, its links too", () => {
-  const cell = { source: '<img src="cat.png"><a href="about.html">', css: "p { background: url(cat.png) }", js: "fetch('data/pets.json')" };
-  assert.deepEqual([...pathsOnPage(cell)], ["cat.png", "about.html", "data/pets.json"]);
+test("the first script is found, but not one in a comment", () => {
   assert.equal(firstScript("<!-- <script> --><p></p><script></script>"), 24);
   assert.equal(firstScript("<p>no script</p>"), -1);
 });

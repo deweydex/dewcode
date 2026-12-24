@@ -18,6 +18,7 @@ import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
 import { referenceView } from "./reference.js";
 import { renderMarkdown, typeset } from "./markdown.js";
 import { getContent, newId } from "./store.js";
+import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { drawSidebar, focusTab, settingsPanel, sidebarHandle } from "./notebook.js";
 import { el, icon, menu, toast } from "./ui.js";
@@ -90,7 +91,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   const nameNote = el("p", { class: "name-note", role: "alert", hidden: "" });
   const savedNote = el("p", { class: "saved-note", "aria-live": "polite" });
   const viewSwitch = el("div", { class: "segmented view-switch", role: "group", "aria-label": "Show the file as" });
-  const problemWith = (wanted) => work.nameProblem(wanted, { parent: work.get(id)?.parent ?? null, kind: "file", except: id });
+  const problemWith = (wanted) => work.tree.nameProblem(wanted, "file", work.tree.get(id)?.parent ?? null, id);
   const sayProblem = (problem) => {
     nameNote.hidden = !problem;
     nameNote.textContent = problem || "";
@@ -202,8 +203,8 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   // folder of the notebook that runs it.
   const pathsFrom = () => library.runsIn().folder;
   const paths = {
-    choices: (typed) => work.pathChoices(typed, pathsFrom()),
-    dropped: (other) => (work.isLive(work.get(other)) ? work.relativePath(other, pathsFrom()) : null),
+    choices: (typed) => work.tree.pathChoices(typed, pathsFrom()),
+    dropped: (other) => (isLive(work.tree.get(other)) ? work.tree.relativePath(other, pathsFrom()) : null),
   };
 
   function showText() {
@@ -256,9 +257,9 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   // The tree changed: this file's name, its folder, or what it holds, by code,
   // in the folder on the computer, or in another tab.
   const offWork = work.onChange(() => {
-    const now = work.get(id);
-    if (!work.isLive(now)) return;   // the column goes elsewhere
-    if (from?.id && work.isLive(work.get(from.id)) && work.get(from.id).name !== from.name) { from.name = work.get(from.id).name; drawBar(); }
+    const now = work.tree.get(id);
+    if (!isLive(now)) return;   // the column goes elsewhere
+    if (from?.id && isLive(work.tree.get(from.id)) && work.tree.get(from.id).name !== from.name) { from.name = work.tree.get(from.id).name; drawBar(); }
     showWhere();
     if (now.name !== name) {
       const [was, before] = [languageOf(name), kindOf(name)];
@@ -279,13 +280,13 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
 
   async function look() {
     // Something typed and not yet saved: saving it finds the change, and keeps both.
-    const behind = () => !disposed && !keeper.pending() && work.isLive(work.get(id)) && work.get(id).written !== written;
+    const behind = () => !disposed && !keeper.pending() && isLive(work.tree.get(id)) && work.tree.get(id).written !== written;
     if (!behind()) return;
-    const now = work.get(id).written;
+    const now = work.tree.get(id).written;
     const there = await getContent(id).catch(() => null);
     if (!there || !behind()) return;
     written = now;
-    if (work.same(there, base)) return;
+    if (sameBytes(there, base)) return;
     const was = { ways: !!words, looking };
     base = there;
     const read = kind.text ? readWords(base) : null;
@@ -336,7 +337,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
       if (!address || /^([a-z][a-z\d+.-]*:|\/\/|#)/i.test(address)) return null;
       let path = address.replace(/[?#].*$/, "");
       try { path = decodeURIComponent(path); } catch { /* as it is written */ }
-      return work.resolve(path, work.get(id)?.parent ?? null);
+      return work.tree.resolve(path, work.tree.get(id)?.parent ?? null);
     };
     for (const picture of made.content.querySelectorAll("img[src]")) {
       const found = named(picture.getAttribute("src"));
@@ -393,7 +394,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   function codeHere() {
     if (!base.byteLength || endingOf(name) === "md") return null;
     const { folder } = library.runsIn();
-    return codeToRead(name, work.relativePath(id, folder), { encoding: words?.encoding, separator: kind.view === "table" ? separatorOf(text, name) : "," });
+    return codeToRead(name, work.tree.relativePath(id, folder), { encoding: words?.encoding, separator: kind.view === "table" ? separatorOf(text, name) : "," });
   }
 
   function showReading() {
@@ -482,7 +483,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
     const shift = wide.matches && nameInput.isConnected ? edge - masthead.getBoundingClientRect().left : 0;
     barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
   };
-  const showWhere = () => { whereLine.firstChild.textContent = `${work.folderPath(work.get(id)?.parent ?? null)}/`; };
+  const showWhere = () => { whereLine.firstChild.textContent = `${work.tree.pathOf(work.tree.get(id)?.parent ?? null)}/`; };
   const offFolder = onFolderChange(() => keeper.saySaved());
   const resized = new ResizeObserver(() => requestAnimationFrame(alignBar));
   document.title = `${name} · dewcode`;

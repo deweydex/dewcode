@@ -334,11 +334,7 @@ def test_a_module_changed_in_the_folder_on_the_computer_is_caught(page):
     expect(notices(page)).to_have_count(0)
     write(page, "tools.py", "X = 2\n")
     look(page)
-    until(page, """async (text) => {
-      const work = await import('/app/work.js'); const store = await import('/app/store.js');
-      const it = [...work.all().values()].find((i) => i.name === 'tools.py');
-      return new TextDecoder().decode(await store.getContent(it.id)) === text;
-    }""", "X = 2\n")
+    until(page, "async (text) => (await mine.text('tools.py')) === text", "X = 2\n")
     run(page, cell)
     expect(notice_of(cell)).to_contain_text("tools.py")
     notice_of(cell).get_by_role("button").click()

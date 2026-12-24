@@ -128,14 +128,3 @@ export function firstScript(html) {
   for (let m = tags.exec(html); m; m = tags.exec(html)) if (m[1]?.toLowerCase() === "script") return m.index;
   return -1;
 }
-
-// Every path the parts of a Web cell name, links included: for the warnings
-// about moves (work.js).
-export function pathsOnPage(cell) {
-  const found = new Set();
-  const visit = (address) => { const path = pathIn(address); if (path) found.add(path); };
-  inHtml(cell.source || "", visit);
-  inCss(cell.css || "", visit);
-  inJs(cell.js || "", visit);
-  return found;
-}

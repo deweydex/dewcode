@@ -24,7 +24,9 @@ import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
 import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
-import { saveNotebook, ready as workReady, notebooks, markOpened, onChange, onBothKept, isLive, get as workItem, run as change, planNewFolder, planNewFile } from "./work.js";
+import { isLive } from "./tree.js";
+import { planExample } from "./adding.js";
+import * as work from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
@@ -85,8 +87,8 @@ async function makeOwnCopy(notebook) {
   const copy = structuredClone(notebook);
   copy.id = newId();
   copy.parent = null;
-  copy.created = copy.updated = Date.now();
-  await saveNotebook(copy);
+  copy.updated = Date.now();
+  await work.saveNotebook(copy);
   location.hash = `#/n/${copy.id}`;
   toast(`This is your own copy now. It saves itself ${whereKept()}.`);
 }
@@ -94,9 +96,9 @@ async function makeOwnCopy(notebook) {
 // What was typed in the band's cell, as the start of a notebook of the
 // student's own, with the cursor in it.
 async function carryOn(code) {
-  await workReady().catch(() => {});
+  await work.ready().catch(() => {});
   const nb = blankNotebook(undefined, [newCell("python", code)]);
-  await saveNotebook(nb).catch(() => {});
+  await work.saveNotebook(nb).catch(() => {});
   go(`#/n/${nb.id}`, () => document.querySelector("#cells .cm-content")?.focus());
 }
 
@@ -143,8 +145,8 @@ const PAGE_BODIES = {
 // The notebook opened or changed last in this browser, or the Tour when there
 // is none: on a first visit, under the band with the cell to try (intro.js).
 async function newest() {
-  await workReady().catch(() => {});
-  const list = notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
+  await work.ready().catch(() => {});
+  const list = work.tree.notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
   return list.length ? `#/n/${list[0].id}` : "#/tour";
 }
 
@@ -175,9 +177,9 @@ async function route() {
   const page = PAGES.find((p) => p.id === head);
   if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "new") {
-    await workReady().catch(() => {});
+    await work.ready().catch(() => {});
     const nb = blankNotebook(undefined, [], library.here());
-    await saveNotebook(nb).catch(() => {});
+    await work.saveNotebook(nb).catch(() => {});
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
   }
@@ -186,16 +188,9 @@ async function route() {
     if (!entry) { showNotFound("That example isn't one of dewcode's."); return; }
     const { notebook: nb, files } = await fetchNotebook(`starters/${entry.file}`);
     nb.name = entry.title;
-    nb.parent = library.here();
-    // One that comes with files gets a folder of its own to hold them, at the
-    // top of My work. Started again it gets a second folder, so neither copy
-    // can change the other's.
-    if (files.length) {
-      await workReady();
-      nb.parent = (await change(() => planNewFolder(null, entry.title))).item.id;
-      for (const { name, bytes, folder } of await library.besideAt(nb.parent, files)) await change(() => planNewFile(folder, name, bytes));
-    }
-    await saveNotebook(nb);
+    await work.ready();
+    if (files.length) await work.run(() => planExample(work.tree, nb, files));
+    else await work.saveNotebook(Object.assign(nb, { parent: library.here() }));
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
   }
@@ -210,7 +205,7 @@ async function route() {
     open = resting.page;
     resting = null;
     shownAt = here;
-    if (head === "n") markOpened(arg);
+    if (head === "n") work.markOpened(arg);
     open.wake();
     intro.notebook(open);
     doPending(here);
@@ -225,7 +220,7 @@ async function route() {
     unsaved = await left(arg);
     nb = unsaved || await getNotebook(arg).catch(() => null);
     if (!nb) { showNotFound(installed() ? "There's no notebook at this address on this computer." : "There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
-    markOpened(arg);
+    work.markOpened(arg);
   } else if (head === "tour") {
     ({ notebook: nb } = await fetchNotebook("notebooks/tour.ipynb"));
     if (installed()) inTheApp(nb);
@@ -247,9 +242,9 @@ async function route() {
 }
 
 async function showFile(id, here, saved) {
-  await workReady().catch(() => {});
+  await work.ready().catch(() => {});
   await saved;   // the file before this one, if it was being typed in
-  const item = workItem(id);
+  const item = work.tree.get(id);
   if (location.hash !== here) return;
   if (item?.kind === "notebook" && isLive(item)) { location.replace(`#/n/${id}`); return; }
   const unsaved = await left(id);
@@ -258,7 +253,7 @@ async function showFile(id, here, saved) {
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
   library.show(here, { from });
-  open = openFile({ main, masthead, mastheadEnd, item: workItem(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
+  open = openFile({ main, masthead, mastheadEnd, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
   shownAt = here;
   doPending(here);
 }
@@ -318,13 +313,13 @@ window.addEventListener("hashchange", async () => {
 document.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 // The notebook behind a file was deleted, or its folder was; once its own page
 // has heard, it goes.
-onChange(() => queueMicrotask(() => {
-  if (!resting?.id || isLive(workItem(resting.id))) return;
+work.onChange(() => queueMicrotask(() => {
+  if (!resting?.id || isLive(work.tree.get(resting.id))) return;
   letRestGo();
   open?.notebookGone?.();
 }));
 // Something was written in two places at once, a tab or code being one of them.
-onBothKept(({ name, other }) => toast(`${name} was changed somewhere else while you were writing in it. Both are kept: ${name} is yours, and ${other} is the other one.`, { timeout: 0 }));
+work.onBothKept(({ name, other }) => toast(`${name} was changed somewhere else while you were writing in it. Both are kept: ${name} is yours, and ${other} is the other one.`, { timeout: 0 }));
 // The folder on the computer waits for a notebook whose code is running.
 lendBusy((id) => [open, resting?.page].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
 onNotice((words) => toast(words, { timeout: 0 }));
