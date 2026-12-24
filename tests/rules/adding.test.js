@@ -42,6 +42,17 @@ test("a .zip of loose files, or of several folders, becomes a folder with the .z
   assert.deepEqual(shape(thingsIn([file("One/a.csv"), file("Two/b.csv")], "both").things), [["both", ["One/a.csv", "Two/b.csv"]]]);
 });
 
+test("a .zip handed in keeps the name it has in the pile, whatever its folder is called", () => {
+  const named = (zip, folder) => thingsIn([file(`${folder}/Lab.ipynb`), file(`${folder}/data/marks.csv`)], zip).things.map((t) => t.name);
+  assert.deepEqual(named("Sam Okafor - Week 3 - Lab", "Week 3"), ["Sam Okafor - Week 3 - Lab"]);
+  assert.deepEqual(named("Sam Okafor - Week 3 - Lab (2)", "Week 3"), ["Sam Okafor - Week 3 - Lab"]);
+  // Its files were in two folders of My work, so it holds those.
+  assert.deepEqual(named("Week 3 - Lab", "My work"), ["Week 3 - Lab"]);
+  // A teacher's own .zip, or a folder's, is its folder.
+  assert.deepEqual(named("handout", "Week 3"), ["Week 3"]);
+  assert.deepEqual(named("Week 3 (1)", "Week 3"), ["Week 3"]);
+});
+
 test("a .zip from Download all gives each thing in My work, not a folder called My work", () => {
   const { things } = thingsIn([{ path: "My work/Empty/", dir: true }, file("My work/Start.ipynb"), file("My work/Week 3/Lab.ipynb")], "My work - 2026-12-24");
   assert.deepEqual(shape(things), [["Empty", []], "Start.ipynb", ["Week 3", ["Lab.ipynb"]]]);
