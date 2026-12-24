@@ -265,7 +265,16 @@ def test_the_column_is_as_wide_as_it_is_dragged_and_stays_so(page):
     for _ in range(4):
         page.keyboard.press("ArrowRight")
     after = page.locator("#library").bounding_box()["width"]
-    assert after > before + 40
+    assert after == before + 64
+    # Dragged, it follows the pointer.
+    box = edge.bounding_box()
+    x = box["x"] + box["width"] / 2
+    page.mouse.move(x, 300)
+    page.mouse.down()
+    page.mouse.move(x - 30, 300, steps=3)
+    page.mouse.up()
+    after -= 30
+    assert page.locator("#library").bounding_box()["width"] == after
     # Kept, and drawn at that width from the start, not widened once the
     # column is built.
     # (The script runs in every frame, cells' frames too, which have no column.)
@@ -276,6 +285,9 @@ def test_the_column_is_as_wide_as_it_is_dragged_and_stays_so(page):
     expect(page.locator("#library")).to_be_visible()
     assert abs(page.evaluate("window.firstWidth") - after) < 2
     assert abs(page.locator("#library").bounding_box()["width"] - after) < 2
+    # A double-click goes back to the width it came with.
+    edge.dblclick()
+    assert page.locator("#library").bounding_box()["width"] == before
     assert page.errors == []
 
 

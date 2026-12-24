@@ -5,6 +5,7 @@
 
 import { fromIpynb, handInName } from "./formats.js";
 import { fileNameOf, joinPlans } from "./tree.js";
+import { count } from "./words.js";
 
 // What a computer makes that is nobody's work: a Mac's __MACOSX and
 // .DS_Store, Windows' Thumbs.db, Python's and Jupyter's own copies, a file
@@ -16,8 +17,10 @@ const partsOf = (path) => path.split("/").filter((part) => part && part !== ".")
 
 // The things to add from a .zip or a folder on the computer, whose contents
 // are [{ path, bytes } | { path, dir }]: usually one folder. A .zip of loose
-// files becomes a folder called `name`, and one from Download all, whose one
-// folder is My work, gives each thing in it.
+// files becomes a folder called `name`, and one from Download all (My work -
+// 2026-12-24) gives each thing in My work. A .zip handed in is named for the
+// pile (Sam Okafor - Week 3 - Lab), and its folder, Week 3, takes that name,
+// so a class's work arrives side by side.
 //   things: [{ name, bytes } | { name, entries }], each entry's path from
 //   inside its folder. left: how many files were the computer's own.
 export function thingsIn(contents, name) {
@@ -30,7 +33,11 @@ export function thingsIn(contents, name) {
     : { name: first, bytes: inside[0].bytes }));
   const things = each(entries);
   if (things.length > 1 || things[0].bytes) return { things: [{ name, entries }], left };
-  return { things: things[0].name === "My work" ? each(things[0].entries) : things, left };
+  const [folder] = things;
+  const pile = name.replace(/ ?\(\d+\)$/, "");   // the browser's number, on a second download
+  if (folder.name === "My work" && pile.startsWith("My work")) return { things: each(folder.entries), left };
+  const says = folder.name === "My work" || pile.split(" - ").includes(folder.name);
+  return { things: [{ ...folder, name: says ? pile : folder.name }], left };
 }
 
 // A thing with its kind. An .ipynb is a notebook, named without the ending,
@@ -148,8 +155,8 @@ export function planExample(tree, notebook, files) {
 // What was added, in a sentence. added: what planAdd gave, one or more.
 export function addedWords(added, where) {
   const all = added.flatMap(({ came, packed }) => [...came, ...packed]);
-  const count = (kind) => { const n = all.filter((item) => item.kind === kind).length; return n && `${n} ${kind}${n === 1 ? "" : "s"}`; };
-  const amounts = [count("notebook"), count("file")].filter(Boolean).join(" and ");
+  const amounts = ["notebook", "file"].map((kind) => [all.filter((item) => item.kind === kind).length, kind])
+    .filter(([n]) => n).map(([n, kind]) => count(n, kind)).join(" and ");
   if (added.length > 1) return `Added ${amounts} to ${where}.`;
   const { item } = added[0];
   return `Added ${fileNameOf(item)} to ${where}${item.kind === "folder" ? `: ${amounts || "nothing in it"}` : ""}.`;

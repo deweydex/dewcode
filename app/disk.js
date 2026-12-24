@@ -254,7 +254,7 @@ function read(path, bytes) {
   const { kind, name, notebook, files } = readThing({ name: baseOf(path), bytes });
   if (kind === "file") return { kind, name, body: bytes, packed: [] };
   const given = String(notebook.name);
-  return { kind, name: !given.includes("/") && safe(given) === name ? given : name, body: { cells: notebook.cells, format: 1 }, packed: files };
+  return { kind, name: !given.includes("/") && safe(given) === name ? given : name, body: { cells: notebook.cells }, packed: files };
 }
 
 // Two fingerprints of an item: hash, of the bytes of its file, and says, of

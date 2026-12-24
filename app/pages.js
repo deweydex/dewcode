@@ -8,7 +8,7 @@
 
 import { el } from "./ui.js";
 import { LINKS, PYODIDE_URL } from "./config.js";
-import { here, installed } from "./offline.js";
+import { installed } from "./offline.js";
 
 export const PAGES = [
   { id: "features", name: "What dewcode can do" },
@@ -23,14 +23,12 @@ const bare = (address) => address.replace(/^https?:\/\//, "").replace(/\/$/, "")
 //   data-link="author"   the address, from app/config.js
 //   data-host="author"   that address as words
 //   data-site            where this dewcode came from; data-python, where Python does
-//   data-here            "in this browser" in a tab, "on this computer" in the app
 //   data-in="tab"        said only in a tab, or only in the "app"
-export function fill(page) {
+function fill(page) {
   for (const a of page.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
   for (const words of page.querySelectorAll("[data-host]")) words.textContent = bare(LINKS[words.dataset.host]);
   for (const words of page.querySelectorAll("[data-site]")) words.textContent = location.host;
   for (const words of page.querySelectorAll("[data-python]")) words.textContent = new URL(PYODIDE_URL, location.href).host;
-  for (const words of page.querySelectorAll("[data-here]")) words.textContent = here();
   for (const words of page.querySelectorAll("[data-in]")) if (words.dataset.in !== (installed() ? "app" : "tab")) words.remove();
   return page;
 }

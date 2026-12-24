@@ -8,97 +8,87 @@ the service worker kept."""
 
 from __future__ import annotations
 
-import functools
 import json
 import struct
-import sys
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import time
 from pathlib import Path
 from typing import ClassVar
 
-import conftest
 import pytest
-from conftest import needs_python
+from conftest import PagesHandler, needs_python, serving
+from gather_site import fingerprint, gather
 from helpers import PYTHON_START, add_cell, new_notebook, run
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
-import offline_files  # noqa: E402
-
-
-class PagesHandler(conftest.Handler):
-    """The test site's handler, less the isolation headers GitHub Pages can't send."""
-
-    def end_headers(self):
-        SimpleHTTPRequestHandler.end_headers(self)
 
 
 @pytest.fixture
 def pages(browser):
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(PagesHandler, directory=str(ROOT)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_address[1]}/"
-    context = browser.new_context(base_url=url)
-    page = context.new_page()
-
-    def switch_off():
-        server.shutdown()
-        server.server_close()
-
-    page.switch_off = switch_off
-    yield page
-    context.close()
-    if server.socket.fileno() != -1:
-        switch_off()
+    with serving(PagesHandler) as server:
+        context = browser.new_context(base_url=server.url)
+        page = context.new_page()
+        page.switch_off = server.switch_off
+        yield page
+        context.close()
 
 
-class KeepingPagesHandler(PagesHandler):
-    """GitHub Pages as it is: a browser may keep each file ten minutes. A path
-    in `changed` answers with those bytes instead of the file, to stand for a
-    new release."""
+class ReleasesHandler(PagesHandler):
+    """GitHub Pages as it is, where a browser may keep each file ten minutes,
+    and as a release changes some of what it serves."""
 
-    changed: ClassVar[dict[str, bytes]] = {}
+    release: ClassVar[dict[str, bytes]] = {}
+    slow: ClassVar[dict[str, float]] = {}   # files that take this many seconds to come
+
+    @classmethod
+    def altered(cls):
+        return super().altered() | cls.release
 
     def end_headers(self):
         self.send_header("Cache-Control", "max-age=600")
-        SimpleHTTPRequestHandler.end_headers(self)
+        super().end_headers()
 
     def do_GET(self):
-        body = self.changed.get(self.path.split("?", 1)[0])
-        if body is None:
-            return super().do_GET()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        time.sleep(self.slow.get(self.path.split("?")[0].lstrip("/"), 0))
+        super().do_GET()
 
 
 @pytest.fixture
-def keeping_pages(browser):
-    KeepingPagesHandler.changed = {}
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(KeepingPagesHandler, directory=str(ROOT)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    context = browser.new_context(base_url=f"http://127.0.0.1:{server.server_address[1]}/")
-    yield context.new_page()
-    context.close()
-    server.shutdown()
-    server.server_close()
+def releases(browser):
+    """A page on a site that puts out new releases: page.release("two") makes
+    one whose files need each other, so the page can't open with half of it."""
+    config, main = "app/config.js", "app/main.js"
+    ReleasesHandler.release = {}
+    ReleasesHandler.slow = {}
+    was = {name: ReleasesHandler.altered().get(name) or (ROOT / name).read_bytes() for name in (config, main)}
+
+    def release(name, slow=()):
+        ReleasesHandler.slow = dict(slow)
+        ReleasesHandler.release = {
+            config: was[config] + f'\nexport const {name} = "{name}";\n'.encode(),
+            main: was[main] + f'\nimport {{ {name} }} from "./config.js";\ndocument.documentElement.dataset.release = {name};\n'.encode(),
+        }
+
+    with serving(ReleasesHandler) as server:
+        context = browser.new_context(base_url=server.url)
+        page = context.new_page()
+        page.release = release
+        page.switch_off = server.switch_off
+        yield page
+        context.close()
 
 
 def offline_state(page):
     return page.evaluate("JSON.parse(localStorage.getItem('dewcode:offline') || 'null')")
 
 
-def test_the_offline_list_is_up_to_date():
-    kept = (ROOT / "offline-files.json").read_text(encoding="utf-8")
-    assert kept == offline_files.text(), "run: python tools/offline_files.py"
-    files = json.loads(kept)
-    for needed in ("index.html", "manifest.webmanifest", "app/main.js", "engine/worker.js",
-                   "python/dewcode_runtime.py", "notebooks/tour.ipynb", "reference/python.md", "vendor/editor.js"):
-        assert needed in files
+def test_the_site_gathered_to_publish_has_every_file_it_lists(tmp_path):
+    site = tmp_path / "_site"
+    gather(site)
+    kept = json.loads((site / "offline-files.json").read_text())
+    assert {name: fingerprint((site / name).read_bytes()) for name in kept} == kept
+    assert {"index.html", "app/main.js", "python/dewcode_runtime.py", "reference/python.md", "vendor/editor.js"} <= kept.keys()
+    assert (site / "sw.js").exists() and not (site / "tests").exists()
 
 
 def png_size(path):
@@ -142,19 +132,50 @@ def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
     expect(pages.locator(".offline-state")).to_contain_text("Python will be saved too")
 
 
-def test_a_new_release_is_served_at_once_though_the_browser_may_keep_files(keeping_pages):
-    page = keeping_pages
-    KeepingPagesHandler.changed["/README.md"] = b"the release before"
-    page.goto("#/reference")
-    page.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
-    read = "fetch('README.md').then((r) => r.text())"
-    assert page.evaluate(read) == "the release before"
-    # A release lands within the ten minutes: the next load has it, not the
-    # browser's kept copy, and not a mix of the two.
-    KeepingPagesHandler.changed["/README.md"] = b"the new release"
+def opened(page):
+    """The page has opened, and says which release it is."""
+    expect(page.locator("main h1")).to_be_visible()
+    return page.evaluate("document.documentElement.dataset.release")
+
+
+def first_visit(page):
+    """A first visit, until the browser has kept all of dewcode."""
+    page.goto("#/about")
+    page.wait_for_function("localStorage.getItem('dewcode:offline')", timeout=30000)
+
+
+def test_a_new_release_shows_the_next_time_a_page_opens(releases):
+    page = releases
+    page.release("one")
+    first_visit(page)
+    assert opened(page) == "one"
+    page.release("two")   # within the ten minutes the browser may keep the files of the first
     page.reload()
-    page.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
-    assert page.evaluate(read) == "the new release"
+    assert opened(page) == "two"
+
+
+def test_a_new_release_on_a_slow_connection_is_never_half_of_each(releases):
+    page = releases
+    page.release("one")
+    first_visit(page)
+    page.release("two", slow={"app/config.js": 7})
+    page.reload()
+    assert opened(page) == "one"    # it wouldn't wait so long, and shows the last one whole
+    page.wait_for_timeout(4000)     # the new one has come by now
+    page.reload()
+    assert opened(page) == "two"
+
+
+def test_a_release_cut_short_leaves_the_one_before_working_offline(releases):
+    page = releases
+    page.release("one")
+    first_visit(page)
+    page.release("two", slow={"app/config.js": 60})
+    page.reload()
+    assert opened(page) == "one"
+    page.switch_off()
+    page.reload()
+    assert opened(page) == "one"
 
 
 @needs_python
@@ -202,6 +223,18 @@ def test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it(pag
     page.goto("#/about")
     expect(page.locator("main .install-button")).to_be_hidden()
     expect(page.locator(".offline-slot")).to_contain_text("To install")
+
+
+def test_a_notebook_left_takes_its_install_button_with_it(page):
+    for _ in range(4):
+        new_notebook(page)
+    # Every one of them the browser still holds, on the page or not.
+    browser = page.context.new_cdp_session(page)
+    kind = browser.send("Runtime.evaluate", {"expression": "HTMLButtonElement.prototype"})["result"]["objectId"]
+    held = browser.send("Runtime.queryObjects", {"prototypeObjectId": kind})["objects"]["objectId"]
+    count = browser.send("Runtime.callFunctionOn", {"objectId": held, "returnByValue": True,
+        "functionDeclaration": "function () { return this.filter((b) => b.classList.contains('install-bar')).length; }"})
+    assert count["result"]["value"] == 1
 
 
 def test_once_installed_dewcode_stops_offering_to_install(page):

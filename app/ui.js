@@ -22,19 +22,13 @@ const PATHS = {
   stop: "M6 6h12v12H6z",
   pause: "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z",
   restart: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4",
-  keep: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",
   download: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14",
-  upload: "M12 19V8m0 0-4 4m4-4 4 4M5 5h14",
-  sidebar: "M4 5h16v14H4zM15 5v14",
-  rail: "M4 5h16v14H4zM9 5v14",
   more: "M6 12h.01M12 12h.01M18 12h.01",
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   close: "M6 6l12 12M18 6 6 18",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-  print: "M7 9V4h10v5M7 17H5v-6h14v6h-2M7 14h10v6H7z",
   delete: "M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12",
-  open: "M4 7h6l2 2h8v10H4z",
   folder: "M3.5 6.5h6l2 2h9v10h-17z",
   chevron: "M10 7l5 5-5 5",
   file: "M7 3.5h7l4 4v13H7zM14 3.5v4h4",
@@ -129,6 +123,17 @@ export function ask({ title, body = [], buttons, labelled = "ask-title", onOpen 
   });
 }
 
+// What input() asked, under the cell that asked it, with a box for the answer.
+export function askIn(output, prompt, answered) {
+  const field = el("input", { type: "text", "aria-label": prompt || "Your answer", autocomplete: "off" });
+  const row = el("div", { class: "input-row" }, el("span", { class: "stream" }, prompt), field,
+    el("button", { type: "button", class: "primary", onclick: () => send() }, "Enter"));
+  const send = () => { row.remove(); answered(field.value); };
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+  output.append(row);
+  field.focus();
+}
+
 // Where notices are put. It is on the page from the start, since a screen
 // reader can miss a status that arrives with its words already in it.
 const notices = el("div", { class: "notices", role: "status" });
@@ -149,6 +154,18 @@ export function toast(text, { action, onAction, timeout = 6000, still = false } 
   return () => box.remove();
 }
 
+// What every button that copies does: it copies, and says so in a notice.
+// code: the text is code, too long to repeat in the notice.
+export async function copyText(text, { code = false } = {}) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(code ? "Code copied." : `Copied ${text}`);
+  } catch {
+    if (code) toast("Copying didn't work. Select the code and copy it instead.");
+    else toast(`Copying didn't work. Select this and copy it: ${text}`, { timeout: 0 });
+  }
+}
+
 export function download(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: filename });
@@ -160,15 +177,6 @@ export function download(blob, filename) {
 
 export function slug(text) {
   return String(text).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
-}
-
-export function when(timestamp) {
-  const diff = (Date.now() - timestamp) / 1000;
-  if (diff < 60) return "just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
-  const date = new Date(timestamp);
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
 // Keys, from Help: what the keyboard does in a notebook.
@@ -200,10 +208,3 @@ export function openKeys() {
 
 // When something last happened, as a person says it: never, today,
 // yesterday, 9 days ago.
-export function ago(time) {
-  if (!time) return "never";
-  const days = Math.floor((Date.now() - time) / 86400000);
-  if (days < 1) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
-}

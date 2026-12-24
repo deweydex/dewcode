@@ -20,7 +20,9 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
-import { el, icon, menu, download, toast, openKeys, ago } from "./ui.js";
+import { draggableEdge } from "./edge.js";
+import { copyText, el, icon, menu, download, toast, openKeys } from "./ui.js";
+import { DAY, ago, sizeWords } from "./words.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
 import { handInName } from "./formats.js";
@@ -38,12 +40,7 @@ import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
 const WIDE = "(min-width: 64rem)";
 const FOLDED = "dewcode:rail";
 const OPENED = "dewcode:folders-open";
-const WIDTH = "dewcode:library-width";
-const WIDTH_MIN = 192;
-const widthMax = () => Math.max(WIDTH_MIN, Math.round(window.innerWidth * 0.5));
-const KIND_WORD = { folder: "folder", notebook: "notebook", file: "file" };
 const ALL_KEY = "dewcode:downloaded-all";
-const DAY = 24 * 60 * 60 * 1000;
 
 const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } };
@@ -150,7 +147,6 @@ export function libraryView({ root, toggle, starters = [] }) {
     const words = off ? "Show your notebooks and files" : "Hide your notebooks and files";
     toggle.setAttribute("aria-label", words);
     toggle.dataset.tip = words;
-    if (!handle.hidden) tellWidth(width());
   }
   toggle.addEventListener("click", () => {
     if (wide.matches) {
@@ -168,56 +164,8 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   // ---------------------------------------------------------------- its width
 
-  // Like the sidebar's edge: drag it, or focus it and use the arrow keys; a
-  // double-click goes back to the width in text units. Kept between visits.
-  const handle = el("div", { class: "library-handle", role: "separator", tabindex: "0", hidden: "", "aria-orientation": "vertical",
-    "aria-controls": "library", "aria-label": "Column width", "data-tip": "Drag to change the column's width" });
+  const handle = draggableEdge(root, { side: "right", setting: "libraryWidth", least: 192, most: 0.5, label: "Column width", tip: "Drag to change the column's width" });
   root.after(handle);
-  const width = () => Math.round(root.getBoundingClientRect().width);
-  function tellWidth(w) {
-    handle.setAttribute("aria-valuenow", String(w));
-    handle.setAttribute("aria-valuemin", String(WIDTH_MIN));
-    handle.setAttribute("aria-valuemax", String(widthMax()));
-  }
-  function setWidth(px, save = true) {
-    const w = Math.min(widthMax(), Math.max(WIDTH_MIN, Math.round(px)));
-    document.documentElement.style.setProperty("--library-width", `${w}px`);
-    tellWidth(w);
-    if (save) keep(WIDTH, String(w));
-  }
-  const saved = Number(localStorage.getItem(WIDTH));
-  if (saved) setWidth(saved, false);
-  handle.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    handle.setPointerCapture(e.pointerId);
-    const startX = e.clientX;
-    const start = width();
-    handle.classList.add("dragging");
-    const move = (ev) => setWidth(start + ev.clientX - startX, false);
-    const up = (ev) => {
-      handle.releasePointerCapture(ev.pointerId);
-      handle.classList.remove("dragging");
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      setWidth(width());
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-  });
-  handle.addEventListener("keydown", (e) => {
-    const step = e.shiftKey ? 64 : 16;
-    if (e.key === "ArrowRight") setWidth(width() + step);
-    else if (e.key === "ArrowLeft") setWidth(width() - step);
-    else if (e.key === "Home") setWidth(WIDTH_MIN);
-    else if (e.key === "End") setWidth(widthMax());
-    else return;
-    e.preventDefault();
-  });
-  handle.addEventListener("dblclick", () => {
-    document.documentElement.style.removeProperty("--library-width");
-    try { localStorage.removeItem(WIDTH); } catch { /* nothing kept */ }
-    tellWidth(width());
-  });
   showFolded();
 
   // ---------------------------------------------------------------- drawing
@@ -365,7 +313,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     const line = el("div", { class: "tree-row", draggable: "true" },
       el("span", { class: "twisty", "aria-hidden": "true" }, unfolds ? icon("chevron") : null), icon("file"),
       pathTip(el("a", { href: `#/f/${item.id}`, tabindex: "-1", class: "tree-name", id: `name-${item.id}` }, item.name), item.id),
-      el("span", { class: "library-sub file-size" }, formatSize(item.size || 0)), moreButton(item, item.name));
+      el("span", { class: "library-sub file-size" }, sizeWords(item.size || 0)), moreButton(item, item.name));
     const li = rowItem(item, level, "file", line, { "aria-labelledby": `name-${item.id}`, "aria-current": isCurrent ? "page" : undefined, "aria-expanded": unfolds ? String(!headingsFolded) : undefined });
     if (isCurrent) li.classList.add("current");
     if (unfolds && !headingsFolded) li.append(outlineOf(level + 1, item.name));
@@ -532,10 +480,10 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   // Settings opens in a notebook's panel; from a page with none, the newest
   // notebook opens first.
-  let pending = null;   // "settings" or a notebook's id to open Download or share… for, once its page is up
+  let asked = null;   // what the next page to open should do: { what: "settings", "download" or "write", id }
   function openSettings() {
     if (library.onSettings) library.onSettings();
-    else { pending = "settings"; location.hash = "#/"; }
+    else { asked = { what: "settings" }; location.hash = "#/"; }
   }
 
   // A notebook's row menu and the bar's ⋯ share these: the same words, in the same order.
@@ -568,7 +516,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   // that notebook opens first.
   function downloadOrShare(id) {
     if (id === currentId() && library.onKeep) { library.onKeep(); return; }
-    pending = id;
+    asked = { what: "download", id };
     location.hash = `#/n/${id}`;
   }
 
@@ -605,18 +553,14 @@ export function libraryView({ root, toggle, starters = [] }) {
     const full = work.tree.pathOf(id);
     const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, words), el("code", { class: "menu-path" }, path));
     return {
-      "copy-path": { run: () => copyPath(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
-      "copy-full-path": { run: () => copyPath(full), label: () => line("Copy full path", full) },
+      "copy-path": { run: () => copyText(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
+      "copy-full-path": { run: () => copyText(full), label: () => line("Copy full path", full) },
     };
   }
 
   function pathItems(id) {
     const h = pathHandlers(id);
     return [{ label: h["copy-path"].label(), run: h["copy-path"].run }, { label: h["copy-full-path"].label(), run: h["copy-full-path"].run }, null];
-  }
-
-  async function copyPath(path) {
-    try { await navigator.clipboard.writeText(path); toast(`Copied ${path}`); } catch { toast(`Copying didn't work. The path is ${path}`, { timeout: 0 }); }
   }
 
   // ---------------------------------------------------------------- making things
@@ -638,7 +582,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   async function newFile(folder) {
     const item = await things.newFile(folder);
     if (!item) return;
-    if (item.kind === "file") pending = item.id;
+    if (item.kind === "file") asked = { what: "write", id: item.id };
     openMade(`#/${item.kind === "file" ? "f" : "n"}/${item.id}`);
   }
 
@@ -725,7 +669,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (!row || !item) return;
     const label = row.querySelector(":scope > .tree-row .tree-name");
     renaming = id;
-    const input = el("input", { class: "tree-rename", id: label.id, value: item.name, spellcheck: "false", "aria-label": `New name for the ${KIND_WORD[item.kind]} ${item.name}` });
+    const input = el("input", { class: "tree-rename", id: label.id, value: item.name, spellcheck: "false", "aria-label": `New name for the ${item.kind} ${item.name}` });
     const note = el("p", { class: "tree-error", role: "alert", style: `--level: ${Number(row.getAttribute("aria-level"))}` });
     label.replaceWith(input);
     row.querySelector(":scope > .tree-row").after(note);
@@ -947,12 +891,13 @@ export function libraryView({ root, toggle, starters = [] }) {
     remove: (id) => remove(id),
     onSettings: null,
     settingsShown: (on) => settingsButton.setAttribute("aria-expanded", String(on)),
-    // What a notebook's page should do once it is up: open Settings, or
-    // Download or share… for that notebook.
-    takePending(id) {
-      const was = pending;
-      if (was === "settings" || was === id) pending = null;
-      return was === "settings" ? "settings" : was === id ? (route.startsWith("#/f/") ? "write" : "download") : null;
+    // What a page should do once it is up, if it was opened for that: show
+    // "settings", show Download or share… ("download"), or be ready to "write" in.
+    takeAsked(id) {
+      if (!asked || (asked.id && asked.id !== id)) return null;
+      const { what } = asked;
+      asked = null;
+      return what;
     },
     setName(text) {
       name = text;
@@ -1000,10 +945,4 @@ export function libraryView({ root, toggle, starters = [] }) {
     },
   });
   return library;
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

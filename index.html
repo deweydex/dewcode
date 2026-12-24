@@ -8,31 +8,14 @@
 <link rel="icon" href="style/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style/dewcode.css">
 <script>
-  // Apply the reader's settings before the page draws (app/settings.js keeps them).
+  // Before the page draws: the look the reader chose (app/settings.js keeps it).
   try {
-    const s = JSON.parse(localStorage.getItem("dewcode:settings") || "{}");
-    const v = s.version || 1;  // older settings, brought forward as app/settings.js's migrate() does
-    if (v < 2 && s.font === "atkinson") delete s.font;
-    if (v < 3 && s.codeSize) s.codeScale = Math.min(1.1, Math.max(0.7, Math.round(s.codeSize / (s.textSize || 18) * 20) / 20));
-    const r = document.documentElement;
-    for (const [k, d] of [["theme", "auto"], ["accent", "ink"], ["font", "serif"], ["contrast", "normal"], ["spacing", "cozy"], ["cursor", "thin"]]) {
-      if (s[k] && s[k] !== d) r.setAttribute("data-" + k, s[k]);
+    const root = document.documentElement;
+    for (const [name, value] of Object.entries(JSON.parse(localStorage.getItem("dewcode:look")) || {})) {
+      if (value === null) continue;
+      if (name.startsWith("--")) root.style.setProperty(name, value); else root.setAttribute(name, value);
     }
-    for (const [k, a, d] of [["borders", "borders", "faint"], ["kindColours", "kinds", "standard"], ["webView", "web-view", "tabs"]]) {
-      if (s[k] && s[k] !== d) r.setAttribute("data-" + a, s[k]);
-    }
-    if (s.runWord) r.setAttribute("data-run-word", "on");
-    if (s.cornerLabels === false) r.setAttribute("data-corner-labels", "current");
-    if (s.runNumber === false) r.setAttribute("data-run-number", "off");
-    if (s.textSize) r.style.setProperty("--text-size", s.textSize + "px");
-    if (s.codeScale) r.style.setProperty("--code-scale", String(s.codeScale));
-    if (s.columns) r.style.setProperty("--columns", String(s.columns));
-    if (s.sidebarWidth) r.style.setProperty("--sidebar-width", s.sidebarWidth + "px");
-    // The column's width, as app/library.js keeps it, so it does not jump
-    // once the column is built.
-    const column = Number(localStorage.getItem("dewcode:library-width"));
-    if (column) r.style.setProperty("--library-width", Math.min(Math.max(192, column), Math.round(innerWidth * 0.5)) + "px");
-  } catch (e) { /* no settings kept: the defaults apply */ }
+  } catch (e) { /* nothing kept: the page looks as it comes */ }
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#fbfcfe" media="(prefers-color-scheme: light)">

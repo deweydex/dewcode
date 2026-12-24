@@ -34,7 +34,7 @@ let sending = false;       // the pass being made began with something to send
 let observer = null;
 const wrote = new Map();   // paths dewcode wrote itself, and when
 const listeners = new Set();
-const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dewcode-folder") : null;
+const channel = new BroadcastChannel("dewcode-folder");
 
 export const canUseFolder = () => typeof window.showDirectoryPicker === "function";
 export const state = () => now;
@@ -88,7 +88,7 @@ export async function connect(chosen, { onStep } = {}) {
   handle = chosen;
   set({ kind: "on", name: chosen.name, left: [], error: "" });
   const result = await run("look", { onStep, first: true });
-  channel?.postMessage({ type: "folder" });
+  channel.postMessage({ type: "folder" });
   watch();
   if (now.kind !== "on") throw new Error(now.error || "the folder can't be written");
   const all = work.tree.inside(null);
@@ -101,7 +101,7 @@ export async function reconnect() {
   try { if (!(await allowed(handle, true))) return false; } catch { return false; }
   set({ kind: "on", error: "" });
   watch();
-  channel?.postMessage({ type: "folder" });
+  channel.postMessage({ type: "folder" });
   await run("look");
   return now.kind === "on";
 }
@@ -111,7 +111,7 @@ export async function leave() {
   await passing?.catch(() => {});
   await navigator.locks.request("dewcode-folder", () => store.writeDisk({ clear: true }));
   stop();
-  channel?.postMessage({ type: "folder" });
+  channel.postMessage({ type: "folder" });
 }
 
 function stop() {
@@ -145,7 +145,7 @@ export async function startFolder() {
     pending = true;
     if (now.kind === "on" || now.kind === "trouble") soon("push", 200);
   });
-  channel?.addEventListener("message", (e) => {
+  channel.addEventListener("message", (e) => {
     if (e.data?.type === "folder") recall();
     if (e.data?.type === "left" && inUse()) set({ left: e.data.left });
   });
@@ -227,7 +227,7 @@ async function pass(looking, { onStep, first = false } = {}) {
 }
 
 function report(seen, first) {
-  channel?.postMessage({ type: "left", left: seen.left });
+  channel.postMessage({ type: "left", left: seen.left });
   const more = (list) => (list.length > 1 ? ` The same was done for ${list.length - 1} more.` : "");
   if (seen.both.length) {
     const [{ kept, other }] = seen.both;

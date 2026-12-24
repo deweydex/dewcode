@@ -11,7 +11,7 @@
 //             written names the last writing of its contents (app/work.js).
 //             deleted is when it went to Recently deleted, and deletedRoot the
 //             item that was deleted with it, so a folder comes back whole.
-//   contents  { id, body }: a notebook's { cells, format }, a file's bytes.
+//   contents  { id, body }: a notebook's { cells }, a file's bytes.
 //
 // A third store, disk, is for a student who keeps their work in a folder on
 // the computer (app/folder.js): the folder itself, under the id "@folder",
@@ -33,13 +33,9 @@ function open() {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      // Before folders, notebooks were one store and files Python's own
-      // database. Nobody's work was kept in them before launch, so they go.
-      if (db.objectStoreNames.contains("notebooks")) db.deleteObjectStore("notebooks");
-      if (!db.objectStoreNames.contains("items")) db.createObjectStore("items", { keyPath: "id" }).createIndex("parent", "parent");
-      if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("disk")) db.createObjectStore("disk", { keyPath: "id" });
-      try { indexedDB.deleteDatabase("/files"); } catch { /* nothing to remove */ }
+      for (const name of ["items", "contents", "disk"]) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
+      }
     };
     request.onsuccess = () => {
       // A newer dewcode in another tab may need to change the stores: let it.
@@ -98,17 +94,18 @@ export async function getContents(ids) {
 }
 
 // One change to the tree, all or nothing: items to put, contents to put, and
-// ids whose item and contents go for good. Whoever asked with onWrite hears of
-// each one, once it is written, but for a quiet one (when a notebook was opened).
+// ids whose item and contents go for good. The folder on the computer hears of
+// each one, once it is written, but for what it doesn't keep: when a notebook
+// was opened.
 const writers = new Set();
 export function onWrite(fn) { writers.add(fn); }
-export async function write({ items = [], contents = [], drop = [], quiet = false }) {
+export async function write({ items = [], contents = [], drop = [], forFolder = true }) {
   await transact(["items", "contents"], "readwrite", (itemStore, contentStore) => {
     for (const item of items) itemStore.put(item);
     for (const c of contents) contentStore.put(c);
     for (const id of drop) { itemStore.delete(id); contentStore.delete(id); }
   });
-  if (!quiet) for (const fn of writers) fn();
+  if (forFolder) for (const fn of writers) fn();
 }
 
 // What is known of the folder on the computer: every record, and changes to
@@ -127,11 +124,11 @@ export function writeDisk({ put = [], drop = [], clear = false }) {
 export async function getNotebook(id) {
   const [item, body] = await Promise.all([getItem(id), getContent(id)]);
   if (!item || item.kind !== "notebook" || item.deleted) return undefined;
-  return { id, parent: item.parent, name: item.name, updated: item.updated, written: item.written, cells: body?.cells || [], format: 1 };
+  return { id, parent: item.parent, name: item.name, updated: item.updated, written: item.written, cells: body?.cells || [] };
 }
 
 export function blankNotebook(name = "Untitled notebook", cells = [], parent = null) {
-  return { id: newId(), parent, name, updated: Date.now(), cells, format: 1 };
+  return { id: newId(), parent, name, updated: Date.now(), cells };
 }
 
 export function newCell(kind, source = "", extra = {}) {

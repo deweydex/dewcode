@@ -16,10 +16,13 @@ from __future__ import annotations
 import base64
 import builtins
 import contextlib
+import html
+import importlib
 import io
 import json
 import linecache
 import os
+import re
 import sqlite3
 import sys
 import traceback
@@ -29,23 +32,28 @@ import dewcode_modules as modules
 import dewcode_widgets as widgets
 from pyodide.code import eval_code_async
 
-_emit = None          # emit(kind, json_text), set by setup()
-_read_input = None    # read_input(prompt) -> str | None, set by setup()
+_emit = None          # emit(kind, json_text)            } what the page gives
+_read_input = None    # read_input(prompt) -> str | None   } setup(), before
+_stoppable = None     # stoppable(on): Stop reaches Python } anything runs
+                      # only while it is on                }
 _file = None          # the name of the file running, while File view's Run the file does
 _files = set()        # every such name, so an error in one shows its lines
-_stoppable = None     # stoppable(on): Stop reaches Python only while on, set by setup()
 _told = False         # whether the page was last told of a changed module
+_placed = None        # the folder code runs in, first on sys.path
+_missed = ""          # libraries this cell imports that couldn't be fetched
 
 # The student's names. Every Python cell runs in this one namespace, so a name
 # one cell makes is there for the next, and Restart begins a new one.
 user_ns: dict = {"__name__": "__main__", "__builtins__": builtins}
 
-# The one database every SQL cell uses, and Python sees as `db`.
+# The one database every SQL cell uses, and Python sees as `db`. A long
+# statement comes back to Python now and then, which is where Stop reaches it.
 db = sqlite3.connect(":memory:")
+db.set_progress_handler(lambda: 0, 100_000)
 user_ns["db"] = db
 
 
-def setup(emit, read_input, stoppable=None) -> None:
+def setup(emit, read_input, stoppable) -> None:
     global _emit, _read_input, _stoppable
     _emit = emit
     _read_input = read_input
@@ -59,13 +67,34 @@ def setup(emit, read_input, stoppable=None) -> None:
     widgets.install()
 
 
+def place(folder: str) -> None:
+    """Run code in this folder from now on, and import from it first."""
+    global _placed
+    os.chdir(folder)
+    if _placed in sys.path:
+        sys.path[sys.path.index(_placed)] = folder
+        importlib.invalidate_caches()
+    _placed = folder
+
+
+def import_from_folder() -> None:
+    """Called at each run. Before the first, Python's own imports would run a
+    file here with a library's name: jedi.py in a .zip from someone else."""
+    if _placed not in sys.path:
+        sys.path.insert(0, _placed)
+
+
+def not_fetched(names: str) -> None:
+    global _missed
+    _missed = names
+
+
 def _send(kind: str, payload: dict) -> None:
-    if _emit is not None:
-        # Output made while an interact() function runs goes under its controls.
-        target = widgets.current_target()
-        if target is not None:
-            payload = {**payload, "widget": target}
-        _emit(kind, json.dumps(payload))
+    # Output made while an interact() function runs goes under its controls.
+    target = widgets.current_target()
+    if target is not None:
+        payload = {**payload, "widget": target}
+    _emit(kind, json.dumps(payload))
 
 
 # ---------------------------------------------------------------- display
@@ -153,14 +182,35 @@ class Latex:
 
 
 class Image:
-    def __init__(self, data: bytes | None = None, filename: str | None = None):
+    """A picture, given as Jupyter takes it: bytes, a file's name, or an address."""
+
+    def __init__(self, data=None, url=None, filename=None, format=None, embed=None, width=None, height=None, alt=None, **_ignored):
+        if isinstance(data, (str, os.PathLike)):
+            data = os.fspath(data)
+            url, filename, data = (data, filename, None) if re.match(r"https?:", data) else (url, data, None)
         if filename is not None:
             with open(filename, "rb") as f:
                 data = f.read()
-        self.data = data or b""
+        if data is None and url is None:
+            raise ValueError("Image() needs a picture: the name of its file, as in Image('cat.png').")
+        self.src = url or f"data:{_picture_type(data)};base64,{base64.b64encode(data).decode()}"
+        self.width, self.height, self.alt = width, height, alt or "A picture from the cell"
 
-    def _repr_png_(self):
-        return self.data
+    def _repr_html_(self):
+        said = {"src": self.src, "width": self.width, "height": self.height, "alt": self.alt}
+        return "<img " + " ".join(f'{name}="{html.escape(str(value))}"' for name, value in said.items() if value is not None) + ">"
+
+    def __repr__(self):
+        return "<IPython.core.display.Image object>"
+
+
+def _picture_type(data: bytes) -> str:
+    for start, kind in ((b"\x89PNG", "png"), (b"\xff\xd8", "jpeg"), (b"GIF8", "gif"), (b"RIFF", "webp")):
+        if data.startswith(start):
+            return f"image/{kind}"
+    if b"<svg" in data[:1000]:
+        return "image/svg+xml"
+    raise ValueError("Image() was given something that isn't a picture it knows: a .png, .jpg, .gif, .webp or .svg.")
 
 
 def _install_ipython() -> None:
@@ -225,8 +275,6 @@ def _show_figures() -> None:
 
 def _input(prompt: str = "") -> str:
     _flush_stdout()
-    if _read_input is None:
-        raise RuntimeError("input() is not available here.")
     answer = _read_input(str(prompt))
     if answer is None:
         raise RuntimeError(
@@ -257,13 +305,11 @@ def _stop_allowed():
     Stop taken by the code that hands a cell to the browser's event loop is
     lost, and the cell's code then runs on with nothing able to stop it.
     """
-    if _stoppable is not None:
-        _stoppable(True)
+    _stoppable(True)
     try:
         yield
     finally:
-        if _stoppable is not None:
-            _stoppable(False)
+        _stoppable(False)
 
 
 # ---------------------------------------------------------------- a changed module
@@ -298,33 +344,7 @@ def _telling_modules(what):
         tell_modules(what)
 
 
-async def run_file(code: str, filename: str) -> bool:
-    """Run a whole notebook as one Python file. True when it finished without an error.
-
-    As anywhere else Python runs a file, a value on a line of its own isn't
-    shown, and __file__ is the file's path.
-    """
-    global _file
-    _files.add(filename)
-    linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
-    _file = filename
-    user_ns["__file__"] = os.path.join(os.getcwd(), filename)
-    try:
-        with _telling_modules(code), _stop_allowed():
-            await eval_code_async(code, globals=user_ns, filename=filename, return_mode="none")
-    except BaseException as exc:
-        _show_figures()
-        _report(exc)
-        return False
-    finally:
-        _file = None
-        user_ns.pop("__file__", None)
-    _show_figures()
-    _flush_stdout()
-    return True
-
-
-async def run_cell(code: str, filename: str) -> bool:
+async def run_cell(code: str, filename: str, show_last: bool = True) -> bool:
     """Run a Python cell. True when it finished without an error."""
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     try:
@@ -335,7 +355,7 @@ async def run_cell(code: str, filename: str) -> bool:
         _report(exc)
         return False
     _show_figures()
-    if result is not None:
+    if show_last and result is not None:
         user_ns["_"] = result
         # interact(f, ...) on the last line gives back f, which Jupyter shows as
         # "<function f>" under the controls; that line says nothing to a student.
@@ -343,6 +363,21 @@ async def run_cell(code: str, filename: str) -> bool:
             display(result)
     _flush_stdout()
     return True
+
+
+async def run_file(code: str, filename: str) -> bool:
+    """Run a whole notebook as one Python file. As anywhere else Python runs a
+    file, a value on a line of its own isn't shown, and __file__ is its path.
+    """
+    global _file
+    _files.add(filename)
+    _file = filename
+    user_ns["__file__"] = os.path.join(os.getcwd(), filename)
+    try:
+        return await run_cell(code, filename, show_last=False)
+    finally:
+        _file = None
+        user_ns.pop("__file__", None)
 
 
 async def run_aside(code: str, filename: str) -> bool:
@@ -371,20 +406,18 @@ def run_sql(code: str, filename: str) -> bool:
     statements = _split_sql(code)
     if not statements:
         return True
-    cursor = None
     try:
         with _stop_allowed():
             for statement in statements:
                 cursor = db.execute(statement)
+                rows = cursor.fetchall()   # a SELECT is worked out as its rows are taken
         db.commit()
-    except sqlite3.Error as exc:
+    except (sqlite3.Error, KeyboardInterrupt) as exc:
         _report(exc, sql=True)
         return False
-    if cursor is not None and cursor.description:
-        columns = [d[0] for d in cursor.description]
-        rows = cursor.fetchall()
-        _send("display", {"data": _table(columns, rows)})
-    elif cursor is not None and cursor.rowcount >= 0:
+    if cursor.description:
+        _send("display", {"data": _table([d[0] for d in cursor.description], rows)})
+    elif cursor.rowcount >= 0:
         changed = cursor.rowcount
         _send("note", {"text": f"{changed} row{'s' if changed != 1 else ''} changed."})
     else:
@@ -393,20 +426,20 @@ def run_sql(code: str, filename: str) -> bool:
 
 
 def _split_sql(code: str) -> list[str]:
+    """A cell's statements, each ending where SQLite says it does: not at a
+    semicolon inside words, a comment or a trigger."""
     statements, current = [], ""
-    for line in code.splitlines(keepends=True):
-        current += line
+    for piece in re.split("(?<=;)", code):
+        current += piece
         if sqlite3.complete_statement(current):
-            if current.strip().strip(";").strip():
-                statements.append(current.strip())
+            statements.append(current)
             current = ""
-    if current.strip() and not all(row.strip().startswith("--") for row in current.strip().splitlines()):
-        statements.append(current.strip())
-    return statements
+    statements.append(current)
+    comments = re.compile(r"--[^\n]*|/\*.*?(\*/|$)", re.DOTALL)
+    return [s.strip() for s in statements if comments.sub("", s).strip("; \t\r\n")]
 
 
 def _table(columns, rows, limit: int = 200) -> dict:
-    import html
     head = "".join(f"<th>{html.escape(str(c))}</th>" for c in columns)
     body = "".join(
         "<tr>" + "".join(f"<td>{html.escape('NULL' if v is None else str(v))}</td>" for v in row) + "</tr>"
@@ -423,7 +456,7 @@ def _table(columns, rows, limit: int = 200) -> dict:
 
 def _report(exc: BaseException, sql: bool = False) -> None:
     _flush_stdout()
-    if isinstance(exc, KeyboardInterrupt):
+    if isinstance(exc, KeyboardInterrupt) or (isinstance(exc, sqlite3.OperationalError) and str(exc) == "interrupted"):
         _send("error", {"ename": "KeyboardInterrupt", "evalue": "",
                         "text": "Stopped.", "hint": ""})
         return
@@ -456,6 +489,9 @@ def hint_for(exc: BaseException) -> str:
     if isinstance(exc, SyntaxError):
         return ("Python couldn't read this line. Look for a missing bracket, quote mark or colon, "
                 "on this line or the one before.")
+    if isinstance(exc, ModuleNotFoundError) and _missed:
+        return (f"dewcode has {_missed}, but couldn't fetch it. A library comes from the internet the first time "
+                "it is imported: check that this computer is online, then run the cell again.")
     if isinstance(exc, ModuleNotFoundError):
         return ("Python found nothing of that name to import. A .py file of your own has to be in the folder "
                 "this notebook's code runs in. A pure-Python library can be installed first: "
@@ -527,31 +563,3 @@ def complete(code: str, line: int, column: int) -> str:
     except Exception:
         return "[]"
     return json.dumps([{"label": c.name, "type": c.type} for c in found[:80]])
-
-
-def restart_state() -> None:
-    """Forget the student's names and tables (used by tests; Restart starts a new worker)."""
-    global db
-    user_ns.clear()
-    user_ns.update({"__name__": "__main__", "__builtins__": builtins})
-    db = sqlite3.connect(":memory:")
-    user_ns["db"] = db
-    widgets.forget()
-    modules.forget()
-
-
-__all__ = [
-    "HTML",
-    "Image",
-    "Markdown",
-    "call_widget",
-    "complete",
-    "display",
-    "hint_for",
-    "run_cell",
-    "run_file",
-    "run_sql",
-    "setup",
-    "tell_modules",
-    "variables",
-]

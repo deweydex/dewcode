@@ -13,7 +13,7 @@ const STATE = "dewcode:offline";
 const listeners = new Set();
 let offer = null;
 
-export function offlineState() {
+function offlineState() {
   try { return JSON.parse(localStorage.getItem(STATE) || "null"); } catch { return null; }
 }
 

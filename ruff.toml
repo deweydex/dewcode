@@ -1,6 +1,6 @@
 line-length = 120
 target-version = "py313"
-# The Help notebook and examples use names dewcode provides (db, display),
+# The Tour and examples use names dewcode provides (db, display),
 # which a linter can't know about; the browser tests run every cell instead.
 extend-exclude = ["*.ipynb", "vendor-src/node_modules", "pyodide-local"]
 

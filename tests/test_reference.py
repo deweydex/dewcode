@@ -179,6 +179,9 @@ def test_the_colour_picker_gives_each_form_and_the_nearest_name(page):
     expect(forms).to_contain_text("hsl(160, 50%, 33%)")
     expect(forms).to_contain_text("Nearest name")
     expect(page.locator(".colour-sample")).to_contain_text("White text reads best")
+    page.get_by_role("button", name="Copy the rgb() form").click()
+    expect(page.locator(".toast")).to_have_text("Copied rgb(42, 127, 98)")
+    assert page.evaluate("navigator.clipboard.readText()") == "rgb(42, 127, 98)"
     typed.fill("rebeccapurple")
     expect(forms).to_contain_text("#663399")
     typed.fill("not a colour")

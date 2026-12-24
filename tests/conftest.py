@@ -14,10 +14,13 @@ what a screen reader finds on it, and what the browser logged.
 
 from __future__ import annotations
 
+import contextlib
 import functools
+import json
 import os
 import re
 import shutil
+import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,12 +30,16 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
 RESULTS = ROOT / "test-results"
-# What .github/workflows/pages.yml publishes. A file left out of its list is
-# missing for the tests too, as it would be for a student.
-PUBLISHED = re.search(r"cp -r (.+) _site/", (ROOT / ".github" / "workflows" / "pages.yml").read_text())[1].split()
+sys.path.insert(0, str(ROOT / "tools"))
+from gather_site import PUBLISHED, files_kept, fingerprint  # noqa: E402
+
+KEPT = files_kept()
 
 
 class Handler(SimpleHTTPRequestHandler):
+    """The site as it is published, and Pyodide from this computer. A file that
+    tools/gather_site.py leaves out is missing here too."""
+
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
@@ -51,18 +58,36 @@ class Handler(SimpleHTTPRequestHandler):
             return str(ROOT / "not published")  # no such file, so a 404
         return super().translate_path(path)
 
+    @classmethod
+    def altered(cls):
+        """Files that are served otherwise than they are in the repository."""
+        if not PYODIDE_DIR:
+            return {}
+        config = (ROOT / "app" / "config.js").read_text()
+        return {"app/config.js": re.sub(r"export const PYODIDE_URL = .*", 'export const PYODIDE_URL = new URL("/pyodide/", location.href).href;', config).encode()}
+
     def do_GET(self):
-        if self.path.split("?")[0] == "/app/config.js" and PYODIDE_DIR:
-            text = (ROOT / "app" / "config.js").read_text()
-            text = re.sub(r'export const PYODIDE_URL = .*', 'export const PYODIDE_URL = new URL("/pyodide/", location.href).href;', text)
-            body = text.encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/javascript")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+        path = self.path.split("?")[0].lstrip("/")
+        altered = self.altered()
+        if path == "offline-files.json":
+            body = json.dumps(KEPT | {name: fingerprint(body) for name, body in altered.items()}).encode()
+        elif path in altered:
+            body = altered[path]
+        else:
+            super().do_GET()
             return
-        super().do_GET()
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class PagesHandler(Handler):
+    """The same without the isolation headers, which GitHub Pages can't send."""
+
+    def end_headers(self):
+        SimpleHTTPRequestHandler.end_headers(self)
 
 
 Handler.extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
@@ -70,13 +95,29 @@ Handler.extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "tex
                           ".webmanifest": "application/manifest+json"}
 
 
+@contextlib.contextmanager
+def serving(handler):
+    """The site, from a server of its own, until the block ends or switch_off()."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    server.url = f"http://127.0.0.1:{server.server_address[1]}/"
+
+    def switch_off():
+        if server.fileno() != -1:
+            server.shutdown()
+            server.server_close()
+
+    server.switch_off = switch_off
+    try:
+        yield server
+    finally:
+        switch_off()
+
+
 @pytest.fixture(scope="session")
 def site_url():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT)))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{server.server_address[1]}/"
-    server.shutdown()
+    with serving(Handler) as server:
+        yield server.url
 
 
 def chromium_path() -> str | None:
@@ -91,10 +132,11 @@ def chromium_path() -> str | None:
 def browser():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        launch = {"args": ["--no-sandbox"]}
-        if chromium_path():
-            launch["executable_path"] = chromium_path()
-        b = p.chromium.launch(**launch)
+        # The whole browser, as students have it. Playwright's own choice is a
+        # smaller one that keeps every frame in the page's process, where an
+        # endless script in a cell freezes dewcode with it.
+        which = {"executable_path": chromium_path()} if chromium_path() else {"channel": "chromium"}
+        b = p.chromium.launch(args=["--no-sandbox"], **which)
         yield b
         b.close()
 
@@ -108,6 +150,14 @@ def refuse_async_waits(pg):
         assert not re.match(r"\s*\(?\s*async\b", expression), "wait_for_function can't wait for an async function: use helpers.until"
         return wait(expression, **how)
     pg.wait_for_function = sync_only
+
+
+def in_a_cell(request):
+    from playwright.sync_api import Error
+    try:
+        return request.frame.parent_frame is not None
+    except Error:   # a worker's has no frame
+        return False
 
 
 @pytest.fixture
@@ -124,8 +174,20 @@ def page(browser, site_url):
     pg.errors = errors
     pg.logged = []
     pg.on("console", lambda m: pg.logged.append(f"{m.type}: {m.text}"))
+    # Whatever a test does, dewcode asks its own address for files, and sends
+    # nothing anywhere: My work stays in the browser. What a student's own page
+    # asks for, in its frame, is up to them.
+    sent = []
+
+    def note(request):
+        mine = request.method == "GET" and "?" not in request.url and request.url.startswith((site_url, "data:", "blob:", "file:"))
+        if not mine and not in_a_cell(request):
+            sent.append(f"{request.method} {request.url[:200]}")
+    context.on("request", note)
+    pg.sent = sent
     yield pg
     context.close()
+    assert sent == []
 
 
 # ---------------------------------------------------------------- when a test fails

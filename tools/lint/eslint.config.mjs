@@ -23,6 +23,11 @@ export default [
     },
   },
   { files: ["app/**/*.js", "vendor-src/*.js"], languageOptions: { globals: globals.browser } },
+  // A page is made of parts, and no part leans on a page: main.js alone
+  // imports the pages, so that a part can be read, tested and used without one.
+  { files: ["app/**/*.js"], ignores: ["app/main.js"], rules: {
+    "no-restricted-imports": ["error", { paths: ["./main.js", "./notebook.js", "./filepage.js"].map((name) => ({ name, message: "Move what is shared into a part of its own." })) }],
+  } },
   { files: ["engine/*.js"], languageOptions: { sourceType: "script", globals: globals.worker } },
   { files: ["sw.js"], languageOptions: { sourceType: "script", globals: globals.serviceworker } },
   { files: ["**/*.mjs", "tests/rules/*.js"], languageOptions: { globals: globals.node } },

@@ -106,9 +106,9 @@ const ENDS = /\r\n|\r|\n/g;
 const linesOf = (text) => text.split(ENDS);
 
 // The editor keeps lines, not how each one ended. What was typed gets the
-// file's own line endings back: a file from Windows stays one, and a file
-// with some of each keeps each where it was, so that a change on one line is
-// a change to one line.
+// file's own line endings back: a file from Windows stays one, and a file with
+// some of each keeps each where it was. Excel writes such a .csv when a cell
+// holds two lines: one kind ends the row, and the other is inside the cell.
 export function withEndings(original, edited) {
   const ends = original.match(ENDS) || [];
   const counts = new Map();
@@ -271,10 +271,4 @@ export function codeToRead(file, path, { encoding = "utf-8", separator = "," } =
     return parts.length ? `from ${parts.join(".")} import ${module}` : `import ${module}`;
   }
   return null;
-}
-
-export function sizeWords(bytes) {
-  if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

@@ -118,6 +118,20 @@ test("what is deleted goes with all it holds, and comes back where it was", () =
   assert.equal(gone.after(gone.planDeleteNow("week3")).get("lab"), undefined);
 });
 
+test("what was deleted long ago is gone for good, and nothing else is", () => {
+  const ago = (days) => Date.now() - days * 86400000;
+  const tree = myWork(
+    { ...folder("old", null, "Old"), deleted: ago(31), deletedRoot: "old" }, { ...file("inOld", "old", "in.txt"), deleted: ago(31), deletedRoot: "old" },
+    { ...file("late", "old", "late.txt"), deleted: ago(29), deletedRoot: "late" }, file("saved", "old", "saved.txt"));
+  const plan = tree.planForget(ago(30));
+  assert.deepEqual(plan.drop, ["old", "inOld"]);
+  const after = tree.after(plan);
+  assert.deepEqual(after.recentlyDeleted().map((d) => d.item.id), ["late"]);
+  // Their folder is gone, so they are at the top, or go there when put back.
+  assert.deepEqual(paths(after), [...paths(tree).filter((path) => path !== "Old/saved.txt"), "saved.txt"].sort());
+  assert.ok(paths(after.after(after.planPutBack("late"))).includes("late.txt"));
+});
+
 test("a thing moved over another of its name replaces only that one, even the folder it was in", () => {
   const tree = myWork(folder("inner", "week3", "Week 3"), file("deep", "inner", "deep.txt"), file("marks2", null, "marks.csv"));
   const up = tree.after(tree.planMove("inner", null, "week3"));

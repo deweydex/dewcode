@@ -133,7 +133,7 @@ export function fakeWork() {
     },
     edit(path, words) {
       const item = work.tree.get(id(path));
-      const body = item.kind === "file" ? encode(words) : { cells: [{ id: "a", kind: "python", source: words }], format: 1 };
+      const body = item.kind === "file" ? encode(words) : { cells: [{ id: "a", kind: "python", source: words }] };
       return work.run({ patches: [{ id: item.id, updated: Math.max(Date.now(), item.updated + 1) }], contents: [{ id: item.id, body }] });
     },
     rename(path, name) { return work.run(work.tree.planRename(id(path), name)); },
