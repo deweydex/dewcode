@@ -1,51 +1,44 @@
 # dewcode
 
-A notebook for Python that runs in a web browser. Write code in cells, run
-them, and see tables, plots and errors under each one, with notes in between.
-Nothing to install, no account, and your work stays on your own computer.
+A notebook for learning to program that runs in a web browser. Write Python,
+SQL, JavaScript or a small web page in cells, run them, and see what they give
+under each one, with notes in between. There is nothing to install and no
+account, and your work stays on your own computer.
 
-dewcode is made for students meeting programming and data for the first time,
-and for their teachers. Python runs in the browser through
-[Pyodide](https://pyodide.org), with numpy, pandas and matplotlib ready, and
-SQL, JavaScript and Web cells beside it. Notebooks open and save as Jupyter
-`.ipynb` files, so work moves to Jupyter, Colab or VS Code and back. In Chrome
-and Edge your work can be kept in a folder on your computer too.
+**Use it:** https://deweydex.github.io/dewcode/
 
-- **Use it:** https://deweydex.github.io/dewcode/ (dewcode.ie soon)
-- **How it is designed, and what is still to come:** [DESIGN.md](DESIGN.md)
-- **Changing it, or reporting a problem:** [CONTRIBUTING.md](CONTRIBUTING.md)
+It is made for students in a first course and for their teachers. Python runs
+in the browser itself, through [Pyodide](https://pyodide.org). Notebooks open
+and save as Jupyter's `.ipynb` files, so work moves to Jupyter, Colab or
+VS Code and back.
 
-## Running It on Your Computer
+## Run It on Your Computer
 
-The site is static files, so any web server will do:
+dewcode is a folder of files with nothing to build, so any web server will do:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The first visit reloads itself once: dewcode's
-service worker (`sw.js`) adds the headers that let Python pause for `input()`
-and be stopped mid-cell, and keeps dewcode so it opens without the internet.
-dewcode can be installed as an app from Chrome, Edge or Safari.
+Then open http://localhost:8000. The first visit reloads itself once, as
+dewcode sets itself up to work without the internet.
 
-## Publishing
+## Change It
 
-Every push to `main` publishes the site to GitHub Pages through
-`.github/workflows/pages.yml`, which sends only the files the site serves. In
-the repository's settings, Pages must publish from **GitHub Actions**.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how dewcode is built and how to test a
+change. [CHOICES.md](CHOICES.md) says why a few large things are as they are.
+To report a problem, [open an issue](https://github.com/deweydex/dewcode/issues/new).
+
+Every push to `main` publishes the site (`.github/workflows/pages.yml`). In a
+copy of your own, set Pages to publish from **GitHub Actions** first.
 
 ## Licence
 
 dewcode's code is under the [Mozilla Public License 2.0](LICENSE). The Tour,
-the examples and the Reference (`notebooks/`, `examples/`,
-`reference/`) are under
-[CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their cells
-under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
+the examples and the Reference (`notebooks/`, `examples/`, `reference/`) are
+under [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their
+cells under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
 conditions. Part of `sw.js` is adapted from coi-serviceworker, under
-[its MIT licence](LICENSES/MIT-coi-serviceworker.txt). The bundled libraries
-keep their own licences: see
-[vendor/NOTICES.md](vendor/NOTICES.md) and
-[style/fonts/LICENSE-atkinson-hyperlegible.txt](style/fonts/LICENSE-atkinson-hyperlegible.txt),
-[style/fonts/LICENSE-literata.txt](style/fonts/LICENSE-literata.txt),
-[style/fonts/LICENSE-lexend.txt](style/fonts/LICENSE-lexend.txt)
-and [style/fonts/LICENSE-opendyslexic.txt](style/fonts/LICENSE-opendyslexic.txt).
+[its MIT licence](LICENSES/MIT-coi-serviceworker.txt). The libraries and fonts
+dewcode carries keep their own licences, in [vendor/NOTICES.md](vendor/NOTICES.md)
+and beside each font in [style/fonts/](style/fonts/).
