@@ -11,7 +11,7 @@ from conftest import ROOT
 
 SAVE = """
 import { toIpynb } from "./app/formats.js";
-import { blankNotebook, newCell } from "./app/store.js";
+import { blankNotebook, newCell } from "./app/cells.js";
 const say = (text) => ({ type: "stream", name: "stdout", text });
 const slider = { type: "display", data: { "text/plain": "interactive(f, x=2)", "application/vnd.dewcode.interact+json": { fn: "f", controls: [{ name: "x", value: 2 }] } }, widgetOutputs: [say("4\\n")] };
 const nb = blankNotebook("Everything", [
