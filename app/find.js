@@ -291,7 +291,7 @@ export function findView({ library, current, go, starters = [] }) {
     setActive(active);
     open(true);
     const found = results.filter((r) => r.group !== "none").length;
-    list.setAttribute("role", count ? "listbox" : "group");  // words alone aren't a list to choose from
+    list.setAttribute("role", found ? "listbox" : "group");  // words alone aren't a list to choose from
     if (input.value.trim()) tell(found ? count(found, "result") : "No results");
   }
 

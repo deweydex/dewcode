@@ -5,8 +5,10 @@ here as it does in dewcode. tests/test_notebook.py checks that it all reaches
 the page.
 """
 
+import _thread
 import json
 import re
+import signal
 import sys
 import threading
 import time
@@ -243,7 +245,7 @@ def test_sql_that_is_wrong_says_so_and_what_came_before_it_ran(py):
 
 
 def test_stop_reaches_a_long_sql_statement(py):
-    import _thread
+    signal.signal(signal.SIGINT, signal.default_int_handler)   # tests started in the background ignore it
     forever = "with recursive n(i) as (select 1 union all select i + 1 from n) select count(*) from n"
     for run in (lambda: py.sql(forever), lambda: py.run(f"db.execute('''{forever}''')")):
         threading.Timer(0.2, _thread.interrupt_main).start()   # what Stop does
