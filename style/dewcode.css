@@ -47,7 +47,6 @@
   --rule-strong: #a9b8d2;
   --accent: #2747b5;         /* ink blue: the action, the current cell */
   --accent-ink: #ffffff;     /* text on the accent */
-  --accent-wash: #e8edfb;
   --error: #c32e38;          /* errors: a red of their own, apart from rust */
   --error-wash: #fcecee;
   --mark-ink: #a5531c;       /* rust, dark enough to read as text */
@@ -75,7 +74,6 @@
   --measure: calc(var(--columns) * var(--mono-advance) * var(--code-size) + 1.5rem + 4px);
   --gutter: 2rem;            /* room to breathe left of the cells, where the grip shows */
   --radius: 6px;
-  --space: 1rem;
   --cursor-width: 2px;
   --code-line: 1.5;
   color-scheme: light;
@@ -96,7 +94,6 @@
   --rule-strong: #46546f;
   --accent: #93a9ff;
   --accent-ink: #0e1424;
-  --accent-wash: #22305a;
   --error: #f0888f;
   --error-wash: #3a2330;
   --mark: #e08a4c;
@@ -110,7 +107,7 @@
   :root:not([data-theme="light"]) {
     --paper: #131a29; --paper-sunk: #1b2335; --ink: #e4e9f5; --pencil: #a4adc2;
     --rule: #2c3750; --rule-strong: #46546f; --accent: #93a9ff; --accent-ink: #0e1424;
-    --accent-wash: #22305a; --error: #f0888f; --error-wash: #3a2330; --mark: #e08a4c; --mark-ink: #f0a36c; --good: #7fd1a6;
+    --error: #f0888f; --error-wash: #3a2330; --mark: #e08a4c; --mark-ink: #f0a36c; --good: #7fd1a6;
     --code-keyword: #d4a3ff; --code-string: #8fdcaf; --code-number: #ffb37a; --code-builtin: #7fd0ea;
     color-scheme: dark;
   }
@@ -177,7 +174,7 @@ button .icon, .button .icon { width: 1.05em; height: 1.05em; flex: none; }
 button, .button { white-space: nowrap; }
 .danger { color: var(--error); }
 
-/* ---------- Masthead and footer ---------- */
+/* ---------- The bar ---------- */
 
 /* The one bar: the column's button, the mark (which opens what dewcode is),
  * the notebook's name and buttons, and the sidebar's button at the far end.
@@ -230,13 +227,11 @@ button, .button { white-space: nowrap; }
 /* Variables, Reference and Settings: each opens its part of the panel on the right. */
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
 .panel-button .icon { width: 1.15rem; height: 1.15rem; }
-.panel-button.wordless { padding: 0.4em; }
 .panel-button[aria-expanded="true"] { color: var(--ink); background: var(--accent-wash); border-color: transparent; }
-.bar-rule { width: 1px; align-self: stretch; background: var(--rule); margin: 0.25rem 0.1rem; }
 /* The bar speaks one way: no boxes, the same height, a wash under the
  * pointer. Run all alone is tinted, as the one thing the bar is for; Stop,
- * in its place while code runs, takes the error's colour. How Python is sits
- * with Run all and Restart, which are about it. */
+ * in its place while code runs, takes the error's colour. How Python is
+ * sits beside them. */
 :root { --bar-hover: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
 .masthead button { min-height: 2.1rem; }
 .masthead button.quiet:hover, .bar-tools > button:hover { border-color: transparent; background: var(--bar-hover); color: var(--ink); }
@@ -248,7 +243,6 @@ button, .button { white-space: nowrap; }
 .bar-tools > .stop:hover { border-color: color-mix(in srgb, var(--error) 45%, transparent); }
 :root[data-contrast="high"] .bar-tools > .run-all { border-color: var(--accent); }
 :root[data-contrast="high"] .bar-tools > .stop { border-color: var(--error); }
-.masthead .status { margin-left: 0.6rem; font-size: 0.8rem; color: var(--pencil); display: inline-flex; gap: 0.4em; align-items: center; white-space: nowrap; }
 .page-name { font-weight: 700; }
 /* On a wide window the bar stays one line: Python's status gives way (it
  * ends in …) rather than wrapping and pushing the page down. */
@@ -257,16 +251,9 @@ button, .button { white-space: nowrap; }
   .bar-tools { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
   .bar-tools > button { flex: none; }
   .bar-tools > .python-chip { flex: 0 1 auto; min-width: 3.6rem; }
-  .masthead .status { flex: 0 1 auto; min-width: 1.5rem; overflow: hidden; }
-  .masthead .status > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 }
-@media (max-width: 67.99rem) {
-  .masthead .status > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .masthead .status { padding: 0.5rem 0.3rem; margin-left: 0.2rem; }
-}
-/* On a narrower window the bar keeps to one line: Settings, then Restart,
- * Variables and Reference keep their icons, and their words become their tips. On a
- * phone, the notebook's buttons take a second line of their own. */
+/* On a narrower window the bar keeps to one line: Settings, then Variables
+ * and Reference, keep their icons, and their words become their tips. */
 @media (max-width: 71.99rem) {
   /* Settings goes to its gear first, its word its tip. */
   .masthead-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -278,7 +265,7 @@ button, .button { white-space: nowrap; }
 }
 @media (max-width: 51.99rem) {
   .masthead .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .bar-tools > .restart, .masthead .panel-button { padding-inline: 0.45em; }
+  .masthead .panel-button { padding-inline: 0.45em; }
   .masthead-slot { gap: 0.3rem; }
 }
 @media (max-width: 30rem) {
@@ -366,7 +353,6 @@ button, .button { white-space: nowrap; }
 .nb-where { margin: 0 0 0.15rem; font-size: 0.8rem; color: var(--pencil); }
 .nb-where code { font-family: var(--font-code); }
 .name-note { color: var(--error); font-size: 0.85rem; margin: 0.1rem 0 0.3rem; }
-.name-note[hidden] { display: none; }
 
 
 /* A file's page (app/filepage.js): the notebook's title and measure, with the
@@ -410,29 +396,18 @@ button, .button { white-space: nowrap; }
 .file-made .output { padding-top: 0.2rem; }
 .file-play audio, .file-play video { max-width: 100%; width: 100%; }
 
-/* ---------- Home ---------- */
+/* ---------- A page of words (an address that leads nowhere), and the examples ---------- */
 
 .page { width: min(100% - 2.5rem, 46rem); margin: 0 auto; padding: 2.5rem 0 3rem; }
+.prose h1 { font-size: 2.2rem; letter-spacing: -0.02em; margin-bottom: 1rem; }
+.prose p { max-width: 38rem; }
 
-/* The list of notebooks: ruled lines, like a copybook's contents page. */
+/* The examples to start from: ruled lines, like a copybook's contents page. */
 .ruled { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .ruled li { border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 0.75rem; min-height: 2.9rem; padding: 0.25rem 0; }
 .ruled .title { font-weight: 700; color: var(--ink); text-decoration: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ruled .title:hover { text-decoration: underline; }
-.ruled .when { color: var(--pencil); font-size: 0.85rem; white-space: nowrap; }
 .ruled .desc { color: var(--pencil); font-size: 0.9rem; flex: 2; }
-.ruled .menu-button { padding: 0.25em 0.45em; }
-
-/* ---------- Prose pages: About ---------- */
-
-.prose h1 { font-size: 2.2rem; letter-spacing: -0.02em; margin-bottom: 1rem; }
-.prose h2 { margin: 2rem 0 0.5rem; }
-.prose p, .prose li { max-width: 38rem; }
-.prose ul { padding-left: 1.2rem; }
-.prose .links { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
-.prose .links li { border-bottom: 1px solid var(--rule); padding: 0.6rem 0; display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; max-width: none; }
-.prose .links li span { color: var(--pencil); }
-@media (max-width: 36rem) { .prose .links li { grid-template-columns: 1fr; gap: 0; } }
 
 /* ---------- The notebook ---------- */
 
@@ -519,7 +494,6 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   background: none; border: 1px dashed var(--rule-strong); border-radius: var(--radius); padding: 0.35rem 0.7rem; margin: 0.2rem 0;
 }
 .hidden-stub:hover { color: var(--ink); border-color: var(--accent); }
-.hidden-stub[hidden] { display: none; }
 
 /* Under each cell that runs: Run, with ▾ for the cells above and below,
    then what it says about the cell, and Clear at the far end. */
@@ -541,7 +515,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .run-more { display: none; font: inherit; border: 0; padding: 0 0.45em; border-radius: 0 var(--radius) var(--radius) 0; }
 .cell.current .run-more { display: inline-flex; align-items: center; color: var(--accent-ink); background: var(--accent); border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); }
 .cell.current .run-more:hover { filter: brightness(1.12); }
-.run-meta { display: inline-flex; align-items: baseline; gap: 0.5em; font-size: 0.78rem; color: var(--pencil); }
+.run-meta { display: inline-flex; align-items: baseline; gap: 0.5em; padding: 0.15rem 0.1rem 0; font-size: 0.72rem; color: var(--pencil); }
 .run-meta:empty { display: none; }
 .cell-count { font-family: var(--font-code); }
 :root[data-run-number="off"] .cell-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -560,7 +534,6 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .file-cell { margin-top: 1.1rem; }
 .cell.current.file-cell .run-button { border-radius: var(--radius); }
 .file-skips { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--pencil); }
-.file-skips[hidden] { display: none; }
 .cm-line.cm-section { border-top: 1px solid var(--rule-strong); }
 .cm-line.cm-section, .cm-line.cm-section span { color: var(--accent); font-weight: 700; }
 .cm-line.cm-section:first-child { border-top-color: transparent; }
@@ -708,13 +681,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   .output .widget-controls { grid-template-columns: max-content 1fr max-content; }
 }
 
-.run-meta { font-size: 0.72rem; color: var(--pencil); padding: 0.15rem 0.1rem 0; }
-
 /* The seam between cells: a hairline that opens into the five kinds. */
 .seam { margin-left: var(--gutter); height: 1.6rem; display: flex; align-items: center; gap: 0.3rem; position: relative; }
 .seam::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed transparent; }
 .seam .add { opacity: 0; font-size: 0.72rem; padding: 0.15em 0.5em; background: var(--paper); position: relative; color: var(--pencil); }
-.seam:hover .add, .seam:focus-within .add, .seam.open .add { opacity: 1; }
+.seam:hover .add, .seam:focus-within .add { opacity: 1; }
 .seam:hover::before, .seam:focus-within::before { border-top-color: var(--rule-strong); }
 .seam.always .add { opacity: 1; }
 
@@ -742,7 +713,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .tok-number, .tok-attr { --tok: var(--code-number); } .tok-builtin { --tok: var(--code-builtin); }
 .tok-def { --tok: var(--accent); font-weight: 700; }
 :is(.tok-keyword, .tok-tag, .tok-string, .tok-number, .tok-attr, .tok-builtin, .tok-def) { color: color-mix(in srgb, var(--tok) var(--tint), var(--ink)); }
-.tok-comment { color: var(--pencil); font-style: italic; } .tok-op { color: var(--ink); } .tok-heading { font-weight: 700; }
+.tok-comment { color: var(--pencil); font-style: italic; } .tok-heading { font-weight: 700; }
 
 /* ---------- The sidebar ---------- */
 
@@ -770,9 +741,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .segmented button { border: none; border-radius: 0; padding: 0.3em 0.6em; font-size: 0.8rem; }
 .segmented button + button { border-left: 1px solid var(--rule-strong); }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.var-table, .file-list { width: 100%; border-collapse: collapse; }
-.var-table td, .file-list td { padding: 0.35rem 0.4rem 0.35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-.var-table td:first-child, .file-list td:first-child { font-family: var(--font-code); font-size: 0.82rem; font-weight: 700; }
+.var-table { width: 100%; border-collapse: collapse; }
+.var-table td { padding: 0.35rem 0.4rem 0.35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.var-table td:first-child { font-family: var(--font-code); font-size: 0.82rem; font-weight: 700; }
 .var-table .type { color: var(--pencil); font-size: 0.78rem; white-space: nowrap; }
 .var-table .value { font-family: var(--font-code); font-size: 0.78rem; word-break: break-word; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
@@ -864,7 +835,7 @@ main:focus { outline: none; }
 /* ---------- Accent colours ----------
  * Six inks a reader can choose in Settings. Each has its own light and dark
  * value, chosen so text in the accent, and text on it, passes WCAG AA in both
- * themes. The margin line stays red whichever is chosen: it is dewcode's mark.
+ * themes.
  */
 :root { --accent-wash: color-mix(in srgb, var(--accent) 11%, var(--paper)); }
 :root[data-theme="dark"] { --accent-wash: color-mix(in srgb, var(--accent) 20%, var(--paper)); }
@@ -943,7 +914,6 @@ main:focus { outline: none; }
   background: var(--accent-wash); border-bottom: 1px solid var(--rule);
 }
 .small-screen-note p { margin: 0; flex: 1; }
-.small-screen-note[hidden] { display: none; }
 
 /* The Keys dialog. */
 .keys-table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9rem; }
@@ -981,7 +951,6 @@ main:focus { outline: none; }
 .reference .ref-named h3 { font-size: 0.92rem; color: var(--ink); }
 .reference .ref-also { border-top: 1px solid var(--rule); margin-top: 0.4rem; }
 .ref-section-intro { font-size: 0.85rem; color: var(--pencil); margin-bottom: 0.2rem; }
-.ref-index[hidden], .ref-results[hidden] { display: none; }
 
 .ref-entry > summary {
   list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.45rem; padding: 0.22rem 0.1rem;
@@ -1013,9 +982,6 @@ main:focus { outline: none; }
 }
 .ref-lang { margin-right: auto; font-size: 0.72rem; color: var(--pencil); }
 button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
-.ref-none[hidden] { display: none; }
-
-/* The stand-alone page: the same notes, wider, beside nothing. */
 
 /* ---------- The pages about dewcode: one frame (app/pages.js) ---------- */
 
@@ -1057,7 +1023,6 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .feature-try { display: flex; flex-direction: column; align-items: start; gap: 0.25rem; font-size: 0.95rem; }
 .clip { position: relative; margin: 0; aspect-ratio: 700 / 440; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; background: var(--paper-sunk); align-self: start; }
 .clip img, .clip video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.clip img[hidden] { display: none; }
 /* The clips are filmed in the light theme: less of a glare on a dark page. */
 :root[data-theme="dark"] .clip :is(img, video) { filter: brightness(0.82); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clip :is(img, video) { filter: brightness(0.82); } }
@@ -1093,7 +1058,6 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .colour-forms dt { font-size: 0.78rem; color: var(--pencil); }
 .colour-forms dd { margin: 0; display: flex; align-items: center; gap: 0.2rem; min-width: 0; }
 .colour-forms code { font-family: var(--font-code); font-size: 0.8rem; margin-right: auto; overflow-wrap: anywhere; }
-.install-button[hidden] { display: none; }
 .offline-state { background: var(--accent-wash); border-radius: var(--radius); padding: 0.55rem 0.85rem; font-size: 0.95rem; }
 
 
@@ -1116,8 +1080,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
   border-right: 1px solid var(--rule); padding: 0 0.55rem 0 0.65rem; font-size: 0.88rem; background: var(--paper);
   display: flex; flex-direction: column;
 }
-.library[hidden] { display: none; }
-/* The Tour and Give feedback, the two ways out of the notebook, at the foot. */
+/* Tour, Keys and Give feedback, at the column's foot. */
 .library-foot {
   margin-top: auto; position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--rule);
   display: flex; flex-direction: column; padding: 0.4rem 0 0.6rem;
@@ -1175,7 +1138,6 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .work-folder-name { color: var(--pencil); font-size: 0.8rem; padding: 0.15rem 0.5rem; max-width: 100%; }
 .work-folder-name span { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .left-line { align-self: flex-start; color: var(--pencil); font-size: 0.78rem; margin: 0.3rem 0 0.6rem; padding: 0.15rem 0.5rem; }
-.left-line[hidden], .work-folder[hidden] { display: none; }
 .left-list { max-height: 14rem; overflow-y: auto; }
 dialog.keep { width: min(35rem, 92vw); max-width: none; max-height: 94vh; padding-bottom: 0; }
 /* On a short screen the words scroll and the buttons stay. */
@@ -1236,7 +1198,6 @@ a.tree-name { cursor: pointer; }
   flex: none; width: 9px; margin-left: -9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
   cursor: col-resize; z-index: 31; touch-action: none; display: flex; justify-content: center;
 }
-.library-handle[hidden] { display: none; }
 .library-handle::after { content: ""; width: 3px; height: 100%; background: transparent; transition: background 120ms; }
 .library-handle:hover::after, .library-handle:focus-visible::after, .library-handle.dragging::after { background: var(--accent); }
 .library-handle:focus-visible { outline: none; }
@@ -1263,7 +1224,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .move-list .icon { width: 1rem; height: 1rem; color: var(--pencil); }
 .move-list input:disabled + label { color: var(--pencil); }
 
-/* The headings hang off a margin line, as the cells do. */
+/* The headings hang off a line of their own. */
 .work-tree .rail-outline {
   list-style: none; margin: 0.2rem 0 0.5rem calc(0.62rem + var(--level, 0) * 0.85rem); padding: 0;
   border-left: 1.5px solid color-mix(in srgb, var(--mark) 55%, transparent);
@@ -1284,7 +1245,6 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 
 /* On a narrower window the column is folded until its button opens it over the page. */
 @media (max-width: 63.99rem) {
-  .masthead .status { margin-left: 0; }
   .library { position: fixed; left: 0; top: var(--bar); bottom: 0; height: auto; width: min(18rem, 86vw); z-index: 35; box-shadow: 2px 0 12px color-mix(in srgb, var(--ink) 18%, transparent); }
 }
 
@@ -1303,7 +1263,6 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 
 /* A first visit: a cell to try, and what someone might want beside it. */
 .intro-first { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 2.2rem; }
-.intro-first[hidden] { display: none; }
 .intro-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1.6rem; margin-bottom: 1.1rem; }
 .intro-title { display: inline-flex; align-items: flex-start; font-size: 2.7rem; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; margin: 0; }
 .intro-title .drop-mark.braces { width: 0.56em; height: 0.71em; margin-left: 0.08em; margin-top: 0.06em; }
@@ -1324,7 +1283,6 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
    under five seconds and then rests, and moves again under the mouse. */
 .intro-first > section { display: flex; flex-direction: column; align-items: stretch; }
 .intro .intro-down { display: flex; align-items: center; gap: 0.7rem; margin-top: auto; padding: 0.9rem 0 0.3rem; text-align: left; font-weight: 700; font-size: 0.95rem; }
-.intro .intro-down[hidden] { display: none; }
 .down-arrow { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1.5px solid currentColor; border-radius: 50%; }
 .down-arrow .icon { width: 1.2rem; height: 1.2rem; animation: down 1.4s ease-in-out 0.5s 3; }
 .intro-down:hover .icon { animation: down-again 1.4s ease-in-out infinite; }

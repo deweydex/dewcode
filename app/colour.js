@@ -27,7 +27,7 @@ const NAMED = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd
   + "teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 "
   + "yellow ffff00 yellowgreen 9acd32";
 
-export const NAMED_COLOURS = (() => {
+const NAMED_COLOURS = (() => {
   const words = NAMED.split(" ");
   const out = [];
   for (let i = 0; i < words.length; i += 2) out.push([words[i], `#${words[i + 1]}`]);
@@ -35,7 +35,7 @@ export const NAMED_COLOURS = (() => {
 })();
 
 // "#abc", "#aabbcc" or a colour name, as "#aabbcc"; null if it is none of these.
-export function toHex(text) {
+function toHex(text) {
   const t = String(text).trim().toLowerCase();
   const named = NAMED_COLOURS.find(([name]) => name === t);
   if (named) return named[1];
@@ -69,7 +69,7 @@ export function hsl(hex) {
 }
 
 // The named colour closest to hex, measured in rgb with weights for how the eye sees.
-export function nearestName(hex) {
+function nearestName(hex) {
   const [r, g, b] = rgb(hex);
   let best = null;
   for (const [name, value] of NAMED_COLOURS) {

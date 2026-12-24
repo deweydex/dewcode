@@ -65,6 +65,8 @@ def test_a_cells_kind_changes_from_its_margin_and_keeps_its_words(page):
     expect(cell.locator(".cell-count")).to_have_text("")
     page.locator(".toast button", has_text="Undo").click()
     assert kinds(page) == ["javascript"]
+    expect(cell.locator(".output")).to_have_text("2")        # and with it, what it showed
+    expect(cell.locator(".cell-count")).to_have_text("[1]")
 
 
 def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(page, tmp_path):

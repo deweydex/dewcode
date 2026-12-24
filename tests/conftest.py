@@ -132,10 +132,11 @@ def chromium_path() -> str | None:
 def browser():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        launch = {"args": ["--no-sandbox"]}
-        if chromium_path():
-            launch["executable_path"] = chromium_path()
-        b = p.chromium.launch(**launch)
+        # The whole browser, as students have it. Playwright's own choice is a
+        # smaller one that keeps every frame in the page's process, where an
+        # endless script in a cell freezes dewcode with it.
+        which = {"executable_path": chromium_path()} if chromium_path() else {"channel": "chromium"}
+        b = p.chromium.launch(args=["--no-sandbox"], **which)
         yield b
         b.close()
 

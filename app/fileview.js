@@ -145,7 +145,7 @@ export class CellsInFile {
     }
     cell.source = p.read.source;
     if (cell.kind === "web") { cell.css = p.read.css || ""; cell.js = p.read.js || ""; }
-    cell.stale = !!(cell.ran || cell.count);
+    cell.stale = !!cell.count;
     this.pictures(cell);
     return cell;
   }

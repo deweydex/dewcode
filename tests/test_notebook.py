@@ -4,7 +4,17 @@ import json
 import zipfile
 
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, download_as, new_notebook, open_settings, output, run, wait_for_notebook
+from helpers import (
+    PYTHON_START,
+    add_cell,
+    download_as,
+    new_notebook,
+    open_settings,
+    output,
+    restart_python,
+    run,
+    wait_for_notebook,
+)
 from playwright.sync_api import expect
 from test_folders import add_files, row_menu
 
@@ -161,6 +171,64 @@ def test_stop_pressed_as_a_cell_starts_still_stops_it(page):
 
 
 @needs_python
+def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path):
+    # A school's network can block the site Python comes from.
+    page.context.route("**/pyodide/**", lambda route: route.abort())
+    ran = {"cell_type": "code", "execution_count": 3, "metadata": {}, "source": "print('hello')",
+           "outputs": [{"output_type": "stream", "name": "stdout", "text": "from last week\n"}]}
+    path = tmp_path / "Lab.ipynb"
+    path.write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [ran]}))
+    new_notebook(page)
+    add_files(page, [str(path)])
+    cell = page.locator(".cell")
+    expect(cell.locator(".output")).to_have_text("from last week")
+    for press in ("Run", "Run all"):
+        page.locator("#main, .masthead").get_by_role("button", name=press, exact=True).first.click()
+        expect(cell.locator(".output")).to_contain_text("Python could not start")
+        expect(cell.locator(".output")).to_contain_text("from last week")   # what it showed is not lost
+        expect(cell.locator(".cell-count")).to_have_text("[3]")
+        expect(page.locator(".stop")).to_be_hidden()
+    page.get_by_role("group", name="Show the notebook as").get_by_role("button", name="File").click()
+    page.locator(".file-cell .run-button").click()
+    expect(page.locator(".file-cell .output")).to_contain_text("Python could not start")
+    page.get_by_role("group", name="Show the notebook as").get_by_role("button", name="Cells").click()
+    page.reload()
+    expect(cell.locator(".output")).to_have_text("from last week")
+    # Once it can be reached, Run is all it takes.
+    cell.locator(".run-button").click()
+    expect(cell.locator(".output")).to_contain_text("Python could not start")
+    page.context.unroute("**/pyodide/**")
+    run(page, cell)
+    assert output(cell).strip() == "hello"
+    assert page.errors == []
+
+
+def test_stop_pressed_before_python_has_started_takes_the_run_back(page):
+    page.context.route("**/pyodide/**", lambda route: None)   # asked for, and never answered
+    new_notebook(page)
+    cell = add_cell(page, "python", "print('hello')")
+    cell.locator(".run-button").click()
+    page.get_by_role("button", name="Stop").click()
+    expect(page.get_by_role("button", name="Run all")).to_be_visible()
+    expect(cell.locator(".run-state")).to_have_text("Not run yet")
+    assert output(cell) == ""
+
+
+@needs_python
+def test_a_cell_running_as_python_restarts_says_so_and_takes_no_number(page):
+    new_notebook(page)
+    loop = add_cell(page, "python", "print('begun')\nwhile True:\n    pass")
+    loop.locator(".run-button").click()
+    expect(loop.locator(".output")).to_contain_text("begun", timeout=PYTHON_START)
+    restart_python(page)
+    expect(loop.locator(".output .error")).to_contain_text("Stopped")
+    expect(loop.locator(".output")).to_contain_text("begun")
+    expect(loop.locator(".cell-count")).to_have_text("")
+    after = run(page, add_cell(page, "python", "1 + 1"))
+    expect(after.locator(".cell-count")).to_have_text("[1]")
+
+
+@needs_python
 def test_variables_tab_lists_the_students_names(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ncount = 3"))
@@ -194,6 +262,32 @@ def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
     snoop = add_cell(page, "javascript", "parent.document.title")
     run(page, snoop, timeout=10000)
     assert "Error" in output(snoop)
+
+
+def test_stop_ends_a_javascript_cell_that_would_never_end(page):
+    new_notebook(page)
+    for endless in ("new Promise(() => {})", "while (true) {}"):
+        run(page, add_cell(page, "javascript", "var n = 20"), timeout=10000)
+        cell = add_cell(page, "javascript", f"console.log('begun');\n{endless}")
+        cell.locator(".run-button").click()
+        page.get_by_role("button", name="Stop").click()
+        expect(page.get_by_role("button", name="Run all")).to_be_visible()
+        expect(cell.locator(".output .error")).to_contain_text("Stopped")
+        # JavaScript is there again, without the names it had.
+        assert output(run(page, add_cell(page, "javascript", "typeof n"), timeout=10000)).strip() == "undefined"
+    assert page.errors == []
+
+
+def test_run_all_misses_no_cell_when_one_is_deleted_meanwhile(page):
+    new_notebook(page)
+    for code in ("'one'", "new Promise((done) => setTimeout(() => done('two'), 2000))", "'three'", "'four'"):
+        add_cell(page, "javascript", code)
+    page.get_by_role("button", name="Run all").click()
+    first = page.locator(".cell").first
+    expect(first.locator(".cell-count")).to_have_text("[1]")
+    first.get_by_role("button", name="More for this cell").click()
+    page.get_by_role("menuitem", name="Delete").click()
+    expect(page.locator(".cell .output")).to_have_text(["two", "three", "four"])
 
 
 def test_web_cells_render_their_page_in_a_sandboxed_frame(page):
@@ -313,6 +407,19 @@ def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
         web = page.locator(".cell[data-kind=web] .cm-content")
         assert web.nth(1).inner_text() == "p { color: red; }"
         assert web.nth(2).inner_text() == "console.log('hi')"
+
+
+def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_path):
+    ran = {"cell_type": "code", "execution_count": 3, "metadata": {}, "source": "1 + 1", "outputs": []}
+    path = tmp_path / "From Jupyter.ipynb"
+    path.write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [ran]}))
+    new_notebook(page)
+    add_files(page, [str(path)])
+    cell = page.locator(".cell")
+    expect(cell.locator(".cell-count")).to_have_text("[3]")
+    cell.locator(".cm-content").click()
+    page.keyboard.type("0")
+    expect(cell.locator(".run-state")).to_have_text("Changed since it ran")
 
 
 def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_path):

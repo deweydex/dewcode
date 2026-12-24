@@ -21,7 +21,7 @@ import { getContents } from "./store.js";
 import { canUseFolder, whereKept } from "./folder.js";
 import { REFERENCES, loadReference } from "./reference.js";
 import { fromIpynb } from "./formats.js";
-import { settingsPanel } from "./notebook.js";
+import { settingsPanel } from "./settingspanel.js";
 import { OWNERS, available, perform, showMe, wordOf } from "./actions.js";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);

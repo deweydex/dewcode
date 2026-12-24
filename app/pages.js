@@ -25,7 +25,7 @@ const bare = (address) => address.replace(/^https?:\/\//, "").replace(/\/$/, "")
 //   data-site            where this dewcode came from; data-python, where Python does
 //   data-here            "in this browser" in a tab, "on this computer" in the app
 //   data-in="tab"        said only in a tab, or only in the "app"
-export function fill(page) {
+function fill(page) {
   for (const a of page.querySelectorAll("[data-link]")) a.href = LINKS[a.dataset.link];
   for (const words of page.querySelectorAll("[data-host]")) words.textContent = bare(LINKS[words.dataset.host]);
   for (const words of page.querySelectorAll("[data-site]")) words.textContent = location.host;

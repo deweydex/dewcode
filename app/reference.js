@@ -48,7 +48,7 @@ export function loadReference(id) {
   return loaded.get(id);
 }
 
-export function parseReference(text) {
+function parseReference(text) {
   const doc = { title: "", intro: "", sections: [] };
   let section = null;
   let entry = null;
@@ -256,7 +256,6 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
   }
 
   root.setLanguage = (id) => { if (id !== current && REFERENCES.some((r) => r.id === id)) { current = id; showing = show(); } return showing; };
-  root.focusSearch = () => search.focus();
   // Open at a topic, from Find: the topic opened, in view and focused, so
   // reading goes on from there.
   root.showEntry = async (id, entry, section) => {

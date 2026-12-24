@@ -5,9 +5,9 @@
 // nothing it makes is there when that notebook's cells run. Run can be pressed
 // before Python is ready, and the words beside it say what is happening.
 
-import { el, icon } from "./ui.js";
+import { askIn, el, icon } from "./ui.js";
 import { createEditor } from "./editor.js";
-import { askIn } from "./notebook.js";
+import { couldNotStart } from "./engine.js";
 
 const CODE = 'name = "Sam"\nprint("Hello,", name)';
 const SLOW = 400;  // ms a run may take before Run turns into Stop
@@ -18,8 +18,7 @@ const WORDS = {
   ready: () => "You can also press Shift+Enter to run your code.",
   running: () => "Your code is running.",
   again: () => "Change the code and press Run again.",
-  failed: () => (navigator.onLine ? "Python could not start. Press Run to try again."
-    : "Your computer is offline, and Python needs the internet to start for the first time. Connect to the internet, then press Run."),
+  failed: couldNotStart,
 };
 
 export function firstCell({ onCarryOn }) {
@@ -51,8 +50,8 @@ export function firstCell({ onCarryOn }) {
   }
 
   function follow(engine) {
-    engine.start().then(() => "ready", () => "failed").then((state) => {
-      if (engine === notebook?.engine && !run) say(state === "ready" && count ? "again" : state);
+    engine.start().then((why) => {
+      if (engine === notebook?.engine && !run) say(why ? "failed" : count ? "again" : "ready");
     });
   }
 
@@ -63,20 +62,19 @@ export function firstCell({ onCarryOn }) {
     if (root.dataset.state !== "ready" && root.dataset.state !== "again") say("waiting");
     if (!notebook) await new Promise((done) => waiters.push(done));
     const { engine } = notebook;
-    // Python that could not start is given another go.
-    const started = await engine.start().catch(() => (given() ? null : engine.restart())).then(() => true, () => false);
+    const why = await engine.start();
     if (given()) return;
-    if (!started) { run = null; say("failed"); return; }
+    if (why) { run = null; say("failed"); return; }
     output.replaceChildren();
     const slow = setTimeout(() => { mine.stop = () => engine.stop(); say("running"); }, SLOW);
-    const { ok, stopped } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
+    const { ok, restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
       onOutput: (o) => notebook.draw(output, o),
       onInput: (prompt, answer) => askIn(output, prompt, (value) => { notebook.draw(output, { type: "stream", name: "stdout", text: `${prompt}${value}\n` }); answer(value); }),
     });
     clearTimeout(slow);
     if (given()) return;
     run = null;
-    if (!stopped) number.textContent = `[${++count}]`;
+    if (!restarted) number.textContent = `[${++count}]`;
     say(ok ? "again" : "ready");
   }
 
