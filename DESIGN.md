@@ -1024,7 +1024,7 @@ says so.
 | Without the isolation headers, a first visit reloads once into isolation and keeps dewcode; with the server switched off, the Reference, the Tour and About still open | `test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline` |
 | A release lands at the next load, though the server lets the browser keep files ten minutes | `test_a_new_release_is_served_at_once_though_the_browser_may_keep_files` |
 | Once a notebook has opened, Python runs with the server switched off | `test_python_runs_offline_once_a_notebook_has_opened` |
-| `offline-files.json` lists every file the site serves, with current fingerprints | `test_the_offline_list_is_up_to_date` |
+| The site gathered to publish has every file the service worker is told to keep | `test_the_site_gathered_to_publish_has_every_file_it_lists` |
 | The manifest's icons exist at their stated sizes, one for masks | `test_the_manifest_names_icons_that_exist` |
 | Install is at the column's foot always, and in the bar while the browser offers it; without an offer it shows this browser's steps; an offer prompts once | `test_install_is_in_the_column_and_in_the_bar_while_the_browser_offers_it` |
 | Once the browser says dewcode is installed, nothing offers to install it, in the app or in a tab | `test_once_installed_dewcode_stops_offering_to_install` |
@@ -1561,8 +1561,9 @@ one:
    so the worker can add them. (This part is adapted from `coi-serviceworker`,
    which dewlab uses on its own.)
 2. **Keeping dewcode.** Once a page has loaded, it asks the worker to keep
-   dewcode's own files, listed in `offline-files.json` with a fingerprint of
-   each, so only a changed file is fetched again. Python, about 40 MB, is kept
+   dewcode's own files, listed in `offline-files.json` (which `tools/gather_site.py` writes
+   as the site is published) with a fingerprint of each, so only a changed file
+   is fetched again, and a release is always used whole. Python, about 40 MB, is kept
    once a notebook has been opened, or when dewcode runs as an installed app.
    Since the page is a notebook, that is on a first visit, except to the
    Reference on its own page. A library loaded on

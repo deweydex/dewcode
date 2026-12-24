@@ -6,27 +6,33 @@
  *    worker adds them to every response. That part is adapted from
  *    coi-serviceworker 0.1.7 by Guido Zuidhof and contributors (MIT).
  *
- * 2. Working without the internet.
- *    - dewcode's own files are listed, each with a fingerprint of its
- *      contents, in offline-files.json. Once a page has loaded it asks for them
- *      to be kept ("keep"), and only a file that is missing or whose fingerprint
- *      changed is fetched again. When online every file is fetched fresh, so a
- *      new release arrives with no waiting; the kept copy is used when the
- *      network fails, or is slower than PATIENCE on a weak connection.
+ * 2. Keeping dewcode, so it opens without the internet, and quickly with it.
+ *    - dewcode's own files are kept a whole release at a time, each release in
+ *      a cache of its own. offline-files.json lists a release's files, each
+ *      with a fingerprint of its contents. As a page opens, the worker asks
+ *      the site for that one list. If it is new, the files that changed are
+ *      fetched and the page opens with the new release; if that takes longer
+ *      than PATIENCE, or there is no internet, the page opens with the release
+ *      already kept. Never with some files of each, which might not fit
+ *      together.
  *    - Python (anything under a /pyodide/ path) is kept the first time it is
  *      fetched and served from the cache after that. Its address names its
  *      version, so a kept copy never goes out of date. "keep" also fetches
  *      Pyodide's core and the preloaded packages, so Python works offline even
- *      before a cell has run.
+ *      before a cell has run. A package a cell imports later is kept as it
+ *      loads.
  *
- * Nothing heavy happens while the worker installs, because a browser holds
- * back the page's requests until it has: a first visit would wait for it all.
- *      A package a cell imports later is kept as it loads.
+ * Nothing is fetched while the worker installs, because a browser holds back
+ * the page's requests until it has: a first visit would wait for it all. The
+ * page asks for things to be kept ("keep") once it has loaded.
  */
 
-const SITE = "dewcode-site";
+const SITE = "dewcode-site";       // and the fingerprint of the release's list
+const LIST = "offline-files.json"; // put in a release's cache last, so a cache that has it is whole
 const PYTHON = "dewcode-python-";
 const PATIENCE = 4000;
+// Whoever is changing dewcode on their own computer sees each change at once.
+const WRITING = self.location.hostname === "localhost";
 
 let coepCredentialless = false;
 const inFlight = new Map(); // one download per Python file, however many ask
@@ -40,7 +46,7 @@ self.addEventListener("message", (event) => {
   if (msg.type === "coepCredentialless") coepCredentialless = Boolean(msg.value);
   else if (msg.type === "keep") {
     const reply = (m) => event.source?.postMessage(m);
-    event.waitUntil(keepSite()
+    event.waitUntil(newest()
       .then(() => (msg.python ? keepPython(msg.base, msg.packages || []) : 0))
       .then(() => reply({ type: "kept", base: msg.base, python: Boolean(msg.python) }), (error) => reply({ type: "not-kept", error: String(error) })));
   }
@@ -56,7 +62,7 @@ self.addEventListener("fetch", (event) => {
   // The clips on the features page come straight from the site and aren't
   // kept: a video is asked for in pieces, and a piece can't be.
   else if (/\/clips\/[^/]+\.(webm|mp4)$/.test(url.pathname)) answer = fetch(r);
-  else if (url.origin === self.location.origin) answer = fromSite(r, event);
+  else if (url.origin === self.location.origin) answer = fromSite(r, url, event);
   else answer = fetch(coepCredentialless && r.mode === "no-cors" ? new Request(r, { credentials: "omit" }) : r);
   event.respondWith(answer.then(isolate));
 });
@@ -67,62 +73,81 @@ function isolate(response) {
   headers.set("Cross-Origin-Embedder-Policy", coepCredentialless ? "credentialless" : "require-corp");
   if (!coepCredentialless) headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  // GitHub Pages lets a browser use a file for ten minutes without asking, and
+  // on a reload it would then not ask this worker either.
+  headers.set("Cache-Control", "no-cache");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 // ------------------------------------------------------------ dewcode's files
 
-// The list the worker last kept is kept too, under LIST, to compare against.
-const LIST = "kept-files.json"; // never a real file, so nothing else lands on this key
+const at = (file) => new URL(file, self.registration.scope).href;
+const releases = async () => (await caches.keys()).filter((name) => name.startsWith(SITE));
 
-async function keepSite() {
-  const cache = await caches.open(SITE);
-  // Offline there is nothing to refresh, and nothing wrong: keep what is kept.
-  const listed = await fetch("offline-files.json", { cache: "no-store" }).catch(() => null);
-  if (!listed) return;
-  if (!listed.ok) throw new Error(`offline-files.json: ${listed.status}`);
-  const files = await listed.json();
-  const before = await (await cache.match(LIST))?.json().catch(() => ({})) || {};
-  const failed = [];
-  await Promise.all(Object.entries(files).map(async ([file, print]) => {
-    const key = new URL(file, self.registration.scope).href;
-    if (before[file] === print && await cache.match(key)) return;
-    const response = await fetch(new Request(key, { cache: "no-store" })).catch(() => null);
-    if (response?.ok) await cache.put(key, response);
-    else { failed.push(file); delete files[file]; }
+async function fingerprint(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The release in use: the first that is whole. One fetched while a page is
+// open waits behind it.
+async function inUse() {
+  for (const name of await releases()) {
+    const cache = await caches.open(name);
+    if (await cache.match(at(LIST))) return cache;
+  }
+  return null;
+}
+
+// The site's own release, kept whole. Gives the name of its cache; fails if
+// the site can't be reached, or not all of it came.
+let fetching = null;
+const newest = () => (fetching ||= fetchNewest().finally(() => { fetching = null; }));
+
+async function fetchNewest() {
+  const list = await (await ask(at(LIST))).arrayBuffer();
+  const name = `${SITE}-${await fingerprint(list)}`;
+  const cache = await caches.open(name);
+  if (await cache.match(at(LIST))) return name;
+  const had = await inUse();
+  const before = had ? await (await had.match(at(LIST))).json() : {};
+  await Promise.all(Object.entries(JSON.parse(new TextDecoder().decode(list))).map(async ([file, print]) => {
+    if (await cache.match(at(file))) return;   // kept by a try that was cut short
+    const same = before[file] === print && await had.match(at(file));
+    const response = same || await ask(at(file));
+    // Just after a release the site can give the new list and still an old file.
+    if (!same && await fingerprint(await response.clone().arrayBuffer()) !== print) throw new Error(`${file} is not the one listed`);
+    await cache.put(at(file), response);
   }));
-  await cache.put(LIST, new Response(JSON.stringify(files), { headers: { "Content-Type": "application/json" } }));
-  if (failed.length) throw new Error(`not kept: ${failed.join(", ")}`);
+  await cache.put(at(LIST), new Response(list, { headers: { "Content-Type": "application/json" } }));
+  return name;
 }
 
-// GitHub Pages lets a browser keep each file for ten minutes (max-age=600),
-// and a plain fetch() takes that copy: for ten minutes after a release the
-// page could have the old files, or old and new mixed. "no-cache" asks the
-// server every time; a file that hasn't changed costs a short 304. A page
-// keeps "manual" redirects, as a navigation must.
-function fresh(request) {
-  if (request.mode === "navigate") return new Request(request.url, { cache: "no-cache", redirect: "manual", credentials: "same-origin" });
-  return new Request(request, { cache: "no-cache" });
+// "no-cache" asks the site every time, whatever the browser has; a file that
+// hasn't changed costs a short 304.
+async function ask(url) {
+  const response = await fetch(url, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response;
 }
 
-async function fromSite(request, event) {
-  const cache = await caches.open(SITE);
-  const page = request.mode === "navigate";
-  const kept = (await cache.match(request, { ignoreSearch: true }))
-    || (page ? await cache.match(new URL("index.html", self.registration.scope).href) : undefined);
-  const network = fetch(fresh(request)).then((response) => {
-    if (response.ok && response.type === "basic") {
-      const key = page ? new URL("index.html", self.registration.scope).href : request.url.split("?")[0];
-      event.waitUntil(cache.put(key, response.clone()));
+async function fromSite(request, url, event) {
+  const root = url.origin + url.pathname === at("");
+  if (!WRITING) {
+    if (request.mode === "navigate" && await inUse()) {
+      const coming = newest().catch(() => null);
+      event.waitUntil(coming);
+      const name = await Promise.race([coming, new Promise((late) => setTimeout(late, PATIENCE))]);
+      // The page now opening is the moment to change releases.
+      if (name) for (const other of await releases()) if (other !== name) await caches.delete(other);
     }
-    return response;
-  });
-  if (!kept) return network;
-  event.waitUntil(network.catch(() => {}));
-  return Promise.race([
-    network.catch(() => kept),
-    new Promise((resolve) => setTimeout(() => resolve(kept), PATIENCE)),
-  ]);
+    const kept = await (await inUse())?.match(root ? at("index.html") : request, { ignoreSearch: true });
+    if (kept) return kept;
+  }
+  // A page keeps "manual" redirects, as a navigation must.
+  return fetch(request.mode === "navigate"
+    ? new Request(request.url, { cache: "no-cache", redirect: "manual", credentials: "same-origin" })
+    : new Request(request, { cache: "no-cache" }));
 }
 
 // ------------------------------------------------------------ Python
