@@ -3,7 +3,7 @@ the notebook's own menu, and the note on a small screen."""
 
 import json
 
-from helpers import add_cell, download_as, new_notebook, run, settings_button
+from helpers import add_cell, download_as, new_notebook, panel, run
 from playwright.sync_api import expect
 
 
@@ -115,19 +115,18 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
 
 def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
-    panel = page.locator("#panel")
-    for name in ("Variables", "Reference", "Settings"):
-        button = page.locator(".bar-panel").get_by_role("button", name=name, exact=True)
+    buttons = {name: page.locator(".bar-panel").get_by_role("button", name=name, exact=True) for name in ("Variables", "Reference", "Settings")}
+    for name, button in buttons.items():
         button.click()
-        expect(panel).to_be_visible()
-        expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
-        expect(button).to_have_attribute("aria-expanded", "true")
-    # The panel's own tabs move the pressed button with them.
-    page.get_by_role("tab", name="Variables").click()
-    expect(page.get_by_role("button", name="Variables", exact=True)).to_have_attribute("aria-expanded", "true")
-    expect(settings_button(page)).to_have_attribute("aria-expanded", "false")
-    page.get_by_role("button", name="Variables", exact=True).click()
-    expect(panel).to_be_hidden()
+        expect(panel(page, name)).to_be_visible()
+        for other in buttons:
+            expect(buttons[other]).to_have_attribute("aria-expanded", str(other == name).lower())
+    for button in buttons.values():
+        button.click()
+        expect(page.locator("#panel")).to_be_visible()
+        button.click()
+        expect(page.locator("#panel")).to_be_hidden()
+        expect(button).to_have_attribute("aria-expanded", "false")
     assert page.errors == []
 
 

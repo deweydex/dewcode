@@ -25,7 +25,7 @@ export function sidePanel({ own = {}, language, insert, column }) {
   let active = ids[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
 
-  const aside = el("aside", { class: "panel", id: "panel", hidden: "", "aria-label": "Panel" });
+  const aside = el("aside", { class: "panel", id: "panel", hidden: "", tabindex: "-1" });
   const handle = draggableEdge(aside, { side: "left", setting: "panelWidth", least: 256, most: 0.6, label: "Panel width", tip: "Drag to change the panel's width" });
   const shows = (id) => !aside.hidden && active === id;
 
@@ -36,7 +36,7 @@ export function sidePanel({ own = {}, language, insert, column }) {
   for (const id of ids.filter((id) => id !== "settings")) {
     buttons[id] = el("button", {
       type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "panel",
-      "data-panel": id, "data-word-tip": "", onclick: () => { if (shows(id)) setOpen(false); else openHere(id); },
+      "data-panel": id, "data-word-tip": "", onclick: () => press(id),
     }, icon(ICONS[id]), el("span", { class: "bar-word" }, wordOf(id)));
   }
 
@@ -50,11 +50,13 @@ export function sidePanel({ own = {}, language, insert, column }) {
     active = id;
     setOpen(true);
   }
+  // The button for a part was pressed.
+  function press(id) { if (shows(id)) setOpen(false); else openHere(id); }
   // Opened by hand: the panel comes after every cell in the Tab order, so
   // the keyboard is taken there.
   function openHere(id) {
     open(id);
-    aside.querySelector("[role=tab][aria-selected=true]").focus();
+    aside.focus({ preventScroll: true });
   }
   function showPressed() {
     for (const [id, button] of Object.entries(buttons)) button.setAttribute("aria-expanded", String(shows(id)));
@@ -66,27 +68,24 @@ export function sidePanel({ own = {}, language, insert, column }) {
     // Drawn again when a setting is chosen in it: the keyboard stays on its control.
     const controls = () => [...aside.querySelectorAll("button, input, select, summary, a")];
     const at = controls().indexOf(document.activeElement);
-    const tabs = el("div", { role: "tablist", "aria-label": "Panel" }, ...ids.map((id, i) =>
-      el("button", { type: "button", role: "tab", id: `tab-${id}`, "aria-selected": String(id === active), "aria-controls": "panel-part", tabindex: id === active ? "0" : "-1",
-        onclick: () => openHere(id),
-        onkeydown: (e) => {
-          const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-          if (by) { e.preventDefault(); openHere(ids[(i + by + ids.length) % ids.length]); }
-        } }, wordOf(id))));
-    // Closing goes back to the button in the bar that opened it.
-    const closer = el("button", { type: "button", class: "quiet close", "aria-label": "Close the panel", onclick: () => {
-      const from = document.querySelector(".bar [aria-controls=panel][aria-expanded=true]");
-      setOpen(false);
-      from?.focus();
-    } }, icon("close"));
-    const box = el("div", { role: "tabpanel", id: "panel-part", "aria-labelledby": `tab-${active}` });
-    aside.replaceChildren(el("div", { class: "panel-head" }, tabs, closer), box);
+    const box = el("div", { class: "panel-part" });
+    aside.setAttribute("aria-label", wordOf(active));
+    aside.replaceChildren(box);
     parts[active](box);
     if (at >= 0) controls()[at]?.focus({ preventScroll: true });
   }
 
+  // Escape shuts the panel and goes back to the button that opened it. In
+  // code (the shell) Escape is the editor's own.
+  aside.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.target.closest(".cm-editor")) return;
+    e.stopPropagation();
+    setOpen(false);
+    document.querySelector(`.bar [data-panel="${active}"]`)?.focus();
+  });
+
   // The Reference is built once and kept, so its search and scroll survive
-  // switching tabs.
+  // another part being shown.
   let reference = null;
   let chosen = false;   // the reader has chosen its language
   function drawReference(box) {
@@ -97,7 +96,7 @@ export function sidePanel({ own = {}, language, insert, column }) {
   }
 
   return {
-    aside, handle, buttons, open, openHere,
+    aside, handle, buttons, open, press,
     // What a part shows has changed: it is drawn again if it is on show.
     changed(id) { if (active === id) draw(); },
     // The page takes other examples now, so the Reference is built again.

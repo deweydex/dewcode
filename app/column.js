@@ -113,8 +113,8 @@ export function columnView({ root, toggle, examples = [] }) {
 
   // Settings, at the bar's right end over the panel it opens, opens the panel
   // at Settings, so a change shows on the notebook as it is made.
-  const settingsButton = el("button", { type: "button", class: "quiet panel-button", "aria-controls": "panel", "aria-expanded": "false", "data-word-tip": "",
-    onclick: () => openSettings() }, icon("settings"), el("span", { class: "bar-word" }, wordOf("settings")));
+  const settingsButton = el("button", { type: "button", class: "quiet panel-button", "aria-controls": "panel", "aria-expanded": "false", "data-panel": "settings", "data-word-tip": "",
+    onclick: () => openSettings("press") }, icon("settings"), el("span", { class: "bar-word" }, wordOf("settings")));
   document.getElementById("bar-settings")?.replaceChildren(settingsButton);
 
   root.setAttribute("aria-label", "Notebooks and files");
@@ -216,8 +216,9 @@ export function columnView({ root, toggle, examples = [] }) {
 
   // From a page with no notebook, Settings opens the newest notebook first.
   let asked = null;   // what the next page to open should do: { what: "settings", "download" or "write", id }
-  function openSettings() {
-    if (column.onSettings) column.onSettings();
+  // how: "press" for its button, which shuts Settings again, or "open".
+  function openSettings(how) {
+    if (column.onSettings) column.onSettings(how);
     else { asked = { what: "settings" }; location.hash = "#/"; }
   }
 
@@ -505,7 +506,7 @@ export function columnView({ root, toggle, examples = [] }) {
     handlers: () => ({
       ...addHandlers(here()),
       ...helpHandlers(),
-      settings: { run: () => openSettings() },
+      settings: { run: () => openSettings("open") },
       feedback: { run: () => { fold(false); giveFeedback(feedbackButton); } },
       "download-all": { run: () => downloadAll() },
       start: { run: () => wordmark()?.click() },

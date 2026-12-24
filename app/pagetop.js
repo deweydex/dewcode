@@ -63,7 +63,7 @@ export function pageBar({ column, label, title, area, panel }) {
       taken = true;
       install.replaceChildren(installBarButton());
       end.replaceChildren(...Object.values(panel.buttons));
-      Object.assign(column, { onHeading, onDownload, onSettings: () => panel.openHere("settings") });
+      Object.assign(column, { onHeading, onDownload, onSettings: (how) => panel[how]("settings") });
       measure();
     },
     leave() {

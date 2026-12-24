@@ -87,6 +87,12 @@ def settings_button(page):
 
 def open_settings(page):
     settings_button(page).click()
+    expect(panel(page, "Settings")).to_be_visible()
+
+
+def panel(page, part):
+    """The panel on the right, while it shows this part."""
+    return page.get_by_role("complementary", name=part, exact=True)
 
 
 def download_as(page, form, file_name=None):

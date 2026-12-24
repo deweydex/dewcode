@@ -16,18 +16,18 @@ const DEFAULTS = {
   font: "serif",          // serif (Literata) | atkinson | lexend | dyslexic | system | mono
   contrast: "normal",     // normal | high
   textSize: 18,           // px, 16-24
-  columns: 80,            // a line of code, in characters; prose follows at seven eighths
+  columns: 80,            // how wide a cell is, in characters of code, 60-100; prose follows at seven eighths
   codeScale: 0.85,        // code size as a share of the text size, 0.7-1.1
-  spacing: "cozy",        // compact | cozy | relaxed
+  lineSpacing: 1.5,       // between lines of code, 1.2-2
   cursor: "thin",         // thin | medium | thick
-  lineNumbers: false,
+  lineNumbers: true,
   activeLine: true,
   runTimes: true,        // beside Run: how long the cell took
   runNumber: true,       // beside Run: the order it ran in, [3]
   runWhen: false,        // beside Run: the time it ran
   runWord: false,        // the word Run on every cell, not only the current one
   cornerLabels: true,    // each cell's kind at its top right, not only the current cell's
-  borders: "faint",      // round code: none | faint | clear | strong | highest
+  borders: "faint",      // around code: none | faint | clear | strong | highest
   kindColours: "standard", // standard | safe (colour-blind safe) | one | off
   webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
   columnWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
@@ -59,16 +59,17 @@ function lookOf(s) {
     "data-accent": chosen("accent"),
     "data-font": chosen("font"),
     "data-contrast": chosen("contrast"),
-    "data-spacing": chosen("spacing"),
     "data-cursor": chosen("cursor"),
     "data-borders": chosen("borders"),
     "data-kinds": chosen("kindColours"),
+    "data-line-numbers": s.lineNumbers ? null : "off",
     "data-web-view": chosen("webView"),
     "data-run-word": s.runWord ? "on" : null,
     "data-corner-labels": s.cornerLabels ? null : "current",
     "data-run-number": s.runNumber ? null : "off",
     "--text-size": `${s.textSize}px`,
     "--code-scale": String(s.codeScale),
+    "--code-line": String(s.lineSpacing),
     "--columns": String(s.columns),
     "--column-width": s.columnWidth ? `${s.columnWidth}px` : null,
     "--panel-width": s.panelWidth ? `${s.panelWidth}px` : null,
