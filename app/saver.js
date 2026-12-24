@@ -78,7 +78,7 @@ export function saver({ id, name, body, write, atOnce, holds, say, saved, done }
     if (failed) {
       typed = true;
       say("Not saved");
-      closeNotice ||= tellStudent(`${name()} couldn't be saved: ${why(failed)}. dewcode tries again every few seconds. To be safe, download ${name()}: the download has what you typed.`);
+      closeNotice ||= tellStudent(`${name()} couldn't be saved: ${why(failed)}. dewcode tries again every few seconds. To be safe, download ${name()}: the download has what you typed.`, { still: true });
       timer = setTimeout(flush, AGAIN);
       return false;
     }

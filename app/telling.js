@@ -6,6 +6,7 @@ let show = () => () => {};
 
 export function lendNotice(fn) { show = fn; }
 
-// Says it in a notice that stays until it is closed. Gives a way to take it
-// down again.
-export const tellStudent = (words) => show(words);
+// Says it in a notice that is there until it is closed, or until another takes
+// its place. still: it is about something that is still so, and nothing takes
+// its place. Gives a way to take it down again.
+export const tellStudent = (words, { still = false } = {}) => show(words, { still });

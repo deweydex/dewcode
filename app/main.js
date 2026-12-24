@@ -296,7 +296,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--bar", `${
 smallScreenNote();
 startTips();
 startOffline();
-lendNotice((words) => toast(words, { timeout: 0 }));
+lendNotice((words, { still }) => toast(words, { timeout: 0, still }));
 startSaving();
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.

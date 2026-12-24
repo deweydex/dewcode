@@ -63,6 +63,23 @@ def test_a_notebook_that_could_not_be_saved_is_saved_once_there_is_room(small_st
     expect(cells(page).first).to_have_text("typed with no room")
 
 
+def test_a_later_notice_leaves_the_one_about_a_save_that_fails(small_store):
+    page = small_store
+    new_notebook(page)
+    add_cell(page, "javascript", "1")
+    expect(note(page)).to_contain_text("Saved")
+    full(page, True)
+    set_code(page, cells(page).first, "typed with no room")
+    unsaved = page.locator(".toast", has_text="no room")
+    expect(unsaved).to_be_visible()
+    for n in range(2):
+        page.evaluate("(n) => import('/app/ui.js').then(({ toast }) => toast(`Another thing ${n}`))", n)
+    expect(page.locator(".toast", has_text="Another thing")).to_have_text(["Another thing 1"])
+    expect(unsaved).to_be_visible()
+    full(page, False)
+    expect(unsaved).to_have_count(0, timeout=12_000)
+
+
 def test_a_file_that_could_not_be_saved_is_saved_once_there_is_room(small_store):
     page = small_store
     lab(page, ("notes.txt", b"start"))
