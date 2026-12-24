@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  kindOf, languageOf, readWords, writeWords, withEndings, differenceOf, separatorOf, readTable, isNumber, codeToRead, indentOf, sizeWords, hasLineOf,
+  isUsed, kindOf, languageOf, readWords, writeWords, withEndings, differenceOf, separatorOf, readTable, isNumber, codeToRead, indentOf, sizeWords, hasLineOf,
 } from "../../app/textfile.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -128,4 +128,9 @@ test("numbers, indents and sizes as a person would call them", () => {
   assert.equal(indentOf("if x:\n\ty\n"), "\t");
   assert.equal(indentOf("flat"), "    ");
   assert.deepEqual([1, 900, 1024, 20 * 1024, 3 * 1024 * 1024].map(sizeWords), ["1 byte", "900 bytes", "1.0 KB", "20 KB", "3.0 MB"]);
+});
+
+test("My work shows every kind of file dewcode can open, and not a document only another program can", () => {
+  for (const name of ["Lab.ipynb", "marks.csv", "notes.markdown", "photo.AVIF", "clip.mov", "song.flac", "sums.ods", "settings.toml", "LICENSE"]) assert.ok(isUsed(name), name);
+  for (const name of ["essay.docx", "talk.pptx", "handout.pdf", "setup.exe"]) assert.ok(!isUsed(name), name);
 });

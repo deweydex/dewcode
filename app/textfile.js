@@ -31,6 +31,15 @@ const OTHER = {
   parquet: "A Parquet table", ttf: "A font", otf: "A font", woff: "A font", woff2: "A font",
 };
 
+// Whether dewcode, or code in it, has a use for a file: any kind named above
+// but a document only another program opens, a few more kinds of text, and a
+// file with no ending, which is taken for text. A folder on the computer keeps
+// the rest, and My work doesn't show them.
+const DOCUMENTS = ["pdf", "doc", "docx", "pptx"];
+const MORE = ["jsonl", "yaml", "yml", "toml", "ini", "cfg", "log", "tex", "rst", "gz"];
+const USED = new Set([LANGUAGE, TYPES, OTHER].flatMap(Object.keys).concat(MORE).filter((ending) => !DOCUMENTS.includes(ending)));
+export const isUsed = (name) => !endingOf(name) || USED.has(endingOf(name));
+
 // What the page shows of a file: { view, language, mime, words }.
 //   view: "table", "words" (Markdown) or "picture", which are ways to see a
 //   file's text, with the text a press away; null for text alone.

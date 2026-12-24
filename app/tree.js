@@ -28,7 +28,9 @@ export const isLive = (item) => !!item && !item.deleted;
 const withEnding = (name, kind) => (kind === "notebook" ? `${name}.ipynb` : name);
 export const fileNameOf = (item) => withEnding(item.name, item.kind);
 
-const fold = (text) => text.toLocaleLowerCase();
+// A name as computers compare them: capitals aside, and an accent the same
+// whether it is part of its letter or, as a Mac may keep it, beside it.
+export const fold = (text) => text.normalize("NFC").toLocaleLowerCase();
 const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const byName = (a, b) => ORDER[a.kind] - ORDER[b.kind] || compare(a.name, b.name);
 const article = (item) => ({ folder: "a folder", notebook: "a notebook", file: "a file" })[item.kind];
@@ -244,6 +246,7 @@ export class Tree {
   // The tree with a plan carried out. A change to something that has gone
   // since the plan was made is passed over.
   after({ patches = [], drop = [] }) {
+    if (!patches.length && !drop.length) return this;
     const next = new Tree();
     next.items = new Map(this.items);
     next.inFolder = new Map(this.inFolder);
