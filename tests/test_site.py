@@ -90,16 +90,22 @@ def test_theme_and_accent_apply_before_the_page_draws(page):
     assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width').trim()") == "420px"
 
 
-def test_the_look_chosen_does_not_wait_for_the_pages_code(page):
+def test_the_look_chosen_is_there_before_the_page_draws(page):
     page.goto("/")
     page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'dark', textSize: 20}))")
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-    page.route("**/app/main.js", lambda route: route.abort())
+    # The look as <body> arrives, which is before any of the page's modules run.
+    page.add_init_script("""
+      new MutationObserver((_, watch) => {
+        if (!document.body) return;
+        watch.disconnect();
+        const root = document.documentElement;
+        window.firstLook = [root.dataset.theme, root.style.getPropertyValue("--text-size")];
+      }).observe(document, { childList: true, subtree: true });
+    """)
     page.reload()
-    assert page.locator("#library *").count() == 0  # nothing of the page's own has run
-    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-    assert page.evaluate("getComputedStyle(document.documentElement).fontSize") == "20px"
+    assert page.evaluate("window.firstLook") == ["dark", "20px"]
 
 
 def test_light_theme_is_light_even_on_a_dark_computer(browser, site_url):
