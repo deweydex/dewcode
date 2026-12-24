@@ -297,6 +297,17 @@ export class Tree {
 
   planDeleteNow(id) { return { drop: this.deletedWith(id).map((item) => item.id) }; }
 
+  // Gone for good: what was deleted before this time. Something still here whose
+  // folder is gone sits at the top.
+  planForget(before) {
+    const gone = (item) => !item || (item.deleted && item.deleted < before);
+    const all = [...this.items.values()];
+    return {
+      drop: all.filter(gone).map((item) => item.id),
+      patches: all.filter((item) => !gone(item) && item.parent && gone(this.get(item.parent))).map(({ id }) => ({ id, parent: null })),
+    };
+  }
+
   deletedWith(id) { return [...this.items.values()].filter((item) => item.deletedRoot === id); }
 
   // ---------------------------------------------------------------- keeping Python's copy the same

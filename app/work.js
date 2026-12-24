@@ -53,12 +53,9 @@ channel.addEventListener("message", () => { load().then(tell, () => {}); });
 
 export async function load() {
   const all = new Tree(await allItems());
-  const cutoff = Date.now() - KEEP_DAYS * DAY;
-  const drop = [...all.items.values()].filter((i) => i.deleted && i.deleted < cutoff).map((i) => i.id);
-  if (drop.length) await write({ drop });
-  const kept = all.after({ drop });
-  // Something whose folder was deleted for good sits at the top.
-  tree = kept.after({ patches: [...kept.items.values()].filter((i) => i.parent && !kept.get(i.parent)).map(({ id }) => ({ id, parent: null })) });
+  const old = all.planForget(Date.now() - KEEP_DAYS * DAY);
+  if (old.drop.length) await write({ drop: old.drop });
+  tree = all.after(old);
 }
 
 export function ready() { return (loading ||= load().catch((err) => { loading = null; throw err; })); }

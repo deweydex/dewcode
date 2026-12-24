@@ -152,6 +152,14 @@ def refuse_async_waits(pg):
     pg.wait_for_function = sync_only
 
 
+def in_a_cell(request):
+    from playwright.sync_api import Error
+    try:
+        return request.frame.parent_frame is not None
+    except Error:   # a worker's has no frame
+        return False
+
+
 @pytest.fixture
 def page(browser, site_url):
     context = browser.new_context(base_url=site_url, accept_downloads=True)
@@ -166,8 +174,20 @@ def page(browser, site_url):
     pg.errors = errors
     pg.logged = []
     pg.on("console", lambda m: pg.logged.append(f"{m.type}: {m.text}"))
+    # Whatever a test does, dewcode asks its own address for files, and sends
+    # nothing anywhere: My work stays in the browser. What a student's own page
+    # asks for, in its frame, is up to them.
+    sent = []
+
+    def note(request):
+        mine = request.method == "GET" and "?" not in request.url and request.url.startswith((site_url, "data:", "blob:", "file:"))
+        if not mine and not in_a_cell(request):
+            sent.append(f"{request.method} {request.url[:200]}")
+    context.on("request", note)
+    pg.sent = sent
     yield pg
     context.close()
+    assert sent == []
 
 
 # ---------------------------------------------------------------- when a test fails
