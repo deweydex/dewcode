@@ -14,11 +14,11 @@
 
 import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
 import { contentsOf } from "./saver.js";
+import { DAY } from "./words.js";
 import { Tree, ROOT, isLive, bytesOf, sameBytes, joinPlans } from "./tree.js";
 import { brokenBy as pathsBroken } from "./filesused.js";
 
 const KEEP_DAYS = 30;
-const DAY = 24 * 60 * 60 * 1000;
 
 // My work as it is now. Every import of this sees the newest.
 export let tree = new Tree();

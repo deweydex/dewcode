@@ -8,17 +8,13 @@
 <link rel="icon" href="style/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style/dewcode.css">
 <script>
-  // Before the page draws: the look the reader chose (app/settings.js keeps
-  // it), and the column's width (app/library.js), so it does not jump once
-  // the column is built.
+  // Before the page draws: the look the reader chose (app/settings.js keeps it).
   try {
     const root = document.documentElement;
     for (const [name, value] of Object.entries(JSON.parse(localStorage.getItem("dewcode:look")) || {})) {
       if (value === null) continue;
       if (name.startsWith("--")) root.style.setProperty(name, value); else root.setAttribute(name, value);
     }
-    const column = Number(localStorage.getItem("dewcode:library-width"));
-    if (column) root.style.setProperty("--library-width", Math.min(Math.max(192, column), Math.round(innerWidth * 0.5)) + "px");
   } catch (e) { /* nothing kept: the page looks as it comes */ }
 </script>
 <link rel="manifest" href="manifest.webmanifest">

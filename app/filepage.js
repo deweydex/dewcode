@@ -20,7 +20,8 @@ import { getContent, newId } from "./store.js";
 import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { sidePanel } from "./panel.js";
-import { el, icon, menu, toast } from "./ui.js";
+import { copyText, el, icon, menu } from "./ui.js";
+import { count, number, sizeWords } from "./words.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { saver } from "./saver.js";
@@ -28,7 +29,7 @@ import { pageView, isPage } from "./pageview.js";
 import { menuFrom, provide } from "./actions.js";
 import {
   kindOf, languageOf, endingOf, readWords, writeWords, withEndings, differenceOf, indentOf,
-  hasLineOf, separatorOf, SEPARATORS, readTable, isNumber, codeToRead, sizeWords,
+  hasLineOf, separatorOf, SEPARATORS, readTable, isNumber, codeToRead,
 } from "./textfile.js";
 
 // Past these the page would be slow under the student's hands, so the start of
@@ -40,8 +41,6 @@ const TABLE_MOST = 40_000_000;   // the most read through to count a table's row
 const ROWS = 300;
 const COLUMNS = 100;
 
-const number = (n) => n.toLocaleString("en");
-const count = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
 
 // The ways a file is seen, by kindOf()'s view: the word on the switch, and its tip.
 const VIEWS = {
@@ -384,9 +383,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     reading.dataset.code = `${from?.name} ${code}`;
     const block = el("code", {});
     highlightInto(block, code, "python");
-    const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this code", onclick: async () => {
-      try { await navigator.clipboard.writeText(code); toast("Code copied."); } catch { toast("Copying didn't work. Select the code and copy it instead."); }
-    } }, "Copy");
+    const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this code", onclick: () => copyText(code, { code: true }) }, "Copy");
     reading.replaceChildren(el("div", { class: "file-reading-head" }, el("span", {}, from ? `To use it in ${from.name}` : "To use it in a notebook in the same folder"), copy),
       el("pre", { tabindex: "0", role: "group", "aria-label": "Code that reads this file" }, block));
   }

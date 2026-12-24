@@ -5,6 +5,7 @@
 
 import { fromIpynb, handInName } from "./formats.js";
 import { fileNameOf, joinPlans } from "./tree.js";
+import { count } from "./words.js";
 
 // What a computer makes that is nobody's work: a Mac's __MACOSX and
 // .DS_Store, Windows' Thumbs.db, Python's and Jupyter's own copies, a file
@@ -136,8 +137,8 @@ export function planExample(tree, notebook, files) {
 // What was added, in a sentence. added: what planAdd gave, one or more.
 export function addedWords(added, where) {
   const all = added.flatMap(({ came, packed }) => [...came, ...packed]);
-  const count = (kind) => { const n = all.filter((item) => item.kind === kind).length; return n && `${n} ${kind}${n === 1 ? "" : "s"}`; };
-  const amounts = [count("notebook"), count("file")].filter(Boolean).join(" and ");
+  const amounts = ["notebook", "file"].map((kind) => [all.filter((item) => item.kind === kind).length, kind])
+    .filter(([n]) => n).map(([n, kind]) => count(n, kind)).join(" and ");
   if (added.length > 1) return `Added ${amounts} to ${where}.`;
   const { item } = added[0];
   return `Added ${fileNameOf(item)} to ${where}${item.kind === "folder" ? `: ${amounts || "nothing in it"}` : ""}.`;

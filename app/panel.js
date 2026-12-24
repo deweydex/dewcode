@@ -12,8 +12,8 @@
 //            or null where the page has no place for one
 
 import { wordOf } from "./actions.js";
+import { draggableEdge } from "./edge.js";
 import { referenceView } from "./reference.js";
-import { loadSettings, updateSettings } from "./settings.js";
 import { settingsPanel } from "./settingspanel.js";
 import { el, icon } from "./ui.js";
 
@@ -26,7 +26,7 @@ export function sidePanel({ own = {}, language, insert, library }) {
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
 
   const aside = el("aside", { class: "sidebar", id: "sidebar", hidden: "", "aria-label": "Sidebar" });
-  const handle = sidebarHandle(aside);
+  const handle = draggableEdge(aside, { side: "left", setting: "sidebarWidth", least: 256, most: 0.6, label: "Sidebar width", tip: "Drag to change the sidebar's width" });
   const shows = (id) => !aside.hidden && active === id;
 
   // A button for each part, named for what it shows. The one whose part is
@@ -129,61 +129,4 @@ export function sidePanel({ own = {}, language, insert, library }) {
       draw();
     },
   };
-}
-
-// The edge between the notebook and the sidebar. Drag it, or focus it and use
-// the arrow keys; double-click puts the width back. The width is remembered.
-const SIDEBAR_MIN = 256;
-const sidebarMax = () => Math.max(SIDEBAR_MIN, Math.round(window.innerWidth * 0.6));
-
-function sidebarHandle(sidebar) {
-  const handle = el("div", { class: "sidebar-handle", role: "separator", tabindex: "0", hidden: "",
-    "aria-orientation": "vertical", "aria-controls": "sidebar", "aria-label": "Sidebar width",
-    "data-tip": "Drag to change the sidebar's width" });
-  const current = () => Math.round(sidebar.getBoundingClientRect().width) || loadSettings().sidebarWidth || 320;
-  const tell = (width) => {
-    handle.setAttribute("aria-valuenow", String(width));
-    handle.setAttribute("aria-valuemin", String(SIDEBAR_MIN));
-    handle.setAttribute("aria-valuemax", String(sidebarMax()));
-  };
-  tell(current());
-  handle.addEventListener("focus", () => tell(current()));
-  const setWidth = (px, keep = true) => {
-    const width = Math.min(sidebarMax(), Math.max(SIDEBAR_MIN, Math.round(px)));
-    document.documentElement.style.setProperty("--sidebar-width", `${width}px`);
-    tell(width);
-    if (keep) updateSettings({ sidebarWidth: width });
-  };
-  handle.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    handle.setPointerCapture(e.pointerId);
-    const startX = e.clientX;
-    const startWidth = current();
-    handle.classList.add("dragging");
-    const move = (ev) => setWidth(startWidth + (startX - ev.clientX), false);
-    const up = (ev) => {
-      handle.releasePointerCapture(ev.pointerId);
-      handle.classList.remove("dragging");
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      setWidth(current());
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-  });
-  handle.addEventListener("keydown", (e) => {
-    const step = e.shiftKey ? 64 : 16;
-    if (e.key === "ArrowLeft") setWidth(current() + step);
-    else if (e.key === "ArrowRight") setWidth(current() - step);
-    else if (e.key === "Home") setWidth(SIDEBAR_MIN);
-    else if (e.key === "End") setWidth(sidebarMax());
-    else return;
-    e.preventDefault();
-  });
-  // A double-click lets the dragged width go, back to the default in text units.
-  handle.addEventListener("dblclick", () => {
-    updateSettings({ sidebarWidth: null });
-    tell(current());
-  });
-  return handle;
 }

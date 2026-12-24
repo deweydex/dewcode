@@ -14,6 +14,7 @@
 // without opening it, or shows where an action lives (Show me); Escape closes.
 
 import { el, icon } from "./ui.js";
+import { ago, count, sizeWords } from "./words.js";
 import { ROOT, fileNameOf, isLive } from "./tree.js";
 import * as work from "./work.js";
 import { headingsIn } from "./markdown.js";
@@ -48,7 +49,6 @@ const ANSWERS = [
 ];
 
 const fold = (text) => text.toLocaleLowerCase();
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // How well some text answers the words typed: every word must be in it. A
 // match at the start beats one at a word's start, which beats one inside.
@@ -235,7 +235,7 @@ export function findView({ library, current, go, starters = [] }) {
     const title = `In ${where(folder)}`;
     const rows = work.tree.childrenOf(folder).filter((i) => fold(fileNameOf(i)).startsWith(stem)).map((i) => ({
       group: "path", title, label: i.kind === "notebook" ? i.name : i.kind === "folder" ? `${i.name}/` : i.name, id: i.id,
-      detail: i.kind === "folder" ? plural(work.tree.childrenOf(i.id).length, "thing") : i.kind === "notebook" ? "notebook" : formatSize(i.size || 0),
+      detail: i.kind === "folder" ? count(work.tree.childrenOf(i.id).length, "thing") : i.kind === "notebook" ? "notebook" : sizeWords(i.size || 0),
     }));
     return rows.length ? rows : [{ group: "none", title, label: stem ? `Nothing in ${where(folder)} starts with ${typed.slice(cut)}.` : `${where(folder)} is empty.` }];
   }
@@ -290,9 +290,9 @@ export function findView({ library, current, go, starters = [] }) {
     if (results.some((r) => r.action)) list.append(el("p", { class: "find-hint find-foot" }, "Enter does it. Shift+Enter shows where it lives, so you can find it there next time."));
     setActive(active);
     open(true);
-    const count = results.filter((r) => r.group !== "none").length;
-    list.setAttribute("role", count ? "listbox" : "group");  // words alone aren't a list to choose from
-    if (input.value.trim()) tell(count ? plural(count, "result") : "No results");
+    const found = results.filter((r) => r.group !== "none").length;
+    list.setAttribute("role", found ? "listbox" : "group");  // words alone aren't a list to choose from
+    if (input.value.trim()) tell(found ? count(found, "result") : "No results");
   }
 
   function setActive(i) {
@@ -331,13 +331,11 @@ export function findView({ library, current, go, starters = [] }) {
     const r = results[i];
     if (!r || r.group === "none") return;
     close({ clear: true });
-    if (r.action) { if (inColumn) showMe(r.action); else perform(r.action); return; }
+    if (r.group === "answer" && r.go === "trash") { library.reveal("trash"); return; }
+    const action = r.action || r.go;   // an answer can name the action to do
+    if (action) { if (inColumn) showMe(action); else perform(action); return; }
+    if (r.group === "answer") return;
     if (inColumn) { showInColumn(r); return; }
-    if (r.group === "answer") {
-      if (r.go === "trash") library.reveal("trash");
-      else if (r.go) { if (inColumn) showMe(r.go); else perform(r.go); }
-      return;
-    }
     if (r.group === "deleted") { library.putBack(r.id); return; }
     if (r.id) {
       const item = work.tree.get(r.id);
@@ -395,15 +393,4 @@ export function findView({ library, current, go, starters = [] }) {
 
   root.focusField = focus;
   return root;
-}
-
-function ago(when) {
-  const days = Math.floor((Date.now() - when) / 86400000);
-  return days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

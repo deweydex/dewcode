@@ -189,7 +189,7 @@ button, .button { white-space: nowrap; }
  * as the column, so the column hangs from it. */
 .masthead-corner { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; }
 @media (min-width: 64rem) {
-  .masthead-corner { width: calc(var(--library-width) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
+  .masthead-corner { width: calc(min(var(--library-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
   body.library-folded .masthead-corner { border-right-color: transparent; }
 }
 .library-toggle { padding: 0.4em; }
@@ -211,7 +211,7 @@ button, .button { white-space: nowrap; }
 .masthead-panel { display: flex; align-items: center; gap: 0.25rem; flex: none; }
 @media (min-width: 64rem) {
   .masthead-panel {
-    width: calc(var(--sidebar-width) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
+    width: calc(min(var(--sidebar-width), 60vw) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
     border-left: 1px solid transparent; justify-content: space-between;
   }
   /* Three words in the panel's width: a little less padding than elsewhere. */
@@ -467,11 +467,13 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   padding-left: 1.4rem; border-radius: 0 var(--radius) 0 0; --behind: var(--paper-sunk);
 }
 .cell[data-kind="text"] .cell-corner, .cell[data-kind="web"] .cell-corner { --behind: var(--paper); }
-.cell-corner.reached { background: linear-gradient(to right, transparent, var(--behind) 1.2rem); }
-.cell-corner.reached::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--cover, 0); background: inherit; pointer-events: none; }
-/* On the cursor's line the colour behind is that line's, so no band shows. */
-.cell-corner.reached.on-active { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
-.cell[data-kind="text"] .cell-corner.reached.on-active { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
+/* Always there, over the first line's own box: on a short line it is the colour
+   that is there already. On the cursor's line it is that line's. */
+.cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
+.cell:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
+.cell[data-kind="text"]:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
+/* A Web cell has its tabs there, not code. */
+.cell[data-kind="web"] .cell-corner::before { display: none; }
 .cell-corner button { border: 0; background: none; border-radius: 5px; padding: 0.15em 0.4em; font-size: 0.75rem; line-height: 1.3; }
 .cell-corner button:hover { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 .cell-corner .cell-kind { font-weight: 400; color: color-mix(in srgb, var(--kind) var(--tint), var(--ink)); }
@@ -894,13 +896,16 @@ main:focus { outline: none; }
    a width the reader drags to is kept in pixels. */
 :root { --sidebar-width: 20rem; }
 .sidebar { width: var(--sidebar-width); max-width: 60vw; }
-.sidebar-handle {
-  flex: none; width: 9px; margin-right: -9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
+/* The edge a column is dragged by (app/edge.js), over its border. */
+.column-edge {
+  flex: none; width: 9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
   cursor: col-resize; z-index: 31; touch-action: none; display: flex; justify-content: center;
 }
-.sidebar-handle::after { content: ""; width: 3px; height: 100%; background: transparent; transition: background 120ms; }
-.sidebar-handle:hover::after, .sidebar-handle:focus-visible::after, .sidebar-handle.dragging::after { background: var(--accent); }
-.sidebar-handle:focus-visible { outline: none; }
+.column-edge::after { content: ""; width: 3px; height: 100%; background: transparent; transition: background 120ms; }
+.column-edge:hover::after, .column-edge:focus-visible::after, .column-edge.dragging::after { background: var(--accent); }
+.column-edge:focus-visible { outline: none; }
+.library-handle { margin-left: -9px; }
+.sidebar-handle { margin-right: -9px; }
 .sidebar-handle + .sidebar { border-left-color: var(--rule); }
 @media (max-width: 60rem) {
   .sidebar { width: min(var(--sidebar-width), 100vw); max-width: 100vw; }
@@ -1063,7 +1068,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 
 /* ---------- The column: My work, the Tour, Give feedback ---------- */
 
-/* In text units until the reader drags its edge, then in pixels (library.js). */
+/* In text units until the reader drags its edge, then in pixels (app/edge.js). */
 :root { --library-width: 20rem; }
 /* How much of the window the column takes, for centring the cells: none
    while it is folded, or on a narrow window, where it opens over the page. */
@@ -1192,15 +1197,6 @@ a.tree-name { cursor: pointer; }
 .library-more { padding: 0.25em; margin-right: 0.1rem; opacity: 0; flex: none; }
 .library-more .icon { width: 0.95rem; height: 0.95rem; }
 .tree-row:hover .library-more, .tree-item:focus-visible > .tree-row .library-more, .tree-item.current > .tree-row .library-more, .library-more[aria-expanded="true"] { opacity: 1; }
-
-/* The column's right edge, like the sidebar's. */
-.library-handle {
-  flex: none; width: 9px; margin-left: -9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
-  cursor: col-resize; z-index: 31; touch-action: none; display: flex; justify-content: center;
-}
-.library-handle::after { content: ""; width: 3px; height: 100%; background: transparent; transition: background 120ms; }
-.library-handle:hover::after, .library-handle:focus-visible::after, .library-handle.dragging::after { background: var(--accent); }
-.library-handle:focus-visible { outline: none; }
 
 /* The column's questions: the same name, a broken path, Move to…. */
 dialog.ask p { margin: 0 0 0.75rem; }

@@ -265,7 +265,7 @@ export class Tree {
   // One whose folder has gone goes to the top.
   planNewNotebook({ id = newId(), parent, name, cells }) {
     const folder = isLive(this.get(parent)) ? parent : null;
-    return planNew("notebook", folder, this.freeName(name, "notebook", folder), { cells, format: 1 }, { id });
+    return planNew("notebook", folder, this.freeName(name, "notebook", folder), { cells }, { id });
   }
 
   planNewFile(folder, name, bytes) { return planNew("file", folder, name, new Uint8Array(bytes), { size: bytes.byteLength }); }
@@ -388,7 +388,7 @@ export class Tree {
       const cells = /\.ipynb$/i.test(name) && item?.kind !== "file" ? cellsIn(bytes) : null;
       if (item?.kind === "notebook") {
         // One that is no longer a notebook stays as it was.
-        if (cells) make({ patches: [{ id: item.id, updated }], contents: [{ id: item.id, body: { cells, format: 1 } }] });
+        if (cells) make({ patches: [{ id: item.id, updated }], contents: [{ id: item.id, body: { cells } }] });
       } else if (item?.kind === "file" && writtenBy(`${ROOT}/${was}`, steps)) {
         // Typed into here, or added over, while the code that wrote it ran.
         const copy = make(tree.planNewFile(folder, tree.freeCopy(name, "file", folder), bytes));
@@ -396,7 +396,7 @@ export class Tree {
       } else if (item?.kind === "file") {
         make({ patches: [{ id: item.id, updated, size: bytes.byteLength }], contents: [{ id: item.id, body: bytes }] });
       } else if (!item) {
-        make(cells ? planNew("notebook", folder, name.slice(0, -6), { cells, format: 1 }) : tree.planNewFile(folder, name, bytes));
+        make(cells ? planNew("notebook", folder, name.slice(0, -6), { cells }) : tree.planNewFile(folder, name, bytes));
       }
     }
     return { plan, both, ownLost };

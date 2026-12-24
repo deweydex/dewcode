@@ -156,9 +156,9 @@ function cellNode(cell, page) {
 // KaTeX's styles or fonts; loadKatex() in markdown.js gives it. pages holds
 // each Web cell with the files it uses filled in, by the cell's id
 // (stillPages in pagefiles.js).
-export function toHtml(nb, { openUrl = null, when = new Date(), katex = null, pages = new Map() } = {}) {
+export function toHtml(nb, { openUrl = null, katex = null, pages = new Map() } = {}) {
   const name = nb.name || "Untitled notebook";
-  const day = when.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const day = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   const main = make("main", {},
     make("header", {},
       make("h1", {}, name),

@@ -2,7 +2,7 @@
 // hsl() and the nearest of CSS's named colours, with whether black or white
 // text reads better on it.
 
-import { el } from "./ui.js";
+import { copyText, el } from "./ui.js";
 
 // CSS's 148 named colours (CSS Color Module Level 4), so the picker can name the nearest one.
 const NAMED = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000 "
@@ -103,12 +103,6 @@ export function colourPicker({ start = "#2a7f62", insert = null, insertHint = ""
   const root = el("div", { class: "colour-picker" }, el("div", { class: "colour-inputs" }, swatch, typed), sample, rows);
   let hex = start;
 
-  function copyButton(text, what) {
-    return el("button", { type: "button", class: "quiet small", "aria-label": `Copy ${what}`, onclick: async (e) => {
-      try { await navigator.clipboard.writeText(text); e.currentTarget.textContent = "Copied"; } catch { e.currentTarget.textContent = "Select and copy"; }
-    } }, "Copy");
-  }
-
   function show() {
     const [r, g, b] = rgb(hex);
     const [h, s, l] = hsl(hex);
@@ -127,7 +121,7 @@ export function colourPicker({ start = "#2a7f62", insert = null, insertHint = ""
     ];
     rows.replaceChildren(...forms.flatMap(([label, value, what]) => [
       el("dt", {}, label),
-      el("dd", {}, el("code", {}, value), copyButton(value, what),
+      el("dd", {}, el("code", {}, value), el("button", { type: "button", class: "quiet small", "aria-label": `Copy ${what}`, onclick: () => copyText(value) }, "Copy"),
         insert && (label === "Hex" || label === "Name")
           ? el("button", { type: "button", class: "quiet small", "data-tip": insertHint, "aria-label": `Insert ${what}`, onclick: () => insert(label === "Hex" ? hex : near.name) }, "Insert")
           : null),
