@@ -74,7 +74,8 @@ marked.use({
   },
 });
 
-// source: the cell's Markdown. attachments: its pictures, as Jupyter keeps them,
+// The words as elements, cleaned (sanitize.js). source: the cell's Markdown.
+// attachments: its pictures, as Jupyter keeps them,
 // { "picture.png": { "image/png": "<base64>" } }.
 export function renderMarkdown(source, attachments = null) {
   pictures = attachments;

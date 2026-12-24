@@ -330,27 +330,26 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, written = i
   // by its path from this file, finds it.
   function wordsView() {
     const prose = el("div", { class: "cell-prose" });
-    const made = document.createElement("template");
-    made.innerHTML = renderMarkdown(text);
+    const made = renderMarkdown(text);
     const named = (address) => {
       if (!address || /^([a-z][a-z\d+.-]*:|\/\/|#)/i.test(address)) return null;
       let path = address.replace(/[?#].*$/, "");
       try { path = decodeURIComponent(path); } catch { /* as it is written */ }
       return work.tree.resolve(path, work.tree.get(id)?.parent ?? null);
     };
-    for (const picture of made.content.querySelectorAll("img[src]")) {
+    for (const picture of made.querySelectorAll("img[src]")) {
       const found = named(picture.getAttribute("src"));
       if (!found || !kindOf(found.name).mime) continue;
       picture.removeAttribute("src");
       getContent(found.id).then((held) => { if (!disposed && held) picture.src = urlOf(held, kindOf(found.name).mime); }).catch(() => {});
     }
-    for (const link of made.content.querySelectorAll("a[href]")) {
+    for (const link of made.querySelectorAll("a[href]")) {
       const found = named(link.getAttribute("href"));
       if (!found || found.kind === "folder") continue;
       link.setAttribute("href", `#/${found.kind === "notebook" ? "n" : "f"}/${found.id}`);
       link.removeAttribute("target");
     }
-    prose.append(made.content);
+    prose.append(made);
     typeset(prose);
     return prose;
   }

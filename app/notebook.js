@@ -676,7 +676,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function renderText(cell) {
     const view = views.get(cell.id);
     if (!cell.source.trim()) return;
-    view.prose.innerHTML = renderMarkdown(cell.source, cell.attachments);
+    view.prose.replaceChildren(renderMarkdown(cell.source, cell.attachments));
     typeset(view.prose).then(() => scheduleCorner(cell));
     scheduleOutline();
     view.root.classList.add("rendered");
@@ -1536,13 +1536,13 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   }
 
   function renderDisplay(data) {
-    if (data["text/html"]) { const d = el("div", { class: "rich" }); d.innerHTML = sanitize(data["text/html"]); return d; }
+    if (data["text/html"]) return el("div", { class: "rich" }, sanitize(data["text/html"]));
     for (const mime of ["image/png", "image/jpeg"]) {
       if (data[mime]) return el("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
     }
     if (data["image/svg+xml"]) return el("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
-    if (data["text/markdown"]) { const d = el("div", { class: "rich cell-prose" }); d.innerHTML = renderMarkdown(data["text/markdown"]); typeset(d); return d; }
-    if (data["text/latex"]) { const d = el("div", { class: "rich cell-prose" }); d.innerHTML = renderMarkdown(latexAsMarkdown(data["text/latex"])); typeset(d); return d; }
+    if (data["text/markdown"]) { const d = el("div", { class: "rich cell-prose" }, renderMarkdown(data["text/markdown"])); typeset(d); return d; }
+    if (data["text/latex"]) { const d = el("div", { class: "rich cell-prose" }, renderMarkdown(latexAsMarkdown(data["text/latex"]))); typeset(d); return d; }
     return el("pre", { class: "result" }, data["text/plain"] ?? "");
   }
 
