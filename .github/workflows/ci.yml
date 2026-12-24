@@ -34,6 +34,10 @@ jobs:
         with:
           node-version: "22"
 
+      # Everything that needs neither a page nor Python, in under a second.
+      - name: Rules
+        run: node --test "tests/rules/*.test.js"
+
       - name: The committed editor bundle matches vendor-src
         working-directory: vendor-src
         run: |

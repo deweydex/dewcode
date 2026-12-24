@@ -296,8 +296,10 @@ function read(path, bytes) {
 // spaced and ordered differently, so notebooks are compared as dewcode writes them.
 async function same(item, body, found) {
   if (item.kind !== found.kind) return false;
-  const named = { ...item, name: "" };
-  return await hashOf(work.bytesOf(named, body)) === await hashOf(work.bytesOf(named, found.body));
+  // A notebook's name and its cells' ids are not what it says: a program that
+  // writes no ids gives a notebook new ones each time it is read.
+  const bare = (held) => work.bytesOf({ ...item, name: "" }, held?.cells ? { cells: held.cells.map((cell) => ({ ...cell, id: undefined })) } : held);
+  return await hashOf(bare(body)) === await hashOf(bare(found.body));
 }
 
 // ------------------------------------------------------------------ pull
