@@ -75,6 +75,9 @@ def test_each_run_starts_from_nothing_and_reads_its_modules_as_they_are(ages):
     write(page, "ages.py", "import tools\nprint(tools.older(3))\nprint(ages)")
     text = run_file(page)
     assert "300" in text and "name 'ages' is not defined" in text
+    # Nor does a plot's style stay for the next.
+    write(page, "ages.py", "import matplotlib.pyplot as plt\nprint(plt.rcParams['lines.linewidth'])\nplt.rcParams['lines.linewidth'] = 9")
+    assert run_file(page) == run_file(page) != ""
 
 
 def test_an_error_names_the_line_and_goes_to_it_and_input_and_stop_work(ages):

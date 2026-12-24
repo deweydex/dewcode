@@ -106,12 +106,11 @@ def test_each_run_of_a_file_starts_from_nothing(py, tmp_path, monkeypatch):
     tools.parent.mkdir()
     tools.write_text("RATE = 1")
     code = """import os, sys
-import matplotlib.pyplot as plt
 from parts import tools
-found = (plt.rcParams['lines.linewidth'], sys.path[:], os.getcwd(), 'left' in globals())"""
+found = (sys.path[:], os.getcwd(), 'left' in globals())"""
     assert py.run(code, runtime.run_file)
     found = runtime.user_ns["found"]
-    assert py.run("left = 1; plt.rcParams['lines.linewidth'] = 9; sys.path.append('/x'); os.chdir('parts')")
+    assert py.run("left = 1; sys.path.append('/x'); os.chdir('parts')")
     tools.write_text("RATE = 22")
     assert py.run(code, runtime.run_file)
     assert runtime.user_ns["found"] == found
