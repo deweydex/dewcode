@@ -395,6 +395,7 @@ button, .button { white-space: nowrap; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 1.9rem; font-size: 0.85rem; color: var(--pencil); }
 .page-where { flex: 1 1 auto; overflow-wrap: anywhere; }
 .file-made .output { padding-top: 0.2rem; }
+.page-waits { display: flex; align-items: center; gap: 0.6rem; }
 .file-play audio, .file-play video { max-width: 100%; width: 100%; }
 
 /* ---------- A page of words (an address that leads nowhere), and the examples ---------- */
@@ -522,9 +523,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :root[data-run-word="on"] .cell:not(.current) .run-button { color: var(--accent); }
 :root[data-run-word="on"] .cell:not(.current) .run-word { position: static; width: auto; height: auto; clip: auto; }
-.cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
-.cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
-.cell.current .run-button .icon path { fill: currentColor; }
+.page-waits .run-button, .cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
+.page-waits .run-button .icon, .cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
+.page-waits .run-button .icon path, .cell.current .run-button .icon path { fill: currentColor; }
 .run-more { display: none; font: inherit; border: 0; padding: 0 0.45em; border-radius: 0 var(--radius) var(--radius) 0; }
 .cell.current .run-more { display: inline-flex; align-items: center; color: var(--accent-ink); background: var(--accent); border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); }
 .cell.current .run-more:hover { filter: brightness(1.12); }
@@ -546,7 +547,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
 .program > .cell { padding-left: 0; }
 .program > .cell::before { display: none; }
-.cell.current.file-cell .run-button { border-radius: var(--radius); }
+.page-waits .run-button, .cell.current.file-cell .run-button { border-radius: var(--radius); }
 
 /* Code sits in a tinted block; its border is a reader's choice, from none to the strongest. */
 :root { --code-border: color-mix(in srgb, var(--rule) 55%, var(--paper)); --code-border-width: 1px; }
@@ -1150,8 +1151,10 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .feedback p.install-steps { color: var(--ink); font-size: 0.92rem; margin-bottom: 0.5rem; }
 .feedback .dialog-actions { margin-top: 0.75rem; }
 .feedback .dialog-actions .icon { width: 1rem; height: 1rem; }
-/* Once, after the first save: low on the left, near Install at the column's foot. */
+/* Once, after the first save: at the top of the column's foot, or low on the
+   left when the column is closed. */
 .install-notice { left: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); }
+.column-foot .install-notice { position: static; width: auto; margin: 0.35rem 0 0.6rem; box-shadow: none; }
 .install-notice p { font-size: 0.86rem; color: var(--ink); }
 /* The My work row is as tall as the panel's tabs, so the two line up. */
 .column-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }

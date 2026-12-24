@@ -85,6 +85,12 @@ function makeBarButton() {
   return button;
 }
 
+// A question asked once, at the foot of the column, where the button for the
+// same thing is. With the column closed it stands over the page's corner.
+export function askOnce(notice) {
+  (document.querySelector("#column:not([hidden]) .column-foot") || document.body).prepend(notice);
+}
+
 // Once, after a student's first notebook saves: where their work lives, and
 // what installing does about it.
 export function offerInstallOnce() {
@@ -102,5 +108,5 @@ export function offerInstallOnce() {
     el("h2", { id: "install-notice-title" }, "Your notebooks live in this browser"),
     el("p", {}, "The installed dewcode opens in a separate window, works without the internet, and asks the browser to keep your notebooks."),
     el("div", { class: "dialog-actions" }, later, install));
-  document.body.append(notice);
+  askOnce(notice);
 }

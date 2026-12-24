@@ -89,7 +89,7 @@ def test_the_python_examples_run(page):
     assert len(runnable) > 30
     new_notebook(page)
     code = (
-        "import json, matplotlib.pyplot as plt\n"
+        "import json, pandas, matplotlib.pyplot as plt\n"   # here, since an import inside exec() loads nothing
         f"examples = json.loads({json.dumps(json.dumps(runnable))})\n"
         "failed = []\n"
         "for title, source in examples:\n"

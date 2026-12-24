@@ -169,6 +169,11 @@ function unpack(cell) {
   return files;
 }
 
+// Jupyter's commands: those that make a cell of another kind, and those that
+// Python here takes as they are (python/dewcode_runtime.py).
+const MAGIC = { sql: "sql", html: "web", HTML: "web", javascript: "javascript", js: "javascript" };
+const UNDERSTOOD = /^\s*(%matplotlib\b|[%!]\s*(python3?\s+-m\s+)?pip3?\s+install\s)/;
+
 // A notebook from an .ipynb. files: what was packed inside, to go beside it.
 export function fromIpynb(json, fallbackName = "Imported notebook") {
   const data = typeof json === "string" ? JSON.parse(json) : json;
@@ -199,8 +204,10 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
     }
     if (c.cell_type === "markdown" && c.attachments && typeof c.attachments === "object") return newCell("text", source, { attachments: c.attachments });
     if (c.cell_type === "markdown" || c.cell_type === "raw") return newCell("text", source);
-    if (/^\s*%%(?!sql)/.test(source) || /^\s*!/m.test(source)) notes.push("A cell uses a Jupyter command (% or !) that doesn't run here.");
-    if (/^\s*%%sql\b/.test(source)) return newCell("sql", source.replace(/^\s*%%sql[^\n]*\n?/, ""), hiddenFrom(c));
+    // %%sql, %%html or %%javascript on its first line says what a cell is.
+    const [, magic, rest] = /^\s*%%(\w+)[^\n]*\n?([^]*)$/.exec(source) || [];
+    if (Object.hasOwn(MAGIC, magic)) return newCell(MAGIC[magic], rest, { ...(MAGIC[magic] === "web" && { css: "", js: "" }), ...hiddenFrom(c) });
+    if (magic || source.split("\n").some((line) => /^\s*(!|%[a-z])/i.test(line) && !UNDERSTOOD.test(line))) notes.push("A cell uses a Jupyter command (% or !) that dewcode doesn't have.");
     return newCell("python", source, { outputs: outputsFromIpynb(c.outputs), count: c.execution_count ?? null, ...hiddenFrom(c) });
   }
 }

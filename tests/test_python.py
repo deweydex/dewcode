@@ -55,6 +55,29 @@ print("six")
     assert [w for w in words if w.strip("'") in ("one", "two", "three", "four", "five", "six", "7")] == ["one", "two", "three", "four", "'five'", "six", "7"]
 
 
+def test_a_library_loads_when_code_first_asks_for_it(page):
+    new_notebook(page)
+    there = "import importlib.util as u\n[n for n in ('numpy', 'pandas', 'matplotlib') if u.find_spec(n)]"
+    assert output(run(page, add_cell(page, "python", there))) == "[]"
+    # Typing under its import is enough for its names to be offered.
+    cell = add_cell(page, "python", "")
+    cell.locator(".cm-content").click()
+    page.keyboard.insert_text("import numpy as np\n")
+    page.keyboard.type("np.linsp")
+    expect(page.locator(".cm-tooltip-autocomplete")).to_contain_text("linspace", timeout=PYTHON_START)
+    page.keyboard.press("Escape")
+    assert output(run(page, add_cell(page, "python", there))) == "['numpy']"
+    # A file of one's own can be what imports it, and a table's chart needs matplotlib.
+    add_files(page, [{"name": "helpers.py", "mimeType": "text/x-python", "buffer": b"import pandas as pd\ntable = pd.DataFrame({'n': [1, 2]})"}])
+    chart = run(page, add_cell(page, "python", "import helpers\nhelpers.table.sum()"))
+    expect(chart.locator(".error")).to_have_count(0)
+    chart = run(page, add_cell(page, "python", "helpers.table.plot();"))
+    expect(chart.locator(".output img")).to_have_count(1)
+    shown = run(page, add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\nprint('after')"))
+    expect(shown.locator(".output img")).to_have_count(1)
+    assert output(shown).strip() == "after"   # and no warning
+
+
 def test_a_library_that_can_t_be_fetched_says_it_is_the_internet(page):
     page.context.route("**/sympy-*", lambda route: route.abort())
     new_notebook(page)
@@ -71,7 +94,7 @@ def test_files_named_like_python_s_own_don_t_stop_python_starting(page, tmp_path
     new_notebook(page)
     add_files(page, [str(tmp_path / name) for name in ("numbers.py", "calendar.py", "html.py")])
     page.reload()
-    cell = run(page, add_cell(page, "python", "import pandas, matplotlib.pyplot\nimport numbers\nhasattr(numbers, 'mine')"))
+    cell = run(page, add_cell(page, "python", "import pandas\nimport numbers\nhasattr(numbers, 'mine')"))
     assert output(cell) == "False"   # Python's was read first, as on a computer once it is imported
 
 

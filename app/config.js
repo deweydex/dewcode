@@ -5,9 +5,12 @@
 export const PYODIDE_VERSION = "0.29.5";
 export const PYODIDE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
-// Loaded before the first cell runs, so importing them is instant. Any other
-// library Pyodide provides loads the first time a cell imports it.
-export const PRELOADED = ["numpy", "pandas", "matplotlib", "sqlite3", "pillow", "jedi"];
+// What Python starts with: SQL cells and completion need these two. Any other
+// library Pyodide provides is loaded when code first imports it.
+export const PRELOADED = ["sqlite3", "jedi"];
+// The libraries most notebooks import, fetched in the background with Python
+// and kept, so that they import quickly, and offline too.
+export const KEPT = ["numpy", "pandas", "matplotlib"];
 
 export const LINKS = {
   source: "https://github.com/deweydex/dewcode",

@@ -403,6 +403,7 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
         ("about.html", b'<h1>About us</h1><script>console.log("about ran")</script><a href="index.html">Home</a>'),
         ("style.css", b"h1 { color: rgb(1, 2, 3); }\n"), ("cat.png", picture(12, 7)))
     open_file(page, "index.html")
+    page.locator(".file-made").get_by_role("button", name="Run").click()   # it was added, so it waits
     heading = made(page).get_by_role("heading")
     expect(heading).to_have_text("Home")
     expect(heading).to_have_css("color", "rgb(1, 2, 3)")
@@ -424,6 +425,8 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
     expect(heading).to_have_text("About us")
     page.get_by_role("link", name="Change about.html").click()
     expect(title(page)).to_have_value("about.html")
+    page.locator(".file-made").get_by_role("button", name="Run").click()
+    expect(heading).to_have_text("About us")
     # The page stays closed off: its script can't reach dewcode or My work.
     assert "allow-same-origin" not in page.locator(".file-made iframe").get_attribute("sandbox")
     assert page.errors == []

@@ -16,7 +16,7 @@
 import { el, icon } from "./ui.js";
 import { count } from "./words.js";
 import { here, installed } from "./offline.js";
-import { offerInstallOnce, worthOffering, startInstall } from "./install.js";
+import { askOnce, offerInstallOnce, worthOffering, startInstall } from "./install.js";
 import { canUseFolder, state, inUse, pick, inspect, isCurrent, connect, reconnect, leave } from "./folder.js";
 import * as work from "./work.js";
 
@@ -40,7 +40,7 @@ export function offerOnce() {
     el("div", { class: "dialog-actions" },
       el("button", { type: "button", onclick: () => notice.remove() }, "Not now"),
       el("button", { type: "button", class: "primary", onclick: () => { notice.remove(); openGuide(); } }, "Show me how")));
-  document.body.append(notice);
+  askOnce(notice);
 }
 
 // ------------------------------------------------------------------ the window

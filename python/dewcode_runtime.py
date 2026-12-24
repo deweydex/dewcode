@@ -13,17 +13,20 @@ notebook written here then runs unchanged in Jupyter or Colab, and the reverse.
 
 from __future__ import annotations
 
+import ast
 import base64
 import builtins
 import contextlib
 import html
 import importlib
+import importlib.util
 import io
 import json
 import linecache
 import os
 import random
 import re
+import shlex
 import sqlite3
 import sys
 import traceback
@@ -42,6 +45,7 @@ _told = False         # whether the page was last told of a changed module
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
 _missed = ""          # libraries this cell imports that couldn't be fetched
+_matplotlib_ready = False
 
 # The student's names. Every Python cell runs in this one namespace, so a name
 # one cell makes is there for the next, and Restart begins a new one.
@@ -63,7 +67,7 @@ def setup(emit, read_input, stoppable) -> None:
     builtins.input = _input
     builtins.display = display
     _install_ipython()
-    _prepare_matplotlib()
+    os.environ["MPLBACKEND"] = "Agg"   # figures are drawn to be shown, with no window
     modules.install()
     widgets.setup(send=_send, display=display, report=_report, show_figures=_show_figures)
     widgets.install()
@@ -83,9 +87,35 @@ def place(folder: str, file: str | None = None) -> None:
     _placed = folder
 
 
-def not_fetched(names: str) -> None:
+def libraries(code: str) -> str:
+    """The libraries to load before this code runs, as JSON."""
+    with contextlib.suppress(Exception), _path_as([_placed, *(p for p in sys.path if p != _placed)]):
+        code = _without_magics(code)
+        return json.dumps(sorted(modules.libraries(code) | ({"micropip"} - sys.modules.keys() if INSTALL in code else set())))
+    return "[]"
+
+
+def loaded(names: str, missed: str) -> None:
+    """The page has loaded these libraries (JSON) but the missed ones. Each is
+    imported here first, with the student's folder out of sight: a numbers.py
+    of theirs would otherwise be read by numpy in place of Python's own."""
     global _missed
-    _missed = names
+    _missed = missed
+    with _path_as([p for p in sys.path if p != _placed]):
+        for name in json.loads(names):
+            with contextlib.suppress(Exception):   # the cell's own import says what is wrong
+                importlib.import_module(name)
+        _prepare_matplotlib()
+
+
+@contextlib.contextmanager
+def _path_as(folders):
+    was = sys.path[:]
+    sys.path[:] = folders
+    try:
+        yield
+    finally:
+        sys.path[:] = was
 
 
 def _send(kind: str, payload: dict) -> None:
@@ -234,14 +264,14 @@ def _install_ipython() -> None:
 # ---------------------------------------------------------------- matplotlib
 
 def _prepare_matplotlib() -> None:
-    os.environ["MPLBACKEND"] = "Agg"
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
+    """Have plt.show() show figures under the cell, once matplotlib is there."""
+    global _matplotlib_ready
+    if _matplotlib_ready or importlib.util.find_spec("matplotlib") is None:
         return
-    plt.show = lambda *args, **kwargs: _show_figures()
+    with contextlib.suppress(ImportError):
+        import matplotlib.pyplot as plt
+        plt.show = lambda *args, **kwargs: _show_figures()
+        _matplotlib_ready = True
 
 
 def _is_figure(obj) -> bool:
@@ -311,6 +341,42 @@ def _stop_allowed():
         _stoppable(False)
 
 
+# ---------------------------------------------------------------- Jupyter's commands
+
+INSTALL = f"await __import__({__name__!r}).install"
+_MAGIC = re.compile(r"^([ \t]*)(?:%matplotlib\b.*|[%!]\s*(?:python3?\s+-m\s+)?pip3?\s+install\s+(.+))$", re.MULTILINE)
+
+
+def _without_magics(code: str) -> str:
+    """The code with the two commands that most Jupyter notebooks begin with
+    made into Python: %matplotlib, which has nothing to do here, and
+    %pip install (or !pip install). The lines stay where they are."""
+    def python(line):
+        indent, wanted = line.groups()
+        if wanted is None:
+            return f"{indent}pass"
+        try:
+            words = shlex.split(wanted, comments=True)
+        except ValueError:   # a quotation mark is never closed
+            return line[0]
+        if any(re.match(r"-[a-zA-Z]*[rciet]$|--(requirement|constraint|index-url|extra-index-url|editable|target)\b", word) for word in words):
+            return line[0]   # these take the word after them, and nothing here can follow it
+        return f"{indent}{INSTALL}({', '.join(repr(word) for word in words if not word.startswith('-'))})"
+    try:
+        ast.parse(code)
+    except (SyntaxError, ValueError):
+        return _MAGIC.sub(python, code)
+    return code
+
+
+async def install(*names: str) -> None:
+    """What a pip install line does here."""
+    import micropip
+    await micropip.install(list(names))
+    _prepare_matplotlib()
+    print(f"Installed {' and '.join(names)}.")
+
+
 # ---------------------------------------------------------------- a changed module
 
 def tell_modules(what=None) -> None:
@@ -343,11 +409,13 @@ def _telling_modules(what):
         tell_modules(what)
 
 
-async def run_cell(code: str, filename: str, show_last: bool = True) -> bool:
+async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     """Run a Python cell. True when it finished without an error."""
     if _placed not in sys.path:
         sys.path.insert(0, _placed)
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
+    if not is_file:   # a .py file is Python and nothing else
+        code = _without_magics(code)
     try:
         with _telling_modules(code), _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
@@ -356,7 +424,7 @@ async def run_cell(code: str, filename: str, show_last: bool = True) -> bool:
         _report(exc)
         return False
     _show_figures()
-    if show_last and result is not None:
+    if not is_file and result is not None:
         user_ns["_"] = result
         # interact(f, ...) on the last line gives back f, which Jupyter shows as
         # "<function f>" under the controls; that line says nothing to a student.
@@ -373,7 +441,7 @@ async def run_file(code: str, filename: str) -> bool:
     """
     _start_afresh()
     user_ns["__file__"] = os.path.join(_placed, filename)
-    return await run_cell(code, filename, show_last=False)
+    return await run_cell(code, filename, is_file=True)
 
 
 def _start_afresh() -> None:
@@ -500,6 +568,9 @@ def hint_for(exc: BaseException) -> str:
     if isinstance(exc, IndentationError):
         return ("The spaces at the start of a line don't line up. Lines in the same block need the "
                 "same indent, and a line ending in a colon needs an indented line after it.")
+    if isinstance(exc, SyntaxError) and (exc.text or "").lstrip().startswith(("%", "!")):
+        return ("That line is a command for Jupyter, not Python, and dewcode doesn't have it. "
+                "Take the line out, or put # in front of it.")
     if isinstance(exc, SyntaxError):
         return ("Python couldn't read this line. Look for a missing bracket, quote mark or colon, "
                 "on this line or the one before.")
@@ -508,8 +579,14 @@ def hint_for(exc: BaseException) -> str:
                 "it is imported: check that this computer is online, then press Run again.")
     if isinstance(exc, ModuleNotFoundError):
         return ("Python found nothing of that name to import. A .py file of your own has to be in the same folder as "
-                f"{'this file' if _file else 'this notebook'}. A pure-Python library can be installed first: "
-                "run  import micropip; await micropip.install('its-name')")
+                f"{'this file' if _file else 'this notebook'}. A library can often be installed first: "
+                f"{'in the shell, ' if _file else ''}run  %pip install its-name")
+    if isinstance(exc, ValueError) and "pure Python 3 wheel" in message:
+        return ("That library can't be installed in a browser. Part of it is written in another language, "
+                "and nobody has made a version of it for the browser. It will need Python on a computer.")
+    if isinstance(exc, ValueError) and "Can't fetch metadata" in message:
+        return ("No library of that name could be found. Check the spelling, and that this computer is online: "
+                "the name to install can differ from the name to import.")
     if isinstance(exc, ZeroDivisionError):
         return "A number was divided by zero somewhere on this line."
     if isinstance(exc, KeyError) and type(exc).__module__ == "builtins":

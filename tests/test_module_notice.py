@@ -63,6 +63,29 @@ def nb(tmp_path, monkeypatch):
             del sys.modules[name]
 
 
+@pytest.mark.parametrize(("code", "wants"), [
+    ("import nupmy, os.path\nfrom sea.born import plot", {"nupmy", "sea"}),
+    ("def later():\n    import far", {"far"}),
+    ("import helpers", {"far"}),                        # helpers.py imports it
+    ("from parts import tools", {"near", "wide"}),      # and so do modules in a folder, by .other too
+    ("import colours", set()),                          # a file of the student's own
+    ("import broken\nimport far", {"far"}),
+    ("import far as", set()),                           # Python will say what is wrong
+    ("import helpers\nhelpers.table.plot()", {"far"}),
+    ("import pandas\ntable.plot.bar()", {"pandas", "matplotlib"}),
+    ("from sympy import plot\nplot(x)", {"sympy", "matplotlib"}),
+])
+def test_the_libraries_a_cell_needs_are_found_through_the_files_it_imports(nb, monkeypatch, code, wants):
+    for library in ("pandas", "sympy", "matplotlib"):   # this computer may have them
+        monkeypatch.delitem(sys.modules, library, raising=False)
+    nb.file("helpers.py", "import far\nimport helpers\n")
+    nb.file("colours.py", "red = 1\n")
+    nb.file("broken.py", "def\n")
+    nb.file("parts/tools.py", "from . import other\nimport near\n")
+    nb.file("parts/other.py", "import wide\n")
+    assert modules.libraries(code) == wants
+
+
 TOOLS = "SCALE = 3\ndef area(n):\n    return n * SCALE\nclass Dog:\n    def speak(self):\n        return 'woof'\n"
 CHANGED = TOOLS.replace("3", "4")   # the same size, so only its contents tell
 

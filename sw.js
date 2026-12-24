@@ -19,7 +19,7 @@
  *    - Python (anything under a /pyodide/ path) is kept the first time it is
  *      fetched and served from the cache after that. Its address names its
  *      version, so a kept copy never goes out of date. "keep" also fetches
- *      Pyodide's core and the preloaded packages, so Python works offline even
+ *      Pyodide's core and the commonest libraries, so Python works offline even
  *      before a cell has run. A package a cell imports later is kept as it
  *      loads.
  *

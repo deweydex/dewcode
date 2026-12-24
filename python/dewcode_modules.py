@@ -1,4 +1,5 @@
-"""Which of the student's own modules have changed since Python read them.
+"""The student's own modules: which have changed since Python read them, and
+which libraries a cell needs, through them too.
 
 Python reads a module's file once, the first time it is imported, and keeps
 that copy until it restarts. Change tools.py, run `import tools` again, and
@@ -142,6 +143,33 @@ def changed() -> dict[str, dict]:
         file = name.replace(".", "/") + ("/__init__.py" if reading.is_package else ".py")
         out[name] = {"file": file, "gone": path is None}
     return out
+
+
+def libraries(code: str) -> set[str]:
+    """The libraries this code imports that Python hasn't imported yet, in the
+    student's own modules that it imports as well.
+
+    pandas and sympy draw with matplotlib and import it only then, so a word
+    such as `plot` beside either of them asks for it.
+    """
+    out, seen, words = set(), set(), set()
+    todo = [(code, "")]
+    while todo:
+        source, package = todo.pop()
+        for node in ast.walk(_parse(source)):
+            words.add(getattr(node, "attr", None) or getattr(node, "id", None) or "")
+            for name in _imported(node, package) - seen:
+                seen.add(name)
+                spec = _find(name)
+                if spec and _inside(spec.origin or next(iter(spec.submodule_search_locations or ()), "")):
+                    if spec.origin:   # a folder of modules has none
+                        with open(spec.origin, "rb") as f:
+                            todo.append((f.read(), name if spec.submodule_search_locations else name.rpartition(".")[0]))
+                elif "." not in name and name not in sys.stdlib_module_names:
+                    out.add(name)
+    if any(w.startswith(("plot", "hist", "boxplot")) for w in words) and {"pandas", "sympy"} & (seen | sys.modules.keys()):
+        out.add("matplotlib")
+    return out - sys.modules.keys()
 
 
 def _find(name: str):

@@ -4,7 +4,7 @@ The server sends the two headers that make a page cross-origin isolated, as
 the service worker does on GitHub Pages, so input() and Stop work as they do
 for students. It serves Pyodide from a local copy rather than the CDN, so the
 tests don't depend on the network: set DEWCODE_PYODIDE_DIR to a folder holding
-Pyodide's core files and the preloaded packages (tools/fetch_pyodide.py makes
+Pyodide's core files and the commonest packages (tools/fetch_pyodide.py makes
 one). Without it, the tests that run Python are skipped.
 
 A test that fails leaves what its pages showed in test-results/, which CI

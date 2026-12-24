@@ -115,6 +115,38 @@ def test_files_beside_a_notebook_run_only_once_run_is_pressed(page):
     assert "ran.txt" not in output(cell)
 
 
+def test_a_page_from_someone_else_waits_for_run_the_first_time(page):
+    page.goto("#/about")
+    pack = io.BytesIO()
+    with zipfile.ZipFile(pack, "w") as z:
+        z.writestr("Site/index.html", "<h1>Home</h1><script>console.log('it ran')</script><a href='more.html'>More</a>")
+        z.writestr("Site/more.html", "<h1>More</h1>")
+    page.locator("input[aria-label='Add files']").set_input_files([{"name": "Site.zip", "mimeType": "application/zip", "buffer": pack.getvalue()}])
+    item(page, "Site").wait_for()
+    here = "async (name) => { const { tree } = await import('/app/work.js'); location.hash = `#/f/${tree.inside(null).find((i) => i.name === name).id}`; }"
+    page.evaluate(here, "index.html")
+    made = page.locator(".file-made")
+    expect(made).to_contain_text("until you press Run")
+    # Typing in it is not running it.
+    page.locator(".file-page .cm-content").click()
+    page.keyboard.press("ControlOrMeta+End")
+    page.keyboard.type("<p>Mine</p>")
+    page.locator(".file-page .saved-note", has_text="Saved in this browser").wait_for()
+    expect(made.locator("iframe")).to_have_count(0)
+    made.get_by_role("button", name="Run").click()
+    expect(made.locator(".stream")).to_have_text("it ran\n")
+    # A link in a page that runs is followed at once.
+    made.frame_locator("iframe").get_by_role("link", name="More").dispatch_event("click")
+    expect(made.frame_locator("iframe").get_by_role("heading")).to_have_text("More")
+    # Once run, it shows as it opens, on another visit too.
+    page.reload()
+    expect(made.locator(".stream")).to_have_text("it ran\n")
+    # The other page was only looked at from the first.
+    page.evaluate(here, "more.html")
+    expect(made).to_contain_text("until you press Run")
+    assert page.errors == []
+
+
 def test_a_drawing_has_an_address_of_its_own(page):
     """Opened in a tab from one of dewcode's addresses, its script would be dewcode's."""
     lab(page, ("logo.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><script>origin</script></svg>'))

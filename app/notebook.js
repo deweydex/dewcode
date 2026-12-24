@@ -68,8 +68,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // when the title is left.
   const title = titleBlock({ name: nb.name, label: "Notebook name", whereTip: "The folder this notebook's code runs in" });
   title.input.readOnly = mode === "tour";
-  title.saved.hidden = !own;
-  title.saved.textContent = own ? savedWords(nb.id) || "" : "";
+  title.saved.hidden = mode === "tour";
+  title.saved.textContent = own ? savedWords(nb.id) || "" : "Not saved yet";
   title.where.textContent = runsAt();
   let savedName = nb.name;   // the name as the store has it
   const problemWith = (wanted) => (own ? work.tree.nameProblem(wanted, "notebook", folderHere(), nb.id) : null);
@@ -221,7 +221,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     savedName = nb.name;
     if (!disposed) {
       if (document.activeElement !== title.input) title.input.value = nb.name;
-      title.saved.hidden = false;
       banner.kept();
       onKept(nb);
       if (!resting) { takeBar(); scheduleOutline(); }
