@@ -99,13 +99,13 @@ function code(source, language) {
 }
 
 function display(data) {
-  if (data["text/html"]) { const d = make("div", { class: "rich" }); d.innerHTML = sanitize(data["text/html"]); return d; }
+  if (data["text/html"]) return make("div", { class: "rich" }, sanitize(data["text/html"]));
   for (const mime of ["image/png", "image/jpeg"]) {
     if (data[mime]) return make("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
   }
   if (data["image/svg+xml"]) return make("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
-  if (data["text/markdown"]) { const d = make("div", { class: "rich prose" }); d.innerHTML = renderMarkdown(data["text/markdown"]); return d; }
-  if (data["text/latex"]) { const d = make("div", { class: "rich prose" }); d.innerHTML = renderMarkdown(latexAsMarkdown(data["text/latex"])); return d; }
+  if (data["text/markdown"]) return make("div", { class: "rich prose" }, renderMarkdown(data["text/markdown"]));
+  if (data["text/latex"]) return make("div", { class: "rich prose" }, renderMarkdown(latexAsMarkdown(data["text/latex"])));
   return make("pre", {}, data["text/plain"] ?? "");
 }
 
@@ -127,9 +127,7 @@ function outputs(list) {
 function cellNode(cell, page) {
   const body = make("section", { class: "cell", "data-kind": cell.kind }, make("div", { class: "kind" }, KIND_LABEL[cell.kind] || cell.kind));
   if (cell.kind === "text") {
-    const prose = make("div", { class: "prose" });
-    prose.innerHTML = renderMarkdown(cell.source, cell.attachments);
-    body.append(prose);
+    body.append(make("div", { class: "prose" }, renderMarkdown(cell.source, cell.attachments)));
   } else if (cell.hideCode) {
     body.append(make("p", { class: "hidden" }, "Code hidden"));
   } else if (cell.kind === "web") {

@@ -147,16 +147,14 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
   }
 
   function intro(text) {
-    const p = el("div", { class: "ref-intro prose-small" });
-    p.innerHTML = renderMarkdown(words(text));
-    return p;
+    return el("div", { class: "ref-intro prose-small" }, renderMarkdown(words(text)));
   }
 
   // A section is a plain heading over its topics' names; it doesn't fold, so
   // every topic can be seen at a glance.
   function sectionView(section, refId) {
     const node = el("section", { class: "ref-section" }, el("h3", {}, section.title));
-    if (section.intro) { const p = el("div", { class: "prose-small ref-section-intro" }); p.innerHTML = renderMarkdown(words(section.intro)); node.append(p); }
+    if (section.intro) node.append(el("div", { class: "prose-small ref-section-intro" }, renderMarkdown(words(section.intro))));
     const entries = section.entries.map((entry) => entryView(entry, section.title, refId));
     node.append(...entries.map((e) => e.node));
     return { node, title: section.title, entries };
@@ -164,8 +162,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
 
   // A topic is one line, its name, which opens to its words and example.
   function entryView(entry, sectionTitle, refId) {
-    const text = el("div", { class: "ref-text prose-small" });
-    text.innerHTML = renderMarkdown(words(entry.text));
+    const text = el("div", { class: "ref-text prose-small" }, renderMarkdown(words(entry.text)));
     const inside = el("div", { class: "ref-entry-body" }, text);
     const node = el("details", { class: "ref-entry" },
       el("summary", {}, el("h4", {}, entry.title), el("span", { class: "ref-where" }, sectionTitle)), inside);
