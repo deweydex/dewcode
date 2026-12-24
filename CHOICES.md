@@ -34,9 +34,10 @@ opening another notebook starts another Python. Looking at a file keeps the
 notebook's Python waiting. *What would change it:* a computer in a classroom that
 can hold two.
 
-**numpy, pandas and matplotlib are loaded before the first cell runs.** An import
-is then instant, and the first Run waits longer. *What would change it:* timing
-the first Run on a school's network.
+**A library is loaded when code imports it, and not before.** Python then starts
+sooner, and holds about 115 MB where numpy, pandas and matplotlib would make it
+320. The first Run that imports one waits for it. The three are fetched in the
+background all the same, so the wait is short and they work offline.
 
 **Jupyter's file format, and a real page for Web cells.** A notebook opens in
 Jupyter, Colab and VS Code, and a Web cell can become ordinary files.

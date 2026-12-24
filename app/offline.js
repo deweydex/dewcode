@@ -7,7 +7,7 @@
 // dewcode runs as an installed app: someone who only reads the pages about
 // dewcode doesn't download it.
 
-import { PYODIDE_URL, PRELOADED } from "./config.js";
+import { PYODIDE_URL, PRELOADED, KEPT } from "./config.js";
 
 const STATE = "dewcode:offline";
 const listeners = new Set();
@@ -78,7 +78,7 @@ export function keepForOffline({ python = false } = {}) {
   const key = wantPython ? "python" : "site";
   if (asked === "python" || asked === key) return;
   asked = key;
-  const send = () => sw.controller?.postMessage({ type: "keep", base: PYODIDE_URL, packages: wantPython ? PRELOADED : [], python: wantPython });
+  const send = () => sw.controller?.postMessage({ type: "keep", base: PYODIDE_URL, packages: wantPython ? [...PRELOADED, ...KEPT] : [], python: wantPython });
   if (sw.controller) send(); else sw.addEventListener("controllerchange", send, { once: true });
 }
 

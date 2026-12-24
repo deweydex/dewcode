@@ -71,7 +71,7 @@ def py(tmp_path, monkeypatch):
     it = Python()
     runtime.setup(lambda kind, text: it.sent.append((kind, json.loads(text))), it.answer, lambda on: None)
     runtime.place(str(tmp_path))
-    runtime.not_fetched("")
+    runtime.loaded("[]", "")
     before = dict(runtime.user_ns)
     yield it
     runtime.user_ns.clear()
@@ -221,7 +221,7 @@ def test_an_error_shows_the_student_s_lines_and_none_of_dewcode_s(py):
 
 
 def test_a_library_that_couldn_t_be_fetched_is_not_called_unknown(py):
-    runtime.not_fetched("scipy")
+    runtime.loaded("[]", "scipy")
     py.run("import scipy_that_did_not_come")
     assert "dewcode has scipy, but couldn't fetch it" in py.error["hint"]
     assert "press Run again" in py.error["hint"]

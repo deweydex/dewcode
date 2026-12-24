@@ -18,6 +18,7 @@ import builtins
 import contextlib
 import html
 import importlib
+import importlib.util
 import io
 import json
 import linecache
@@ -42,6 +43,7 @@ _told = False         # whether the page was last told of a changed module
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
 _missed = ""          # libraries this cell imports that couldn't be fetched
+_matplotlib_ready = False
 
 # The student's names. Every Python cell runs in this one namespace, so a name
 # one cell makes is there for the next, and Restart begins a new one.
@@ -63,7 +65,7 @@ def setup(emit, read_input, stoppable) -> None:
     builtins.input = _input
     builtins.display = display
     _install_ipython()
-    _prepare_matplotlib()
+    os.environ["MPLBACKEND"] = "Agg"   # figures are drawn to be shown, with no window
     modules.install()
     widgets.setup(send=_send, display=display, report=_report, show_figures=_show_figures)
     widgets.install()
@@ -83,9 +85,34 @@ def place(folder: str, file: str | None = None) -> None:
     _placed = folder
 
 
-def not_fetched(names: str) -> None:
+def libraries(code: str) -> str:
+    """The libraries to load before this code runs, as JSON."""
+    with contextlib.suppress(Exception), _path_as([_placed, *(p for p in sys.path if p != _placed)]):
+        return json.dumps(sorted(modules.libraries(code)))
+    return "[]"
+
+
+def loaded(names: str, missed: str) -> None:
+    """The page has loaded these libraries (JSON) but the missed ones. Each is
+    imported here first, with the student's folder out of sight: a numbers.py
+    of theirs would otherwise be read by numpy in place of Python's own."""
     global _missed
-    _missed = names
+    _missed = missed
+    with _path_as([p for p in sys.path if p != _placed]):
+        for name in json.loads(names):
+            with contextlib.suppress(Exception):   # the cell's own import says what is wrong
+                importlib.import_module(name)
+        _prepare_matplotlib()
+
+
+@contextlib.contextmanager
+def _path_as(folders):
+    was = sys.path[:]
+    sys.path[:] = folders
+    try:
+        yield
+    finally:
+        sys.path[:] = was
 
 
 def _send(kind: str, payload: dict) -> None:
@@ -234,14 +261,14 @@ def _install_ipython() -> None:
 # ---------------------------------------------------------------- matplotlib
 
 def _prepare_matplotlib() -> None:
-    os.environ["MPLBACKEND"] = "Agg"
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
+    """Have plt.show() show figures under the cell, once matplotlib is there."""
+    global _matplotlib_ready
+    if _matplotlib_ready or importlib.util.find_spec("matplotlib") is None:
         return
-    plt.show = lambda *args, **kwargs: _show_figures()
+    with contextlib.suppress(ImportError):
+        import matplotlib.pyplot as plt
+        plt.show = lambda *args, **kwargs: _show_figures()
+        _matplotlib_ready = True
 
 
 def _is_figure(obj) -> bool:

@@ -148,18 +148,26 @@ function finished(msg, ok, started) {
   currentId = null;
 }
 
-// The libraries Pyodide has are fetched as code first imports them. One that
-// couldn't be is named to Python, whose import will fail, so its hint can say why.
-async function fetchLibraries(code) {
+// The libraries Pyodide has are loaded as code first imports them. names is
+// what runtime.libraries() found. Gives the ones that couldn't be fetched.
+async function loadLibraries(names) {
   const missed = [];
   try {
-    await pyodide.loadPackagesFromImports(code, {
-      messageCallback(line) { if (/^Loading /.test(line)) status(line.replace(/\s*$/, "…")); },
+    await pyodide.loadPackagesFromImports(names.map((name) => `import ${name}`).join("\n"), {
+      messageCallback(line) {
+        if (!/^Loading /.test(line)) return;
+        // It names all they depend on as well: say those that were asked for.
+        const asked = names.filter((name) => line.includes(name));
+        status(asked.length ? `Loading ${asked.join(", ")}…` : line.replace(/\s*$/, "…"));
+      },
       errorCallback(line) { missed.push(...(/error occurred while loading (.+):/.exec(line)?.slice(1) || [])); },
     });
-  } catch { /* code Python can't read: running it says so */ }
-  runtime.not_fetched(missed.join(" and "));
+  } catch { /* the import fails, and Python says so */ }
+  return missed;
 }
+
+const librariesOf = (code) => JSON.parse(runtime.libraries(code));
+const triedForCompletion = new Set();
 
 function readInput(prompt) {
   if (!inputFlag) return undefined;  // Python's None, which null isn't
@@ -206,7 +214,6 @@ const handlers = {
     pyodide.setStdout(streamWriter("stdout"));
     pyodide.setStderr(streamWriter("stderr"));
 
-    status("Loading numpy, pandas and matplotlib…");
     await pyodide.loadPackage(msg.preload, { messageCallback() {}, errorCallback() {} });
 
     const FS = pyodide.FS;
@@ -243,7 +250,11 @@ const handlers = {
         snapshot.set(msg.own.path, `${+st.mtime}:${st.size}`);
       } catch { /* its folder is being moved: the next run writes it */ }
     }
-    if (msg.kind === "python") await fetchLibraries(msg.code);
+    if (msg.kind === "python") {
+      const names = librariesOf(msg.code);
+      const missed = names.length ? await loadLibraries(names) : [];
+      runtime.loaded(JSON.stringify(names), missed.join(" and "));
+    }
     status(msg.file ? `Running ${msg.filename}` : msg.shell ? "Running" : `Running cell ${msg.number}`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
@@ -276,7 +287,17 @@ const handlers = {
     post({ type: "reply", ask: msg.ask, value: errors });
   },
 
+  // Typing after `import numpy as np` loads numpy, so that np. has names to
+  // offer before the cell has run. Each library is tried once this way.
   async complete(msg) {
+    // Each import line by itself, since code still being typed can't be read whole.
+    const lines = msg.code.split("\n").filter((line, i) => i !== msg.line - 1 && /^\s*(import|from)\s/.test(line));
+    const names = runtime ? lines.flatMap((line) => librariesOf(line.trim())).filter((name) => !triedForCompletion.has(name)) : [];
+    if (names.length) {
+      names.forEach((name) => triedForCompletion.add(name));
+      await loadLibraries(names);
+      status("Python is ready", "ready");
+    }
     const value = runtime ? JSON.parse(runtime.complete(msg.code, msg.line, msg.column)) : [];
     post({ type: "reply", ask: msg.ask, value });
   },
