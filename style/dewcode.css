@@ -952,6 +952,10 @@ main:focus { outline: none; }
 }
 .small-screen-note p { margin: 0; flex: 1; }
 
+/* dewcode couldn't start (index.html): the empty column makes room for why. */
+.shell:has(.not-started) .column { display: none; }
+.not-started { max-width: 38rem; margin: 3rem auto; padding: 0 1.5rem; }
+
 /* The Keys dialog. */
 .keys-table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9rem; }
 .keys-table th { text-align: left; font-weight: 400; padding: 0.3rem 1rem 0.3rem 0; white-space: nowrap; vertical-align: top; }

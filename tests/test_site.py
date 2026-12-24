@@ -115,3 +115,23 @@ def test_the_look_chosen_is_there_before_the_page_draws(page):
     """)
     page.reload()
     assert page.evaluate("window.firstLook") == ["dark", "20px"]
+
+
+@pytest.mark.parametrize("fault, says", [
+    ("stopped", "app/madepage.js. An ad blocker"),
+    ("broken", "The browser said: Uncaught SyntaxError"),
+])
+def test_when_dewcode_can_t_start_the_page_says_why_and_can_try_again(page, fault, says):
+    def meddle(route):
+        if fault == "stopped":
+            route.abort("blockedbyclient")
+        else:
+            route.fulfill(body="export const = 1", content_type="text/javascript")
+    page.context.route("**/app/madepage.js", meddle)
+    page.goto("#/new")
+    expect(page.get_by_role("alert")).to_contain_text("Your work is safe")
+    expect(page.locator(".not-started-why")).to_contain_text(says)
+    page.context.unroute("**/app/madepage.js")
+    page.get_by_role("button", name="Try again").click()
+    page.wait_for_selector(".cell, .empty-notebook")
+    expect(page.locator(".not-started")).to_have_count(0)

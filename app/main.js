@@ -347,4 +347,5 @@ work.onChange(() => queueMicrotask(() => {
 // The folder on the computer waits for a notebook whose code is running.
 lendBusy((id) => [open, resting?.page].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
 startFolder();
-route();
+await route();
+dispatchEvent(new Event("dewcode:started"));   // index.html waits to hear it
