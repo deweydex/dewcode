@@ -33,7 +33,7 @@ const readsAs = (item) => ({ "text/css": inCss, "text/javascript": inJs, "text/h
 export function lookup(address, folder) {
   const path = pathIn(address);
   if (path === null) return null;
-  const item = work.resolve(path, folder) || work.resolve(String(address).trim(), folder);
+  const item = work.tree.resolve(path, folder) || work.tree.resolve(String(address).trim(), folder);
   return { path, item: item?.kind === "file" ? item : null };
 }
 
@@ -196,8 +196,8 @@ export function oneFolderIn(cell, folder) {
     const path = pathIn(address);
     const item = lookup(address, folder)?.item;
     if (!item) return null;
-    const rest = work.resolve(path, folder) === item ? /[?#][\s\S]*$/.exec(address)?.[0] || "" : "";
-    return `../${work.relativePath(item.id, folder).replace(/[%?#]/g, encodeURIComponent)}${rest}`;
+    const rest = work.tree.resolve(path, folder) === item ? /[?#][\s\S]*$/.exec(address)?.[0] || "" : "";
+    return `../${work.tree.relativePath(item.id, folder).replace(/[%?#]/g, encodeURIComponent)}${rest}`;
   };
   return { source: inHtml(cell.source || "", further), css: inCss(cell.css || "", further), js: inJs(cell.js || "", further) };
 }

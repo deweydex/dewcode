@@ -14,6 +14,7 @@
 // without opening it, or shows where an action lives (Show me); Escape closes.
 
 import { el, icon } from "./ui.js";
+import { ROOT, fileNameOf, isLive } from "./tree.js";
 import * as work from "./work.js";
 import { getContents } from "./store.js";
 import { canUseFolder, whereKept } from "./folder.js";
@@ -73,7 +74,7 @@ function folderAtLoosely(literal, from) {
   if (/^\.\.?(\/|$)/.test(literal)) return walk(from, literal);
   // A name first: the folders called that, anywhere, nearest first.
   const [first, ...more] = literal.split("/");
-  for (const folder of work.named(first).filter((i) => i.kind === "folder")) {
+  for (const folder of work.tree.named(first).filter((i) => i.kind === "folder")) {
     const found = walk(folder.id, more.join("/"));
     if (found !== undefined) return found;
   }
@@ -84,15 +85,15 @@ function folderAtLoosely(literal, from) {
 function walk(at, rest) {
   for (const part of rest.split("/")) {
     if (part === "" || part === ".") continue;
-    if (part === "..") { if (at === null) return undefined; at = work.get(at)?.parent ?? null; continue; }
-    const next = work.childrenOf(at).find((i) => i.kind === "folder" && fold(i.name) === fold(part));
+    if (part === "..") { if (at === null) return undefined; at = work.tree.get(at)?.parent ?? null; continue; }
+    const next = work.tree.childrenOf(at).find((i) => i.kind === "folder" && fold(i.name) === fold(part));
     if (!next) return undefined;
     at = next.id;
   }
   return at;
 }
 
-const where = (folder) => (folder ? `${work.pathOf(folder).slice(work.ROOT.length + 1)}/` : "My work");
+const where = (folder) => (folder ? `${work.tree.pathOf(folder).slice(ROOT.length + 1)}/` : "My work");
 // A notebook, named with its folder: Week 2/Lab, or Lab at the top.
 const placeOf = (nb) => (nb.parent ? `${where(nb.parent)}${nb.name}` : nb.name);
 
@@ -145,11 +146,11 @@ export function findView({ library, current, go, starters = [] }) {
   async function gather() {
     await work.ready();
     fixed ||= await gatherFixed();
-    const nbs = work.notebooks();
+    const nbs = work.tree.notebooks();
     const bodies = await getContents(nbs.map((n) => n.id));
     const page = current();
     // The notebook on show, as it is on the page, not as last saved.
-    if (page?.notebook && work.get(page.notebook.id)) bodies.set(page.notebook.id, { cells: page.notebook.cells });
+    if (page?.notebook && work.tree.get(page.notebook.id)) bodies.set(page.notebook.id, { cells: page.notebook.cells });
     data = { nbs, bodies };
   }
 
@@ -185,14 +186,14 @@ export function findView({ library, current, go, starters = [] }) {
       const s = Math.max(byWord > 0 ? byWord + 10 : 0, score(`${a.word} ${a.also || ""}`.padEnd(80), words, whole));
       add("action", { label: a.word, detail: a.where, key: a.key, action: a.id }, s);
     }
-    for (const item of work.all().values()) {
-      if (!work.isLive(item)) continue;
-      const s = score(work.pyName(item), words, whole);
+    for (const item of work.tree.items.values()) {
+      if (!isLive(item)) continue;
+      const s = score(fileNameOf(item), words, whole);
       if (s <= 0) continue;
-      add(item.kind, { label: item.kind === "notebook" ? item.name : work.pyName(item), detail: where(item.parent), id: item.id }, s + (item.parent === here ? 15 : 0));
+      add(item.kind, { label: item.kind === "notebook" ? item.name : fileNameOf(item), detail: where(item.parent), id: item.id }, s + (item.parent === here ? 15 : 0));
     }
-    for (const item of work.recentlyDeleted().map((d) => d.item)) {
-      add("deleted", { label: item.kind === "notebook" ? item.name : work.pyName(item), detail: `was in ${where(item.parent)}, ${ago(item.deleted)}`, id: item.id }, score(work.pyName(item), words, whole));
+    for (const item of work.tree.recentlyDeleted().map((d) => d.item)) {
+      add("deleted", { label: item.kind === "notebook" ? item.name : fileNameOf(item), detail: `was in ${where(item.parent)}, ${ago(item.deleted)}`, id: item.id }, score(fileNameOf(item), words, whole));
     }
     if (data) {
       for (const nb of data.nbs) {
@@ -232,9 +233,9 @@ export function findView({ library, current, go, starters = [] }) {
     if (folder === undefined) return [{ group: "none", label: `No folder ${typed.slice(0, cut)} from here.` }];
     const stem = fold(typed.slice(cut));
     const title = `In ${where(folder)}`;
-    const rows = work.childrenOf(folder).filter((i) => fold(work.pyName(i)).startsWith(stem)).map((i) => ({
+    const rows = work.tree.childrenOf(folder).filter((i) => fold(fileNameOf(i)).startsWith(stem)).map((i) => ({
       group: "path", title, label: i.kind === "notebook" ? i.name : i.kind === "folder" ? `${i.name}/` : i.name, id: i.id,
-      detail: i.kind === "folder" ? plural(work.childrenOf(i.id).length, "thing") : i.kind === "notebook" ? "notebook" : formatSize(i.size || 0),
+      detail: i.kind === "folder" ? plural(work.tree.childrenOf(i.id).length, "thing") : i.kind === "notebook" ? "notebook" : formatSize(i.size || 0),
     }));
     return rows.length ? rows : [{ group: "none", title, label: stem ? `Nothing in ${where(folder)} starts with ${typed.slice(cut)}.` : `${where(folder)} is empty.` }];
   }
@@ -339,10 +340,10 @@ export function findView({ library, current, go, starters = [] }) {
     }
     if (r.group === "deleted") { library.putBack(r.id); return; }
     if (r.id) {
-      const item = work.get(r.id);
+      const item = work.tree.get(r.id);
       if (item?.kind === "notebook") go(`#/n/${item.id}`);
       else if (item?.kind === "file") go(`#/f/${item.id}`);
-      else if (item?.kind === "folder" && r.group === "path") { input.value = `${work.pathOf(item.id).slice(work.ROOT.length + 1)}/`; focus(); update(); } else library.reveal(r.id);
+      else if (item?.kind === "folder" && r.group === "path") { input.value = `${work.tree.pathOf(item.id).slice(ROOT.length + 1)}/`; focus(); update(); } else library.reveal(r.id);
       return;
     }
     if (r.group === "example") { location.hash = `#/start/${r.start}`; return; }

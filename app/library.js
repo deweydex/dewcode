@@ -24,6 +24,7 @@ import { el, icon, menu, download, toast, ask, slug, openKeys, ago } from "./ui.
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
+import { fileNameOf, isLive, joinPlans } from "./tree.js";
 import * as work from "./work.js";
 import { LINKS } from "./config.js";
 import { unzip } from "./zip.js";
@@ -93,7 +94,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   const keepLabel = el("span", {}, keepWord());
   const keepFolder = () => (inUse() ? openFolder() : openGuide());
   const keepButton = el("button", { type: "button", class: "quiet library-foot-row", hidden: canUseFolder() ? undefined : "", "aria-haspopup": "dialog", onclick: () => keepFolder() }, icon("folder"), keepLabel);
-  onFolderChange(() => { inFolder.update(); notShown.update(); keepLabel.textContent = keepWord(); showAllLine(); if (!work.liveInside(null).length) render(); });
+  onFolderChange(() => { inFolder.update(); notShown.update(); keepLabel.textContent = keepWord(); showAllLine(); if (!work.tree.inside(null).length) render(); });
 
   root.replaceChildren(
     shownTree,
@@ -123,20 +124,20 @@ export function libraryView({ root, toggle, starters = [] }) {
   // The notebook or file on show, if it is one in the tree.
   const currentId = () => (/^#\/[nf]\//.test(route) ? route.slice(4) : null);
   // Where something new goes: the folder of what is on show, or the top.
-  const here = () => { const item = work.get(currentId()); return item && work.isLive(item) ? item.parent : null; };
+  const here = () => { const item = work.tree.get(currentId()); return item && isLive(item) ? item.parent : null; };
   // Paths are given from the folder code runs in: the notebook on show's, or
   // My work's for the Tour and a shared notebook, whose code runs there. With
   // a file on show it is the notebook the file was opened from, since a module
   // or a table is read by that notebook's code; a web page finds its files
   // from its own folder.
   const runsIn = () => {
-    const item = work.get(currentId());
-    if (!work.isLive(item)) return { folder: null, name: "My work" };
+    const item = work.tree.get(currentId());
+    if (!isLive(item)) return { folder: null, name: "My work" };
     if (item.kind === "notebook") return { folder: item.parent, name: name || item.name };
     if (/^(html?|css|js|svg)$/.test(endingOf(item.name))) return { folder: item.parent, name: item.name };
-    if (!from) return { folder: item.parent, name: work.folderName(item.parent) };
-    const notebook = work.get(from.id);
-    return work.isLive(notebook) ? { folder: notebook.parent, name: notebook.name } : { folder: null, name: "My work" };
+    if (!from) return { folder: item.parent, name: work.tree.folderName(item.parent) };
+    const notebook = work.tree.get(from.id);
+    return isLive(notebook) ? { folder: notebook.parent, name: notebook.name } : { folder: null, name: "My work" };
   };
 
   // ---------------------------------------------------------------- folding the column
@@ -239,11 +240,11 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (refocus) focusRow(refocus);
     // The notebook on show went with something deleted, or from another tab.
     const id = currentId();
-    if (id && work.all().size) {
-      const live = work.isLive(work.get(id));
+    if (id && work.tree.items.size) {
+      const live = isLive(work.tree.get(id));
       // Unless the reader is already on the way somewhere else: an empty
       // notebook is dropped as they leave it (notebook.js).
-      if (currentWasLive && !live && location.hash === route) location.hash = from && (!from.id || work.isLive(work.get(from.id))) ? from.hash : "#/";
+      if (currentWasLive && !live && location.hash === route) location.hash = from && (!from.id || isLive(work.tree.get(from.id))) ? from.hash : "#/";
       currentWasLive = live;
     }
   }
@@ -259,26 +260,26 @@ export function libraryView({ root, toggle, starters = [] }) {
   }
 
   function renderRecent() {
-    const all = work.notebooks();
-    const list = work.recent(3);
+    const all = work.tree.notebooks();
+    const list = work.tree.recent(3);
     recentBox.hidden = all.length <= 3 || !list.length;
     recentList.replaceChildren(...list.map((nb) => el("li", {},
       el("a", { href: `#/n/${nb.id}`, "aria-current": currentId() === nb.id ? "page" : undefined },
         icon("notebook"), el("span", { class: "tree-name" }, nb.id === currentId() && name ? name : nb.name),
-        el("span", { class: "library-sub" }, work.folderName(nb.parent))))));
+        el("span", { class: "library-sub" }, work.tree.folderName(nb.parent))))));
   }
 
   function renderTree() {
     // The folders the page on show is in open when it opens; after that
     // they stay as the student leaves them.
     const id = currentId();
-    if (reveal && work.get(id)) {
+    if (reveal && work.tree.get(id)) {
       reveal = false;
-      for (let item = work.get(id); item?.parent; item = work.get(item.parent)) opened.add(item.parent);
+      for (let item = work.tree.get(id); item?.parent; item = work.tree.get(item.parent)) opened.add(item.parent);
       keep(OPENED, JSON.stringify([...opened]));
     }
     const rows = rowsOf(null, 1);
-    const trash = work.recentlyDeleted();
+    const trash = work.tree.recentlyDeleted();
     if (trash.length) rows.push(trashRow(trash));
     tree.setAttribute("role", rows.length ? "tree" : "list");  // with no rows it is no tree
     if (!rows.length) rows.push(el("li", { class: "library-empty" }, "Nothing here yet. Make a notebook with +",
@@ -288,7 +289,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   }
 
   function rowsOf(parent, level) {
-    return work.childrenOf(parent).map((item) => {
+    return work.tree.childrenOf(parent).map((item) => {
       if (item.kind === "folder") return folderRow(item, level);
       if (item.kind === "notebook") return notebookRow(item, level, item.id === currentId());
       return fileRow(item, level);
@@ -311,7 +312,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   // A file's name tells, under the mouse, both paths code could use for it.
   function pathTip(span, id) {
     const from = runsIn();
-    span.dataset.tip = `From ${from.name}: ${work.relativePath(id, from.folder)}. In full: ${work.pathOf(id)}`;
+    span.dataset.tip = `From ${from.name}: ${work.tree.relativePath(id, from.folder)}. In full: ${work.tree.pathOf(id)}`;
     return span;
   }
 
@@ -386,7 +387,7 @@ export function libraryView({ root, toggle, starters = [] }) {
         const row = el("div", { class: "tree-row" },
           el("span", { class: "twisty", "aria-hidden": "true" }), icon(item.kind === "folder" ? "folder" : item.kind),
           nameSpan(item, label), count ? el("span", { class: "library-sub" }, `+${count}`) : null,
-          el("button", { type: "button", class: "quiet library-put-back", tabindex: "-1", "aria-label": `Put back ${label}`, "data-tip": `Put back in ${work.folderName(item.parent)}`,
+          el("button", { type: "button", class: "quiet library-put-back", tabindex: "-1", "aria-label": `Put back ${label}`, "data-tip": `Put back in ${work.tree.folderName(item.parent)}`,
             onclick: (e) => { e.stopPropagation(); putBack(item.id); } }, icon("put-back")),
           moreButton(item, label));
         return rowItem(item, 2, "deleted", row, { "aria-labelledby": `name-${item.id}`, "aria-description": count ? `with ${count} thing${count === 1 ? "" : "s"} inside` : undefined });
@@ -550,7 +551,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     return {
       "file-path": paths["copy-path"],
       "file-full-path": paths["copy-full-path"],
-      "file-as-notebook": { run: () => openAsNotebook(id), when: () => /\.py$/i.test(work.get(id)?.name || "") },
+      "file-as-notebook": { run: () => openAsNotebook(id), when: () => /\.py$/i.test(work.tree.get(id)?.name || "") },
       "file-rename": { run: () => startRename(id), key: "F2" },
       "file-move": { run: () => chooseMove(id) },
       "file-download": { run: () => downloadItem(id) },
@@ -567,7 +568,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   }
 
   function openMenu(id, anchor) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     if (!item) return;
     let items;
     if (item.deleted) {
@@ -595,8 +596,8 @@ export function libraryView({ root, toggle, starters = [] }) {
   // path it copies, so the menu itself teaches what a path looks like.
   function pathHandlers(id) {
     const from = runsIn();
-    const relative = work.relativePath(id, from.folder);
-    const full = work.pathOf(id);
+    const relative = work.tree.relativePath(id, from.folder);
+    const full = work.tree.pathOf(id);
     const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, words), el("code", { class: "menu-path" }, path));
     return {
       "copy-path": { run: () => copyPath(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
@@ -637,7 +638,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       const wanted = input.value.trim();
       const ending = endingOf(wanted);
       const kind = ending === "ipynb" ? "notebook" : "file";
-      const taken = work.nameProblem(kind === "notebook" ? wanted.slice(0, -6) : wanted, { parent: folder, kind });
+      const taken = work.tree.nameProblem(kind === "notebook" ? wanted.slice(0, -6) : wanted, kind, folder);
       if (taken) return taken;
       if (!ending) return `Give it an ending, which says what it is: ${wanted.replace(/\.+$/, "") || "notes"}.txt, for one.`;
       if (kind === "file" && !kindOf(wanted).text) return `A .${ending} file isn't written by hand. Bring one from your computer with Add files.`;
@@ -648,7 +649,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     const answer = await ask({
       title: "New file",
       body: [
-        el("p", {}, "In ", el("code", {}, `${work.folderPath(folder)}/`)),
+        el("p", {}, "In ", el("code", {}, `${work.tree.pathOf(folder)}/`)),
         el("label", { for: "new-file-name", class: "ask-label" }, "Its name, with its ending"),
         input, problem,
         el("p", { class: "setting-note", id: "new-file-hint" }, "The ending says what it is: .py for Python your notebooks can import, .csv for a table, .txt or .md for words, .html, .css and .js for a web page."),
@@ -667,20 +668,20 @@ export function libraryView({ root, toggle, starters = [] }) {
       openMade(`#/n/${nb.id}`);
       return;
     }
-    const { item } = await work.run(() => work.planNewFile(folder, work.freeName(wanted, "file", folder), new Uint8Array()));
+    const { item } = await work.run(() => work.tree.planNewFile(folder, work.tree.freeName(wanted, "file", folder), new Uint8Array()));
     pending = item.id;
     openMade(`#/f/${item.id}`);
   }
 
   async function newFolder(folder) {
-    const plan = await work.run(() => work.planNewFolder(folder));
+    const plan = await work.run(() => work.tree.planNewFolder(folder));
     if (folder) { opened.add(folder); keep(OPENED, JSON.stringify([...opened])); }
     renderTree();
     startRename(plan.item.id);
   }
 
   async function copyNotebook(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     const body = await contentOf(id);
     const nb = blankNotebook(`${item.name} copy`, structuredClone(body?.cells || []), item.parent);
     await work.saveNotebook(nb);
@@ -691,7 +692,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   // A .py file's cells as a notebook of its own, beside it: its # %% marks
   // become cells, and a file without them is one cell. The file stays as it is.
   async function openAsNotebook(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     try {
       const { notebook } = fromPy(readWords(await contentOf(id) || new Uint8Array())?.text ?? "", item.name.replace(/\.py$/i, ""));
       notebook.parent = item.parent;
@@ -749,7 +750,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       if (alone && made[0]?.kind === "notebook") {
         location.hash = `#/n/${made[0].id}`;
         if (packed.length) said.push(`${made[0].name} came with ${count(packed.length, "file")} packed inside, now back where its code looks for ${packed.length === 1 ? "it" : "them"}.`);
-      } else if (made.length) said.push(`Added ${made.length === 1 ? work.pyName(made[0]) : amounts([...made, ...packed])} to ${work.folderName(folder)}.`);
+      } else if (made.length) said.push(`Added ${made.length === 1 ? fileNameOf(made[0]) : amounts([...made, ...packed])} to ${work.tree.folderName(folder)}.`);
     } catch (err) { couldNot(loose.length === 1 ? loose[0].name : "Some of those", err); }
     const words = [...said, ...notes].filter(Boolean).join(" ");
     if (words) toast(words, { timeout: failed ? 0 : notes.length ? 10000 : undefined });
@@ -804,7 +805,7 @@ export function libraryView({ root, toggle, starters = [] }) {
         if (alone) name = ownName(name, read.notebook.name);
         found.push(...read.notes.map((note) => (alone ? note : `${name}: ${note}`)));
       }
-      const other = work.clash(name, kind, folder);
+      const other = work.tree.clash(name, kind, folder);
       let choice = "add";
       if (other) {
         choice = always || await askSameName({ other, folder, verb: "add", rest: entries.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
@@ -812,10 +813,10 @@ export function libraryView({ root, toggle, starters = [] }) {
       }
       let item = null;
       await work.run(() => {
-        const free = choice === "both" ? work.freeName(name, kind, folder) : name;
-        const plan = read ? work.planNewNotebook({ ...read.notebook, name: free, parent: folder }) : work.planNewFile(folder, free, bytes);
+        const free = choice === "both" ? work.tree.freeName(name, kind, folder) : name;
+        const plan = read ? work.tree.planNewNotebook({ ...read.notebook, name: free, parent: folder }) : work.tree.planNewFile(folder, free, bytes);
         item = plan.item;
-        return choice === "replace" ? work.joinPlans(work.planDelete(other.id), plan) : plan;
+        return choice === "replace" ? joinPlans(work.tree.planDelete(other.id), plan) : plan;
       });
       (i < given.length ? made : packed).push(item);
       notes.push(...found);
@@ -835,9 +836,9 @@ export function libraryView({ root, toggle, starters = [] }) {
       if (!name) continue;
       let at = folder;
       for (const part of parts) {
-        if (part === "..") { at = at ? work.get(at)?.parent ?? null : null; continue; }
-        const found = work.childrenOf(at).find((i) => i.kind === "folder" && i.name === part);
-        at = found ? found.id : (await work.run(() => work.planNewFolder(at, part))).item.id;
+        if (part === "..") { at = at ? work.tree.get(at)?.parent ?? null : null; continue; }
+        const found = work.tree.childrenOf(at).find((i) => i.kind === "folder" && i.name === part);
+        at = found ? found.id : (await work.run(() => work.tree.planNewFolder(at, part))).item.id;
       }
       out.push({ name, bytes: f.bytes, folder: at });
     }
@@ -928,12 +929,12 @@ export function libraryView({ root, toggle, starters = [] }) {
         continue;
       }
       let top = unit.name;
-      const other = work.clash(top, "folder", folder);
+      const other = work.tree.clash(top, "folder", folder);
       if (other) {
         const choice = always || await askSameName({ other, folder, verb: "add", rest: units.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
         if (choice === "cancel") continue;
-        if (choice === "replace") await work.run(() => work.planDelete(other.id));
-        else top = work.freeName(top, "folder", folder);
+        if (choice === "replace") await work.run(() => work.tree.planDelete(other.id));
+        else top = work.tree.freeName(top, "folder", folder);
       }
       // The folders first, so what they hold has somewhere to go.
       const ids = new Map();
@@ -943,20 +944,20 @@ export function libraryView({ root, toggle, starters = [] }) {
           const key = parts.join("/");
           if (ids.has(key)) return ids.get(key);
           const parent = parts.length === 1 ? folder : folderFor(parts.slice(0, -1));
-          const plan = work.planNewFolder(parent, parts.length === 1 ? top : parts[parts.length - 1]);
+          const plan = work.tree.planNewFolder(parent, parts.length === 1 ? top : parts[parts.length - 1]);
           plans.push(plan);
           ids.set(key, plan.item.id);
           return plan.item.id;
         };
         folderFor([unit.name]);
         for (const e of unit.list) folderFor(e.dir ? e.parts : e.parts.slice(0, -1));
-        return work.joinPlans(...plans);
+        return joinPlans(...plans);
       });
-      await work.run(() => work.joinPlans(...unit.list.filter((e) => !e.dir).map((e) => {
+      await work.run(() => joinPlans(...unit.list.filter((e) => !e.dir).map((e) => {
         const parent = ids.get(e.parts.slice(0, -1).join("/"));
         const fileName = e.parts[e.parts.length - 1];
         const read = /\.ipynb$/i.test(fileName) ? readNotebook(e.bytes, fileName, notes) : null;
-        const plan = read ? work.planNewNotebook({ ...read.notebook, name: fileName.slice(0, -6), parent }) : work.planNewFile(parent, fileName, e.bytes);
+        const plan = read ? work.tree.planNewNotebook({ ...read.notebook, name: fileName.slice(0, -6), parent }) : work.tree.planNewFile(parent, fileName, e.bytes);
         came.push(plan.item);
         return plan;
       })));
@@ -968,14 +969,14 @@ export function libraryView({ root, toggle, starters = [] }) {
     keep(OPENED, JSON.stringify([...opened]));
     renderTree();
     if (first && units.length === 1) focusRow(first);
-    const words = units.length === 1 && first ? `Added ${work.get(first).name} to ${work.folderName(folder)}: ${amounts(came)}.` : `Added ${amounts(came)} to ${work.folderName(folder)}.`;
+    const words = units.length === 1 && first ? `Added ${work.tree.get(first).name} to ${work.tree.folderName(folder)}: ${amounts(came)}.` : `Added ${amounts(came)} to ${work.tree.folderName(folder)}.`;
     if (left) notes.unshift(`Left out ${count(left, "hidden file")} the computer made for itself.`);
     return [words, ...notes].join(" ");
   }
 
   // My work, all of it, as one .zip named for the day.
   async function downloadAll() {
-    if (!work.liveInside(null).length) { toast("My work is empty, so there is nothing to download yet."); return; }
+    if (!work.tree.inside(null).length) { toast("My work is empty, so there is nothing to download yet."); return; }
     try {
       const blob = await folderZip(null);
       const file = handInName([loadSettings().yourName, "My work", new Date().toISOString().slice(0, 10)], ".zip");
@@ -989,14 +990,14 @@ export function libraryView({ root, toggle, starters = [] }) {
   function showAllLine() {
     // Kept in a folder, the work is on the computer already: no reminder.
     const last = Number(localStorage.getItem(ALL_KEY)) || 0;
-    const since = work.liveInside(null).map((i) => i.updated || 0).filter((t) => t > last);
+    const since = work.tree.inside(null).map((i) => i.updated || 0).filter((t) => t > last);
     const stale = !inUse() && since.length > 0 && Date.now() - Math.min(...since) > 7 * DAY;
     allLine.textContent = !stale ? `Last downloaded: ${ago(last)}` : last ? `Last downloaded: ${ago(last)}, changed since` : "Never downloaded, after a week of work";
     allButton.classList.toggle("stale", stale);
   }
 
   async function downloadItem(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     const body = await contentOf(id);
     if (item.kind === "notebook") download(new Blob([JSON.stringify(toIpynb({ name: item.name, cells: body?.cells || [] }), null, 1)], { type: "application/x-ipynb+json" }), `${slug(item.name) || "notebook"}.ipynb`);
     else download(new Blob([body || new Uint8Array()]), item.name);
@@ -1006,7 +1007,7 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   function startRename(id) {
     const row = tree.querySelector(`[role=treeitem][data-id="${CSS.escape(id)}"]`);
-    const item = work.get(id);
+    const item = work.tree.get(id);
     if (!row || !item) return;
     const label = row.querySelector(":scope > .tree-row .tree-name");
     renaming = id;
@@ -1024,7 +1025,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       if (settled) return;
       const value = input.value.trim();
       if (!save || value === item.name) { end(); return; }
-      const problem = work.nameProblem(value, { parent: item.parent, kind: item.kind, except: id });
+      const problem = work.tree.nameProblem(value, item.kind, item.parent, id);
       if (problem) {
         note.textContent = problem;
         input.setAttribute("aria-invalid", "true");
@@ -1042,17 +1043,17 @@ export function libraryView({ root, toggle, starters = [] }) {
     // Leaving the box keeps a good name and lets a bad one go.
     input.addEventListener("blur", () => setTimeout(() => {
       if (settled || document.activeElement === input) return;
-      if (work.nameProblem(input.value, { parent: item.parent, kind: item.kind, except: id })) settle(false); else settle(true);
+      if (work.tree.nameProblem(input.value, item.kind, item.parent, id)) settle(false); else settle(true);
     }, 0));
   }
 
   // A file given the ending .ipynb becomes the notebook it holds.
   async function renameTo(id, value) {
-    const item = work.get(id);
-    if (item.kind !== "file" || !/\.ipynb$/i.test(value)) return change(work.planRename(id, value), "Rename");
+    const item = work.tree.get(id);
+    if (item.kind !== "file" || !/\.ipynb$/i.test(value)) return change(work.tree.planRename(id, value), "Rename");
     try {
       const { notebook } = fromIpynb(readWords(await contentOf(id)).text, value.slice(0, -6));
-      const plan = work.joinPlans({ drop: [id] }, work.planNewNotebook({ ...notebook, name: value.slice(0, -6), parent: item.parent }));
+      const plan = joinPlans({ drop: [id] }, work.tree.planNewNotebook({ ...notebook, name: value.slice(0, -6), parent: item.parent }));
       const open = currentId() === id;
       if (open) currentWasLive = false;
       await work.run(plan);
@@ -1080,16 +1081,16 @@ export function libraryView({ root, toggle, starters = [] }) {
   }
 
   async function moveTo(id, folder) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     if (!item || item.parent === folder) return;
-    if (item.kind === "folder" && (folder === id || work.isInside(folder, id))) { toast("A folder can't go inside itself."); return; }
-    let plan = work.planMove(id, folder);
-    const other = work.clash(item.name, item.kind, folder);
+    if (item.kind === "folder" && (folder === id || work.tree.isInside(folder, id))) { toast("A folder can't go inside itself."); return; }
+    let plan = work.tree.planMove(id, folder);
+    const other = work.tree.clash(item.name, item.kind, folder);
     if (other) {
       const { choice } = await askSameName({ other, folder, verb: "move" });
       if (choice === "cancel") return;
-      if (choice === "both") plan = work.joinPlans(plan, { patches: [{ id, name: work.freeName(item.name, item.kind, folder) }] });
-      else plan = work.joinPlans(work.planDelete(other.id), plan);
+      if (choice === "both") plan = joinPlans(plan, { patches: [{ id, name: work.tree.freeName(item.name, item.kind, folder) }] });
+      else plan = work.tree.planMove(id, folder, other.id);
     }
     if (await change(plan, "Move")) {
       if (folder) { opened.add(folder); keep(OPENED, JSON.stringify([...opened])); renderTree(); }
@@ -1106,8 +1107,8 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (!row) return target.closest(".library-head, .work-tree") === workHead || target.closest(".work-tree") === tree ? null : undefined;
     const kind = row.dataset.kind;
     if (kind === "folder") return row.dataset.id;
-    if (kind === "notebook" || kind === "file") return work.get(row.dataset.id)?.parent ?? null;
-    if (kind === "heading") return work.get(currentId())?.parent ?? null;
+    if (kind === "notebook" || kind === "file") return work.tree.get(row.dataset.id)?.parent ?? null;
+    if (kind === "heading") return work.tree.get(currentId())?.parent ?? null;
     return undefined;
   };
   function markDrop(target) {
@@ -1184,11 +1185,11 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   // To Recently deleted, with Undo. Focus goes to the row after it.
   async function remove(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     if (!item) return;
     const rows = visibleRows(tree);
     const at = rows.findIndex((r) => r.dataset.id === id);
-    const plan = await work.run(() => work.planDelete(id));
+    const plan = await work.run(() => work.tree.planDelete(id));
     const more = plan.count ? `, with the ${plan.count === 1 ? "1 thing" : `${plan.count} things`} in it` : "";
     toast(`Deleted ${item.name}${more}.`, { action: "Undo", onAction: () => putBack(id), timeout: 10000 });
     const next = rows.slice(at + 1).find((r) => r.isConnected && r.dataset.id !== id && !rows[at].contains(r)) || rows[at - 1];
@@ -1200,10 +1201,10 @@ export function libraryView({ root, toggle, starters = [] }) {
   function showInColumn(id) {
     if (id === "trash") opened.add("trash");
     else {
-      const item = work.get(id);
+      const item = work.tree.get(id);
       if (!item) return;
       if (item.deleted) opened.add("trash");
-      for (let at = work.get(item.parent); at; at = work.get(at.parent)) opened.add(at.id);
+      for (let at = work.tree.get(item.parent); at; at = work.tree.get(at.parent)) opened.add(at.id);
     }
     keep(OPENED, JSON.stringify([...opened]));
     unfold();
@@ -1218,17 +1219,17 @@ export function libraryView({ root, toggle, starters = [] }) {
   }
 
   async function putBack(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     if (!item?.deleted) return;
-    await work.run(() => work.planPutBack(id));
-    const back = work.get(id);
+    await work.run(() => work.tree.planPutBack(id));
+    const back = work.tree.get(id);
     if (back.parent) { opened.add(back.parent); keep(OPENED, JSON.stringify([...opened])); renderTree(); }
-    toast(`Put back ${back.name} in ${work.folderName(back.parent)}.`);
+    toast(`Put back ${back.name} in ${work.tree.folderName(back.parent)}.`);
     focusRow(id);
   }
 
   async function deleteNow(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     const label = item.name;
     const sure = await ask({
       title: `Delete ${label} for good?`,
@@ -1236,7 +1237,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       buttons: [{ label: "Delete for good", value: "yes", className: "danger" }, { label: "Cancel", value: "no" }],
     });
     if (sure !== "yes") return;
-    await work.run(() => work.planDeleteNow(id));
+    await work.run(() => work.tree.planDeleteNow(id));
     toast(`Deleted ${label} for good.`);
   }
 
@@ -1246,9 +1247,9 @@ export function libraryView({ root, toggle, starters = [] }) {
     const label = other.name;
     const all = rest ? el("input", { type: "checkbox", id: "same-all" }) : null;
     const choice = await ask({
-      title: `${work.folderName(folder)} already has ${({ folder: "a folder", notebook: "a notebook", file: "a file" })[other.kind]} called ${label}`,
+      title: `${work.tree.folderName(folder)} already has ${({ folder: "a folder", notebook: "a notebook", file: "a file" })[other.kind]} called ${label}`,
       body: [
-        el("p", {}, `Replace it puts the one there now in Recently deleted. Keep both ${verb === "move" ? "moves this one" : "adds this one"} as ${work.freeName(other.name, other.kind, folder)}.`),
+        el("p", {}, `Replace it puts the one there now in Recently deleted. Keep both ${verb === "move" ? "moves this one" : "adds this one"} as ${work.tree.freeName(other.name, other.kind, folder)}.`),
         all ? el("p", { class: "ask-option" }, all, el("label", { for: "same-all" }, `Do the same for the other ${rest === 1 ? "file" : `${rest} files`} with a name already here`)) : null,
       ],
       buttons: [{ label: "Replace it", value: "replace" }, { label: "Keep both", value: "both" }, { label: "Cancel", value: "cancel" }],
@@ -1274,7 +1275,7 @@ export function libraryView({ root, toggle, starters = [] }) {
   // Move to…: every folder, as a list to choose one from. The folder it is in
   // now, and for a folder itself and what is inside it, can't be chosen.
   function chooseFolder(id) {
-    const item = work.get(id);
+    const item = work.tree.get(id);
     return new Promise((resolve) => {
       const options = [];
       const add = (folder, depth) => {
@@ -1284,7 +1285,7 @@ export function libraryView({ root, toggle, starters = [] }) {
         const input = el("input", { type: "radio", name: "move-to", value: fid ?? "", id: `move-${fid ?? "top"}`, disabled: here ? "" : undefined });
         options.push(el("li", { role: "none", style: `--level: ${depth}` }, input,
           el("label", { for: input.id }, icon("folder"), folder ? folder.name : "My work", here ? el("span", { class: "library-sub" }, "here now") : null)));
-        for (const child of work.childrenOf(fid)) if (child.kind === "folder") add(child, depth + 1);
+        for (const child of work.tree.childrenOf(fid)) if (child.kind === "folder") add(child, depth + 1);
       };
       add(null, 0);
       const moveButton = el("button", { type: "submit", class: "primary", disabled: "" }, "Move");

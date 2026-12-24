@@ -94,7 +94,7 @@ export async function connect(chosen, { onStep } = {}) {
   channel?.postMessage({ type: "folder" });
   watch();
   if (now.kind !== "on") throw new Error(now.error || "the folder can't be written");
-  const all = work.liveInside(null);
+  const all = work.tree.inside(null);
   return { notebooks: all.filter((i) => i.kind === "notebook").length, files: all.filter((i) => i.kind === "file").length, met: result?.met || [] };
 }
 

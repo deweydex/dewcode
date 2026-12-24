@@ -26,6 +26,7 @@
 
 import { allItems, getContent, diskRecords, writeDisk, newId } from "./store.js";
 import { fromIpynb } from "./formats.js";
+import { bytesOf, fileNameOf, otherCopy } from "./tree.js";
 import * as work from "./work.js";
 
 // What dewcode, or code in it, can open: notebooks and code, data, words, web
@@ -298,7 +299,7 @@ async function same(item, body, found) {
   if (item.kind !== found.kind) return false;
   // A notebook's name and its cells' ids are not what it says: a program that
   // writes no ids gives a notebook new ones each time it is read.
-  const bare = (held) => work.bytesOf({ ...item, name: "" }, held?.cells ? { cells: held.cells.map((cell) => ({ ...cell, id: undefined })) } : held);
+  const bare = (held) => bytesOf({ ...item, name: "" }, held?.cells ? { cells: held.cells.map((cell) => ({ ...cell, id: undefined })) } : held);
   return await hashOf(bare(body)) === await hashOf(bare(found.body));
 }
 
@@ -323,13 +324,13 @@ export async function pull(root, { held = () => false } = {}) {
   const records = new Map();          // id -> record to put, or null to drop
   const now = Date.now();
   const live = (id) => tree.has(id) && !tree.get(id).deleted;
-  const put = (item) => { const was = tree.get(item.id); if (was) unname(was); tree.set(item.id, item); patched.set(item.id, item); if (!item.deleted) names.set(key(item.parent, work.pyName(item)), item.id); };
+  const put = (item) => { const was = tree.get(item.id); if (was) unname(was); tree.set(item.id, item); patched.set(item.id, item); if (!item.deleted) names.set(key(item.parent, fileNameOf(item)), item.id); };
   const key = (parent, name) => `${parent ?? ""}/${fold(name)}`;
   const names = new Map();
-  for (const item of tree.values()) if (!item.deleted) names.set(key(item.parent, work.pyName(item)), item.id);
-  const unname = (item) => { const k = key(item.parent, work.pyName(item)); if (names.get(k) === item.id) names.delete(k); };
+  for (const item of tree.values()) if (!item.deleted) names.set(key(item.parent, fileNameOf(item)), item.id);
+  const unname = (item) => { const k = key(item.parent, fileNameOf(item)); if (names.get(k) === item.id) names.delete(k); };
   const taken = (parent, name, kind) => names.get(key(parent, kind === "notebook" ? `${name}.ipynb` : name));
-  const freeOther = (parent, name, kind) => { for (let n = 1; ; n++) if (!taken(parent, work.otherCopy(name, kind, n), kind)) return work.otherCopy(name, kind, n); };
+  const freeOther = (parent, name, kind) => { for (let n = 1; ; n++) if (!taken(parent, otherCopy(name, kind, n), kind)) return otherCopy(name, kind, n); };
   const record = (id, more) => records.set(id, { ...(records.get(id) || base.get(id) || {}), id, ...more });
   const recordOf = (id) => (records.has(id) ? records.get(id) : base.get(id));
 
@@ -345,7 +346,7 @@ export async function pull(root, { held = () => false } = {}) {
   };
   const stats = (r) => ({ mtime: r.mtime, size: r.size, hash: r.hash });
   // Whether My work has changed an item since the two agreed.
-  const changedHere = async (item, b) => item.updated !== b.updated && await hashOf(work.bytesOf(item, await getContent(item.id))) !== b.hash;
+  const changedHere = async (item, b) => item.updated !== b.updated && await hashOf(bytesOf(item, await getContent(item.id))) !== b.hash;
 
   const gone = [];
   const freshFiles = new Map();
@@ -394,7 +395,7 @@ export async function pull(root, { held = () => false } = {}) {
     if (there && tree.get(there).kind === "folder" && !recordOf(there)) id = there;
     else {
       id = newId();
-      put({ id, parent, name: there ? freeOther(parent, wanted, "folder") : wanted, kind: "folder", created: now, updated: now });
+      put({ id, parent, name: there ? freeOther(parent, wanted, "folder") : wanted, kind: "folder", updated: now });
     }
     record(id, { path, dir: true, name: tree.get(id).name, parent });
     folders.set(path, id);
@@ -421,10 +422,10 @@ export async function pull(root, { held = () => false } = {}) {
 
   const add = (parent, found, { name = found.name, stat = null, path = null } = {}) => {
     const id = newId();
-    const item = { id, parent, name, kind: found.kind, created: now, updated: now, ...(found.kind === "file" ? { size: found.body.byteLength } : {}) };
+    const item = { id, parent, name, kind: found.kind, updated: now, ...(found.kind === "file" ? { size: found.body.byteLength } : {}) };
     put(item);
     contents.push({ id, body: found.body });
-    if (path) record(id, { path, dir: false, name: work.pyName(item), parent, updated: now, ...stat });
+    if (path) record(id, { path, dir: false, name: fileNameOf(item), parent, updated: now, ...stat });
     packed.push(...found.packed.map((f) => ({ ...f, parent })));
     return item;
   };
@@ -435,14 +436,14 @@ export async function pull(root, { held = () => false } = {}) {
     const item = tree.get(id);
     const r = await bytesAt(entries.get(path));
     if (!live(id)) { record(id, { path, ...stats(r) }); continue; }
-    if (work.pyName(item) === b.name && item.parent === b.parent) {
+    if (fileNameOf(item) === b.name && item.parent === b.parent) {
       const parent = folderAt(dirOf(path));
       const found = read(path, r.bytes);
       const name = item.kind === "notebook" ? found.name : baseOf(path);
       const other = taken(parent, name, item.kind);
       const wasUpdated = item.updated === b.updated;
       put({ ...item, parent, name: other && other !== id ? freeOther(parent, name, item.kind) : name, updated: now });
-      record(id, { path, ...stats(r), name: work.pyName(tree.get(id)), parent, updated: wasUpdated ? now : 0 });
+      record(id, { path, ...stats(r), name: fileNameOf(tree.get(id)), parent, updated: wasUpdated ? now : 0 });
     } else record(id, { path, ...stats(r) });
   }
 
@@ -483,7 +484,7 @@ export async function pull(root, { held = () => false } = {}) {
     if (await changedHere(item, b)) {
       const other = add(item.parent, found, { name: freeOther(item.parent, item.name, item.kind) });
       record(b.id, { ...stats(r), updated: 0 });
-      out.both.push({ kept: work.pyName(item), other: work.pyName(other) });
+      out.both.push({ kept: fileNameOf(item), other: fileNameOf(other) });
       continue;
     }
     put({ ...item, updated: now, ...(item.kind === "file" ? { size: r.size } : {}) });
@@ -503,7 +504,7 @@ export async function pull(root, { held = () => false } = {}) {
     // The same name in both, never matched before: one thing if they say the
     // same, or if the file was only ever begun. Otherwise both are kept, and
     // the folder's keeps its name, since another computer knows it by that.
-    const link = { path, dir: false, name: work.pyName(item), parent, ...stats(r) };
+    const link = { path, dir: false, name: fileNameOf(item), parent, ...stats(r) };
     if (r.size === 0 && item.kind === found.kind) { record(there, { ...link, updated: 0 }); continue; }
     if (await same(item, await getContent(there), found)) { record(there, { ...link, updated: item.updated }); continue; }
     if (r.size === 0) { add(parent, found, { name: freeOther(parent, found.name, found.kind), stat: stats(r), path }); continue; }
@@ -519,7 +520,7 @@ export async function pull(root, { held = () => false } = {}) {
     const parts = f.path.split("/").filter((p) => p && p !== ".");
     if (parts.length !== 1 || taken(f.parent, parts[0], "file")) continue;
     const id = newId();
-    put({ id, parent: f.parent, name: parts[0], kind: "file", created: now, updated: now, size: f.bytes.byteLength });
+    put({ id, parent: f.parent, name: parts[0], kind: "file", updated: now, size: f.bytes.byteLength });
     contents.push({ id, body: f.bytes });
   }
 
@@ -555,14 +556,14 @@ export async function pull(root, { held = () => false } = {}) {
       // what is around a thing that comes in: put into a folder since deleted
       // it would be out of sight, and beside a name since taken, one of two.
       const as = (item) => JSON.stringify([item?.name, item?.parent ?? null, item?.updated, item?.deleted ?? null]);
-      const moved = (id) => as(work.get(id)) !== as(seen.get(id));
+      const moved = (id) => as(work.tree.get(id)) !== as(seen.get(id));
       for (const id of [...patched.keys(), ...dropped]) if (moved(id) || held(id) && fresh.includes(id)) throw new Changed();
       for (const item of patched.values()) {
         if (item.deleted) continue;
-        const other = work.clash(item.name, item.kind, item.parent, { except: item.id });
+        const other = work.tree.clash(item.name, item.kind, item.parent, item.id);
         if (other && moved(other.id) || item.parent && !patched.has(item.parent) && moved(item.parent)) throw new Changed();
       }
-      const patches = [...patched.values()].map((p) => (work.get(p.id)?.opened ? { ...p, opened: work.get(p.id).opened } : p));
+      const patches = [...patched.values()].map((p) => (work.tree.get(p.id)?.opened ? { ...p, opened: work.tree.get(p.id).opened } : p));
       return { patches, contents, drop: dropped, fresh };
     });
   }
@@ -671,7 +672,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
   const due = [];
   for (const i of files) {
     const b = base.get(i.id);
-    if (!b || b.name !== work.pyName(i) || b.parent !== parentOf(i) || b.updated !== i.updated || await misnamed(b, fileName(i))) due.push(i);
+    if (!b || b.name !== fileNameOf(i) || b.parent !== parentOf(i) || b.updated !== i.updated || await misnamed(b, fileName(i))) due.push(i);
   }
   for (const [n, item] of due.entries()) {
     onStep(n, due.length);
@@ -681,7 +682,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
     let b = base.get(item.id);
     const isNew = !b;
     if (b && !(await agrees(b))) { out.again = true; continue; }
-    const name = work.pyName(item);
+    const name = fileNameOf(item);
     if (!b || b.name !== name || b.parent !== parent || baseOf(b.path) !== fileName(item)) {
       const path = await freePath(dir, fileName(item), b ? item.id : null);
       if (path === null) { out.again = true; continue; }
@@ -698,7 +699,7 @@ export async function push(root, { looked = false, onStep = () => {}, onWrote = 
       else b = { id: item.id, path, dir: false, name, parent, hash: null, updated: 0 };
     }
     if (b.updated === item.updated) continue;
-    const bytes = work.bytesOf(item, await getContent(item.id));
+    const bytes = bytesOf(item, await getContent(item.id));
     const hash = await hashOf(bytes);
     if (hash !== b.hash) {
       onWrote(b.path);

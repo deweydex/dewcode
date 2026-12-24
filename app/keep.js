@@ -97,7 +97,7 @@ async function choose() {
   show({ title: `Looking in the ${chosen.name} folder…` });
   let found;
   try { found = await inspect(chosen); } catch (err) { failed(chosen, err); return; }
-  const mine = work.liveInside(null).some((i) => i.kind !== "folder");
+  const mine = work.tree.inside(null).some((i) => i.kind !== "folder");
   const others = found.files + found.left;
   if (found.notebooks) {
     show({

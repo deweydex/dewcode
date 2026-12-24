@@ -14,7 +14,7 @@ import { perform } from "./actions.js";
 import { onOfflineChange } from "./offline.js";
 import { startInstall, worthOffering } from "./install.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
-import { ready as workReady, all as allWork } from "./work.js";
+import * as work from "./work.js";
 import { firstCell } from "./firstcell.js";
 import { PAGES, words } from "./pages.js";
 
@@ -90,7 +90,7 @@ export function introView({ root, toggle, carryOn }) {
   // there each time this opens, wherever there is a notebook, whose Python it
   // runs in.
   function choose() {
-    const isFirst = !allWork().size && !onPage();
+    const isFirst = !work.tree.items.size && !onPage();
     first.hidden = !isFirst;
     back.hidden = isFirst;
   }
@@ -113,7 +113,7 @@ export function introView({ root, toggle, carryOn }) {
   try { last = localStorage.getItem(KEY); } catch { /* storage refused: treat as a first visit */ }
   if (last ? last === "open" : /^(#\/?(tour|help)?)?$/.test(location.hash)) {
     const was = toggle.getAttribute("aria-expanded");
-    workReady().catch(() => {}).then(() => { if (toggle.getAttribute("aria-expanded") === was) setOpen(true, { remember: false }); });
+    work.ready().catch(() => {}).then(() => { if (toggle.getAttribute("aria-expanded") === was) setOpen(true, { remember: false }); });
   }
 
   return {

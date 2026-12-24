@@ -25,9 +25,9 @@ const size = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${
 // in My work (the Tour and a shared notebook have no folder and no files).
 export async function openDownloadDialog(nb, { own }) {
   const settings = loadSettings();
-  const item = own ? work.get(nb.id) : null;
+  const item = own ? work.tree.get(nb.id) : null;
   const folder = item?.parent ?? null;
-  const folderName = work.folderName(folder);
+  const folderName = work.tree.folderName(folder);
   const { used, missing } = own ? await filesUsed(nb.cells, folder) : { used: [], missing: [] };
   if (document.querySelector("dialog.handin")) return;   // asked for twice while the code was read
   const chosen = new Set(used.map((f) => f.item.id));

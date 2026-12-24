@@ -25,7 +25,7 @@ export async function filesUsed(cells, folder) {
     const n = i + 1;
     if (cell.kind === "web") {
       const page = await filesOnPage(cell, folder);
-      for (const { item, how } of page.found) if (!used.has(item.id)) used.set(item.id, { item, path: work.relativePath(item.id, folder), how, cell: n });
+      for (const { item, how } of page.found) if (!used.has(item.id)) used.set(item.id, { item, path: work.tree.relativePath(item.id, folder), how, cell: n });
       for (const m of page.missing) if (!missing.has(m.path)) missing.set(m.path, { path: m.path, cell: n });
     }
     if (cell.kind !== "python") continue;
@@ -34,7 +34,7 @@ export async function filesUsed(cells, folder) {
       if (imports) {
         for (const name of (imports[1] || imports[2]).split(",")) {
           const top = name.trim().split(/\s+/)[0]?.split(".")[0];
-          const item = top && work.resolve(`${top}.py`, folder);
+          const item = top && work.tree.resolve(`${top}.py`, folder);
           if (item?.kind === "file" && !used.has(item.id)) used.set(item.id, { item, path: `${top}.py`, how: "imported", cell: n });
         }
         continue;
@@ -42,7 +42,7 @@ export async function filesUsed(cells, folder) {
       for (const m of line.matchAll(/(["'])((?:\\.|(?!\1)[^\\])+)\1/g)) {
         const literal = m[2];
         if (literal.length > 200) continue;
-        const item = work.resolve(literal, folder);
+        const item = work.tree.resolve(literal, folder);
         if (item?.kind === "file") {
           if (!used.has(item.id)) used.set(item.id, { item, path: literal, how: WRITES.test(line) ? "written" : "read", cell: n });
         } else if (!item && LOOKS_LIKE_A_FILE.test(literal) && !literal.includes("://") && !WRITES.test(line) && !missing.has(literal)) {
@@ -58,16 +58,16 @@ export async function filesUsed(cells, folder) {
 // so a .zip unpacks to one folder with every relative path still working.
 // folder, when given, is held too: a page's own, whose files aren't in the tree.
 function laidOut(ids, folder) {
-  const chain = (inner) => { const out = []; for (let at = inner, n = 0; at && n < 200; at = work.get(at)?.parent ?? null, n++) out.unshift(at); return out; };
-  const chains = [...ids.map((id) => work.get(id)?.parent ?? null), ...(folder === undefined ? [] : [folder])].map(chain);
+  const chain = (inner) => { const out = []; for (let at = inner, n = 0; at && n < 200; at = work.tree.get(at)?.parent ?? null, n++) out.unshift(at); return out; };
+  const chains = [...ids.map((id) => work.tree.get(id)?.parent ?? null), ...(folder === undefined ? [] : [folder])].map(chain);
   let common = [];
   if (chains.length) {
     common = chains[0];
     for (const c of chains.slice(1)) { let k = 0; while (k < common.length && k < c.length && common[k] === c[k]) k++; common = common.slice(0, k); }
   }
   const top = common.length ? common[common.length - 1] : null;
-  const name = work.folderName(top);
-  return { top, name, pathOf: (id) => `${name}/${work.relativePath(id, top)}` };
+  const name = work.tree.folderName(top);
+  return { top, name, pathOf: (id) => `${name}/${work.tree.relativePath(id, top)}` };
 }
 
 // The notebook and the files chosen, in one .zip.
@@ -86,14 +86,14 @@ export async function pageZip(cell, folder, title) {
   const { found, names } = await filesOnPage(cell, folder);
   const ids = found.map((f) => f.item.id);
   const { top } = laidOut(ids, folder);
-  const here = folder === top ? "" : `${work.relativePath(folder, top)}/`;
-  const files = found.map((f) => ({ name: work.relativePath(f.item.id, top), id: f.item.id }));
+  const here = folder === top ? "" : `${work.tree.relativePath(folder, top)}/`;
+  const files = found.map((f) => ({ name: work.tree.relativePath(f.item.id, top), id: f.item.id }));
   // An address that only dewcode understands, a full /work path or a name with
   // a bare # or %, is written as a browser needs it.
   const plain = (address) => {
     const item = lookup(address, folder)?.item;
-    if (!item || (!pathIn(address).startsWith("/") && work.resolve(pathIn(address), folder) === item)) return null;
-    return work.relativePath(item.id, folder).split("/").map(encodeURIComponent).join("/");
+    if (!item || (!pathIn(address).startsWith("/") && work.tree.resolve(pathIn(address), folder) === item)) return null;
+    return work.tree.relativePath(item.id, folder).split("/").map(encodeURIComponent).join("/");
   };
   const page = { source: inHtml(cell.source || "", plain), css: inCss(cell.css || "", plain), js: inJs(cell.js || "", plain) };
   const read = await readByScript(new Map([...names].map(([address, item]) => [plain(address) ?? address, item])));
@@ -106,8 +106,8 @@ export async function pageZip(cell, folder, title) {
 // The notebook with the files chosen packed inside, as one .ipynb.
 export async function packedNotebook(nb, files) {
   const bytes = await work.bytesFor(files.map((f) => f.item.id));
-  const folder = work.get(nb.id)?.parent ?? null;
-  const json = toPackedIpynb(nb, files.map((f) => ({ path: work.relativePath(f.item.id, folder), bytes: bytes.get(f.item.id) })));
+  const folder = work.tree.get(nb.id)?.parent ?? null;
+  const json = toPackedIpynb(nb, files.map((f) => ({ path: work.tree.relativePath(f.item.id, folder), bytes: bytes.get(f.item.id) })));
   return new Blob([JSON.stringify(json, null, 1)], { type: "application/x-ipynb+json" });
 }
 
@@ -118,12 +118,12 @@ export function notebookAlone(nb) {
 // A whole folder, as it stands: each notebook an .ipynb beside its files,
 // empty folders kept.
 export async function folderZip(folder) {
-  const inside = work.liveInside(folder);
+  const inside = work.tree.inside(folder);
   const bytes = await work.bytesFor(inside.filter((i) => i.kind !== "folder").map((i) => i.id));
-  const name = work.folderName(folder);
+  const name = work.tree.folderName(folder);
   const entries = inside.map((i) => (i.kind === "folder"
-    ? { name: `${name}/${work.relativePath(i.id, folder)}/`, bytes: new Uint8Array() }
-    : { name: `${name}/${work.relativePath(i.id, folder)}`, bytes: bytes.get(i.id) }));
+    ? { name: `${name}/${work.tree.relativePath(i.id, folder)}/`, bytes: new Uint8Array() }
+    : { name: `${name}/${work.tree.relativePath(i.id, folder)}`, bytes: bytes.get(i.id) }));
   return zip(entries);
 }
 

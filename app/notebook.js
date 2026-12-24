@@ -12,6 +12,7 @@ import { pageZip } from "./handin.js";
 import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
 import { newCell, newId, getNotebook } from "./store.js";
+import { bytesOf, fileNameOf, isLive, joinPath, joinPlans } from "./tree.js";
 import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
@@ -117,14 +118,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
   // The folder this notebook's code runs in (null for /work), and what to
   // call the notebook when saying where it looked.
-  const folderHere = () => (own ? work.get(nb.id)?.parent ?? null : null);
+  const folderHere = () => (own ? work.tree.get(nb.id)?.parent ?? null : null);
   const whoRuns = () => (own ? nb.name : "This notebook");
-  const runsAt = () => `${work.folderPath(folderHere())}/`;
+  const runsAt = () => `${work.tree.pathOf(folderHere())}/`;
   // A string offers what is reachable from the folder; a row dragged in from
   // the column types its path from there (app/editor.js).
   const paths = {
-    choices: (typed) => work.pathChoices(typed, folderHere()),
-    dropped: (id) => (work.isLive(work.get(id)) ? work.relativePath(id, folderHere()) : null),
+    choices: (typed) => work.tree.pathChoices(typed, folderHere()),
+    dropped: (id) => (isLive(work.tree.get(id)) ? work.tree.relativePath(id, folderHere()) : null),
   };
   engine.start().catch(() => {});
 
@@ -140,7 +141,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   let savedName = nb.name;   // the name as the store has it
   nameInput.addEventListener("input", () => {
     const wanted = nameInput.value.trim() || "Untitled notebook";
-    const problem = own ? work.nameProblem(wanted, { parent: work.get(nb.id)?.parent ?? null, kind: "notebook", except: nb.id }) : null;
+    const problem = own ? work.tree.nameProblem(wanted, "notebook", work.tree.get(nb.id)?.parent ?? null, nb.id) : null;
     nameNote.hidden = !problem;
     nameNote.textContent = problem || "";
     if (problem) { nameInput.setAttribute("aria-invalid", "true"); return; }
@@ -169,7 +170,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // Renamed or deleted from the column, or from another tab.
   const offWork = work.onChange(() => {
     if (!own || deleted) return;
-    const item = work.get(nb.id);
+    const item = work.tree.get(nb.id);
     if (!item) return;
     if (item.deleted) { deleted = true; keeper.stop(); return; }
     whereLine.firstChild.textContent = runsAt();
@@ -302,7 +303,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // does a cell that is running: the save after it finds the change, and both
   // are kept.
   async function look() {
-    const behind = () => own && !disposed && !deleted && !keeper.pending() && !running && !widgetCalls && work.get(nb.id)?.written !== nb.written;
+    const behind = () => own && !disposed && !deleted && !keeper.pending() && !running && !widgetCalls && work.tree.get(nb.id)?.written !== nb.written;
     if (!behind()) return;
     const newer = await getNotebook(nb.id).catch(() => null);
     if (!newer || !behind()) return;
@@ -409,7 +410,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   // pressed. One too big to give it has been named already.
   function sayUnder(container, { kind, path, to }, tooBig) {
     if (kind === "missing" && typeof path === "string") {
-      if (tooBig.includes(work.resolve(path, folderHere()))) return;
+      if (tooBig.includes(work.tree.resolve(path, folderHere()))) return;
       if (![...container.querySelectorAll("[data-path]")].some((box) => box.dataset.path === path)) container.append(missingOnPage({ path, folder: folderHere() }));
       return;
     }
@@ -425,7 +426,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
       const web = /^(https?:)?\/\//i.test(to);
       return el("p", { class: "note link-note" }, "That link goes to ", web ? el("a", { href: to, target: "_blank", rel: "noopener" }, to) : to, ", outside this page, and can't be shown inside it.");
     }
-    const there = work.resolve(path, folderHere())?.kind === "file";
+    const there = work.tree.resolve(path, folderHere())?.kind === "file";
     return el("p", { class: "note link-note" }, "That link goes to ", el("code", {}, path), ". A Web cell shows one page, so links between pages don't work here. ",
       there ? "They do once you download the page as separate files, which takes that file too." : `There is no ${path} in My work, either.`);
   }
@@ -1203,7 +1204,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // What this notebook's page can do, for its menus, Find and Show me.
   function notebookHandlers() {
-    const own = mode === "own" && library && work.get(nb.id);
+    const own = mode === "own" && library && work.tree.get(nb.id);
     const busy = !stopButton.hidden;
     const cells = () => !file;
     return {
@@ -1326,14 +1327,15 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     const encoder = new TextEncoder();
     let index;
     try {
-      await work.settled();
-      const folder = work.planNewFolder(folderHere(), name);
       const page = oneFolderIn(cell, folderHere());
       // The page gets its title in its head, so a cell that names it needs it there only.
       if (!/<html[\s>]/i.test(page.source)) page.source = page.source.replace(/<title[^>]*>[\s\S]*?<\/title>\s*/i, "");
-      const files = siteFiles(page, title).map((f) => work.planNewFile(folder.item.id, f.name, encoder.encode(f.text)));
-      index = files[0].item.id;
-      await work.commit(work.joinPlans(folder, ...files));
+      await work.run(() => {
+        const folder = work.tree.planNewFolder(folderHere(), name);
+        const files = siteFiles(page, title).map((f) => work.tree.planNewFile(folder.item.id, f.name, encoder.encode(f.text)));
+        index = files[0].item.id;
+        return joinPlans(folder, ...files);
+      });
     } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
     location.hash = `#/f/${index}`;
   }
@@ -1411,9 +1413,9 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   // The same for a file a page names: from is the stylesheet or page in My
   // work that names it, if not the cell, and part and line where.
   function missingOnPage({ path, folder, from = null, part = null, line = null }) {
-    const who = from ? work.relativePath(from.id, folderHere()) : null;
+    const who = from ? work.tree.relativePath(from.id, folderHere()) : null;
     const box = el("div", { class: "error", role: "alert", "data-path": path });
-    const item = work.resolve(path, folder);
+    const item = work.tree.resolve(path, folder);
     if (item?.kind === "file") {
       box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path),
         ", a name its JavaScript put together as it ran. A page here is given only the files named in full in its code: write the whole name in quotes somewhere in the JavaScript, in a list for example, and run it again.")));
@@ -1428,9 +1430,9 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     const cut = wanted.lastIndexOf("/") + 1;
     const base = wanted.slice(cut);
     if (!base) return null;
-    const looked = work.joinPath(work.folderPath(folder), wanted.slice(0, cut));
-    const into = work.folderAt(wanted.slice(0, cut), folder);
-    const found = work.named(base).filter((i) => i.kind !== "folder" && !(into !== undefined && i.parent === into && work.pyName(i) === base));
+    const looked = joinPath(work.tree.pathOf(folder), wanted.slice(0, cut));
+    const into = work.tree.folderAt(wanted.slice(0, cut), folder);
+    const found = work.tree.named(base).filter((i) => i.kind !== "folder" && !(into !== undefined && i.parent === into && fileNameOf(i) === base));
     const box = el("div", { class: "missing" });
     const code = (text) => el("code", {}, text);
     // C:\Users\Sam\cat.png is a place on one computer, not in My work.
@@ -1444,24 +1446,24 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     const copy = (path) => el("button", { type: "button", class: "quiet", onclick: async (e) => {
       try { await navigator.clipboard.writeText(path); e.currentTarget.textContent = "Copied"; } catch { e.currentTarget.textContent = "Select and copy"; }
     } }, "Copy that path");
-    const pathFrom = (item) => [`From ${from}, its path is `, code(`"${work.relativePath(item.id, folder)}"`), "."];
-    const capitals = (item) => (work.pyName(item) === base ? [] : [` Its name is `, code(work.pyName(item)), `: the capitals differ, and ${counts} counts them.`]);
+    const pathFrom = (item) => [`From ${from}, its path is `, code(`"${work.tree.relativePath(item.id, folder)}"`), "."];
+    const capitals = (item) => (fileNameOf(item) === base ? [] : [` Its name is `, code(fileNameOf(item)), `: the capitals differ, and ${counts} counts them.`]);
     if (found.length === 1) {
       const item = found[0];
-      said.append(", but it is in ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item));
-      const actions = el("p", { class: "missing-actions" }, copy(work.relativePath(item.id, folder)));
+      said.append(", but it is in ", code(`${work.tree.pathOf(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item));
+      const actions = el("p", { class: "missing-actions" }, copy(work.tree.relativePath(item.id, folder)));
       // Moved to where the code looked, if that folder is there.
       if (into !== undefined && library && own) {
         actions.append(el("button", { type: "button", class: "quiet", onclick: async () => {
           await library.move(item.id, into);
-          if (work.get(item.id)?.parent === into) box.replaceChildren(el("p", {}, `Moved ${work.pyName(work.get(item.id))} to `, code(`${work.folderPath(into)}/`), ". Run it again."));
+          if (work.tree.get(item.id)?.parent === into) box.replaceChildren(el("p", {}, `Moved ${fileNameOf(work.tree.get(item.id))} to `, code(`${work.tree.pathOf(into)}/`), ". Run it again."));
         } }, "Move it here"));
       }
       box.append(actions);
       return box;
     }
     said.append(`. There are ${found.length} things called ${base} elsewhere in My work:`);
-    box.append(el("ul", {}, ...found.slice(0, 5).map((item) => el("li", {}, "In ", code(`${work.folderPath(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item), " ", copy(work.relativePath(item.id, folder))))));
+    box.append(el("ul", {}, ...found.slice(0, 5).map((item) => el("li", {}, "In ", code(`${work.tree.pathOf(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item), " ", copy(work.tree.relativePath(item.id, folder))))));
     return box;
   }
 
@@ -1527,9 +1529,9 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     const p = el("p", {}, "Python can't find ", ...list(files), ` now. ${run[0].toUpperCase()}${run.slice(1)} used the ${copy} it read before, and importing ${them} will fail once Python restarts.`);
     for (const file of files) {
       const base = file.split("/").pop();
-      const [there, ...others] = base === "__init__.py" ? [] : work.named(base).filter((i) => i.kind === "file");
-      if (there && !others.length) p.append(" ", el("code", {}, base), " is in ", el("code", {}, `${work.folderPath(there.parent)}/`), ".");
-      else if (!there && [...work.all().values()].some((i) => i.deleted && i.name === base)) p.append(" ", el("code", {}, base), " is in Recently deleted, where Put back returns it.");
+      const [there, ...others] = base === "__init__.py" ? [] : work.tree.named(base).filter((i) => i.kind === "file");
+      if (there && !others.length) p.append(" ", el("code", {}, base), " is in ", el("code", {}, `${work.tree.pathOf(there.parent)}/`), ".");
+      else if (!there && [...work.tree.items.values()].some((i) => i.deleted && i.name === base)) p.append(" ", el("code", {}, base), " is in Recently deleted, where Put back returns it.");
     }
     return p;
   }
@@ -1745,7 +1747,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
   function ownIpynb() {
     if (!own || !ipynbChanged || deleted) return null;
     ipynbChanged = false;
-    return { path: work.pathOf(nb.id), bytes: work.notebookBytes(nb) };
+    return { path: work.tree.pathOf(nb.id), bytes: bytesOf({ kind: "notebook", name: nb.name }, nb) };
   }
 
   async function runRange(from, to) {
