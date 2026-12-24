@@ -137,6 +137,8 @@ show("said", new URL(pet.src).pathname.split("/").pop());"""
     assert width(shown.locator("#a")) == width(shown.locator("#b img")) == paper_behind(shown.locator("#c")) == DOG
     # Asked what a picture shows, the page answers as it would on a website.
     expect(shown.locator("#said")).to_have_text("dog.png")
+    # A click reaches a frame only once the browser has drawn it.
+    shown.locator("body").evaluate("() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))")
     for seen in (CAT, DOG):
         shown.locator("#pet").click()
         assert width(shown.locator("#pet")) == seen
