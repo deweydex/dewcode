@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  kindOf, languageOf, readWords, writeWords, withEndings, differenceOf, separatorOf, readTable, isNumber, codeToRead, indentOf, sizeWords, hasLineOf,
+  kindOf, languageOf, readWords, writeWords, withEndings, differenceOf, separatorOf, readTable, isNumber, codeToRead, indentOf, hasLineOf,
 } from "../../app/textfile.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -121,11 +121,10 @@ test("a line too long to edit is noticed, wherever it is", () => {
   assert.equal(hasLineOf(5, "1234\n1234\n"), false);
 });
 
-test("numbers, indents and sizes as a person would call them", () => {
+test("numbers and indents as a person would call them", () => {
   for (const cell of ["3", "-3.5", "1,000", "12%", " .5 ", "1e6"]) assert.ok(isNumber(cell), cell);
   for (const cell of ["", "3 apples", "1.2.3", "n/a"]) assert.ok(!isNumber(cell), cell);
   assert.equal(indentOf("if x:\n  y\n"), "  ");
   assert.equal(indentOf("if x:\n\ty\n"), "\t");
   assert.equal(indentOf("flat"), "    ");
-  assert.deepEqual([1, 900, 1024, 20 * 1024, 3 * 1024 * 1024].map(sizeWords), ["1 byte", "900 bytes", "1.0 KB", "20 KB", "3.0 MB"]);
 });

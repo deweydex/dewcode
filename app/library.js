@@ -21,7 +21,8 @@
 
 import { installRow } from "./install.js";
 import { draggableEdge } from "./edge.js";
-import { copyText, el, icon, menu, download, toast, openKeys, ago } from "./ui.js";
+import { copyText, el, icon, menu, download, toast, openKeys } from "./ui.js";
+import { DAY, ago, sizeWords } from "./words.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
 import { handInName } from "./formats.js";
@@ -40,7 +41,6 @@ const WIDE = "(min-width: 64rem)";
 const FOLDED = "dewcode:rail";
 const OPENED = "dewcode:folders-open";
 const ALL_KEY = "dewcode:downloaded-all";
-const DAY = 24 * 60 * 60 * 1000;
 
 const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } };
@@ -313,7 +313,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     const line = el("div", { class: "tree-row", draggable: "true" },
       el("span", { class: "twisty", "aria-hidden": "true" }, unfolds ? icon("chevron") : null), icon("file"),
       pathTip(el("a", { href: `#/f/${item.id}`, tabindex: "-1", class: "tree-name", id: `name-${item.id}` }, item.name), item.id),
-      el("span", { class: "library-sub file-size" }, formatSize(item.size || 0)), moreButton(item, item.name));
+      el("span", { class: "library-sub file-size" }, sizeWords(item.size || 0)), moreButton(item, item.name));
     const li = rowItem(item, level, "file", line, { "aria-labelledby": `name-${item.id}`, "aria-current": isCurrent ? "page" : undefined, "aria-expanded": unfolds ? String(!headingsFolded) : undefined });
     if (isCurrent) li.classList.add("current");
     if (unfolds && !headingsFolded) li.append(outlineOf(level + 1, item.name));
@@ -944,10 +944,4 @@ export function libraryView({ root, toggle, starters = [] }) {
     },
   });
   return library;
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

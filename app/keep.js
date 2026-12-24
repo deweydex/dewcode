@@ -14,13 +14,13 @@
 // row opens Your folder: how it stands, another folder, or no folder.
 
 import { el, icon } from "./ui.js";
+import { count } from "./words.js";
 import { here, installed } from "./offline.js";
 import { offerInstallOnce, worthOffering, startInstall } from "./install.js";
 import { canUseFolder, state, inUse, pick, inspect, isCurrent, connect, reconnect, leave } from "./folder.js";
 import * as work from "./work.js";
 
 const ASKED = "dewcode:install-asked";
-const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const both = (notebooks, files) => [notebooks && count(notebooks, "notebook"), files && count(files, "file")].filter(Boolean).join(" and ") || "nothing yet";
 const strong = (words) => el("strong", {}, words);
 

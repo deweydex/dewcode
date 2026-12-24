@@ -11,16 +11,14 @@ import { toPy, toShareCode, handInName, PACK_LIMIT } from "./formats.js";
 import { toHtml } from "./snapshot.js";
 import { hasMaths, loadKatex } from "./markdown.js";
 import { loadSettings, updateSettings } from "./settings.js";
-import { el, icon, toast, download, ago } from "./ui.js";
+import { el, icon, toast, download } from "./ui.js";
+import { ago, sizeWords } from "./words.js";
 import { stillPages } from "./pagefiles.js";
 import { notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./handin.js";
 
 const SHARE_WARN_LENGTH = 8000;
 const LAST_KEY = "dewcode:downloaded";
 const lastDownloads = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || "{}"); } catch { return {}; } };
-
-// As the column gives a file's size: 19 B, 4 KB, 1.2 MB.
-const size = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 // nb: the notebook as it is on the page. own: whether it is the student's,
 // in My work (the Tour and a shared notebook have no folder and no files).
@@ -105,7 +103,7 @@ export async function openDownloadDialog(nb, { own }) {
     const box = el("input", { type: "checkbox", id, checked: "" });
     box.addEventListener("change", () => { if (box.checked) chosen.add(f.item.id); else chosen.delete(f.item.id); checkPacking(); });
     const how = { read: `read in cell ${f.cell}`, imported: `imported in cell ${f.cell}`, written: `written in cell ${f.cell}`, used: `used in cell ${f.cell}`, linked: `linked in cell ${f.cell}` }[f.how];
-    fileList.append(el("li", {}, box, el("label", { for: id }, el("code", {}, f.path)), el("span", { class: "handin-how" }, `${how}, ${size(f.item.size || 0)}`)));
+    fileList.append(el("li", {}, box, el("label", { for: id }, el("code", {}, f.path)), el("span", { class: "handin-how" }, `${how}, ${sizeWords(f.item.size || 0)}`)));
   }
   for (const m of missing) {
     fileList.append(el("li", { class: "handin-missing" }, el("code", {}, m.path),
@@ -118,7 +116,7 @@ export async function openDownloadDialog(nb, { own }) {
     if (!own || !used.length) return;
     const over = sizeOf(picked()) > PACK_LIMIT;
     packed.disabled = over;
-    choices.querySelector("#handin-packed-note").textContent = over ? `The files come to ${size(sizeOf(picked()))}; packing stops at 10 MB. Send the .zip.` : byId("packed").note;
+    choices.querySelector("#handin-packed-note").textContent = over ? `The files come to ${sizeWords(sizeOf(picked()))}; packing stops at 10 MB. Send the .zip.` : byId("packed").note;
     if (over && current.id === "packed") { current = byId("zip"); refresh(); }
   };
 
