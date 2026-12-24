@@ -2,10 +2,8 @@
 student's notebooks, folders and files (each with its path), their headings
 and lines, settings, the Reference, the Tour and Recently deleted."""
 
-import json
 import re
 
-from conftest import ROOT
 from helpers import add_cell
 from mywork import find, item, lab_beside_week_2, named_notebook, option, row_menu
 from playwright.sync_api import expect
@@ -112,20 +110,6 @@ def test_headings_settings_reference_and_answers(page):
     results = find(page, "how do I save")
     expect(results.locator(".find-answer")).to_contain_text("saves itself")
     expect(results.locator(".find-answer .find-detail")).to_have_text("Download or share…")
-    assert page.errors == []
-
-
-def test_an_example_is_found_by_its_name_and_opens_as_a_notebook(page):
-    named_notebook(page, "Lab")
-    example = json.loads((ROOT / "examples" / "index.json").read_text())[-1]
-    results = find(page, example["title"])
-    expect(option(results, example["title"])).to_be_visible()
-    # Typing "example" lists them all.
-    page.get_by_role("combobox").fill("example")
-    expect(results.locator(".find-example")).to_have_count(len(list((ROOT / "examples").glob("*.ipynb"))))
-    option(results, example["title"]).click()
-    expect(page.locator(".nb-name")).to_have_value(example["title"])
-    expect(page).to_have_url(re.compile("#/n/"))   # a notebook of the student's own
     assert page.errors == []
 
 

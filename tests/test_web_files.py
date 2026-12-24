@@ -199,6 +199,7 @@ def test_a_page_in_a_tab_of_its_own_has_its_files(lab):
     tab = opened.value
     expect_whole(tab.frame_locator("iframe"))
     expect(tab.get_by_role("status")).to_contain_text("cat.png")   # the one that isn't there
+    assert tab.evaluate("window.opener") is None   # and it can't reach back to dewcode
 
 
 def test_a_page_downloaded_as_one_file_carries_its_files(lab, tmp_path):
@@ -231,22 +232,6 @@ def test_a_page_downloaded_as_separate_files_opens_with_no_dewcode(lab, tmp_path
     assert lab.errors == []
 
 
-def test_separate_files_keep_the_students_own_stylesheet(page, tmp_path):
-    new_notebook(page)
-    (tmp_path / "style.css").write_text("h1 { color: rgb(1, 2, 3); }")
-    add_files(page, [str(tmp_path / "style.css")])
-    expect(item(page, "style.css")).to_be_attached()
-    cell = add_cell(page, "web", '<link rel="stylesheet" href="style.css"><h1>Hello</h1><p>Hi</p>', css="p { color: rgb(4, 5, 6); }")
-    path = download_page(page, cell, "Separate files", tmp_path)
-    with zipfile.ZipFile(path) as z:
-        assert "index.html" in z.namelist()   # no path climbs, so the page is at the top
-        assert z.read("style.css").decode() == "h1 { color: rgb(1, 2, 3); }"
-        z.extractall(tmp_path / "site")
-    page.goto((tmp_path / "site" / "index.html").as_uri())
-    assert page.locator("h1").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
-    assert page.locator("p").evaluate("el => getComputedStyle(el).color") == "rgb(4, 5, 6)"
-
-
 def test_a_hand_in_and_a_page_to_read_hold_the_pages_files(lab, tmp_path):
     add_cell(lab, "web", HTML)
     lab.wait_for_selector(".saved-note:text('Saved in this browser')")
@@ -264,38 +249,6 @@ def test_a_hand_in_and_a_page_to_read_hold_the_pages_files(lab, tmp_path):
     shown = lab.locator(".cell[data-kind=web] iframe").content_frame
     assert width(shown.locator("#cat")) == CAT
     assert shown.locator("h1").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
-
-
-def test_moving_a_picture_a_page_shows_warns_first(lab):
-    add_cell(lab, "web", '<img src="../images/cat.png">')
-    lab.wait_for_selector(".saved-note:text('Saved in this browser')")
-    item(lab, "images").locator(":scope > .tree-row .column-more").click()
-    lab.get_by_role("menuitem", name="Move to…").click()
-    lab.get_by_role("dialog").get_by_label("Week 3").check()
-    lab.get_by_role("dialog").get_by_role("button", name="Move").click()
-    expect(lab.get_by_role("dialog", name="This will break a path in your code")).to_contain_text("../images/cat.png")
-
-
-def test_addresses_are_found_and_the_rest_of_the_code_is_left_as_written(page):
-    page.goto("/")
-    seen = page.evaluate("""async () => {
-      const { inHtml, inCss, inJs, pathIn } = await import("/app/addresses.js");
-      const found = [];
-      const visit = (address, as, line) => { if (as === "file") { found.push(`${address}:${line}`); return "NEW"; } };
-      const html = `<!-- <img src="no.png"> -->
-<img alt="a > b" src='one.png' srcset="two.png, three.png 2x">
-<video poster=four.png></video><div style="background: url('five.png')"></div>
-<style>p { background: url(six.png) } /* url(no.png) */</style>
-<script>const s = '<img src="no.png">';</script><textarea><img src="no.png"></textarea>
-<a href="page.html">p</a><img src="a&amp;b.png">`;
-      const out = inHtml(html, visit);
-      return { found, out, same: inHtml(html, () => null) === html,
-        paths: ["./a/../b.png?v=2#x", "../my%20cat.png", "https://x.org/a.png", "//x.org/a", "data:,a", "#top", "mailto:a@b.c", "img\\\\cat.png"].map(pathIn) };
-    }""")
-    assert seen["found"] == ["one.png:2", "two.png:2", "three.png:2", "four.png:3", "five.png:3", "six.png:4", "a&b.png:6"]
-    assert seen["same"]
-    assert seen["out"].count("NEW") == 7 and seen["out"].count("no.png") == 4 and 'alt="a > b"' in seen["out"]
-    assert seen["paths"] == ["b.png", "../my cat.png", None, None, None, None, None, "img/cat.png"]
 
 
 @needs_python

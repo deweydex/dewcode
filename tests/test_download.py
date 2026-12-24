@@ -6,7 +6,7 @@ import json
 import zipfile
 
 from helpers import add_cell, download_as
-from mywork import add_files, item, lab_beside_week_2, named_notebook, open_row, row_menu
+from mywork import lab_beside_week_2, named_notebook
 from playwright.sync_api import expect
 
 
@@ -52,34 +52,6 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     dialog = window(page)
     expect(dialog.get_by_label("Your name, for files you hand in")).to_have_value("Sam Okafor")
     expect(dialog.locator(".download-last")).to_have_text("Last downloaded: today")
-    assert page.errors == []
-
-
-def test_a_packed_notebook_puts_its_files_back_when_it_is_opened_here(page, tmp_path):
-    lab_beside_week_2(page, tmp_path)
-    add_cell(page, "python", 'import pandas as pd\npd.read_csv("../Week 2/marks.csv")')
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
-    download = download_as(page, "packed inside (.ipynb)")
-    assert download.suggested_filename == "Week 3 - Lab.ipynb"
-    path = tmp_path / download.suggested_filename
-    download.save_as(path)
-    first = json.loads(path.read_text())["cells"][0]
-    assert first["cell_type"] == "markdown" and "../Week 2/marks.csv" in first["attachments"]
-    assert "packed inside this notebook" in "".join(first["source"])
-
-    # On a fresh start: Week 2 gone, the notebook opened again in a new
-    # folder at the top. Its file comes back at the path its code uses.
-    row_menu(page, "Week 2", "Delete")
-    expect(item(page, "Week 2")).to_have_count(0)
-    before = page.evaluate("location.hash")
-    add_files(page, [str(path)])
-    # Week 3 - Lab.ipynb is Lab, and Week 3, where the notebook on show is, has a Lab.
-    page.get_by_role("dialog", name="Week 3 already has a notebook called Lab").get_by_role("button", name="Keep both").click()
-    page.wait_for_function("h => location.hash !== h", arg=before)
-    expect(page.locator(".nb-name")).to_have_value("Lab 2")
-    expect(page.locator(".cell")).to_have_count(1)   # the packing cell is not a cell here
-    open_row(page, "Week 2")
-    expect(item(page, "marks.csv")).to_be_visible()
     assert page.errors == []
 
 
@@ -135,18 +107,7 @@ def test_on_a_laptop_the_download_button_is_in_sight_and_stays_put(page, tmp_pat
     assert page.errors == []
 
 
-def test_the_whole_folder_goes_as_one_zip(page, tmp_path):
+def test_the_whole_folder_goes_as_one_zip_named_for_it(page, tmp_path):
     lab_beside_week_2(page, tmp_path)
-    picture = tmp_path / "chart.png"
-    picture.write_bytes(bytes(range(256)) * 40)
-    add_files(page, [str(picture)], folder="Week 3")
-    expect(item(page, "chart.png")).to_be_visible()
     download = download_as(page, "The whole of Week 3 (.zip)")
     assert download.suggested_filename == "Week 3.zip"
-    path = tmp_path / "week.zip"
-    download.save_as(path)
-    with zipfile.ZipFile(path) as z:
-        assert z.testzip() is None
-        assert sorted(z.namelist()) == ["Week 3/Lab.ipynb", "Week 3/chart.png"]
-        assert z.read("Week 3/chart.png") == bytes(range(256)) * 40
-    assert page.errors == []

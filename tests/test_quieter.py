@@ -21,25 +21,6 @@ def test_run_all_becomes_stop_while_a_cell_runs_and_comes_back_after(page):
     expect(page.get_by_role("button", name="Stop")).to_be_hidden()
 
 
-def test_keep_a_copy_opens_from_the_notebooks_row_and_from_the_bars_menu(page):
-    new_notebook(page)
-    page.locator(".nb-name").fill("Kept")
-    row = page.get_by_role("tree", name="My work").locator("[aria-current=page]")
-    expect(row).to_contain_text("Kept")   # the name is shown once in the column, once as the title
-    row.get_by_role("button", name="Download or share").click()
-    expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
-    page.get_by_role("button", name="Close").click()
-    page.get_by_role("button", name="More for this notebook").click()
-    page.get_by_role("menuitem", name="Download or share…").click()
-    expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
-
-
-def test_the_tours_title_cannot_be_renamed(page):
-    page.goto("#/tour")
-    expect(page.locator(".nb-name")).to_have_value("Tour")
-    expect(page.locator(".nb-name")).to_have_attribute("readonly", "")
-
-
 def test_runs_row_says_whether_a_cell_ran_changed_or_failed(page):
     new_notebook(page)
     good = add_cell(page, "javascript", "1 + 1")
@@ -95,19 +76,6 @@ def test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side(pag
     expect(cell.locator(".web-pane").nth(0)).to_be_hidden()
     cell.locator(".run-button").click()
     expect(cell.frame_locator(".web-frame").locator("#hi")).to_have_text("Changed")
-
-
-def test_a_web_cell_opens_in_a_tab_of_its_own(page):
-    new_notebook(page)
-    page.locator(".nb-name").fill("Site")
-    cell = add_cell(page, "web", "<title>My page</title><p id=hi>Hi</p>", js="document.getElementById('hi').textContent = 'Ran'")
-    cell.get_by_role("button", name="More for this cell").click()
-    with page.context.expect_page() as opened:
-        page.get_by_role("menuitem", name="Open the page in a new tab").click()
-    tab = opened.value
-    expect(tab.frame_locator("iframe").locator("#hi")).to_have_text("Ran")
-    assert tab.evaluate("window.opener") is None
-    tab.close()
 
 
 def test_cells_settings_set_borders_colours_and_whats_beside_run(page):

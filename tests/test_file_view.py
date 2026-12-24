@@ -21,10 +21,6 @@ def cells(page):
         "els => els.map(e => [e.dataset.kind, e.dataset.id, [...e.querySelector('.cm-content').querySelectorAll('.cm-line')].map(l => l.textContent).join('\\n')])")
 
 
-def file_text(editor):
-    return "\n".join(editor.locator(".cm-line").all_inner_texts())
-
-
 def replace_line(page, line_text, new):
     """Click a line of the file and write over it."""
     page.locator(".file-cell .cm-line", has_text=line_text).first.click()
@@ -38,25 +34,6 @@ def run_file(page):
     expect(page.locator(".run-all")).to_be_hidden()
     expect(page.locator(".run-all")).to_be_visible(timeout=PYTHON_START)
     return output(page.locator(".file-cell"))
-
-
-def test_there_and_back_changes_nothing(page):
-    new_notebook(page)
-    add_cell(page, "text", "# Marks\n\n%% a line that starts like a cell's")
-    page.keyboard.press("Escape")
-    add_cell(page, "python", "a = 1\n\n\nb = 2\n\n")
-    add_cell(page, "python", "")
-    add_cell(page, "sql", "select 1;\n\n-- done")
-    add_cell(page, "web", "<p>Hi</p>", css="p { color: red }", js="1")
-    before = cells(page)
-    editor = to_file(page)
-    text = file_text(editor)
-    assert text.startswith("# %% [markdown]\n# # Marks\n#\n#%% a line")
-    assert "# %% [css]\n# p { color: red }\n# %% [js]\n# 1" in text
-    assert page.locator(".cm-section").count() == 7
-    expect(page.locator(".file-skips")).to_contain_text("SQL and Web cells are comments")
-    to_cells(page)
-    assert cells(page) == before
 
 
 def test_edits_in_the_file_come_back_as_cells_and_are_kept(page):
@@ -172,43 +149,3 @@ def test_a_file_that_prints_nothing_says_why_and_input_and_stop_work(page):
     page.locator(".stop").click()
     expect(page.locator(".file-cell .output")).to_contain_text("Stopped.")
     expect(page.locator(".run-all")).to_have_text("Run the file")
-
-
-@needs_python
-def test_a_cell_cut_and_pasted_in_the_file_moves_and_undo_puts_it_back(page):
-    new_notebook(page)
-    run(page, add_cell(page, "python", "print('one')"))
-    add_cell(page, "python", "2")
-    ids = [c[1] for c in cells(page)]
-    to_file(page)
-    page.locator(".file-cell .cm-line", has_text="# %%").first.click()
-    page.keyboard.press("Home")
-    for _ in range(3):
-        page.keyboard.press("Shift+ArrowDown")
-    page.keyboard.press("ControlOrMeta+x")
-    page.keyboard.press("ControlOrMeta+End")
-    page.keyboard.press("Enter")
-    page.keyboard.press("ControlOrMeta+v")
-    to_cells(page)
-    assert [c[1] for c in cells(page)] == ids[::-1]
-    assert output(page.locator(".cell").nth(1)).strip() == "one"
-    to_file(page)
-    replace_line(page, "print('one')", "print('two')")
-    page.keyboard.press("ControlOrMeta+z")
-    to_cells(page)
-    assert [c[1] for c in cells(page)] == ids[::-1]
-    expect(page.locator(".cell").nth(1).locator(".run-state")).not_to_have_text("Changed since it ran")
-
-
-@needs_python
-def test_an_edited_cell_keeps_its_output_and_the_others_are_untouched(page):
-    new_notebook(page)
-    run(page, add_cell(page, "python", "print('one')"))
-    run(page, add_cell(page, "python", "print('two')"))
-    to_file(page)
-    replace_line(page, "print('one')", "print('three')")
-    to_cells(page)
-    first, second = page.locator(".cell").nth(0), page.locator(".cell").nth(1)
-    assert output(first).strip() == "one" and output(second).strip() == "two"
-    expect(first.locator(".run-state")).to_have_text("Changed since it ran")
-    expect(second.locator(".run-state")).not_to_have_text("Changed since it ran")

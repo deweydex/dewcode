@@ -121,6 +121,33 @@ def test_leaving_a_page_that_could_not_be_saved_loses_nothing(small_store):
     expect(words(page, "notes.txt")).to_have_text("typed in the file")
 
 
+def test_what_is_typed_as_the_page_is_left_is_written_at_once(page):
+    """The page can go before a write that is left to end by itself has ended:
+    that lost what was typed about one time in thirty. So the write on leaving
+    has to be told to end there and then (commit)."""
+    new_notebook(page)
+    add_cell(page, "javascript", "1")
+    expect(note(page)).to_contain_text("Saved")
+    page.evaluate("""() => {
+      sessionStorage.removeItem('writes');
+      const { transaction } = IDBDatabase.prototype;
+      IDBDatabase.prototype.transaction = function (stores, mode, ...more) {
+        const made = transaction.call(this, stores, mode, ...more);
+        if (mode !== 'readwrite') return made;
+        const say = (what) => sessionStorage.setItem('writes', (sessionStorage.getItem('writes') || '') + what);
+        const { commit } = made;
+        made.commit = () => { say('ended '); commit.call(made); };
+        say('begun ');
+        return made;
+      };
+    }""")
+    set_code(page, cells(page).first, "typed just before")
+    page.reload()
+    expect(cells(page).first).to_have_text("typed just before")
+    writes = page.evaluate("sessionStorage.getItem('writes')").split()
+    assert writes and writes == ["begun", "ended"] * (len(writes) // 2)
+
+
 def test_closing_the_window_asks_first_when_something_could_not_be_saved(small_store):
     page = small_store
     new_notebook(page)

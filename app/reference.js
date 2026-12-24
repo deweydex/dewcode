@@ -1,20 +1,8 @@
 // The Reference: short, searchable notes on Python, SQL, JavaScript, and HTML
 // and CSS, each with an example coloured the way a cell colours it.
 //
-// The notes are Markdown files in reference/, so a teacher can change them
-// without touching code. Their shape:
-//
-//   # Title
-//   An introduction, up to the first section.
-//   ## A section
-//   ### An entry
-//   What it does, in a sentence or two of Markdown.
-//   ```python            one example per entry (in HTML & CSS, an html example
-//                        may be followed by the javascript that drives it);
-//                        "norun" after the language
-//   print("hello")       marks one the tests should not run (input(), say)
-//   ```
-//   ::colour-picker      a tool in place of an example
+// The notes are Markdown files in reference/: app/topics.js has their shape,
+// and what a search finds in them.
 //
 // In the panel each example has Insert, which the notebook handles:
 // into the current cell when it is the right kind, or into a new cell below.
@@ -22,7 +10,8 @@
 import { copyText, el, icon } from "./ui.js";
 import { renderMarkdown } from "./markdown.js";
 import { highlightInto } from "./editor.js";
-import { colourPicker } from "./colour.js";
+import { colourPicker } from "./colourpicker.js";
+import { findTopics, parseReference } from "./topics.js";
 
 export const REFERENCES = [
   { id: "python", label: "Python", file: "python.md" },
@@ -46,42 +35,6 @@ export function loadReference(id) {
     }).then(parseReference).catch((error) => { loaded.delete(id); throw error; }));
   }
   return loaded.get(id);
-}
-
-function parseReference(text) {
-  const doc = { title: "", intro: "", sections: [] };
-  let section = null;
-  let entry = null;
-  let fence = null;
-  let prose = [];
-  const flush = () => {
-    const words = prose.join("\n").trim();
-    prose = [];
-    if (entry) entry.text = words;
-    else if (section) section.intro = words;
-    else doc.intro = words;
-  };
-  for (const line of text.split("\n")) {
-    if (fence) {
-      if (/^```\s*$/.test(line)) { entry.examples.push(fence); fence = null; } else fence.lines.push(line);
-      continue;
-    }
-    const open = line.match(/^```(\w+)\s*(.*)$/);
-    if (open && entry) { fence = { lang: open[1], flags: open[2].split(/\s+/).filter(Boolean), lines: [] }; continue; }
-    if (line.startsWith("# ")) { doc.title = line.slice(2).trim(); continue; }
-    if (line.startsWith("## ")) { flush(); entry = null; section = { title: line.slice(3).trim(), intro: "", entries: [] }; doc.sections.push(section); continue; }
-    if (line.startsWith("### ")) { flush(); entry = { title: line.slice(4).trim(), text: "", examples: [], tool: null }; section.entries.push(entry); continue; }
-    const tool = line.match(/^::([\w-]+)\s*$/);
-    if (tool && entry) { entry.tool = tool[1]; continue; }
-    if (!entry || !entry.examples.length) prose.push(line);
-  }
-  flush();
-  for (const s of doc.sections) {
-    for (const e of s.entries) {
-      e.examples = e.examples.map((x) => ({ lang: x.lang, flags: x.flags, code: x.lines.join("\n").replace(/\n+$/, "") }));
-    }
-  }
-  return doc;
 }
 
 // The whole view: a language chooser, a search box, and an index of every
@@ -198,18 +151,7 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
     return el("figure", { class: "ref-example" }, el("pre", { class: "ref-code", tabindex: "0" }, code), tools);
   }
 
-  // A word is found where a word in the text starts with it: "list" finds
-  // "lists" and "listdir" but not "enlist".
-  function has(text, word) {
-    if (!/^\w/.test(word)) return text.includes(word);
-    return new RegExp(`(^|[^\\w])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text);
-  }
-
-  // Searching shows, first, every section whose name holds the words, whole;
-  // then the other topics that hold them, those named by them first, then
-  // those that say them, then those whose example has them, each with its
-  // section's name. Topics are moved, not copied, so one opened stays open.
-  // A topic found only in its example's code shows only when nothing else is.
+  // Topics are moved, not copied, so one opened stays open.
   function filter() {
     if (!shown) return;
     const typed = search.value.trim().toLowerCase();
@@ -225,25 +167,11 @@ export function referenceView({ language = "python", onLanguage = () => {}, inse
       body.querySelector(".ref-none").hidden = true;
       return;
     }
-    const all = (text) => words.every((w) => has(text, w));
-    const named = sections.filter((s) => all(s.title.toLowerCase()));
-    const others = [];
-    for (const s of sections) {
-      if (named.includes(s)) continue;
-      for (const e of s.entries) {
-        const rank = all(e.title) ? 0 : all(`${e.title}\n${e.text}`) ? 1 : all(`${e.title}\n${e.text}\n${e.code}`) ? 2 : -1;
-        if (rank >= 0) others.push({ e, rank });
-      }
-    }
-    others.sort((a, b) => a.rank - b.rank);
-    // An example's code counts only when nothing else is found: nearly every
-    // Python example says print(), and a search for "print" wants print().
-    const codeOnly = others.findIndex((o) => o.rank === 2);
-    if (codeOnly >= 0 && (named.length || codeOnly > 0)) others.length = codeOnly;
+    const { named, others } = findTopics(sections, words);
     const groups = named.map((s) => el("section", { class: "ref-section ref-named" }, el("h3", {}, s.title), ...s.entries.map((e) => e.node)));
     if (others.length) {
       groups.push(el("section", { class: "ref-section ref-also" },
-        named.length ? el("h3", {}, `Also with \u201c${typed}\u201d`) : null, ...others.map((o) => o.e.node)));
+        named.length ? el("h3", {}, `Also with \u201c${typed}\u201d`) : null, ...others.map((e) => e.node)));
     }
     results.replaceChildren(...groups);
     index.hidden = true;

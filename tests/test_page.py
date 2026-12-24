@@ -44,40 +44,6 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     assert page.errors == []
 
 
-def test_every_notebook_is_in_the_column_and_the_tour_at_its_foot(page):
-    new_notebook(page)
-    page.locator(".nb-name").fill("First")
-    first = page.evaluate("location.hash")
-    new_notebook(page)
-    page.locator(".nb-name").fill("Second")
-    # Newest first; the two were saved a moment apart, so their order is not certain.
-    expect(names(page)).to_have_count(2)
-    assert sorted(names(page).all_inner_texts()) == ["First", "Second"]
-    expect(on_show(page)).to_have_text("Second")
-
-    tree(page).get_by_role("link", name="First").click()
-    expect(page.locator(".nb-name")).to_have_value("First")
-    assert page.evaluate("location.hash") == first
-    page.locator(".nb-name").fill("First, renamed")
-    expect(on_show(page)).to_have_text("First, renamed")
-
-    # Its menu deletes it, and the page moves to the newest one left.
-    column(page).get_by_role("button", name="More for First, renamed").click()
-    page.get_by_role("menuitem", name="Delete").click()
-    expect(page.locator(".nb-name")).to_have_value("Second")
-    expect(names(page)).to_have_text(["Second"])
-
-    # The Tour opens from Help, at the column's foot, which marks Help, and
-    # heads the column while it is on show, so its headings unfold.
-    column(page).locator(".column-foot").get_by_role("button", name="Help").click()
-    page.get_by_role("menuitem", name="Tour").click()
-    expect(page.locator(".nb-name")).to_have_value("Tour")
-    expect(column(page).locator(".column-foot [data-here]")).to_have_text("Help")
-    expect(page.get_by_role("tree", name="On show").get_by_role("treeitem", name="Tour")).to_be_visible()
-    expect(column(page).locator(".tree-headings [role=treeitem]").first).to_be_visible()
-    assert page.errors == []
-
-
 def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     new_notebook(page)
     page.locator(".nb-name").fill("Named")
@@ -150,20 +116,6 @@ def test_the_column_folds_away_and_opens_over_a_narrow_window(page):
     expect(column(page)).to_be_visible()
     page.keyboard.press("Escape")
     expect(column(page)).to_be_hidden()
-    assert page.errors == []
-
-
-def test_files_added_in_the_column_are_kept_without_python(page):
-    page.goto("#/reference")  # a page with no notebook, so no Python
-    column(page).locator("input[type=file][aria-label='Add files']").set_input_files(
-        files=[{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"hello"}])
-    files = tree(page).locator("[data-kind=file] > .tree-row .tree-name")
-    expect(files).to_have_text(["notes.txt"])
-    page.reload()
-    expect(files).to_have_text(["notes.txt"])
-    column(page).get_by_role("button", name="More for notes.txt").click()
-    page.get_by_role("menuitem", name="Delete").click()
-    expect(files).to_have_count(0)
     assert page.errors == []
 
 

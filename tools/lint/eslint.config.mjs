@@ -12,7 +12,7 @@ import globals from "globals";
 // and the ones before it, so that what a rule says can be tested without a
 // page or a browser's storage. What is in neither is a page, a part of one, or
 // what runs code.
-const RULES = ["addresses", "adding", "agree", "cells", "config", "files", "filesused", "fileview", "formats", "pythonlines", "tree", "webpage", "words", "zip"];
+const RULES = ["addresses", "adding", "agree", "cells", "colours", "config", "files", "filesused", "fileview", "formats", "pythonlines", "topics", "tree", "webpage", "words", "zip"];
 const KEEPING = ["disk", "downloads", "folder", "offline", "pagefiles", "saver", "store", "telling", "work"];
 const usesOnly = (files, allowed) => ({
   files: files.map((name) => `app/${name}.js`),

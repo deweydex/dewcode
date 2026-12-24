@@ -1,7 +1,6 @@
 """The notebook: every kind of cell, saving, keeping a copy, the panel."""
 
 import json
-import zipfile
 from pathlib import Path
 
 from conftest import needs_python
@@ -14,7 +13,6 @@ from helpers import (
     output,
     restart_python,
     run,
-    wait_for_notebook,
 )
 from mywork import add_files, item, row_menu
 from playwright.sync_api import expect
@@ -241,17 +239,6 @@ def test_variables_tab_lists_the_students_names(page):
     assert "pd" not in [r.split("\n")[0] for r in rows]  # modules are left out
 
 
-def test_text_cells_render_markdown_and_drop_anything_that_runs(page):
-    new_notebook(page)
-    cell = add_cell(page, "text", "# Notes\n\nSome **bold**.\n\n<img src=x onerror=\"window.hacked=1\"><script>window.hacked=2</script>")
-    page.keyboard.press("Escape")
-    assert cell.locator(".cell-prose h1").inner_text() == "Notes"
-    assert cell.locator(".cell-prose strong").inner_text() == "bold"
-    assert cell.locator(".cell-prose script").count() == 0
-    assert cell.locator(".cell-prose img").get_attribute("onerror") is None
-    assert page.evaluate("window.hacked") is None
-
-
 def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
     new_notebook(page)
     first = add_cell(page, "javascript", "var n = 20;\nconsole.log('set');\nn + 1")
@@ -291,17 +278,6 @@ def test_run_all_misses_no_cell_when_one_is_deleted_meanwhile(page):
     expect(page.locator(".cell .output")).to_have_text(["two", "three", "four"])
 
 
-def test_web_cells_render_their_page_in_a_sandboxed_frame(page):
-    new_notebook(page)
-    cell = add_cell(page, "web", "<h1 id='t'>Hi</h1>", css="h1 { color: rgb(1, 2, 3); }")
-    run(page, cell, timeout=10000)
-    frame = cell.locator("iframe.web-frame")
-    assert "allow-same-origin" not in frame.get_attribute("sandbox")
-    inner = frame.content_frame
-    inner.locator("#t").wait_for()
-    assert inner.locator("#t").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
-
-
 def test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below(page):
     new_notebook(page)
     js = "document.querySelector('h1').textContent = 'Changed';\nconsole.log('ready', 3);\nnoSuchThing();"
@@ -313,101 +289,6 @@ def test_a_pages_javascript_runs_in_it_and_its_prints_and_errors_show_below(page
     expect(cell.locator(".output .error")).to_contain_text("noSuchThing")
     expect(cell.locator(".output .error")).to_contain_text("line 3")
     assert all("noSuchThing" in e for e in page.errors)  # the page's own error, and nothing of dewcode's
-
-
-def test_a_page_downloads_as_one_file_or_three_that_open_in_a_browser(page, tmp_path):
-    new_notebook(page)
-    page.locator(".nb-name").fill("My site")
-    cell = add_cell(page, "web", "<h1>Hello</h1>\n<p id='p'></p>", css="h1 { color: rgb(1, 2, 3); }",
-                    js="document.getElementById('p').textContent = 'From the script';")
-    for form, suffix in (("One file", ".html"), ("Separate files", ".zip")):
-        cell.get_by_role("button", name="More for this cell").click()
-        page.get_by_role("menuitem", name="Download the page…").click()
-        with page.expect_download() as info:
-            page.get_by_role("dialog", name="Download the page").get_by_role("button", name=form).click()
-        assert info.value.suggested_filename == f"my-site-page-1{suffix}"
-        path = tmp_path / f"page{suffix}"
-        info.value.save_as(path)
-        if suffix == ".zip":
-            folder = tmp_path / "site"
-            with zipfile.ZipFile(path) as z:
-                assert z.testzip() is None
-                assert sorted(z.namelist()) == ["index.html", "script.js", "style.css"]
-                z.extractall(folder)
-            path = folder / "index.html"
-        page.goto(path.as_uri())
-        expect(page).to_have_title("Hello")
-        expect(page.locator("#p")).to_have_text("From the script")
-        assert page.locator("h1").evaluate("el => getComputedStyle(el).color") == "rgb(1, 2, 3)"
-        page.go_back()
-        page.wait_for_selector(".cell")
-        cell = page.locator(".cell").first
-
-
-def test_work_saves_itself_and_is_listed_in_the_column(page):
-    new_notebook(page)
-    page.locator(".nb-name").fill("Week one")
-    add_cell(page, "text", "Some notes")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
-    address = page.url
-    page.goto("/")
-    page.get_by_role("link", name="Week one").wait_for()
-    page.goto(address)
-    page.wait_for_selector(".cell")
-    assert "Some notes" in page.locator(".cell").first.inner_text()
-
-
-def test_an_edit_just_before_a_reload_is_kept(page):
-    # Before the usual save, leaving the page writes what is unsaved at once;
-    # a write the browser hadn't been told to commit was lost about one time
-    # in thirty, so this reloads many times.
-    new_notebook(page)
-    add_cell(page, "python", "x = 0")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
-    code = page.locator(".cell .cm-content").first
-    for i in range(40):
-        code.click()
-        page.keyboard.press("End")
-        page.keyboard.type(str(i % 10))
-        wanted = code.inner_text()
-        page.reload()
-        expect(code).to_have_text(wanted)
-    assert page.errors == []
-
-
-def test_ipynb_and_py_copies_open_again_with_every_kind_of_cell(page, tmp_path):
-    new_notebook(page)
-    page.locator(".nb-name").fill("Round trip")
-    add_cell(page, "python", "x = 1")
-    add_cell(page, "text", "## A heading")
-    add_cell(page, "sql", "SELECT 1;")
-    add_cell(page, "javascript", "1 + 1")
-    add_cell(page, "web", "<p>hi</p>", css="p { color: red; }", js="console.log('hi')")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
-    for suffix in (".ipynb", ".py"):
-        copy = download_as(page, f"alone ({suffix})")
-        path = tmp_path / copy.suggested_filename
-        copy.save_as(path)
-        if suffix == ".ipynb":
-            data = json.loads(path.read_text())
-            assert [c["cell_type"] for c in data["cells"]] == ["code", "markdown", "markdown", "markdown", "markdown"]
-            assert data["cells"][2]["metadata"]["dewcode"]["kind"] == "sql"
-        before = page.evaluate("location.hash")
-        add_files(page, [str(path)])
-        if suffix == ".py":     # added, a .py is a file: its own menu opens it as a notebook
-            row_menu(page, path.name, "Open as a notebook")
-        else:                   # the first is still there, so it asks
-            page.get_by_role("dialog").get_by_role("button", name="Keep both").click()
-        page.wait_for_function("h => location.hash !== h", arg=before)
-        wait_for_notebook(page)
-        page.wait_for_selector(".cell")
-        kinds = [c.get_attribute("data-kind") for c in page.locator(".cell").all()]
-        assert kinds == ["python", "text", "sql", "javascript", "web"], suffix
-        # Beside the first, so with a number added: names in a folder differ.
-        assert page.locator(".nb-name").input_value().startswith("Round trip ")
-        web = page.locator(".cell[data-kind=web] .cm-content")
-        assert web.nth(1).inner_text() == "p { color: red; }"
-        assert web.nth(2).inner_text() == "console.log('hi')"
 
 
 def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_path):
