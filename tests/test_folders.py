@@ -202,6 +202,14 @@ def test_the_keyboard_goes_on_from_the_next_row_after_a_delete(page):
     item(page, "Gamma").focus()
     page.keyboard.press("Delete")
     expect(item(page, "Recently deleted")).to_be_focused()
+    # Find opened before the delete is through keeps the keyboard.
+    item(page, "Beta").evaluate("""(row) => {
+        const press = (key, ctrlKey) => row.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
+        press("Delete", false); press("k", true);
+    }""")
+    expect(item(page, "Beta")).to_have_count(0)
+    page.wait_for_timeout(200)
+    expect(page.locator(".find-input")).to_be_focused()
     assert page.errors == []
 
 
