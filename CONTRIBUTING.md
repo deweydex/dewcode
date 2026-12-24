@@ -98,6 +98,9 @@ DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest tests/test_folders.py
 Without `DEWCODE_PYODIDE_DIR`, the tests that run Python in the page are skipped.
 
 See a new test fail before you trust it: break the thing it checks, and run it.
+Steps that tests share, such as adding a cell or a folder, are in `helpers.py`,
+`mywork.py` and `realfolder.py`.
+
 GitHub runs everything on each pull request, in about ten minutes, and `ruff`
 and ESLint too:
 
@@ -116,7 +119,8 @@ npm ci --prefix tools/lint && npm run lint --prefix tools/lint
   a save that fails says so.
 - **Nothing half-works.** What a browser can't do is left out, and said.
 - **Nothing leaves the browser** unless the student sends it. What arrives from
-  someone else runs nothing until Run is pressed.
+  someone else runs nothing until Run is pressed. One exception is left: an .html
+  file shows its page, script and all, as soon as it is opened.
 
 **Words.** Students read every message in their first weeks. Say what happened
 and what to do next. Errors don't apologise and aren't vague. One word for each
@@ -135,5 +139,6 @@ lives beside the code it explains.
 - Every cell of the Tour and the examples runs.
 - `vendor/` is built from `vendor-src/`: change that, run `npm ci && npm run build`
   there, and commit both.
-- Colours can be read: every look passes WCAG AA, and high contrast AAA.
+- Colours can be read: light and dark pass WCAG AA, with every accent, and high
+  contrast passes AAA.
 - A rule uses no page and no storage, and no part uses a page.
