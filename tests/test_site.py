@@ -2,6 +2,7 @@
 
 import re
 
+import pytest
 from conftest import ROOT
 from playwright.sync_api import expect
 
@@ -70,10 +71,18 @@ def test_teach_with_dewcode_says_what_the_code_does():
     assert "data-python" in teach
 
 
-def test_unknown_addresses_say_so(page):
-    page.goto("#/n/not-a-notebook")
-    page.wait_for_selector("h1:text('Not here')")
-    assert "kept in the browser they were made in" in page.inner_text("main")
+@pytest.mark.parametrize("address, says", [
+    ("#/n/not-a-notebook", "kept in the browser they were made in"), ("#/f/not-a-file", "kept in the browser they were added in"),
+    ("#/share/cut-short", "damaged or cut short"), ("#/start/not-an-example.ipynb", "isn't one of dewcode's"),
+    ("#/nowhere", "no page at this address"), ("#/n/", "no notebook"), ("#/share/", "damaged or cut short"),
+])
+def test_no_address_leads_to_a_dead_end(page, address, says):
+    page.goto(address)
+    expect(page.get_by_role("heading", name="Not here")).to_be_visible()
+    expect(page.locator("main")).to_contain_text(says)
+    page.get_by_role("link", name="Back to your newest notebook").click()
+    expect(page.locator("#cells .cell").first).to_be_visible()
+    assert page.errors == []
 
 
 def test_theme_and_accent_apply_before_the_page_draws(page):

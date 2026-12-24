@@ -167,8 +167,14 @@ def page(browser, site_url):
     pg.errors = errors
     pg.logged = []
     pg.on("console", lambda m: pg.logged.append(f"{m.type}: {m.text}"))
+    # Whatever a test does, dewcode asks its own address for files, and sends
+    # nothing anywhere: My work stays in the browser.
+    sent = []
+    context.on("request", lambda r: None if r.method == "GET" and "?" not in r.url and r.url.startswith((site_url, "data:", "blob:", "file:")) else sent.append(f"{r.method} {r.url[:200]}"))
+    pg.sent = sent
     yield pg
     context.close()
+    assert sent == []
 
 
 # ---------------------------------------------------------------- when a test fails

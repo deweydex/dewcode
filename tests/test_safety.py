@@ -1,8 +1,10 @@
-"""Nothing in a notebook from someone else runs until Run is pressed.
+"""Nothing in a notebook from someone else runs until Run is pressed, and what
+runs then in a page or in JavaScript can't read the rest of the student's work.
 
-A notebook can come from anyone, and the page it opens on also holds the rest
-of the student's work. Each of these is a way that HTML can carry code; every
-one of them runs if app/sanitize.js lets it through.
+A notebook can come from anyone, and the page it opens on also holds My work.
+OPENED and CLICKED are ways that HTML can carry code; every one of them runs if
+app/sanitize.js lets it through. REACHING is what code that runs could try;
+every one of them gets something if its frame isn't closed off.
 """
 
 from __future__ import annotations
@@ -10,6 +12,8 @@ from __future__ import annotations
 import json
 
 import pytest
+from helpers import add_cell, new_notebook, run
+from playwright.sync_api import expect
 
 OPENED = {
     "an image that fails": "<img src=x onerror=\"RAN\">",
@@ -54,3 +58,38 @@ def test_a_notebook_from_someone_else_runs_nothing(page, way):
         part.dispatch_event("click")
         page.wait_for_timeout(50)
     assert page.evaluate("window.ran") is None
+
+
+REACHING = {
+    "the page around it": "() => parent.document.title",
+    "the page at the top": "() => top.document.title",
+    "the settings": "() => localStorage.getItem('dewcode:settings') || 'settings'",
+    "what is kept for one visit": "() => String(sessionStorage.length)",
+    "the cookies": "() => { document.cookie = 'a=1'; return document.cookie; }",
+    "My work": "() => new Promise((yes, no) => { const asked = indexedDB.open('dewcode'); asked.onsuccess = () => yes('open'); asked.onerror = () => no(asked.error); })",
+    "the databases there are": "() => indexedDB.databases().then((all) => all.map((one) => one.name).join())",
+    "the copies kept for offline": "() => caches.keys().then((all) => all.join() || 'caches')",
+    "the browser's own files": "() => navigator.storage.getDirectory().then((folder) => folder.kind)",
+    "dewcode's files": "() => fetch('SITE' + 'app/config.js').then((answer) => answer.text())",
+    "another address in dewcode's place": "() => { top.location.href = 'SITE' + '#/about'; return 'gone'; }",
+    "a window of its own": "() => window.open('SITE').location.href",
+    "what dewcode's tabs tell each other": "() => new Promise((yes, no) => { new BroadcastChannel('dewcode-work').onmessage = () => yes('heard'); setTimeout(() => no('nothing'), 1500); })",
+}
+REACH = """
+Promise.all(Object.entries({%s}).map(async ([name, reach]) => {
+  try { return "GOT " + name + ": " + await reach(); } catch (e) { return "kept from " + name; }
+})).then((all) => console.log(all.join("\\n")))"""
+
+
+@pytest.mark.parametrize("kind", ["web", "javascript"])
+def test_code_in_a_page_or_in_javascript_cannot_read_other_work(page, site_url, kind):
+    new_notebook(page)
+    code = REACH % ",".join(f"{json.dumps(name)}: {way.replace('SITE', site_url)}" for name, way in REACHING.items())
+    cell = add_cell(page, "web", "<h1>Hi</h1>", js=code) if kind == "web" else add_cell(page, "javascript", code)
+    run(page, cell, timeout=10000)
+    # A change in another tab, for the last of them to hear.
+    page.evaluate("new BroadcastChannel('dewcode-work').postMessage('changed')")
+    said = cell.locator(".output .stream")
+    expect(said).to_contain_text("another address", timeout=10000)
+    assert said.inner_text().splitlines() == [f"kept from {name}" for name in REACHING]
+    assert page.url.startswith(site_url + "#/n/")
