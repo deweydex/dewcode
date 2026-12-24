@@ -243,7 +243,6 @@ const handlers = {
       } catch { /* its folder is being moved: the next run writes it */ }
     }
     if (msg.kind === "python") await fetchLibraries(msg.code);
-    runtime.import_from_folder();
     status(msg.file ? "Running the file" : `Running cell ${msg.number}`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
