@@ -41,7 +41,9 @@ the examples and the Reference (`notebooks/`, `starters/`,
 `reference/`) are under
 [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their cells
 under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
-conditions. The bundled libraries keep their own licences: see
+conditions. Part of `sw.js` is adapted from coi-serviceworker, under
+[its MIT licence](LICENSES/MIT-coi-serviceworker.txt). The bundled libraries
+keep their own licences: see
 [vendor/NOTICES.md](vendor/NOTICES.md) and
 [style/fonts/LICENSE-atkinson-hyperlegible.txt](style/fonts/LICENSE-atkinson-hyperlegible.txt),
 [style/fonts/LICENSE-literata.txt](style/fonts/LICENSE-literata.txt),

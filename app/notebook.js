@@ -1744,7 +1744,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
 
   // Asked for from the column before this page was up.
   function doAsked() {
-    const asked = library.takePending(nb.id);
+    const asked = library.takeAsked(nb.id);
     if (asked === "settings") setTimeout(() => panel.open("settings"), 0);
     else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
   }

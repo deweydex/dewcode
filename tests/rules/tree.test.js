@@ -82,6 +82,7 @@ test("no name is used twice in a folder, whatever its capitals, and nothing is r
   const tree = myWork(file("d1", "data", "data.csv"), file("d2", "data", "data 2.csv"), folder("w", null, "Lab 2"));
   assert.equal(tree.clash("MARKS.csv", "file", "data").id, "marks");
   assert.equal(tree.clash("marks.csv", "file", "data", "marks"), null);
+  assert.equal(new Tree([file("s", null, "Se\u00e1n.csv")]).clash("Sea\u0301n.csv", "file", null).id, "s");   // as a Mac may write it
   assert.equal(tree.clash("Lab.ipynb", "file", "week3").id, "lab");   // a notebook is its .ipynb
   const free = [["data.csv", "file", "data", "data 3.csv"], ["data 2.csv", "file", "data", "data 3.csv"], ["new.csv", "file", "data", "new.csv"],
     ["Week 3", "folder", null, "Week 3 2"], ["Lab", "notebook", "week3", "Lab 2"], [".env", "file", null, ".env"]];

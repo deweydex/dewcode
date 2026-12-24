@@ -61,10 +61,38 @@ export function readThing({ name, bytes, entries }, { alone = false } = {}) {
   }
 }
 
+// The folder of this name in a folder, as the plan that makes it, which does
+// nothing where it is there already.
+function folderIn(tree, at, name) {
+  const there = tree.childNamed(at, name);
+  return there?.kind === "folder" ? { item: there } : tree.planNewFolder(at, name);
+}
+
+// The plan that puts the files packed inside a notebook back to the paths its
+// code uses from its folder, with the folders on the way.
+//   packed  the files made
+//   taken   [{ name, bytes, folder }]: those whose place has something already
+export function planUnpack(tree, files, folder) {
+  let now = tree;
+  let plan = {};
+  const make = (made) => { plan = joinPlans(plan, made); now = now.after(made); return made.item; };
+  const packed = [];
+  const taken = [];
+  for (const { path, bytes } of files) {
+    const parts = partsOf(path);
+    const name = parts.pop();
+    if (!name) continue;
+    // A path that climbs above My work stops there.
+    const place = parts.reduce((to, part) => (part === ".." ? now.get(to)?.parent ?? null : make(folderIn(now, to, part)).id), folder);
+    if (now.clash(name, "file", place)) taken.push({ name, bytes, folder: place });
+    else packed.push(make(now.planNewFile(place, name, bytes)));
+  }
+  return { ...plan, packed, taken };
+}
+
 // The plan that adds a thing (from readThing) to a folder. Its name is made
 // free with a number, unless `over`, the id of what has the name, is given:
-// that goes to Recently deleted. Files packed inside a notebook go back to the
-// paths its code uses from its folder, with the folders on the way.
+// that goes to Recently deleted. Files packed inside a notebook are put back.
 // With the plan:
 //   item    what was made: the folder, the notebook or the file
 //   came    the notebooks and files made, all through a folder
@@ -81,26 +109,16 @@ export function planAdd(tree, thing, folder, over = null) {
   const taken = [];
   const notes = [...thing.notes];
 
-  const folderIn = (at, name) => {
-    const there = now.childNamed(at, name);
-    return there?.kind === "folder" ? there.id : make(now.planNewFolder(at, name)).id;
-  };
   const one = (it, at) => {
     const made = make(it.kind === "notebook" ? now.planNewNotebook({ ...it.notebook, name: it.name, parent: at }) : now.planNewFile(at, now.freeName(it.name, "file", at), it.bytes));
     came.push(made);
     return made;
   };
   const putBack = (files, at) => {
-    for (const { path, bytes } of files) {
-      const parts = partsOf(path);
-      const name = parts.pop();
-      if (!name) continue;
-      // A path that climbs above My work stops there.
-      const place = parts.reduce((to, part) => (part === ".." ? now.get(to)?.parent ?? null : folderIn(to, part)), at);
-      const there = now.clash(name, "file", place);
-      if (!there) packed.push(make(now.planNewFile(place, name, bytes)));
-      else if (tree.get(there.id)) taken.push({ name, bytes, folder: place });   // else it came in the same folder
-    }
+    const back = planUnpack(now, files, at);
+    make(back);
+    packed.push(...back.packed);
+    taken.push(...back.taken.filter((file) => tree.clash(file.name, "file", file.folder)));   // else it came in the same folder
   };
 
   let item;
@@ -108,7 +126,7 @@ export function planAdd(tree, thing, folder, over = null) {
     item = make(now.planNewFolder(folder, thing.name));
     const notebooks = [];
     for (const { parts, bytes, dir } of thing.entries) {
-      const at = (dir ? parts : parts.slice(0, -1)).reduce(folderIn, item.id);
+      const at = (dir ? parts : parts.slice(0, -1)).reduce((to, part) => make(folderIn(now, to, part)).id, item.id);
       if (dir) continue;
       const it = readThing({ name: parts.at(-1), bytes });
       one(it, at);

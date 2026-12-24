@@ -36,9 +36,10 @@ import { aboutPage } from "./about.js";
 import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
-import { startFolder, lendBusy, onNotice, whereKept } from "./folder.js";
+import { startFolder, lendBusy, whereKept } from "./folder.js";
 import { findView } from "./find.js";
-import { left } from "./saver.js";
+import { left, startSaving } from "./saver.js";
+import { lendNotice } from "./telling.js";
 
 const main = document.getElementById("main");
 const masthead = document.getElementById("masthead-slot");
@@ -293,6 +294,8 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--bar", `${
 smallScreenNote();
 startTips();
 startOffline();
+lendNotice((words, { still }) => toast(words, { timeout: 0, still }));
+startSaving();
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
@@ -316,10 +319,7 @@ work.onChange(() => queueMicrotask(() => {
   letRestGo();
   open?.notebookGone?.();
 }));
-// Something was written in two places at once, a tab or code being one of them.
-work.onBothKept(({ name, other }) => toast(`${name} was changed somewhere else while you were writing in it. Both are kept: ${name} is yours, and ${other} is the other one.`, { timeout: 0 }));
 // The folder on the computer waits for a notebook whose code is running.
 lendBusy((id) => [open, resting?.page].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
-onNotice((words) => toast(words, { timeout: 0 }));
 startFolder();
 route();

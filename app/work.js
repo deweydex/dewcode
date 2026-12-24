@@ -14,6 +14,7 @@
 
 import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
 import { contentsOf } from "./saver.js";
+import { tellStudent } from "./telling.js";
 import { DAY } from "./words.js";
 import { Tree, ROOT, isLive, bytesOf, sameBytes, joinPlans } from "./tree.js";
 import { brokenBy as pathsBroken } from "./filesused.js";
@@ -26,30 +27,28 @@ export let tree = new Tree();
 let loading = null;
 let python = null;              // { engine, notebook }: the open notebook's Python, and the notebook if it is the student's
 const listeners = new Set();
-const bothKept = new Set();     // told when a file changed in two places, and both are kept
-const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dewcode-work") : null;
+const channel = new BroadcastChannel("dewcode-work");
 
-// The store is written in one order: what Python changed and what the column
-// changed, as each arrives. Changes from the column are also taken one at a
-// time, so one is planned on the tree the last one left.
+// Two lines to wait in. The store's: what Python changed and what the student
+// changed are written one at a time, as each arrives. The student's: each
+// change is planned on the tree the last one left, and once what Python
+// reported before it has been written.
 let writing = Promise.resolve();
 let acting = Promise.resolve();
-const serial = (work) => { const next = writing.then(work); writing = next.catch(() => {}); return next; };
-// A change from the column is planned once what Python reported has been written.
-const act = (work) => { const next = acting.then(() => writing).then(work); acting = next.catch(() => {}); return next; };
+const inStoresTurn = (work) => { const next = writing.then(work); writing = next.catch(() => {}); return next; };
+const inStudentsTurn = (work) => { const next = acting.then(() => writing).then(work); acting = next.catch(() => {}); return next; };
 // Once what Python reported, and every change before now, is in the store.
 export const settled = () => writing;
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function tell() { for (const fn of listeners) fn(); }
-// fn({ id, name, other }): the file that kept its name, and what the other
-// version of it is called now.
-export function onBothKept(fn) { bothKept.add(fn); return () => bothKept.delete(fn); }
-const tellBoth = (what) => { for (const fn of bothKept) fn(what); };
-function changed() { tell(); channel?.postMessage("changed"); }
+// Something was written in two places at once, another tab or code being one of
+// them: name is what the page wrote, and other what the rest is called now.
+const tellBothKept = ({ name, other }) => tellStudent(`${name} was changed somewhere else while you were writing in it. Both are kept: ${name} is yours, and ${other} is the other one.`);
+function changed() { tell(); channel.postMessage("changed"); }
 // Another dewcode tab changed something: read the tree again. Its Python keeps
 // its own copy. The page on show looks at what it holds (written, below).
-channel?.addEventListener("message", () => { load().then(tell, () => {}); });
+channel.addEventListener("message", () => { load().then(tell, () => {}); });
 
 export async function load() {
   const all = new Tree(await allItems());
@@ -87,23 +86,23 @@ async function commit(plan) {
     if (isLive(next.get(own)) && tree.pathOf(own) !== next.pathOf(own)) steps.push({ op: "place", cwd: next.pathOf(next.get(own).parent), readonly: next.pathOf(own) });
     if (steps.length) await tellPython(steps, plan.contents);
   }
-  return serial(() => apply(plan));
+  return inStoresTurn(() => apply(plan));
 }
 
 // The plan is laid over the tree as it is by then, which may hold what a cell
 // changed after the plan was made.
-async function apply({ patches = [], contents = [], drop = [], quiet = false }) {
+async function apply({ patches = [], contents = [], drop = [], cellsOnly = false }) {
   const stamps = contents.map(({ id, written = newId() }) => ({ id, written }));
   const next = tree.after({ patches: [...patches, ...stamps], drop });
   const touched = new Set([...patches, ...stamps].map((p) => p.id));
   await write({ items: [...touched].map((id) => next.get(id)).filter(Boolean), contents: contents.filter(({ id }) => next.get(id)).map(({ id, body }) => ({ id, body })), drop });
   tree = next;
-  if (quiet) channel?.postMessage("changed"); else changed();
+  if (cellsOnly) channel.postMessage("changed"); else changed();
 }
 
 // A plan, or a function that makes one: made in its turn, on the tree the
 // change before it left, so a name it picks is still free when it is used.
-export const run = (plan) => act(async () => { const made = typeof plan === "function" ? plan() : plan; await commit(made); return made; });
+export const run = (plan) => inStudentsTurn(async () => { const made = typeof plan === "function" ? plan() : plan; await commit(made); return made; });
 
 // ------------------------------------------------------------------ saving what is on show
 
@@ -117,8 +116,9 @@ const nextOf = (item, name) => ({
 });
 
 // Two tabs that save at the same moment take turns, so the second sees what
-// the first wrote.
-const alone = (work) => (navigator.locks ? navigator.locks.request("dewcode-save", work) : work());
+// the first wrote. At an http:// address, as on a school's own network, there
+// are no locks, and dewcode does without.
+const inThisTabsTurn = (work) => (navigator.locks ? navigator.locks.request("dewcode-save", work) : work());
 
 // Puts what a page holds in the store: a notebook's { cells } with its name,
 // or a file's bytes. known is the writing the page has on show, and by the
@@ -126,7 +126,7 @@ const alone = (work) => (navigator.locks ? navigator.locks.request("dewcode-save
 // kept: the page's under the name, the other beside it. Gives the name of this
 // writing, or null if the item has gone.
 export function save(id, body, { known, by, name = null }) {
-  return act(() => alone(async () => {
+  return inStudentsTurn(() => inThisTabsTurn(async () => {
     await ready();
     const item = await getItem(id);
     if (!isLive(item)) return null;
@@ -142,12 +142,12 @@ export function save(id, body, { known, by, name = null }) {
       if (!sameBytes(bytesOf(item, there), bytesOf(item, body))) {
         const other = tree.freeCopy(item.name, item.kind, item.parent);
         await commit(joinPlans(plan, file ? tree.planNewFile(item.parent, other, there) : tree.planNewNotebook({ ...blankNotebook(other, there.cells), parent: item.parent })));
-        tellBoth({ id, name: item.name, other });
+        tellBothKept({ name: item.name, other });
         return written;
       }
     }
     // The tree looks the same for a notebook's cells, so only other tabs hear.
-    await commit({ ...plan, quiet: !file && !plan.patches[0].name });
+    await commit({ ...plan, cellsOnly: !file && !plan.patches[0].name });
     return written;
   }));
 }
@@ -176,11 +176,11 @@ export async function saveNotebook(notebook) {
 export function forget(id) { return run({ drop: [id] }); }
 
 export function markOpened(id) {
-  return serial(async () => {
+  return inStoresTurn(async () => {
     const item = tree.get(id);
     if (!item) return;
     const record = { ...item, opened: Date.now() };
-    await write({ items: [record], quiet: true });
+    await write({ items: [record], forFolder: false });
     tree = tree.after({ patches: [record] });
     changed();
   });
@@ -218,7 +218,7 @@ export async function pythonFiles(notebookId) {
 // paths under /work without it.
 export function fromPython(reported) {
   const steps = [...onTheirWay].flat();   // on their way as the report arrives
-  return serial(async () => {
+  return inStoresTurn(async () => {
     const own = python?.notebook;
     const { plan, both, ownLost } = tree.planFromCode(reported, { steps, own: own?.id });
     const back = both.map(({ path, bytes }) => ({ op: "write", path, bytes }));
@@ -226,7 +226,7 @@ export function fromPython(reported) {
     if (ownLost) back.push({ op: "write", path: tree.pathOf(own.id), bytes: bytesOf(tree.get(own.id), { cells: own.cells }), readonly: true });
     if (back.length) python?.engine.change(back).catch(() => {});
     if (plan.patches?.length) await apply(plan);
-    both.forEach(({ id, name, other }) => tellBoth({ id, name, other }));
+    both.forEach(tellBothKept);
   });
 }
 

@@ -15,11 +15,12 @@
 //
 // Two tabs share one folder: they take turns, and tell each other.
 
-import { onWrite, diskRecord, writeDisk } from "./store.js";
+import * as store from "./store.js";
 import { look, pull, push, Changed, FOLDER } from "./disk.js";
 import { here } from "./offline.js";
 import * as work from "./work.js";
 import { isWaiting, anyWaiting, flushAll } from "./saver.js";
+import { tellStudent } from "./telling.js";
 
 let handle = null;
 let now = { kind: "none", name: "", left: [], held: [], error: "" };
@@ -33,19 +34,15 @@ let sending = false;       // the pass being made began with something to send
 let observer = null;
 const wrote = new Map();   // paths dewcode wrote itself, and when
 const listeners = new Set();
-const notices = new Set();
-const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("dewcode-folder") : null;
+const channel = new BroadcastChannel("dewcode-folder");
 
 export const canUseFolder = () => typeof window.showDirectoryPicker === "function";
 export const state = () => now;
 export const inUse = () => now.kind !== "none";
 export function onFolderChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-// Told what a student should hear: a sentence, once.
-export function onNotice(fn) { notices.add(fn); }
 export function lendBusy(fn) { busy = fn; }
 
 const tell = () => { for (const fn of listeners) fn(now); };
-const say = (words) => { for (const fn of notices) fn(words); };
 function set(change) { now = { ...now, ...change }; tell(); }
 
 // Where a notebook or a file is saved, under its title; null while it is on its way.
@@ -87,11 +84,11 @@ export const isCurrent = async (chosen) => !!handle && now.kind === "on" && hand
 // Nothing is deleted from either. Gives { notebooks, files, met }.
 export async function connect(chosen, { onStep } = {}) {
   await passing?.catch(() => {});
-  await navigator.locks.request("dewcode-folder", () => writeDisk({ clear: true, put: [{ id: FOLDER, handle: chosen, name: chosen.name }] }));
+  await navigator.locks.request("dewcode-folder", () => store.writeDisk({ clear: true, put: [{ id: FOLDER, handle: chosen, name: chosen.name }] }));
   handle = chosen;
   set({ kind: "on", name: chosen.name, left: [], error: "" });
   const result = await run("look", { onStep, first: true });
-  channel?.postMessage({ type: "folder" });
+  channel.postMessage({ type: "folder" });
   watch();
   if (now.kind !== "on") throw new Error(now.error || "the folder can't be written");
   const all = work.tree.inside(null);
@@ -104,7 +101,7 @@ export async function reconnect() {
   try { if (!(await allowed(handle, true))) return false; } catch { return false; }
   set({ kind: "on", error: "" });
   watch();
-  channel?.postMessage({ type: "folder" });
+  channel.postMessage({ type: "folder" });
   await run("look");
   return now.kind === "on";
 }
@@ -112,9 +109,9 @@ export async function reconnect() {
 // Back to the browser alone. The folder keeps its files, and My work its own.
 export async function leave() {
   await passing?.catch(() => {});
-  await navigator.locks.request("dewcode-folder", () => writeDisk({ clear: true }));
+  await navigator.locks.request("dewcode-folder", () => store.writeDisk({ clear: true }));
   stop();
-  channel?.postMessage({ type: "folder" });
+  channel.postMessage({ type: "folder" });
 }
 
 function stop() {
@@ -132,7 +129,7 @@ function stop() {
 // Read what is known of the folder: as dewcode opens, and when another tab
 // chose one or let it go.
 async function recall() {
-  const known = await diskRecord(FOLDER).catch(() => null);
+  const known = await store.diskRecord(FOLDER).catch(() => null);
   if (!known) { if (inUse()) stop(); return; }
   handle = known.handle;
   if (!(await allowed(handle).catch(() => false))) { set({ kind: "ask", name: known.name }); return; }
@@ -143,12 +140,12 @@ async function recall() {
 
 export async function startFolder() {
   if (!canUseFolder()) return;
-  onWrite(() => {
+  store.onWrite(() => {
     if (!inUse()) return;
     pending = true;
     if (now.kind === "on" || now.kind === "trouble") soon("push", 200);
   });
-  channel?.addEventListener("message", (e) => {
+  channel.addEventListener("message", (e) => {
     if (e.data?.type === "folder") recall();
     if (e.data?.type === "left" && inUse()) set({ left: e.data.left });
   });
@@ -200,7 +197,7 @@ function run(kind = queued || "push", how = {}) {
 
 async function pass(looking, { onStep, first = false } = {}) {
   // Another tab may have let the folder go, or chosen another.
-  const known = await diskRecord(FOLDER);
+  const known = await store.diskRecord(FOLDER);
   if (!known || !handle || !(await handle.isSameEntry(known.handle))) { queued = null; setTimeout(recall, 0); return null; }
   const held = (id) => busy(id) || isWaiting(id);
   let seen = null;
@@ -211,14 +208,14 @@ async function pass(looking, { onStep, first = false } = {}) {
     if (looking) {
       await flushAll();
       pending = false;
-      try { seen = await pull(handle, { held }); } catch (err) {
+      try { seen = await pull(handle, { store, work, held }); } catch (err) {
         if (!(err instanceof Changed)) throw err;
         await new Promise((done) => setTimeout(done, 300));
         continue;
       }
       report(seen, first);
     }
-    const sent = await push(handle, { looked: looking, onStep, onWrote: (...paths) => { for (const p of paths) wrote.set(p, Date.now()); } });
+    const sent = await push(handle, { store, looked: looking, onStep, onWrote: (...paths) => { for (const p of paths) wrote.set(p, Date.now()); } });
     if (sent.again && !looking) { looking = true; continue; }
     if (sent.again || seen?.again) setTimeout(() => soon("look", 0), 3000);
     kept = sent.held;
@@ -230,16 +227,16 @@ async function pass(looking, { onStep, first = false } = {}) {
 }
 
 function report(seen, first) {
-  channel?.postMessage({ type: "left", left: seen.left });
+  channel.postMessage({ type: "left", left: seen.left });
   const more = (list) => (list.length > 1 ? ` The same was done for ${list.length - 1} more.` : "");
   if (seen.both.length) {
     const [{ kept, other }] = seen.both;
-    say(`${kept} was changed here and in your ${now.name} folder. Both are kept: ${kept} is the one from here, and ${other} the one from the folder.${more(seen.both)}`);
+    tellStudent(`${kept} was changed here and in your ${now.name} folder. Both are kept: ${kept} is the one from here, and ${other} the one from the folder.${more(seen.both)}`);
   } else if (seen.met.length && !first) {
     const [{ kept, other }] = seen.met;
-    say(`There were two called ${kept}. Both are kept: ${kept} is the one from your ${now.name} folder, and ${other} the one from here.${more(seen.met)}`);
+    tellStudent(`There were two called ${kept}. Both are kept: ${kept} is the one from your ${now.name} folder, and ${other} the one from here.${more(seen.met)}`);
   } else if (seen.removed) {
-    say(`${seen.removed === 1 ? "Something was" : `${seen.removed} things were`} removed from your ${now.name} folder. ${seen.removed === 1 ? "It is" : "They are"} in Recently deleted.`);
+    tellStudent(`${seen.removed === 1 ? "Something was" : `${seen.removed} things were`} removed from your ${now.name} folder. ${seen.removed === 1 ? "It is" : "They are"} in Recently deleted.`);
   }
 }
 

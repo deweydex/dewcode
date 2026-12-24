@@ -199,6 +199,25 @@ def test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced(folder):
     assert page.errors == []
 
 
+def test_a_folder_that_holds_other_things_loses_none_of_them(folder):
+    page = folder
+    named_notebook(page, "Lab")
+    page.locator("input[aria-label='Add files']").set_input_files([{"name": "marks.csv", "mimeType": "text/csv", "buffer": b"mine"}])
+    expect(item(page, "marks.csv")).to_be_visible()
+    for path in ("essay.docx", "marks.csv", "Photos/me.png"):
+        write(page, path, f"their {path}")
+    keep_in_folder(page)
+    expect(window(page)).to_contain_text("The dewcode folder has other things in it")
+    expect(window(page)).to_contain_text("It holds 3 files and no notebooks.")
+    window(page).get_by_role("button", name="Use it anyway").click()
+    expect(window(page)).to_contain_text("One name was in both places, so both are kept.")
+    window(page).get_by_role("button", name="Done").click()
+    saved(page)
+    wait_files(page, "Lab.ipynb", "Photos/", "Photos/me.png", "essay.docx", "marks (other copy).csv", "marks.csv")
+    for path, text in {"essay.docx": "their essay.docx", "marks.csv": "their marks.csv", "Photos/me.png": "their Photos/me.png", "marks (other copy).csv": "mine"}.items():
+        assert page.evaluate("p => disk.read(p)", path) == text
+
+
 def test_a_renamed_folder_takes_along_what_is_not_shown(folder):
     page = folder
     start(page)

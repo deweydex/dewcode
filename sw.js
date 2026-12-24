@@ -4,7 +4,8 @@
  *    Cross-Origin-Embedder-Policy headers, and without them a browser gives no
  *    shared memory, so input() cannot wait and Stop cannot interrupt. This
  *    worker adds them to every response. That part is adapted from
- *    coi-serviceworker 0.1.7 by Guido Zuidhof and contributors (MIT).
+ *    coi-serviceworker 0.1.7 by Guido Zuidhof and contributors, whose licence
+ *    is LICENSES/MIT-coi-serviceworker.txt.
  *
  * 2. Keeping dewcode, so it opens without the internet, and quickly with it.
  *    - dewcode's own files are kept a whole release at a time, each release in

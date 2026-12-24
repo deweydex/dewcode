@@ -53,6 +53,13 @@ test("what looks like a file and isn't there is listed, unless the code makes it
   assert.deepEqual(missing, ["marks.csv in 1", "notes.txt in 2"]);
 });
 
+test("the code is read as Python reads it", async () => {
+  const { used, missing } = await usedBy({ "a.py": "", "b.py": "", "in.csv": "" }, null,
+    python("import a; import b\ndf = pd.read_csv('in.csv'); df.to_csv(\n    'out.csv',\n    index=False)\nfor year in range(3):\n    open(f'data/{year}.csv')\n# the file is 'old.csv'\n\"\"\"Words.\nimport c\n\"\"\""));
+  assert.deepEqual(used, ["a.py imported in 1", "b.py imported in 1", "in.csv read in 1"]);
+  assert.deepEqual(missing, []);
+});
+
 test("an imported module comes with what it imports and reads", async () => {
   const { used } = await usedBy({ "W/helper.py": "import other\nTABLE = open('table.csv')", "W/other.py": "import helper", "W/table.csv": "", "W/spare.py": "" }, "W", python("from helper import TABLE"));
   assert.deepEqual(used, ["W/helper.py imported in 1", "W/other.py imported in 1", "W/table.csv read in 1"]);

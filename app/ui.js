@@ -136,17 +136,20 @@ export function askIn(output, prompt, answered) {
 
 // Where notices are put. It is on the page from the start, since a screen
 // reader can miss a status that arrives with its words already in it.
-const notices = el("div", { role: "status" });
+const notices = el("div", { class: "notices", role: "status" });
 document.body.append(notices);
 
-// Gives a way to take the notice down again.
-export function toast(text, { action, onAction, timeout = 6000 } = {}) {
-  const box = el("div", { class: "toast" }, text);
+// One at a time, but that one about something that is still so, such as a save
+// that fails, stays beside those that follow. Gives a way to take the notice
+// down again.
+export function toast(text, { action, onAction, timeout = 6000, still = false } = {}) {
+  const box = el("div", { class: still ? "toast still" : "toast" }, text);
   if (action) {
     box.append(" ", el("button", { type: "button", style: "color: inherit; border-color: currentColor; margin-left: 0.6rem", onclick: () => { box.remove(); onAction(); } }, action));
   }
   if (!action && timeout === 0) box.append(" ", el("button", { type: "button", style: "color: inherit; border-color: currentColor; margin-left: 0.6rem", onclick: () => box.remove() }, "Close"));
-  notices.replaceChildren(box);
+  for (const before of notices.querySelectorAll(".toast:not(.still)")) before.remove();
+  notices.append(box);
   if (timeout) setTimeout(() => box.remove(), timeout);
   return () => box.remove();
 }

@@ -1,7 +1,6 @@
 // A .zip of files, text or bytes, with no library to carry. Each file is
 // compressed by the browser's own deflate where that makes it smaller, and
-// stored as it is where it does not (a picture already compressed) or where
-// the browser has no CompressionStream.
+// stored as it is where it does not (a picture already compressed).
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -28,12 +27,10 @@ function dosTime(d) {
 }
 
 async function deflate(data) {
-  if (typeof CompressionStream !== "function" || data.length < 64) return null;
-  try {
-    const stream = new Blob([data]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const packed = new Uint8Array(await new Response(stream).arrayBuffer());
-    return packed.length < data.length ? packed : null;
-  } catch { return null; }
+  if (data.length < 64) return null;
+  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const packed = new Uint8Array(await new Response(stream).arrayBuffer());
+  return packed.length < data.length ? packed : null;
 }
 
 // files: [{ name, text } or { name, bytes }]; a name ending in / is a folder.
