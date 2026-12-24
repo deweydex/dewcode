@@ -259,3 +259,49 @@ test("what is done here as the folder is read is not undone", async () => {
   await settle(folder, mine);
   same(folder, mine, { "W/": "", "W (other copy)/": "", "W (other copy)/a.txt": "1" });
 });
+
+// Whatever anyone does, in any order: what was written on either side since
+// the two last agreed is still somewhere once they agree again.
+test("nothing written is lost, in 400 made-up weeks", async () => {
+  let seed = 1;
+  const upTo = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const pick = (list) => list[upTo(list.length)];
+  const PLACES = ["", "W/", "V/", "W/in/"];
+  const NAMES = ["a.txt", "A.txt", "b.txt", "L.ipynb", "M.ipynb"];
+  // a.txt and A.txt are one name on most computers, so each side may keep its own capitals.
+  const asNamed = (holds) => Object.fromEntries(Object.entries(holds).map(([path, text]) => [path.toLowerCase(), text]));
+  let words = 0;
+  for (let week = 0; week < 400; week++) {
+    const log = [];
+    const [folder, mine] = await begin({ "W/": "", "W/a.txt": "one", "L.ipynb": "two" });
+    for (let day = 0; day < 3; day++) {
+      const written = new Set();
+      for (let step = 0; step < 4; step++) {
+        const [there, here] = [upTo(2) === 0, String(++words)];
+        const side = there ? folder : mine;
+        const held = Object.keys(side.holds());
+        const files = held.filter((path) => !path.endsWith("/"));
+        const place = pick(PLACES.filter((path) => !path || held.includes(path)));
+        const to = place + pick(NAMES);
+        const one = pick(files.length ? files : [null]);
+        const isFree = !held.some((path) => path.toLowerCase() === to.toLowerCase());
+        const does = pick(["write", "write", "add", "add", "move", "remove", "remove a folder"]);
+        log.push([there ? "there" : "here", does, one, to]);
+        if (does === "write" && one) { written.add(here); await (there ? folder.write(one, one.endsWith(".ipynb") ? ipynb(here) : here) : mine.edit(one, here)); }
+        else if (does === "add" && isFree) { written.add(here); await (there ? folder.write(to, to.endsWith(".ipynb") ? ipynb(here) : here) : mine.add(to, here)); }
+        else if (does === "move" && one && isFree && one.split(".")[1] === to.split(".")[1]) {
+          if (there) folder.move(one, to);
+          else if (place + one.split("/").pop() === to) await mine.move(one, place.slice(0, -1) || null);
+        } else if (does === "remove" && one) await side.remove(one);
+        else if (does === "remove a folder" && place) await side.remove(place.slice(0, -1));
+      }
+      // Not what whoever wrote it took away again themselves.
+      const there = new Set([...Object.values(folder.holds()), ...Object.values(mine.holds())]);
+      const owed = [...written].filter((text) => there.has(text));
+      await settle(folder, mine);
+      const kept = new Set([...Object.values(folder.holds()), ...mine.allWords()]);
+      assert.deepEqual(owed.filter((text) => !kept.has(text)), [], `week ${week}: ${JSON.stringify(log)}`);
+      assert.deepEqual(asNamed(folder.holds()), asNamed(mine.holds()), `week ${week}: ${JSON.stringify(log)}`);
+    }
+  }
+});
