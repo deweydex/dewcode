@@ -21,6 +21,10 @@ SKIP_SUFFIXES = {".md", ".txt", ".map"}
 KEEP_MD = {"reference"}  # the Reference's notes are Markdown the page reads
 
 
+def fingerprint(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()[:16]
+
+
 def listing() -> dict[str, str]:
     files = [ROOT / name for name in TOP]
     for folder in FOLDERS:
@@ -32,7 +36,7 @@ def listing() -> dict[str, str]:
             if "__pycache__" in path.parts:
                 continue
             files.append(path)
-    return {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in files}
+    return {p.relative_to(ROOT).as_posix(): fingerprint(p.read_bytes()) for p in files}
 
 
 def text() -> str:

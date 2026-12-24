@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import json
 import os
 import re
 import shutil
+import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +32,10 @@ PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
 RESULTS = ROOT / "test-results"
 # What .github/workflows/pages.yml publishes. A file left out of its list is
 # missing for the tests too, as it would be for a student.
+sys.path.insert(0, str(ROOT / "tools"))
+import offline_files  # noqa: E402
+
+LISTED = offline_files.listing()
 PUBLISHED = re.search(r"cp -r (.+) _site/", (ROOT / ".github" / "workflows" / "pages.yml").read_text())[1].split()
 
 
@@ -54,18 +60,29 @@ class Handler(SimpleHTTPRequestHandler):
             return str(ROOT / "not published")  # no such file, so a 404
         return super().translate_path(path)
 
+    @classmethod
+    def altered(cls):
+        """Files that are served otherwise than they are in the repository."""
+        if not PYODIDE_DIR:
+            return {}
+        config = (ROOT / "app" / "config.js").read_text()
+        return {"app/config.js": re.sub(r"export const PYODIDE_URL = .*", 'export const PYODIDE_URL = new URL("/pyodide/", location.href).href;', config).encode()}
+
     def do_GET(self):
-        if self.path.split("?")[0] == "/app/config.js" and PYODIDE_DIR:
-            text = (ROOT / "app" / "config.js").read_text()
-            text = re.sub(r'export const PYODIDE_URL = .*', 'export const PYODIDE_URL = new URL("/pyodide/", location.href).href;', text)
-            body = text.encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/javascript")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+        path = self.path.split("?")[0].lstrip("/")
+        altered = self.altered()
+        if path == "offline-files.json":
+            body = json.dumps(LISTED | {name: offline_files.fingerprint(body) for name, body in altered.items()}).encode()
+        elif path in altered:
+            body = altered[path]
+        else:
+            super().do_GET()
             return
-        super().do_GET()
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
 
 class PagesHandler(Handler):

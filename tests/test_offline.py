@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import struct
 import sys
-from http.server import SimpleHTTPRequestHandler
+import time
 from pathlib import Path
 from typing import ClassVar
 
@@ -35,34 +35,48 @@ def pages(browser):
         context.close()
 
 
-class KeepingPagesHandler(PagesHandler):
-    """GitHub Pages as it is: a browser may keep each file ten minutes. A path
-    in `changed` answers with those bytes instead of the file, to stand for a
-    new release."""
+class ReleasesHandler(PagesHandler):
+    """GitHub Pages as it is, where a browser may keep each file ten minutes,
+    and as a release changes some of what it serves."""
 
-    changed: ClassVar[dict[str, bytes]] = {}
+    release: ClassVar[dict[str, bytes]] = {}
+    slow: ClassVar[dict[str, float]] = {}   # files that take this many seconds to come
+
+    @classmethod
+    def altered(cls):
+        return super().altered() | cls.release
 
     def end_headers(self):
         self.send_header("Cache-Control", "max-age=600")
-        SimpleHTTPRequestHandler.end_headers(self)
+        super().end_headers()
 
     def do_GET(self):
-        body = self.changed.get(self.path.split("?", 1)[0])
-        if body is None:
-            return super().do_GET()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        time.sleep(self.slow.get(self.path.split("?")[0].lstrip("/"), 0))
+        super().do_GET()
 
 
 @pytest.fixture
-def keeping_pages(browser):
-    KeepingPagesHandler.changed = {}
-    with serving(KeepingPagesHandler) as server:
+def releases(browser):
+    """A page on a site that puts out new releases: page.release("two") makes
+    one whose files need each other, so the page can't open with half of it."""
+    config, main = "app/config.js", "app/main.js"
+    ReleasesHandler.release = {}
+    ReleasesHandler.slow = {}
+    was = {name: ReleasesHandler.altered().get(name) or (ROOT / name).read_bytes() for name in (config, main)}
+
+    def release(name, slow=()):
+        ReleasesHandler.slow = dict(slow)
+        ReleasesHandler.release = {
+            config: was[config] + f'\nexport const {name} = "{name}";\n'.encode(),
+            main: was[main] + f'\nimport {{ {name} }} from "./config.js";\ndocument.documentElement.dataset.release = {name};\n'.encode(),
+        }
+
+    with serving(ReleasesHandler) as server:
         context = browser.new_context(base_url=server.url)
-        yield context.new_page()
+        page = context.new_page()
+        page.release = release
+        page.switch_off = server.switch_off
+        yield page
         context.close()
 
 
@@ -120,19 +134,50 @@ def test_a_first_visit_isolates_the_page_and_keeps_dewcode_for_offline(pages):
     expect(pages.locator(".offline-state")).to_contain_text("Python will be saved too")
 
 
-def test_a_new_release_is_served_at_once_though_the_browser_may_keep_files(keeping_pages):
-    page = keeping_pages
-    KeepingPagesHandler.changed["/README.md"] = b"the release before"
-    page.goto("#/reference")
-    page.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
-    read = "fetch('README.md').then((r) => r.text())"
-    assert page.evaluate(read) == "the release before"
-    # A release lands within the ten minutes: the next load has it, not the
-    # browser's kept copy, and not a mix of the two.
-    KeepingPagesHandler.changed["/README.md"] = b"the new release"
+def opened(page):
+    """The page has opened, and says which release it is."""
+    expect(page.locator("main h1")).to_be_visible()
+    return page.evaluate("document.documentElement.dataset.release")
+
+
+def first_visit(page):
+    """A first visit, until the browser has kept all of dewcode."""
+    page.goto("#/about")
+    page.wait_for_function("localStorage.getItem('dewcode:offline')", timeout=30000)
+
+
+def test_a_new_release_shows_the_next_time_a_page_opens(releases):
+    page = releases
+    page.release("one")
+    first_visit(page)
+    assert opened(page) == "one"
+    page.release("two")   # within the ten minutes the browser may keep the files of the first
     page.reload()
-    page.wait_for_function("window.crossOriginIsolated === true", timeout=30000)
-    assert page.evaluate(read) == "the new release"
+    assert opened(page) == "two"
+
+
+def test_a_new_release_on_a_slow_connection_is_never_half_of_each(releases):
+    page = releases
+    page.release("one")
+    first_visit(page)
+    page.release("two", slow={"app/config.js": 7})
+    page.reload()
+    assert opened(page) == "one"    # it wouldn't wait so long, and shows the last one whole
+    page.wait_for_timeout(4000)     # the new one has come by now
+    page.reload()
+    assert opened(page) == "two"
+
+
+def test_a_release_cut_short_leaves_the_one_before_working_offline(releases):
+    page = releases
+    page.release("one")
+    first_visit(page)
+    page.release("two", slow={"app/config.js": 60})
+    page.reload()
+    assert opened(page) == "one"
+    page.switch_off()
+    page.reload()
+    assert opened(page) == "one"
 
 
 @needs_python
