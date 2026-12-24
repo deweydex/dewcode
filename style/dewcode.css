@@ -762,6 +762,23 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .var-table td:first-child { font-family: var(--font-code); font-size: 0.82rem; font-weight: 700; }
 .var-table .type { color: var(--pencil); font-size: 0.78rem; white-space: nowrap; }
 .var-table .value { font-family: var(--font-code); font-size: 0.78rem; word-break: break-word; }
+/* The shell, under the names: its line stays at the panel's foot, in sight
+ * however long the lists above it grow. */
+.py-shell { margin-top: 1.4rem; }
+.shell-head { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 0.7rem; }
+.shell-head h2 { margin: 0; font-size: 0.82rem; font-weight: 700; color: var(--pencil); }
+.shell-head button { font-size: 0.8rem; padding: 0.1em 0.5em; }
+.shell-said, .shell-line { display: flex; gap: 0.5rem; font-family: var(--font-code); font-size: var(--code-size); line-height: var(--code-line); }
+.shell-said { margin-top: 0.5rem; }
+.shell-said pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.shell-prompt { color: var(--pencil); flex: none; user-select: none; }
+.shell-line { position: sticky; bottom: 0; margin-top: 0.6rem; padding: 0.35rem 0.5rem; background: var(--paper-sunk); border: 1px solid var(--rule-strong); border-radius: var(--radius); }
+.shell-line:focus-within { border-color: var(--accent); }
+.shell-host { flex: 1; min-width: 0; }
+.shell-host .cm-gutters { display: none; }
+.shell-host .cm-content { padding: 0 !important; }
+.shell-host .cm-line { padding: 0 !important; }
+.shell-host .cm-activeLine { background: none !important; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
 .panel-note { color: var(--pencil); font-size: 0.82rem; }
 

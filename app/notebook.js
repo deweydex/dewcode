@@ -25,6 +25,7 @@ import { dragCell } from "./dragcell.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
+import { shellView } from "./shell.js";
 import { copyText, el, icon, menu, toast, askIn } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
@@ -49,8 +50,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   let current = null;
   let runCounter = 0;
   let running = false;
+  let linesRunning = 0;             // the shell's, which wait for one another in Python
   let stopAll = false;
-  let variables = [];
   let disposed = false;
   let resting = false;              // a file is on show in this page's place (rest, below)
   let file = null;                  // { cells, editor } while File view is up
@@ -64,10 +65,11 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   let own = mode === "own";
   const engine = new Engine({
     onStatus: (text, state) => showStatus(text, state),
-    onVariables: (vars) => { variables = vars; panel.changed("variables"); },
+    onVariables: (vars) => showVariables(vars),
     onRestart: () => {
       controls.forget();
       modules.clear();
+      shell.restarted();
       ipynbChanged = false;
       pythonUsed = false;
       // The numbers begin again, and what the cells show is from before.
@@ -180,8 +182,13 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
   const area = el("div", { class: "notebook-area" }, cellsRoot);
+  // The names the code has made, and under them the shell. Both stay as they
+  // are while the panel shows something else.
+  const names = el("div");
+  const shell = shellView({ run: runLine, ready: () => linesRunning > 0 || !stillRunning(), complete: (code, line, column) => engine.complete(code, line, column), paths });
+  showVariables([]);
   // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { variables: drawVariables }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, column });
+  const panel = sidePanel({ own: { variables: (box) => box.append(names, shell.root) }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, column });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   main.replaceChildren(workbench);
   const javaScript = javaScriptIn(workbench);
@@ -314,15 +321,18 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     for (const o of cell.outputs || []) showOutput(view.output, o);
   }
 
+  // A line of the shell has its output with it.
+  const outputOf = (cell) => cell.output || views.get(cell.id)?.output;
+
   function collect(cell, o) {
     if (controls.receive(o)) return;
     const output = keepOutput(cell.outputs, o);
-    const view = views.get(cell.id);
-    if (view) showOutput(view.output, output, cell);
+    const under = outputOf(cell);
+    if (under) showOutput(under, output, cell);
   }
 
   function askInput(cell, prompt, answer) {
-    askIn(views.get(cell.id).output, prompt, (value) => {
+    askIn(outputOf(cell), prompt, (value) => {
       collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
       answer(value);
     });
@@ -602,7 +612,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const fileName = () => `${nb.name}.py`;
 
   async function runFile() {
-    if (running) { toast("The code is still running. Wait for it, or press Stop."); return; }
+    if (stillRunning()) return;
     const view = views.get(fileCell.id);
     const text = fileCell.source;
     // The output is what a run is for: it is brought into sight.
@@ -812,6 +822,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       restart: { run: () => restart() },
       "restart-run-all": { run: () => restartAndRun(nb.cells), when: () => cells() && !resting },
       variables: { run: () => panel.open("variables") },
+      shell: { run: () => { panel.open("variables"); shell.focus(); } },
       reference: { run: () => panel.open("reference") },
     };
   }
@@ -878,9 +889,15 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // ------------------------------------------------------------ running
 
+  // One thing runs at a time; asked for another, this says so.
+  function stillRunning() {
+    if (running) toast("The code is still running. Wait for it, or press Stop.");
+    return running;
+  }
+
   async function runCell(cell) {
     if (cell.kind === "text") { views.get(cell.id).write(); return true; }
-    if (running) { toast("A cell is still running. Wait for it, or press Stop."); return false; }
+    if (stillRunning()) return false;
     const { ok } = await carryOut(cell, async (handlers) => {
       if (cell.kind === "web") { await renderWeb(cell, views.get(cell.id)); return { ok: true, ms: 0 }; }
       if (cell.kind === "javascript") return javaScript.run(cell.source, handlers.onOutput);
@@ -925,6 +942,24 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return result;
   }
 
+  // A line of the shell (app/shell.js), on the notebook's names.
+  async function runLine(code, line) {
+    linesRunning++;
+    running = true;
+    pythonUsed = true;
+    syncStop();
+    try {
+      const { neverRan, why } = await engine.run({ kind: "python", code, number: line.number, own: ownIpynb(), shell: true },
+        { onOutput: (o) => collect(line, o), onInput: (prompt, answer) => askInput(line, prompt, answer) });
+      if (neverRan) ipynbChanged = true;
+      if (why) showOutput(line.output, { type: "note", text: why });
+    } finally {
+      linesRunning--;
+      running = linesRunning > 0;
+      syncStop();
+    }
+  }
+
   // Code that reads this notebook's own .ipynb finds it as it is now.
   function ownIpynb() {
     if (!own || !ipynbChanged || deleted) return null;
@@ -958,11 +993,11 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // ------------------------------------------------------------ the panel's own part, and what it asks
 
-  function drawVariables(box) {
-    if (!variables.length) { box.append(el("p", { class: "panel-note" }, "Names your code makes appear here after a cell runs.")); return; }
+  function showVariables(variables) {
+    if (!variables.length) { names.replaceChildren(el("p", { class: "panel-note" }, "Names your code makes appear here after a cell runs.")); return; }
     const table = el("table", { class: "var-table" });
     for (const v of variables) table.append(el("tr", {}, el("td", {}, v.name), el("td", {}, el("div", { class: "type" }, v.type), el("div", { class: "value" }, v.value))));
-    box.append(table);
+    names.replaceChildren(table);
   }
 
   // An example from the Reference goes into the cell being worked on when it
@@ -1114,6 +1149,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
         work.forget(nb.id).catch(() => {});
       } else keeper.flush();
       offSettings();
+      shell.dispose();
       javaScript.dispose();
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);

@@ -136,6 +136,8 @@ export const ACTIONS = [
   // The panel on the right, opened from the bar's right end, over the panel.
   { id: "variables", word: "Variables", owner: "panel", where: "The bar", place: { control: "variables" },
     also: "names values inspector" },
+  { id: "shell", word: "Shell", owner: "panel", where: "Variables, in the bar", place: { control: "variables" },
+    also: "repl console prompt terminal interactive try a line of python thonny idle" },
   { id: "reference", word: "Reference", owner: "panel", where: "The bar", place: { control: "reference" },
     also: "docs documentation help syntax examples cheat sheet" },
   { id: "settings", word: "Settings", owner: "panel", where: "The bar's right end", place: { control: "settings" },
