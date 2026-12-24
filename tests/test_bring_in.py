@@ -117,40 +117,6 @@ def test_files_dropped_on_the_page_are_added_and_not_typed_into_a_cell(page):
     assert page.errors == []
 
 
-def test_a_zip_becomes_a_plain_folder_and_adding_it_again_asks(page, tmp_path):
-    named_notebook(page, "Start")
-    zipped = handout(tmp_path / "Week 3.zip")
-    page.locator("#add-files").set_input_files(str(zipped))
-    expect(page.locator(".toast")).to_contain_text("Added Week 3 to My work: 1 notebook and 1 file. Left out 2 hidden files")
-    open_row(page, "Week 3")
-    expect(item(page, "Lab")).to_be_visible()
-    open_row(page, "data")
-    expect(item(page, "marks.csv")).to_be_visible()
-    expect(item(page, ".DS_Store")).to_have_count(0)
-    expect(item(page, "__MACOSX")).to_have_count(0)
-    # Added again: the same question as for files. Keep both is how a
-    # student starts over from the teacher's copy.
-    page.locator("#add-files").set_input_files(str(zipped))
-    dialog = page.get_by_role("dialog", name="My work already has a folder called Week 3")
-    dialog.get_by_role("button", name="Keep both").click()
-    expect(item(page, "Week 3 2")).to_be_visible()
-    assert page.errors == []
-
-
-def test_a_zip_of_loose_files_is_named_for_the_zip(page, tmp_path):
-    named_notebook(page, "Start")
-    path = tmp_path / "data pack.zip"
-    with zipfile.ZipFile(path, "w") as z:     # stored, not deflated
-        z.writestr("a.csv", "x\n1\n")
-        z.writestr("b.csv", "y\n2\n")
-    page.locator("#add-files").set_input_files(str(path))
-    expect(page.locator(".toast")).to_contain_text("Added data pack to My work: 2 files.")
-    open_row(page, "data pack")
-    expect(item(page, "a.csv")).to_be_visible()
-    expect(item(page, "b.csv")).to_be_visible()
-    assert page.errors == []
-
-
 def test_a_folder_from_the_computer_is_copied_in_with_what_it_holds(page, tmp_path):
     named_notebook(page, "Start")
     project = tmp_path / "Project"

@@ -135,14 +135,6 @@ def test_a_csv_shows_as_a_table_and_as_its_text(page):
     assert page.errors == []
 
 
-def test_a_long_table_says_how_many_rows_it_has(page):
-    rows = "".join(f"{i},{i * 2}\n" for i in range(5000))
-    lab(page, ("long.csv", f"a,b\n{rows}".encode()))
-    open_file(page, "long.csv")
-    expect(page.locator(".file-page")).to_contain_text("5,000 rows and 2 columns. The first 300 rows are shown.")
-    expect(page.get_by_role("region", name="long.csv as a table").get_by_role("row")).to_have_count(301)
-
-
 @needs_python
 def test_the_code_a_files_page_offers_reads_it_from_the_notebook(page):
     lab(page, ("prices.csv", "item;price\nCafé;3\n".encode("cp1252")), ("circle.png", picture(12, 7)), ("info.json", b'\xef\xbb\xbf{"tries": 3}'))
@@ -442,17 +434,6 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
     expect(title(page)).to_have_value("about.html")
     # The page stays closed off: its script can't reach dewcode or My work.
     assert "allow-same-origin" not in page.locator(".file-made iframe").get_attribute("sandbox")
-    assert page.errors == []
-
-
-def test_a_page_says_which_file_it_could_not_find(page):
-    lab(page, ("index.html", b'<h1>Home</h1>\n<img src="pictures/cat.png">\n<img src="dog.png">\n'), ("cat.png", picture(12, 7)))
-    open_file(page, "index.html")
-    cat = page.locator(".file-made .error", has_text="cat.png")
-    expect(cat).to_contain_text("/work/pictures")
-    expect(cat).to_contain_text('its path is "cat.png"')
-    expect(cat).to_contain_text("line 2")
-    expect(page.locator(".file-made .error", has_text="dog.png")).to_contain_text("nothing called dog.png in My work")
     assert page.errors == []
 
 

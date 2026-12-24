@@ -3,6 +3,7 @@ somewhere to try it. No Python needed. The clips are made by
 tools/record_clips.py."""
 
 import json
+import re
 
 from conftest import ROOT
 from playwright.sync_api import expect
@@ -11,17 +12,19 @@ BUDGET = 5 * 1024 * 1024   # bytes, all the clips together
 MOST = 500 * 1024          # and any one file
 
 
-def features(page):
-    return page.evaluate("async () => (await import('/app/features.js')).FEATURES.flatMap((g) => g.features)")
+def features():
+    """Each feature on the page, read from the code: [{ id, tour, show, start }]."""
+    lines = re.findall(r'^    \{ id: "\w+", title: .*\},$', (ROOT / "app" / "features.js").read_text(), re.M)
+    assert len(lines) > 10
+    return [dict(re.findall(r'\b(id|tour|show|start): "([^"]+)"', line)) for line in lines]
 
 
 def playing(page):
     return page.evaluate("[...document.querySelectorAll('.clip video')].filter((v) => !v.paused).length")
 
 
-def test_every_feature_has_its_clip_and_they_are_light(page):
-    page.goto("#/about")
-    names = {f"{f['id']}.{end}" for f in features(page) for end in ("webm", "mp4", "webp")}
+def test_every_feature_has_its_clip_and_they_are_light():
+    names = {f"{f['id']}.{end}" for f in features() for end in ("webm", "mp4", "webp")}
     there = {f.name: f.stat().st_size for f in (ROOT / "clips").iterdir()}
     assert names == set(there), "run: python tools/record_clips.py"
     assert all(0 < size < MOST for size in there.values()), there
@@ -55,16 +58,19 @@ def test_nothing_moves_for_someone_who_asked_for_less_motion_until_they_press_pl
     assert playing(page) == 1
 
 
-def test_each_feature_leads_to_somewhere_to_try_it(page):
-    page.goto("#/features")
+def test_each_feature_names_somewhere_to_try_it_that_is_there():
     tour = json.loads((ROOT / "notebooks" / "tour.ipynb").read_text())
     headings = [line.lstrip("# ") for c in tour["cells"] if c["cell_type"] == "markdown" for line in "".join(c["source"]).splitlines() if line.startswith("#")]
-    actions = page.evaluate("async () => (await import('/app/actions.js')).ACTIONS.map((a) => a.id)")
-    for f in features(page):
-        assert f.get("tour") or f.get("show") or f.get("start"), f["id"]
+    actions = re.findall(r'^  \{ id: "([\w-]+)"', (ROOT / "app" / "actions.js").read_text(), re.M)
+    for f in features():
+        assert f.keys() & {"tour", "show", "start"}, f["id"]
         assert f.get("tour") in [None, *headings], f["id"]
         assert f.get("show") in [None, *actions], f["id"]
-        assert not f.get("start") or (ROOT / "examples" / f["start"]).exists(), f["id"]
+        assert "start" not in f or (ROOT / "examples" / f["start"]).exists(), f["id"]
+
+
+def test_a_feature_leads_to_its_place_in_the_tour_and_to_where_to_press(page):
+    page.goto("#/features")
     sort = page.get_by_role("region", name="Put your work in folders")
     sort.get_by_role("link", name="Practise in the Tour").click()
     expect(page.locator(".cell.current h2").first).to_have_text("Files and folders")

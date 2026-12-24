@@ -28,7 +28,7 @@ The code is in four layers. Each uses only the ones before it.
 
 | Layer | What it knows | Files in `app/` |
 |---|---|---|
-| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `fileview` `pythonlines` `zip` `words` `config` |
+| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `fileview` `pythonlines` `topics` `colours` `zip` `words` `config` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
 | **Running** | Code: Python's worker, and the closed-off frame for JavaScript | `engine` `javascript`, with `engine/worker.js` and `python/` |
 | **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |

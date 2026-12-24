@@ -133,7 +133,13 @@ def test_the_reference_opens_on_the_current_cells_language_and_finds(page):
         assert "join" in shown.nth(i).text_content().lower()
     search.fill("nothing has this word")
     expect(page.locator(".ref-none")).to_be_visible()
+    # Enter opens the first topic found; clearing the search keeps it open, in its place.
+    search.fill("join")
+    search.press("Enter")
+    expect(page.locator(".ref-entry[open] summary")).to_be_focused()
+    first = page.locator(".ref-entry[open] h4").inner_text()
     search.fill("")
+    expect(page.locator(".ref-index .ref-entry[open] h4")).to_have_text(first)
     # Once the reader picks a language it stays, whatever cell they are in.
     page.locator(".ref-languages button", has_text="JavaScript").click()
     page.get_by_role("tab", name="Settings").click()
@@ -163,45 +169,12 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     # The colour picker's hex goes into that cell's CSS, at the cursor.
     open_topic(page, "Picking a colour")
     page.locator(".colour-typed").fill("teal")
+    expect(page.locator(".colour-forms")).to_contain_text("rgb(0, 128, 128)")
+    page.locator(".colour-typed").fill("not a colour")
+    expect(page.locator(".colour-typed")).to_have_attribute("aria-invalid", "true")
     page.get_by_role("button", name="Insert the hex code").click()
     expect(css).to_contain_text("#008080")
     expect(page.locator(".cell")).to_have_count(2)
-
-
-def test_the_colour_picker_gives_each_form_and_the_nearest_name(page):
-    page.goto("#/reference")
-    page.locator(".ref-languages button", has_text="HTML & CSS").click()
-    open_topic(page, "Picking a colour")
-    typed = page.locator(".colour-typed")
-    typed.fill("#2a7f62")
-    forms = page.locator(".colour-forms")
-    expect(forms).to_contain_text("rgb(42, 127, 98)")
-    expect(forms).to_contain_text("hsl(160, 50%, 33%)")
-    expect(forms).to_contain_text("Nearest name")
-    expect(page.locator(".colour-sample")).to_contain_text("White text reads best")
-    page.get_by_role("button", name="Copy the rgb() form").click()
-    expect(page.locator(".toast")).to_have_text("Copied rgb(42, 127, 98)")
-    assert page.evaluate("navigator.clipboard.readText()") == "rgb(42, 127, 98)"
-    typed.fill("rebeccapurple")
-    expect(forms).to_contain_text("#663399")
-    typed.fill("not a colour")
-    expect(typed).to_have_attribute("aria-invalid", "true")
-    expect(forms).to_contain_text("#663399")
-
-
-def test_the_reference_page_shows_every_language_with_copy_but_no_insert(page):
-    page.goto("#/reference")
-    for ref_id, label in (("python", "Python"), ("sql", "SQL"), ("javascript", "JavaScript"), ("web", "HTML & CSS")):
-        page.locator(".ref-languages button", has_text=label).click()
-        sections = parse(FILES[ref_id])
-        expect(page.locator(".ref-section")).to_have_count(len(sections))
-        # Every topic's name is in view, under its section's name.
-        expect(page.locator(".ref-entry summary h4")).to_have_count(sum(len(s["entries"]) for s in sections))
-        # Every example is coloured as a cell would colour it.
-        assert page.locator(".ref-code span[class^=tok-]").count() > 10
-    # Closed topics hide their buttons from roles, so count them as elements.
-    assert page.locator("button[aria-label='Insert this example']").count() == 0
-    assert page.locator("button[aria-label='Copy this example']").count() > 0
 
 
 def test_a_text_cell_opens_only_from_its_edit_button(page):
@@ -233,36 +206,3 @@ def test_a_text_cell_opens_only_from_its_edit_button(page):
     cell.locator(".cell-prose").focus()
     page.keyboard.press("Enter")
     expect(cell.locator(".cm-content")).to_be_focused()
-
-
-def test_searching_puts_the_section_named_first_then_the_topics_named(page):
-    page.goto("#/reference")
-    search = page.get_by_role("searchbox", name="Find in the Python reference")
-    search.fill("list")
-    groups = page.locator(".ref-results .ref-section h3")
-    # The section called Lists, whole, before anything that only mentions lists.
-    expect(groups.first).to_have_text("Lists")
-    expect(page.locator(".ref-named .ref-entry")).to_have_count(4)
-    expect(groups.nth(1)).to_have_text("Also with \u201clist\u201d")
-    # Of the rest, a topic named for it comes before one that only says it,
-    # each with its section's name.
-    first = page.locator(".ref-also .ref-entry").first
-    expect(first.locator("h4")).to_have_text("for over a list")
-    expect(first.locator(".ref-where")).to_have_text("Loops")
-    # A topic found only in its example's code shows only when nothing else is:
-    # nearly every example says print().
-    search.fill("print")
-    expect(page.locator(".ref-results .ref-entry h4").first).to_have_text("print()")
-    assert page.locator(".ref-results .ref-entry").count() < 6
-    # A word is found where a word starts: "list" is not in "enlist".
-    search.fill("ist")
-    expect(page.locator(".ref-none")).to_be_visible()
-    # Enter opens the first topic found; clearing the search keeps it open, in its place.
-    search.fill("sorting")
-    search.press("Enter")
-    topic = page.locator(".ref-entry[open]")
-    expect(topic.locator("summary")).to_be_focused()
-    search.fill("")
-    expect(page.locator(".ref-index")).to_be_visible()
-    expect(page.locator(".ref-index .ref-entry[open] h4")).to_have_text("Sorting")
-    assert page.errors == []

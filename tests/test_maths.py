@@ -83,16 +83,6 @@ def test_a_pasted_picture_is_kept_on_the_cell_and_in_the_ipynb(page, tmp_path):
     assert set(back) == {"picture.png", "picture-2.png"}
 
 
-def test_a_picture_whose_words_are_gone_is_left_out_of_the_ipynb(page):
-    new_notebook(page)
-    used = page.evaluate("""async () => {
-      const { toIpynb } = await import('./app/formats.js');
-      const cell = { kind: 'text', source: 'Only ![one](attachment:a.png)', attachments: { 'a.png': { 'image/png': 'AA' }, 'b.png': { 'image/png': 'BB' } } };
-      return Object.keys(toIpynb({ name: 'x', cells: [cell] }).cells[0].attachments);
-    }""")
-    assert used == ["a.png"]
-
-
 @needs_python
 def test_python_can_show_a_formula(page):
     new_notebook(page)

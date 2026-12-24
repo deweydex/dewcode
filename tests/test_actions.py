@@ -3,66 +3,13 @@ the menus and Find; Python's chip; Help at the column's foot; Settings at the
 bar's right end;
 right-click on a cell; and Show me, which opens where an action lives."""
 
-from helpers import add_cell, new_notebook, open_settings, settings_button
+from helpers import add_cell, new_notebook, settings_button
 from mywork import find, item, named_notebook, option
 from playwright.sync_api import expect
 
 
 def menu_words(page):
     return [t.split("\n")[0] for t in page.locator(".menu [role=menuitem]").all_inner_texts()]
-
-
-def test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help(page):
-    new_notebook(page)
-    # No Restart button or status line in the bar: one chip for Python.
-    expect(page.locator(".bar [data-panel=settings]")).to_have_count(0)
-    expect(page.locator(".bar").get_by_role("button", name="Restart", exact=True)).to_have_count(0)
-    chip = page.locator(".python-chip")
-    chip.click()
-    expect(page.locator(".menu .menu-note")).not_to_be_empty()
-    assert menu_words(page) == ["Restart Python", "Restart and run all"]
-    page.keyboard.press("Escape")
-    # Help is a small menu: the Tour, Keys and Find, then dewcode's own pages.
-    foot = page.locator(".column-foot")
-    foot.get_by_role("button", name="Help").click()
-    assert menu_words(page) == ["Tour", "Keys", "Find", "What dewcode can do", "Teach with dewcode", "About dewcode"]
-    # At the foot of the window, a menu opens upwards, to be seen whole.
-    expect(page.locator(".menu")).to_be_in_viewport(ratio=1)
-    page.get_by_role("menuitem", name="Find").click()
-    expect(page.get_by_role("combobox")).to_be_focused()
-    page.keyboard.press("Escape")
-    # Settings opens the panel on the right, and shows pressed while it's open.
-    open_settings(page)
-    expect(page.get_by_role("tab", name="Settings")).to_have_attribute("aria-selected", "true")
-    expect(foot.get_by_role("button", name="Settings")).to_have_count(0)
-    expect(settings_button(page)).to_have_attribute("aria-expanded", "true")
-    # From a page with no notebook, Settings opens the newest notebook at Settings.
-    page.goto("#/reference")
-    open_settings(page)
-    expect(page.get_by_role("tab", name="Settings")).to_have_attribute("aria-selected", "true")
-    assert page.errors == []
-
-
-def test_a_notebooks_row_and_the_bar_say_the_same_words(page):
-    named_notebook(page, "Lab")
-    add_cell(page, "python", "x = 1")
-    item(page, "Lab").locator(":scope > .tree-row .column-more").click()
-    row = menu_words(page)
-    page.keyboard.press("Escape")
-    assert row[2:] == ["Rename", "Duplicate", "Move to…", "Download or share…", "Delete"]
-    # The bar's ⋯ is the row's menu, with what acts on the whole notebook above it.
-    page.get_by_role("button", name="More for this notebook").click()
-    bar = menu_words(page)
-    assert bar[0] == "Clear all outputs"
-    assert bar[-5:] == row[-5:]
-    page.get_by_role("menuitem", name="Duplicate").click()
-    expect(page.locator(".toast")).to_have_text("Duplicated Lab as Lab copy.")
-    expect(item(page, "Lab copy")).to_be_visible()
-    # A cell's ⋯ keeps Add a cell below…, and says Duplicate too.
-    page.locator(".cell .cell-more").first.click()
-    words = menu_words(page)
-    assert "Add a cell below…" in words and "Duplicate" in words and "Make a copy" not in words
-    assert page.errors == []
 
 
 def test_right_click_on_a_cell_opens_its_menu_but_code_keeps_the_browsers(page):

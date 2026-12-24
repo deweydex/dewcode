@@ -16,9 +16,8 @@ from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 import dewcode_modules as modules
-from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run, until
+from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run
 from mywork import add_files, item, move_to, named_notebook, new_folder, notebook_here, open_row, row_menu
-from realfolder import STAND_IN, look, start, write
 
 
 class Notebook:
@@ -320,25 +319,6 @@ def test_a_module_deleted_or_moved_after_import_says_where_it_is_and_offers_no_r
     expect(page.locator(".nb-where")).to_have_text("/work/Week three/")
     run(page, cell)
     expect(notices(page)).to_have_count(0)
-    assert page.errors == []
-
-
-@needs_python
-def test_a_module_changed_in_the_folder_on_the_computer_is_caught(page):
-    page.add_init_script(STAND_IN)
-    start(page)
-    write(page, "tools.py", "X = 1\n")
-    look(page)
-    expect(item(page, "tools.py")).to_be_visible()
-    cell = run(page, add_cell(page, "python", "import tools\ntools.X"))
-    expect(notices(page)).to_have_count(0)
-    write(page, "tools.py", "X = 2\n")
-    look(page)
-    until(page, "async (text) => (await mine.text('tools.py')) === text", "X = 2\n")
-    run(page, cell)
-    expect(notice_of(cell)).to_contain_text("tools.py")
-    notice_of(cell).get_by_role("button").click()
-    expect(cell.locator(".output")).to_have_text("2", timeout=PYTHON_START)
     assert page.errors == []
 
 

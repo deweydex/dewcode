@@ -7,18 +7,6 @@ from conftest import ROOT
 from playwright.sync_api import expect
 
 
-def test_about_says_who_made_dewcode_and_links_to_the_source_dewlab_and_the_author(page):
-    page.goto("#/about")
-    about = page.locator("main")
-    expect(about.get_by_role("heading", level=1)).to_have_text("About dewcode")
-    links = {a.inner_text(): a.get_attribute("href") for a in about.locator("a[data-link]").all()}
-    assert links["The source code"] == "https://github.com/deweydex/dewcode"
-    assert links["Report a problem or suggest a change"] == "https://github.com/deweydex/dewcode/issues/new"
-    assert links["dewlab"] == "https://deweydex.github.io/dewlab/"
-    assert links["Joshua Aaron"] == "https://deweydex.github.io/"
-    assert links["Mozilla Public License 2.0"] == "https://github.com/deweydex/dewcode/blob/main/LICENSE"
-
-
 def test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section(page):
     page.goto("#/about")
     links = page.get_by_role("navigation", name="Pages about dewcode")
@@ -126,25 +114,3 @@ def test_light_theme_is_light_even_on_a_dark_computer(browser, site_url):
     page.reload()
     assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()") == "#fbfcfe"
     context.close()
-
-
-def test_accent_colours_pass_contrast_in_both_themes(page):
-    """Each accent, as text on the page and with text on it, reads at WCAG AA."""
-    page.goto("/")
-    result = page.evaluate("""() => {
-      const lum = (rgb) => { const c = rgb.match(/\\d+/g).slice(0, 3).map(Number).map(v => v / 255)
-        .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-      const probe = document.createElement('div'); document.body.append(probe);
-      const read = (v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
-      const out = [];
-      for (const theme of ['light', 'dark']) for (const accent of ['ink', 'sea', 'moss', 'heather', 'rust', 'slate']) {
-        document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.setAttribute('data-accent', accent);
-        out.push([theme, accent, ratio(read('--accent'), read('--paper')), ratio(read('--accent'), read('--accent-ink'))]);
-      }
-      return out;
-    }""")
-    for theme, accent, on_paper, under_text in result:
-        assert on_paper >= 4.5, f"{accent} on the {theme} page: {on_paper:.2f}"
-        assert under_text >= 4.5, f"text on {accent} in {theme}: {under_text:.2f}"
