@@ -11,7 +11,7 @@ import { pathIn } from "./addresses.js";
 import { pageZip } from "./handin.js";
 import { openDownloadDialog } from "./download.js";
 import { sanitize } from "./sanitize.js";
-import { newCell } from "./store.js";
+import { newCell, newId, getNotebook } from "./store.js";
 import * as work from "./work.js";
 import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
@@ -20,6 +20,7 @@ import { el, icon, menu, toast, ask, download, slug } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { offerOnce } from "./keep.js";
+import { saver } from "./saver.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
@@ -75,14 +76,17 @@ function pictureName(cell, fileName, type) {
 // buttons, and its right end, for the sidebar button.
 // library: the column on the left (library.js), which this fills with headings
 // and lends Python to, so the files it adds go where Python sees them.
-export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "own", onCopy, library = null }) {
+const sameCells = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// unsaved: the notebook as another page left it, with something in it that
+// couldn't be saved, which this page goes on trying to save.
+export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "own", unsaved = false, onCopy, library = null }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
   const views = new Map();          // cell id -> { root, editors, output, ... }
   let current = null;
   let runCounter = 0;
-  let saveTimer = null;
   let running = false;
   let stopAll = false;
   let variables = [];
@@ -152,8 +156,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   });
   const savedNote = el("p", { class: "saved-note", "aria-live": "polite" }, mode === "own" ? savedWords(notebook.id) || "" : "");
   // Kept in a folder on the computer, it is saved once it is there.
-  const showSaved = () => { if (own && !unsaved && !saving && savedWords(notebook.id)) savedNote.textContent = savedWords(notebook.id); };
-  const offFolder = onFolderChange(() => showSaved());
+  const offFolder = onFolderChange(() => keeper.saySaved());
   // Where the code runs, as a path, over the title: the folder code's own
   // paths start from.
   const whereLine = el("p", { class: "nb-where" }, el("code", { "data-tip": "The folder this notebook's code runs in" }, runsAt()));
@@ -168,13 +171,14 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     if (!own || deleted) return;
     const item = work.get(nb.id);
     if (!item) return;
-    if (item.deleted) { deleted = true; clearTimeout(saveTimer); return; }
+    if (item.deleted) { deleted = true; keeper.stop(); return; }
     whereLine.firstChild.textContent = runsAt();
     if (item.name !== savedName) {
       savedName = nb.name = item.name;
       if (document.activeElement !== nameInput) nameInput.value = item.name;
       if (!resting) sayName();
     }
+    look();
   });
   function sayName() {
     document.title = `${nb.name} · dewcode`;
@@ -246,7 +250,6 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     sayName();
     if (!library) return;
     library.onKeep = () => openKeepDialog();
-    library.notebookOnShow = () => (mode === "own" && !deleted ? nb : null);
     library.onHeading = (i) => goToHeading(i);
     library.onSettings = () => { openPanel("settings"); focusTab(sidebar); };
   }
@@ -255,7 +258,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
     document.querySelector(".menu")?.remove();
     barTools.style.marginLeft = "";
-    if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.notebookOnShow = null; library.settingsShown(false); }
+    if (library) { library.onHeading = null; library.onKeep = null; library.onSettings = null; library.settingsShown(false); }
     mastheadEnd.replaceChildren();
     installSlot?.replaceChildren();
   }
@@ -270,35 +273,65 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
 
   // ------------------------------------------------------------ saving
 
-  let unsaved = false;   // a change made since the last save
-  let saving = 0;        // saves on their way to the store, not yet written
-  let deleted = false;   // deleted from the column while open: never save it again
+  let deleted = false;   // deleted from the column while open: never saved again
+  const mark = newId();
+  const newName = () => (nb.name === savedName ? null : nb.name);
+  const keeper = saver({
+    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells, format: 1 }), holds: () => nb,
+    say: (words) => { savedNote.textContent = words; }, saved: () => savedWords(nb.id),
+    write: async (body) => {
+      const name = newName();
+      nb.written = await work.save(nb.id, body, { known: nb.written, by: mark, name });
+      if (name) savedName = name;
+    },
+    atOnce: async (body) => { nb.written = await work.saveAtOnce(nb.id, body, { by: mark, name: newName() }); },
+    done: () => {
+      if (disposed) return;
+      offerOnce();
+      look();
+    },
+  });
   function scheduleSave() {
     ipynbChanged = true;
-    if (mode !== "own" || deleted) return;
-    unsaved = true;
-    clearTimeout(saveTimer);
-    savedNote.textContent = "Saving…";
-    saveTimer = setTimeout(save, 500);
+    if (own && !deleted) keeper.changed();
   }
 
-  async function save() {
-    clearTimeout(saveTimer);
-    if (mode !== "own" || deleted) return;
-    unsaved = false;
-    saving++;
-    try {
-      const name = nb.name;
-      nb.updated = await work.saveNotebook(nb);
-      if (work.get(nb.id)?.name === name) savedName = name;
-      offerOnce();
-    } catch (err) {
-      savedNote.textContent = "Not saved";
-      toast(`The notebook couldn't be saved (${err.message}). Download a copy with Download or share.`, { timeout: 0 });
-    } finally {
-      saving--;
-    }
-    if (savedNote.textContent !== "Not saved") showSaved();
+  // Written by something else (another tab, code, the folder on the computer):
+  // the cells that changed are drawn again where they are, and Python keeps
+  // what it knows. Something typed here and not yet saved comes first, and so
+  // does a cell that is running: the save after it finds the change, and both
+  // are kept.
+  async function look() {
+    const behind = () => own && !disposed && !deleted && !keeper.pending() && !running && !widgetCalls && work.get(nb.id)?.written !== nb.written;
+    if (!behind()) return;
+    const newer = await getNotebook(nb.id).catch(() => null);
+    if (!newer || !behind()) return;
+    nb.written = newer.written;
+    if (sameCells(nb.cells, newer.cells)) return;
+    const [asFile, at] = [!!file, window.scrollY];
+    if (asFile) showCells();
+    const mine = new Map(nb.cells.map((cell) => [cell.id, cell]));
+    const focused = current && views.get(current.id)?.root.contains(document.activeElement);
+    nb.cells = newer.cells.map((cell) => {
+      const old = mine.get(cell.id);
+      mine.delete(cell.id);
+      if (!old) return cell;
+      if (!sameCells(old, cell)) {
+        dropView(old);
+        for (const key of Object.keys(old)) delete old[key];
+        Object.assign(old, cell);
+      }
+      return old;
+    });
+    for (const gone of mine.values()) { dropView(gone); modulesUsed(gone, []); }
+    if (current && !nb.cells.includes(current)) current = null;
+    layout();
+    if (current) views.get(current.id).root.classList.add("current");
+    if (asFile) showFile();
+    else if (focused && current && document.activeElement === document.body) focusCell(current);
+    if (!resting) window.scrollTo(0, at);
+    ipynbChanged = true;
+    keeper.sayNews("Changed somewhere else just now, and shown as it is.");
   }
 
   // ------------------------------------------------------------ JavaScript cells
@@ -864,10 +897,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     // A cell the file changed is drawn again; the rest are as they were left.
     for (const { cell, source, css, js } of cells.were) {
       if (nb.cells.includes(cell) && cell.source === source && cell.css === css && cell.js === js) { showCount(cell); continue; }
-      views.get(cell.id)?.editors.forEach((v) => v.destroy());
-      views.delete(cell.id);
-      webFrames.delete(cell.id);
-      forgetWidgets(cell);
+      dropView(cell);
     }
     layout();
     if (at) setCurrent(at.cell);
@@ -1000,14 +1030,18 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
     return cell;
   }
 
-  function removeCell(cell) {
-    const index = nb.cells.indexOf(cell);
-    nb.cells.splice(index, 1);
-    const view = views.get(cell.id);
-    view?.editors.forEach((v) => v.destroy());
+  // What the page made for a cell goes: it was deleted, or is to be drawn afresh.
+  function dropView(cell) {
+    views.get(cell.id)?.editors.forEach((v) => v.destroy());
     views.delete(cell.id);
     webFrames.delete(cell.id);
     forgetWidgets(cell);
+  }
+
+  function removeCell(cell) {
+    const index = nb.cells.indexOf(cell);
+    nb.cells.splice(index, 1);
+    dropView(cell);
     modulesUsed(cell, []);
     if (current === cell) current = null;
     layout();
@@ -1099,11 +1133,7 @@ export function openNotebook({ main, masthead, mastheadEnd, notebook, mode = "ow
   function changeKind(cell, kind) {
     const before = cell.kind;
     if (kind === before) return;
-    const view = views.get(cell.id);
-    view?.editors.forEach((v) => v.destroy());
-    views.delete(cell.id);
-    webFrames.delete(cell.id);
-    forgetWidgets(cell);
+    dropView(cell);
     modulesUsed(cell, []);
     cell.kind = kind;
     if (kind === "web" && cell.css == null) cell.css = "";
@@ -1877,16 +1907,6 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
 
   layout();
   if (nb.cells.length) setCurrent(nb.cells[0]);
-  // Leaving the page: what is unsaved is written at once, since a save that
-  // waits its turn may not start before the page has gone.
-  const saveIfChanged = () => {
-    if (!(unsaved || saving) || mode !== "own" || deleted) return;
-    unsaved = false;
-    clearTimeout(saveTimer);
-    work.saveAtOnce(nb).catch(() => {});
-  };
-  window.addEventListener("beforeunload", saveIfChanged);
-  window.addEventListener("pagehide", saveIfChanged);
 
   // On a wide window the bar's group starts where the title starts, so Run
   // all sits over the notebook it runs. It follows the page as the column
@@ -1944,6 +1964,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     editor.focus();
   }
 
+  if (unsaved) scheduleSave(); else look();
   return {
     notebook: nb,
     engine,
@@ -1953,12 +1974,9 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     headings: () => outlineNow().map((h) => h.text),
     // For the cell in the band under the mark (app/firstcell.js).
     draw: (container, output) => appendOutput(container, output),
-    // For the folder on the computer (app/folder.js): whether code is running,
-    // whether something typed is still to be saved, and saving it now.
     own: () => own && !deleted,
+    // Whether code is running, for the folder on the computer (app/folder.js).
     busy: () => running || widgetCalls > 0,
-    unsaved: () => own && !deleted && (unsaved || saving > 0),
-    flush: async () => { if (own && unsaved && !deleted) await save(); },
     // A file opened from the column shows in this page's place. The notebook
     // isn't left: it waits, hidden, with its Python alive, its outputs and
     // its place, and comes back as it was. While it waits, its Stop and its
@@ -1971,7 +1989,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       resting = true;
       sidebar.replaceChildren();
       sidebar.id = "";
-      if (unsaved) save();
+      keeper.flush();
       workbench.hidden = true;
     },
     wake() {
@@ -1993,8 +2011,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       const { stop, restart: again } = notebookHandlers();
       return { stop, restart: again };
     }, openMenu: () => { pythonMenu(pythonChip); return true; }, stop: stopButton }),
-    // replaced: the notebook in the store is newer than the one on the page.
-    dispose({ replaced = false } = {}) {
+    dispose() {
       if (disposed) return;
       disposed = true;
       resized.disconnect();
@@ -2004,17 +2021,12 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a
       // notebook doesn't make it the newest.
-      if (replaced) clearTimeout(saveTimer);
-      else if (mode === "own" && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
-        clearTimeout(saveTimer);
+      if (own && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
+        keeper.stop();
         work.forget(nb.id).catch(() => {});
-      } else if (unsaved) {
-        save();
-      }
+      } else keeper.flush();
       offSettings();
       window.removeEventListener("message", onFrameMessage);
-      window.removeEventListener("beforeunload", saveIfChanged);
-      window.removeEventListener("pagehide", saveIfChanged);
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
       offWork();

@@ -7,7 +7,7 @@
 // The notebook the file was opened from waits behind this page with its
 // Python alive (rest() and wake() in notebook.js). Its Stop and its Python's
 // chip are lent to this page's bar, and what is typed here goes to its Python
-// at each save (work.saveFile), so the next cell run there sees it.
+// at each save (work.save), so the next cell run there sees it.
 //
 // What is typed is never lost silently, and a file is never changed by being
 // looked at: it is written only once something was typed; a file that isn't
@@ -17,13 +17,14 @@
 import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
 import { referenceView } from "./reference.js";
 import { renderMarkdown, typeset } from "./markdown.js";
-import { getContent } from "./store.js";
+import { getContent, newId } from "./store.js";
 import * as work from "./work.js";
 import { drawSidebar, focusTab, settingsPanel, sidebarHandle } from "./notebook.js";
 import { el, icon, menu, toast } from "./ui.js";
 import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { savedWords, onFolderChange } from "./folder.js";
+import { saver } from "./saver.js";
 import { pageView, isPage } from "./pageview.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import {
@@ -42,7 +43,6 @@ const COLUMNS = 100;
 
 const number = (n) => n.toLocaleString("en");
 const count = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
-const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 // The ways a file is seen, by kindOf()'s view: the word on the switch, and its tip.
 const VIEWS = {
@@ -62,15 +62,15 @@ const HINTS = {
 const REFERENCE_FOR = { py: "python", sql: "sql", js: "javascript", html: "web", htm: "web", css: "web" };
 const TAKES = { python: ["python"], sql: ["sql"], javascript: ["javascript"], html: ["html"], css: ["css"] };
 
-// item: the file's record. bytes: what it holds. notebook: what the notebook
-// it was opened from lends (lent() in notebook.js) with its address as hash,
-// or null.
-export function openFile({ main, masthead, mastheadEnd, item, bytes, library, notebook = null }) {
+// item: the file's record. bytes: what it holds, and written the name of that
+// writing (app/work.js). unsaved: another page left them so and couldn't save
+// them, which this page goes on trying to do. notebook: what the notebook it
+// was opened from lends (lent() in notebook.js) with its address as hash, or null.
+export function openFile({ main, masthead, mastheadEnd, item, bytes, written = item.written, unsaved = false, library, notebook = null }) {
   const id = item.id;
   let name = item.name;
   let from = notebook;
-  let base = bytes;              // what the store holds, as far as this page knows
-  let seen = item.updated;       // and when that was written
+  let base = bytes;              // what the file held when it was last read or saved
   let kind = kindOf(name);
   let words = null;              // { text, encoding, safe }, or null when the file isn't words
   let text = "";                 // the words as the editor has them, a new line as \n
@@ -79,9 +79,6 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
   let editor = null;
   let made = null;               // the page an .html file makes, under its text
   const urls = [];
-  let unsaved = false;
-  let saving = null;             // the save on its way, as a promise
-  let saveTimer = null;
   let changedHere = false;       // something was typed on this visit
   let byUs = false;              // the editor is being changed by the page, not the student
   let disposed = false;
@@ -185,7 +182,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
     else if (kind.view === "picture") body.replaceChildren(...pictureView());
     else if (kind.view === "sound" || kind.view === "film") body.replaceChildren(playView());
     else body.replaceChildren(...otherView());
-    saySaved();
+    keeper.saySaved();
   }
 
   function setView(way, { focus = false } = {}) {
@@ -233,53 +230,26 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
 
   function edited() {
     changedHere = true;
-    unsaved = true;
-    savedNote.textContent = "Saving…";
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => save(), 500);
+    keeper.changed();
     if (kind.view === "words") sayHeadings();
   }
 
-  const typed = () => withEndings(words.text, text);   // with the file's own line endings
-
-  // Saves are made one at a time, each of all that is typed by then.
-  async function save() {
-    clearTimeout(saveTimer);
-    if (saving) { await saving; if (!unsaved) return; }
-    if (!unsaved || looking) return;
-    unsaved = false;
-    const holds = typed();
-    const now = writeWords(holds, words.encoding);
-    let failed = false;
-    saving = (async () => {
-      try {
-        const when = await work.saveFile(id, now, base);
-        if (when === null) return;   // deleted meanwhile
-        base = now;
-        words = { ...words, text: holds };
-        seen = when;
-      } catch (err) {
-        failed = true;
-        unsaved = true;
-        savedNote.textContent = "Not saved";
-        toast(`${name} couldn't be saved (${err.message}). Copy what you've written, or press Download in its ⋯ menu.`, { timeout: 0 });
-      } finally {
-        saving = null;
-      }
-    })();
-    await saving;
-    if (disposed || failed) return;
-    made?.draw();
-    showReading();
-    saySaved();
-    look();
-  }
-
-  function saySaved(words = null) {
-    if (words) { savedNote.textContent = words; return; }
-    if (unsaved || saving) return;
-    if (savedWords(id)) savedNote.textContent = savedWords(id);
-  }
+  // What is typed, as the file's bytes: its own line endings and encoding.
+  const typed = () => writeWords(withEndings(words.text, text), words.encoding);
+  const kept = (bytes) => { base = bytes; words = readWords(bytes) || words; };
+  const mark = newId();
+  const keeper = saver({
+    id, name: () => name, body: typed, holds: () => ({ bytes: typed(), written }),
+    say: (now) => { savedNote.textContent = now; }, saved: () => savedWords(id),
+    write: async (bytes) => { written = await work.save(id, bytes, { known: written, by: mark }); kept(bytes); },
+    atOnce: async (bytes) => { written = await work.saveAtOnce(id, bytes, { by: mark }); kept(bytes); },
+    done: () => {
+      if (disposed) return;
+      made?.draw();
+      showReading();
+      look();
+    },
+  });
 
   // ------------------------------------------------------------ changed from elsewhere
 
@@ -295,23 +265,27 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       name = now.name;
       if (document.activeElement !== nameInput) nameInput.value = name;
       document.title = `${name} · dewcode`;
-      if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) { flush().then(() => { if (!disposed) { view = null; reference = null; draw(); renderSidebar(); } }); }
+      if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) {
+        if (keeper.pending()) base = typed();
+        view = null;
+        reference = null;
+        draw();
+        renderSidebar();
+      }
     }
     showReading();
     look();
   });
-  const offBoth = work.onBothKept(({ id: which, name: kept, other }) => {
-    if (which !== id) return;
-    toast(`${kept} was changed somewhere else while you were writing in it. Both are kept: ${kept} is yours, and ${other} is the other one.`, { timeout: 0 });
-  });
 
   async function look() {
-    const now = work.get(id);
     // Something typed and not yet saved: saving it finds the change, and keeps both.
-    if (disposed || !work.isLive(now) || now.updated === seen || unsaved || saving) return;
-    seen = now.updated;
+    const behind = () => !disposed && !keeper.pending() && work.isLive(work.get(id)) && work.get(id).written !== written;
+    if (!behind()) return;
+    const now = work.get(id).written;
     const there = await getContent(id).catch(() => null);
-    if (disposed || !there || unsaved || saving || same(there, base)) return;
+    if (!there || !behind()) return;
+    written = now;
+    if (work.same(there, base)) return;
     const was = { ways: !!words, looking };
     base = there;
     const read = kind.text ? readWords(base) : null;
@@ -328,7 +302,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       showReading();
       made?.draw();
     } else draw();
-    saySaved(changedHere ? "Changed somewhere else just now, and shown as it is. Undo brings back what was here." : "Changed somewhere else just now, and shown as it is.");
+    keeper.sayNews(`Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`);
   }
 
   // ------------------------------------------------------------ a table
@@ -509,14 +483,13 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
     barTools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
   };
   const showWhere = () => { whereLine.firstChild.textContent = `${work.folderPath(work.get(id)?.parent ?? null)}/`; };
-  const offFolder = onFolderChange(() => saySaved());
+  const offFolder = onFolderChange(() => keeper.saySaved());
   const resized = new ResizeObserver(() => requestAnimationFrame(alignBar));
   document.title = `${name} · dewcode`;
   installSlot?.replaceChildren(installBarButton());
   mastheadEnd.replaceChildren(panelButton);
   library.onHeading = goToHeading;
   library.onSettings = () => { openPanel("settings"); focusTab(sidebar); };
-  library.flushFile = () => flush();
   showWhere();
   drawBar();
   draw();
@@ -544,21 +517,7 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
     control: (which) => ({ "back-to-notebook": backLink, "file-as": viewSwitch.querySelector("[aria-pressed=false]"), reference: panelButton, stop: from?.stop })[which] || null,
   });
 
-  // Leaving dewcode: what is typed is written at once, as a notebook is.
-  const leaving = () => {
-    if (!unsaved && !saving) return;
-    clearTimeout(saveTimer);
-    unsaved = false;
-    if (!looking) work.saveFileAtOnce(id, writeWords(typed(), words.encoding)).catch(() => {});
-  };
-  window.addEventListener("beforeunload", leaving);
-  window.addEventListener("pagehide", leaving);
-
-  async function flush() {
-    if (unsaved) await save();
-    else if (saving) await saving;
-  }
-
+  if (unsaved) edited(); else look();
   return {
     file: { id },
     openSetting(label) {
@@ -573,35 +532,28 @@ export function openFile({ main, masthead, mastheadEnd, item, bytes, library, no
       return reference.showEntry(language, entry, section);
     },
     goTo() {},
-    // The notebook behind this page has gone (deleted, or changed in the
-    // folder on the computer): its Python with it.
-    notebookGone({ again = false } = {}) {
-      from = again && from ? { id: from.id, name: from.name, hash: from.hash, handlers: () => ({}), openMenu: () => false } : null;
-      if (!from) library.forgetFrom();
+    // The notebook behind this page was deleted, and its Python went with it.
+    notebookGone() {
+      from = null;
+      library.forgetFrom();
       drawBar();
       reading.dataset.code = "";
       showReading();
     },
-    unsaved: () => unsaved || !!saving,
-    flush,
     // Gives a promise: the file is saved, and Python has been told.
     dispose() {
       if (disposed) return Promise.resolve();
-      const saved = flush().catch(() => {});
+      const saved = keeper.flush();
       disposed = true;
       for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
       document.querySelector(".menu")?.remove();
       barTools.style.marginLeft = "";
       resized.disconnect();
       offWork();
-      offBoth();
       offFolder();
       unprovide();
-      window.removeEventListener("beforeunload", leaving);
-      window.removeEventListener("pagehide", leaving);
       library.onHeading = null;
       library.onSettings = null;
-      library.flushFile = null;
       library.settingsShown(false);
       mastheadEnd.replaceChildren();
       installSlot?.replaceChildren();

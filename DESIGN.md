@@ -866,6 +866,11 @@ says so.
 |---|---|
 | Work saves itself and is listed in the column | `test_work_saves_itself_and_is_listed_in_the_column` |
 | An edit made just before a reload is kept, every time in forty | `test_an_edit_just_before_a_reload_is_kept` |
+| What was just typed is kept through a reload and through another page | `test_what_was_just_typed_is_kept_whatever_comes_next` |
+| A notebook or a file that couldn't be saved is saved once there is room, with nothing more typed; a download has it meanwhile | `test_a_notebook_that_could_not_be_saved_is_saved_once_there_is_room`, `test_a_file_that_could_not_be_saved_is_saved_once_there_is_room` |
+| Leaving a page that couldn't be saved loses nothing, and closing the window asks first | `test_leaving_a_page_that_could_not_be_saved_loses_nothing`, `test_closing_the_window_asks_first_when_something_could_not_be_saved` |
+| A notebook open in two tabs shows in each what was typed in the other, and Python keeps its names | `test_a_notebook_in_two_tabs_shows_in_each_what_was_typed_in_the_other`, `test_python_keeps_what_it_knows_when_another_tab_changes_the_notebook` |
+| Changed in two tabs at once, both versions are kept | `test_a_notebook_changed_in_two_tabs_at_once_is_kept_twice` |
 | An .ipynb copy added opens again with every kind of cell; so does a .py copy, from its own menu | `test_ipynb_and_py_copies_open_again_with_every_kind_of_cell` |
 | A share link opens the notebook without keeping changes, and Make my own copy keeps one | `test_a_share_link_opens_the_notebook_without_keeping_changes` |
 | The `.html` copy shows the notebook and its outputs, names each cell's kind, holds no script, and its link opens the notebook in dewcode | `test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back` |
@@ -1000,7 +1005,7 @@ says so.
 | Line endings and the mark at the start are kept, an older encoding is only for reading, and a file that isn't text says what it is | `test_a_file_is_never_damaged_by_being_opened` |
 | A very long file shows its beginning and can't be typed in | `test_a_very_long_file_shows_its_beginning_and_says_so` |
 | What code writes into the open file shows; typed over at the same moment, both are kept | `test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_is_kept` |
-| A change in the folder on the computer shows in the open file, and the notebook behind it opens as it is now | `test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file` |
+| A change in the folder on the computer shows in the open file, and the notebook behind it is as it is now | `test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file` |
 | Two tabs with one file keep what each wrote | `test_two_tabs_with_one_file_keep_what_each_wrote` |
 | New file… asks for a name with an ending and opens it ready to write | `test_new_file_asks_for_a_name_with_its_ending_and_opens_ready_to_write` |
 | The title renames a file, asks before breaking a path, and a new ending changes how it shows | `test_a_files_title_renames_it_and_its_ending_says_what_it_is` |
@@ -1216,8 +1221,8 @@ notebook run at `/work` itself.
 - **Restart Python** starts Python again from what the store holds, so nothing a
   cell finished is lost.
 - **Another tab** hears of each change and redraws its column; its Python
-  keeps its own copy, and the last to save a notebook wins. A file open in two
-  tabs shows in each what the other wrote.
+  keeps its own copy. A notebook or a file open in two tabs shows in each what
+  was typed in the other ([Saving](#saving)).
 
 ### Opening a File
 
@@ -1366,8 +1371,9 @@ carried across.
 - *In:* when dewcode opens, when the student comes back to the page, and as it
   happens where the browser can watch a folder (`FileSystemObserver`, version
   133 on). A file gone from one place and the same bytes new in another is the
-  same notebook, moved or renamed. A notebook on show opens again as it now
-  is; one that is running, or being typed in, waits.
+  same notebook, moved or renamed. A notebook on show changes where it is, with
+  Python still running ([Saving](#saving)); one that is running, or being typed
+  in, waits.
 - *Both changed:* both are kept, the folder's as *Lab (other copy)*, and a
   notice says which is which. When a folder is first chosen and a name is in
   both, the folder's keeps the name, since other computers know it by that.
@@ -1401,9 +1407,25 @@ the page (a reload, a closed tab) writes what is unsaved, or still on its way,
 at once, without waiting its turn behind other work, since the page may be gone
 before a queue drains; and every write is committed as soon as it is queued,
 since a browser throws away a write it hadn't been told to commit when the
-page goes first. If
-saving fails, a notice says so and offers a download, and the page does not let
-the student believe their work is safe.
+page goes first.
+
+A notebook and a file are saved by the same code (`app/saver.js`), so they keep
+the same promises.
+
+- **When a save fails** (the disk is full, say), "Not saved" is under the title,
+  a notice says why, and dewcode tries again every five seconds until it works,
+  on another page too. Until then, opening the notebook or the file again shows
+  what was typed, every download carries it, and the browser asks before the
+  window closes. The notice goes once the work is saved.
+- **When something else has written it** (another tab, code, the folder on the
+  computer), the page shows the change where the student is and says so under
+  the title, for a minute or until something is typed. In a notebook only the cells that changed are drawn again, and
+  Python keeps its names. Each writing of a notebook or a file has a name of its
+  own, kept with it, and a page knows the name of the one it is showing.
+- **When both have changed,** both are kept: what was typed here under the name,
+  and the other version beside it as *Lab (other copy)*, with a notice that
+  names both. A cell that is running counts as something typed, as its output is
+  still to be saved.
 
 ### Download or Share
 
@@ -1950,6 +1972,7 @@ app/
   addresses.js            the addresses HTML, CSS and JavaScript name: found, and changed in place
   install.js              Install: the column's row, the bar's button, the one notice
   zip.js                  writing and reading a .zip, deflated by the browser, no library
+  saver.js                saving what is typed, for a notebook and a file alike, again until it works
   store.js                the tree's records and contents (IndexedDB)
   settings.js             the reader's settings
   markdown.js, sanitize.js  text cells, their maths and pictures, and cleaning HTML

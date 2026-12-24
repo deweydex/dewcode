@@ -16,7 +16,8 @@
 // fromPython() writes that here. Something a cell deletes goes to Recently
 // deleted, like something deleted in the column.
 
-import { allItems, write, getContent, getContents, newId } from "./store.js";
+import { allItems, write, getItem, getContent, getContents, blankNotebook, newId } from "./store.js";
+import { contentsOf } from "./saver.js";
 import { toIpynb, fromIpynb } from "./formats.js";
 import { pathsOnPage } from "./addresses.js";
 
@@ -51,8 +52,8 @@ function tell() { for (const fn of listeners) fn(); }
 export function onBothKept(fn) { bothKept.add(fn); return () => bothKept.delete(fn); }
 const tellBoth = (what) => { for (const fn of bothKept) fn(what); };
 function changed() { tell(); channel?.postMessage("changed"); }
-// Another dewcode tab changed the tree: read it again. Its Python keeps its
-// own copy; the last to save a notebook wins.
+// Another dewcode tab changed something: read the tree again. Its Python keeps
+// its own copy. The page on show looks at what it holds (written, below).
 channel?.addEventListener("message", () => { load().then(tell, () => {}); });
 
 export async function load() {
@@ -256,15 +257,15 @@ export function otherCopy(name, kind, n = 1) {
   const dot = kind === "file" ? name.lastIndexOf(".") : -1;
   return dot > 0 ? `${name.slice(0, dot)}${words}${name.slice(dot)}` : `${name}${words}`;
 }
-function freeCopy(name, parent, map = items) {
-  for (let n = 1; ; n++) if (!clash(otherCopy(name, "file", n), "file", parent, { map })) return otherCopy(name, "file", n);
+function freeCopy(name, kind, parent, map = items) {
+  for (let n = 1; ; n++) if (!clash(otherCopy(name, kind, n), kind, parent, { map })) return otherCopy(name, kind, n);
 }
 
 // ------------------------------------------------------------------ plans
 
 // A plan: { patches: [{ id, ...fields }], contents: [{ id, body }], drop: [ids],
-// fresh: [ids whose contents Python must be given again] }. A patch for a new
-// item is the whole item.
+// fresh: [ids whose contents Python must be given again], quiet: only other
+// tabs need hear }. A patch for a new item is the whole item.
 function after(plan, map = items) {
   const next = new Map(map);
   for (const patch of plan.patches || []) next.set(patch.id, { ...(next.get(patch.id) || {}), ...patch });
@@ -412,84 +413,86 @@ function writtenOver(path, steps) {
 async function apply(plan) {
   const merged = new Map();
   for (const patch of plan.patches || []) merged.set(patch.id, { ...(merged.get(patch.id) || items.get(patch.id) || {}), ...patch });
-  await write({ items: [...merged.values()], contents: plan.contents || [], drop: plan.drop || [] });
+  const contents = plan.contents || [];
+  for (const { id, written } of contents) merged.set(id, { ...(merged.get(id) || items.get(id)), written: written || newId() });
+  await write({ items: [...merged.values()], contents: contents.map(({ id, body }) => ({ id, body })), drop: plan.drop || [] });
   const next = new Map(items);
   for (const record of merged.values()) next.set(record.id, record);
   for (const id of plan.drop || []) next.delete(id);
   items = next;
-  changed();
+  if (plan.quiet) channel?.postMessage("changed"); else changed();
 }
 
 // A plan, or a function that makes one: made in its turn, on the tree the
 // change before it left, so a name it picks is still free when it is used.
 export const run = (plan) => act(async () => { const made = typeof plan === "function" ? plan() : plan; await commit(made); return made; });
 
-// ------------------------------------------------------------------ notebooks
+// ------------------------------------------------------------------ saving what is on show
 
-// Saving the open notebook: its cells, and its name if that changed. A name
-// change moves its file in Python too, so it waits its turn with the column's
-// changes; saving cells alone doesn't.
+// An item's `written` names the last writing of its contents, whoever wrote
+// them: a page, code, another tab, or the folder on the computer. A page keeps
+// the name of the one it has on show, so it can tell when there is a newer.
+
+const nextOf = (item, name) => ({
+  updated: Math.max(Date.now(), item.updated + 1),
+  ...(name && name !== item.name && !nameProblem(name, { parent: item.parent, kind: item.kind, except: item.id }) ? { name } : {}),
+});
+export const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+// Two tabs that save at the same moment take turns, so the second sees what
+// the first wrote.
+const alone = (work) => (navigator.locks ? navigator.locks.request("dewcode-save", work) : work());
+
+// Puts what a page holds in the store: a notebook's { cells } with its name,
+// or a file's bytes. known is the writing the page has on show, and by the
+// page's own mark. If something else has written it since, both versions are
+// kept: the page's under the name, the other beside it. Gives the name of this
+// writing, or null if the item has gone.
+export function save(id, body, { known, by, name = null }) {
+  return act(() => alone(async () => {
+    await ready();
+    const item = await getItem(id);
+    if (!isLive(item)) return null;
+    const written = `${by} ${newId()}`;
+    const file = item.kind === "file";
+    const plan = {
+      patches: [{ id, ...nextOf(item, name), ...(file ? { size: body.byteLength } : {}) }],
+      contents: [{ id, body, written }],
+      fresh: file ? [id] : [],
+    };
+    if (item.written !== known && !item.written?.startsWith(`${by} `)) {
+      const there = await getContent(id);
+      if (!same(bytesOf(item, there), bytesOf(item, body))) {
+        const other = freeCopy(item.name, item.kind, item.parent);
+        await commit(joinPlans(plan, file ? planNewFile(item.parent, other, there) : planNewNotebook({ ...blankNotebook(other, there.cells), parent: item.parent })));
+        tellBoth({ id, name: item.name, other });
+        return written;
+      }
+    }
+    // The tree looks the same for a notebook's cells, so only other tabs hear.
+    await commit({ ...plan, quiet: !file && !plan.patches[0].name });
+    return written;
+  }));
+}
+
+// The window is closing: written now, in this task, without waiting for the
+// queues, which the page may not live to see drain. Python is going too, so it
+// is told nothing. Gives the name of this writing.
+export function saveAtOnce(id, body, { by, name = null }) {
+  const item = items.get(id);
+  if (!isLive(item)) return Promise.resolve(null);
+  const written = `${by} ${newId()}`;
+  const record = { ...item, ...nextOf(item, name), written, ...(item.kind === "file" ? { size: body.byteLength } : {}) };
+  items = new Map(items).set(id, record);
+  return write({ items: [record], contents: [{ id, body }] }).then(() => written);
+}
+
+// A notebook that is new to My work: a blank one, an example, a copy, one
+// brought in. It takes the name it is given there.
 export async function saveNotebook(notebook) {
   await ready();
-  const item = items.get(notebook.id);
-  if (!item) {
-    const plan = await run(() => planNewNotebook(notebook));
-    notebook.name = plan.item.name;
-    notebook.parent = plan.item.parent;
-    return plan.item.updated;
-  }
-  const now = Date.now();
-  const renamed = item.name !== notebook.name && !nameProblem(notebook.name, { parent: item.parent, kind: "notebook", except: item.id });
-  const plan = { patches: [{ id: notebook.id, updated: now, ...(renamed ? { name: notebook.name } : {}) }], contents: [{ id: notebook.id, body: { cells: notebook.cells, format: 1 } }] };
-  if (renamed) await run(plan);
-  else await serial(async () => {
-    await write({ items: [{ ...items.get(notebook.id), updated: now }], contents: plan.contents });
-    items = new Map(items).set(notebook.id, { ...items.get(notebook.id), updated: now });
-  });
-  return now;
-}
-
-// The page is going away (a reload, a closed tab): the notebook is written
-// now, in this task, without waiting for the queues, which the page may not
-// live to see drain. Python is going too, so it is told nothing.
-export function saveAtOnce(notebook) {
-  const item = items.get(notebook.id);
-  const now = Date.now();
-  const record = item
-    ? { ...item, updated: now, ...(item.name !== notebook.name && !nameProblem(notebook.name, { parent: item.parent, kind: "notebook", except: item.id }) ? { name: notebook.name } : {}) }
-    : planNewNotebook(notebook).item;
-  items = new Map(items).set(record.id, record);
-  return write({ items: [record], contents: [{ id: record.id, body: { cells: notebook.cells, format: 1 } }] });
-}
-
-// Saving the file on show (app/filepage.js), typed into since it was read:
-// bytes is what it holds now, base what it held when the page read or last
-// saved it. If something else has written the file since, both versions are
-// kept: this one under the name, the other beside it. Gives the bytes'
-// time, or null if the file has gone.
-const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
-export function saveFile(id, bytes, base) {
-  return act(async () => {
-    const item = items.get(id);
-    if (!isLive(item)) return null;
-    const there = bytesOf(item, await getContent(id));
-    if (same(there, bytes)) return item.updated;
-    const updated = Math.max(Date.now(), item.updated + 1);
-    const plan = { patches: [{ id, updated, size: bytes.byteLength }], contents: [{ id, body: bytes }], fresh: [id] };
-    const other = same(there, base) ? null : planNewFile(item.parent, freeCopy(item.name, item.parent), there);
-    await commit(other ? joinPlans(plan, other) : plan);
-    if (other) tellBoth({ id, name: item.name, other: other.item.name });
-    return updated;
-  });
-}
-
-// The same as the page goes away: written now, in this task.
-export function saveFileAtOnce(id, bytes) {
-  const item = items.get(id);
-  if (!isLive(item)) return Promise.resolve();
-  const record = { ...item, updated: Date.now(), size: bytes.byteLength };
-  items = new Map(items).set(id, record);
-  return write({ items: [record], contents: [{ id, body: bytes }] });
+  const { item } = await run(() => planNewNotebook(notebook));
+  Object.assign(notebook, { name: item.name, parent: item.parent, written: items.get(item.id).written });
 }
 
 // A notebook made and left empty: not kept, and not in Recently deleted.
@@ -516,15 +519,14 @@ export function liveInside(folder, map = items) {
 }
 
 // The bytes of notebooks and files, as a download carries them: a notebook
-// as its .ipynb. The notebook on show is given as it is on the page, which
-// may be ahead of what is saved.
-export async function bytesFor(ids, onShow = null) {
-  const bodies = await getContents(ids.filter((id) => id !== onShow?.id));
+// as its .ipynb.
+export async function bytesFor(ids) {
+  const bodies = await contentsOf(ids);
   const out = new Map();
   for (const id of ids) {
     const item = items.get(id);
     if (!item || item.kind === "folder") continue;
-    out.set(id, id === onShow?.id ? notebookBytes(onShow) : bytesOf(item, bodies.get(id)));
+    out.set(id, bytesOf(item, bodies.get(id)));
   }
   return out;
 }
@@ -608,7 +610,7 @@ export function fromPython(reported) {
         // The student changed the file while the code that wrote it ran. The
         // file is as they left it, in Python too once it takes the step on its
         // way, and what the code wrote is kept beside it.
-        const other = freeCopy(name, parent, map);
+        const other = freeCopy(name, "file", parent, map);
         put({ id: newId(), parent, name: other, kind: "file", created: now, updated: now, size: bytes.byteLength });
         contents.push({ id: records[records.length - 1].id, body: bytes });
         both.push({ id: item.id, name, other });
@@ -639,6 +641,7 @@ export function fromPython(reported) {
       python.engine.change([{ op: "write", path: pathOf(own), bytes: bytesOf(item, { cells: python.notebook.cells }), readonly: true }]).catch(() => {});
     }
     if (!records.length) return;
+    for (const { id } of contents) put({ ...map.get(id), written: newId() });
     const latest = new Map();
     for (const r of records) latest.set(r.id, r);
     await write({ items: [...latest.values()], contents });

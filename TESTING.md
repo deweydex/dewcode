@@ -101,13 +101,10 @@ runs Python is its own piece of work.
 
 Promises that matter and have no test:
 
-- The same notebook open in two tabs: the later save must not silently
-  undo the earlier one.
 - A malformed `.ipynb` or a file that isn't a notebook: it must say so and
   lose nothing.
 - A whole task done by keyboard alone: make a notebook, add and run cells,
   keep a copy.
-- An automated accessibility check (axe) over each page.
 - How long a cell took, and the cell tools reached by keyboard (already
   marked *Not yet tested* in the Criteria).
 

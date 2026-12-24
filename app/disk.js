@@ -305,13 +305,13 @@ async function same(item, body, found) {
 // What changed in the folder, into My work. held(id) is true for a notebook
 // that can't be changed under the student now (it is running, or being typed
 // in): it is left for the next look.
-// Gives { left, reopened: [ids], removed, both: [{ kept, other }], met: [...], again }.
+// Gives { left, removed, both: [{ kept, other }], met: [...], again }.
 export async function pull(root, { held = () => false } = {}) {
   const seen = new Map((await allItems()).map((i) => [i.id, i]));
   const base = new Map((await diskRecords()).filter((b) => b.id !== FOLDER).map((b) => [b.id, b]));
   const at = new Map([...base.values()].map((b) => [b.path, b]));
   const { entries, left } = await look(root, (path) => at.has(path));
-  const out = { left, reopened: [], removed: 0, both: [], met: [], again: false };
+  const out = { left, removed: 0, both: [], met: [], again: false };
 
   const tree = new Map(seen);         // My work as it will be
   const patched = new Map();          // id -> whole record
@@ -488,7 +488,6 @@ export async function pull(root, { held = () => false } = {}) {
     contents.push({ id: item.id, body: found.body });
     fresh.push(item.id);
     record(b.id, { ...stats(r), updated: now });
-    out.reopened.push(item.id);
   }
 
   for (const [path, e] of [...freshFiles].sort(([a], [b]) => a.localeCompare(b))) {

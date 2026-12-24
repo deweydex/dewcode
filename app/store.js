@@ -4,10 +4,11 @@
 // /work (app/work.js). Its two stores:
 //
 //   items     one record per folder, notebook or file:
-//             { id, parent, name, kind, created, updated, opened?, size?,
-//               deleted?, deletedRoot? }
+//             { id, parent, name, kind, created, updated, written?, opened?,
+//               size?, deleted?, deletedRoot? }
 //             parent is a folder's id, or null for the top of the tree (My
 //             work). A notebook's name has no .ipynb; Python sees it with one.
+//             written names the last writing of its contents (app/work.js).
 //             deleted is when it went to Recently deleted, and deletedRoot the
 //             item that was deleted with it, so a folder comes back whole.
 //   contents  { id, body }: a notebook's { cells, format }, a file's bytes.
@@ -126,7 +127,7 @@ export function writeDisk({ put = [], drop = [], clear = false }) {
 export async function getNotebook(id) {
   const [item, body] = await Promise.all([getItem(id), getContent(id)]);
   if (!item || item.kind !== "notebook" || item.deleted) return undefined;
-  return { id, parent: item.parent, name: item.name, created: item.created, updated: item.updated, cells: body?.cells || [], format: 1 };
+  return { id, parent: item.parent, name: item.name, created: item.created, updated: item.updated, written: item.written, cells: body?.cells || [], format: 1 };
 }
 
 export function blankNotebook(name = "Untitled notebook", cells = [], parent = null) {

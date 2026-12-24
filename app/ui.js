@@ -134,6 +134,7 @@ export function ask({ title, body = [], buttons, labelled = "ask-title", onOpen 
 const notices = el("div", { role: "status" });
 document.body.append(notices);
 
+// Gives a way to take the notice down again.
 export function toast(text, { action, onAction, timeout = 6000 } = {}) {
   const box = el("div", { class: "toast" }, text);
   if (action) {
@@ -142,6 +143,7 @@ export function toast(text, { action, onAction, timeout = 6000 } = {}) {
   if (!action && timeout === 0) box.append(" ", el("button", { type: "button", style: "color: inherit; border-color: currentColor; margin-left: 0.6rem", onclick: () => box.remove() }, "Close"));
   notices.replaceChildren(box);
   if (timeout) setTimeout(() => box.remove(), timeout);
+  return () => box.remove();
 }
 
 export function download(blob, filename) {
