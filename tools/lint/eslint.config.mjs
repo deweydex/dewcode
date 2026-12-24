@@ -25,5 +25,5 @@ export default [
   { files: ["app/**/*.js", "vendor-src/*.js"], languageOptions: { globals: globals.browser } },
   { files: ["engine/*.js"], languageOptions: { sourceType: "script", globals: globals.worker } },
   { files: ["sw.js"], languageOptions: { sourceType: "script", globals: globals.serviceworker } },
-  { files: ["**/*.mjs"], languageOptions: { globals: globals.node } },
+  { files: ["**/*.mjs", "tests/rules/*.js"], languageOptions: { globals: globals.node } },
 ];

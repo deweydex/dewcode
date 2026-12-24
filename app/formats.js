@@ -6,7 +6,7 @@
 // metadata under "dewcode". Jupyter and Colab show them as readable text;
 // dewcode turns them back into cells.
 
-import { blankNotebook, newCell } from "./store.js";
+import { blankNotebook, newCell, newId } from "./store.js";
 
 const META_KEY = "dewcode";
 const FENCE_LANG = { sql: "sql", javascript: "javascript", web: "html" };
@@ -100,19 +100,10 @@ export function usedPictures(cell) {
   return used.length ? Object.fromEntries(used) : null;
 }
 
+// Each cell keeps its id, which Jupyter's format asks for: the same cell in a
+// notebook changed on another computer is known for the same cell here.
 export function toIpynb(notebook) {
-  const cells = notebook.cells.map((cell) => {
-    if (cell.kind === "python") {
-      return { cell_type: "code", execution_count: cell.count ?? null, metadata: hiddenMeta(cell), source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
-    }
-    if (cell.kind === "text") {
-      const attachments = usedPictures(cell);
-      return { cell_type: "markdown", metadata: {}, ...(attachments ? { attachments } : {}), source: lines(cell.source) };
-    }
-    const meta = { kind: cell.kind };
-    if (cell.kind === "web") { meta.css = cell.css || ""; if (cell.js) meta.js = cell.js; }
-    return { cell_type: "markdown", metadata: { [META_KEY]: meta, ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
-  });
+  const cells = notebook.cells.map((cell) => ({ id: cell.id, ...cellToIpynb(cell) }));
   return {
     nbformat: 4, nbformat_minor: 5,
     metadata: {
@@ -122,6 +113,19 @@ export function toIpynb(notebook) {
     },
     cells,
   };
+}
+
+function cellToIpynb(cell) {
+  if (cell.kind === "python") {
+    return { cell_type: "code", execution_count: cell.count ?? null, metadata: hiddenMeta(cell), source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
+  }
+  if (cell.kind === "text") {
+    const attachments = usedPictures(cell);
+    return { cell_type: "markdown", metadata: {}, ...(attachments ? { attachments } : {}), source: lines(cell.source) };
+  }
+  const meta = { kind: cell.kind };
+  if (cell.kind === "web") { meta.css = cell.css || ""; if (cell.js) meta.js = cell.js; }
+  return { cell_type: "markdown", metadata: { [META_KEY]: meta, ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
 }
 
 // ------------------------------------------------------------------ files packed inside
@@ -158,7 +162,7 @@ export function toPackedIpynb(notebook, files) {
     + `Opened in dewcode, ${one ? "it is" : "they are"} put back beside the notebook. Jupyter and Colab keep packed files `
     + `but cannot put them in the folder, so there the code needs ${one ? "it" : "them"} saved beside the notebook first.`;
   const attachments = Object.fromEntries(files.map((f) => [f.path, { [packKind(f.path)]: bytesToBase64(f.bytes) }]));
-  json.cells.unshift({ cell_type: "markdown", metadata: { [META_KEY]: { packed: true } }, attachments, source: lines(text) });
+  json.cells.unshift({ id: newId(), cell_type: "markdown", metadata: { [META_KEY]: { packed: true } }, attachments, source: lines(text) });
   return json;
 }
 
@@ -179,11 +183,23 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
   if (!data || !Array.isArray(data.cells)) throw new Error("This file isn't a Jupyter notebook: it has no list of cells.");
   const notes = [];
   const files = [];
+  const taken = new Set();
+  // The cell's own id, unless it has none, or one its notebook has used already.
+  const idOf = (c) => {
+    const id = typeof c.id === "string" && /^[\w-]{1,64}$/.test(c.id) && !taken.has(c.id) ? c.id : newId();
+    taken.add(id);
+    return id;
+  };
   const cells = data.cells.filter((c) => {
     if (!c.metadata?.[META_KEY]?.packed) return true;
     files.push(...unpack(c));
     return false;
-  }).map((c) => {
+  }).map((c) => ({ ...cellFrom(c), id: idOf(c) }));
+  const name = data.metadata?.[META_KEY]?.name || fallbackName;
+  const notebook = blankNotebook(name, cells);
+  return { notebook, notes: [...new Set(notes)], files };
+
+  function cellFrom(c) {
     const source = joinSource(c.source);
     const meta = c.metadata?.[META_KEY];
     if (meta?.kind && FENCE_LANG[meta.kind]) {
@@ -194,10 +210,7 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
     if (/^\s*%%(?!sql)/.test(source) || /^\s*!/m.test(source)) notes.push("A cell uses a Jupyter command (% or !) that doesn't run here.");
     if (/^\s*%%sql\b/.test(source)) return newCell("sql", source.replace(/^\s*%%sql[^\n]*\n?/, ""), hiddenFrom(c));
     return newCell("python", source, { outputs: outputsFromIpynb(c.outputs), count: c.execution_count ?? null, ...hiddenFrom(c) });
-  });
-  const name = data.metadata?.[META_KEY]?.name || fallbackName;
-  const notebook = blankNotebook(name, cells);
-  return { notebook, notes: [...new Set(notes)], files };
+  }
 }
 
 // One cell as its part of the .py, a line each: the # %% line, then its code,
