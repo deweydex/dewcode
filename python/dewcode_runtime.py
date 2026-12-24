@@ -70,12 +70,18 @@ def setup(emit, read_input, stoppable) -> None:
 def place(folder: str) -> None:
     """Run code in this folder from now on, and import from it first."""
     global _placed
-    while _placed in sys.path:
-        sys.path.remove(_placed)
-    sys.path.insert(0, folder)
     os.chdir(folder)
-    importlib.invalidate_caches()
+    if _placed in sys.path:
+        sys.path[sys.path.index(_placed)] = folder
+        importlib.invalidate_caches()
     _placed = folder
+
+
+def import_from_folder() -> None:
+    """Called at each run. Before the first, Python's own imports would run a
+    file here with a library's name: jedi.py in a .zip from someone else."""
+    if _placed not in sys.path:
+        sys.path.insert(0, _placed)
 
 
 def not_fetched(names: str) -> None:
