@@ -37,8 +37,8 @@ def test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open(p
 
     left, right = edges()
     assert abs(left - right) <= 2
-    page.locator(".masthead-panel").get_by_role("button", name="Reference", exact=True).click()
-    expect(page.locator("#sidebar")).to_be_visible()
+    page.locator(".bar-panel").get_by_role("button", name="Reference", exact=True).click()
+    expect(page.locator("#panel")).to_be_visible()
     assert edges() == (left, right)
     page.get_by_role("button", name="Hide your notebooks and files").click()
     assert edges() == (left, right)
@@ -46,9 +46,9 @@ def test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open(p
     # in the bar sit over the panel.
     page.get_by_role("button", name="Show your notebooks and files").click()
     column = page.locator("#column").bounding_box()
-    panel = page.locator("#sidebar").bounding_box()
+    panel = page.locator("#panel").bounding_box()
     assert abs(column["width"] - panel["width"]) <= 1
-    buttons = page.locator(".masthead-panel").bounding_box()
+    buttons = page.locator(".bar-panel").bounding_box()
     assert buttons["x"] >= panel["x"] and buttons["x"] + buttons["width"] <= panel["x"] + panel["width"] + 1
 
 
@@ -56,7 +56,7 @@ def test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corne
     page.set_viewport_size({"width": 1440, "height": 900})
     new_notebook(page)
     page.get_by_role("button", name="Hide your notebooks and files").click()
-    corner = page.locator(".masthead-corner").bounding_box()
+    corner = page.locator(".bar-corner").bounding_box()
     page.wait_for_timeout(300)
     assert page.get_by_role("button", name="Run all").bounding_box()["x"] >= corner["x"] + corner["width"]
 
@@ -64,7 +64,7 @@ def test_where_the_title_starts_further_left_the_buttons_keep_clear_of_the_corne
 def test_on_a_narrow_window_the_bar_keeps_to_one_line_and_its_icons_say_what_they_are(page):
     page.set_viewport_size({"width": 760, "height": 800})
     new_notebook(page)
-    bar = page.locator(".masthead")
+    bar = page.locator(".bar")
     assert bar.bounding_box()["height"] < 64
     variables = page.get_by_role("button", name="Variables")
     expect(variables).to_be_visible()

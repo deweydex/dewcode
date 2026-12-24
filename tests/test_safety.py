@@ -73,12 +73,12 @@ def test_a_notebook_from_someone_else_runs_nothing(page, way):
 def test_a_notebook_from_someone_else_changes_nothing_around_it(page):
     page.goto("#/about")
     page.evaluate(OPEN, [notebook("""
-        <style>.masthead { display: none } td { color: rgb(1, 2, 3) } td.low { color: rgb(4, 5, 6) }</style>
+        <style>.bar { display: none } td { color: rgb(1, 2, 3) } td.low { color: rgb(4, 5, 6) }</style>
         <table><tr><td>7</td><td class=low>2</td></tr></table>
         <div style="position: fixed; inset: 0; z-index: 99999; background: white">Sign in again</div>
         <img name=body>""")])
     page.wait_for_selector("#cells .output .rich")
-    expect(page.locator(".masthead")).to_be_visible()
+    expect(page.locator(".bar")).to_be_visible()
     outside = "([x, y]) => !document.elementFromPoint(x, y).closest('.cell-prose, .rich')"
     assert page.evaluate(outside, [300, 15]), "the bar is covered"
     assert page.evaluate(outside, [60, 400]), "the column is covered"

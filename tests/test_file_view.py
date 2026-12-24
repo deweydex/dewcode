@@ -115,7 +115,7 @@ def test_the_heading_and_the_cursor_carry_across(page):
     page.keyboard.press("Escape")
     page.evaluate("window.scrollTo(0, 0)")
     to_file(page)
-    page.locator(".rail-outline [role=treeitem]", has_text="Far down").click()
+    page.locator(".tree-headings [role=treeitem]", has_text="Far down").click()
     line = page.locator(".file-cell .cm-activeLine")
     expect(line).to_have_text("# ## Far down")
     expect(line).to_be_in_viewport()

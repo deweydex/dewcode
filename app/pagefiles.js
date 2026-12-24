@@ -11,7 +11,7 @@
 import * as work from "./work.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
 import { filesOnPage, lookup, readsAs } from "./filesused.js";
-import { typeOf } from "./textfile.js";
+import { typeOf } from "./files.js";
 
 // How much a page can carry before drawing it takes too long to wait for.
 export const PAGE_MOST = 25 * 1024 * 1024;

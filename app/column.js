@@ -26,22 +26,22 @@ import { dropPlaces } from "./dropping.js";
 import * as work from "./work.js";
 import * as things from "./things.js";
 import { bringIn, chosenFiles, chosenFolder } from "./bringin.js";
-import { folderZip } from "./handin.js";
+import { folderZip } from "./downloads.js";
 import { giveFeedback, closeFeedback } from "./feedback.js";
 import { loadSettings } from "./settings.js";
-import { endingOf } from "./textfile.js";
+import { endingOf } from "./files.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
-import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
+import { openGuide, openFolder, folderLine, leftLine } from "./folderwindow.js";
 
 const WIDE = "(min-width: 64rem)";
-const FOLDED = "dewcode:rail";
+const FOLDED = "dewcode:column";
 const ALL_KEY = "dewcode:downloaded-all";
 
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } };
 const footRow = (name, words, attrs) => el("button", { type: "button", class: "quiet column-foot-row", ...attrs }, icon(name), words);
 
-// starters: the examples, as starters/index.json lists them.
-export function columnView({ root, toggle, starters = [] }) {
+// examples: the examples, as examples/index.json lists them.
+export function columnView({ root, toggle, examples = [] }) {
   // What is on show. route: its address. id: which notebook or file it is, if
   // it is one in the tree. name: a notebook's, as its title now reads. shared:
   // { name } of a shared notebook, which has no place in the tree. from: the
@@ -70,7 +70,7 @@ export function columnView({ root, toggle, starters = [] }) {
 
   const view = treeView(page, {
     menu: openMenu, rename, remove, putBack,
-    download: () => column.onKeep?.(),
+    download: () => column.onDownload?.(),
     heading: (i) => column.onHeading?.(i),
     // Both paths code could use for it.
     tip(id) {
@@ -113,9 +113,9 @@ export function columnView({ root, toggle, starters = [] }) {
 
   // Settings, at the bar's right end over the panel it opens, opens the panel
   // at Settings, so a change shows on the notebook as it is made.
-  const settingsButton = el("button", { type: "button", class: "quiet panel-button", "aria-controls": "sidebar", "aria-expanded": "false", "data-word-tip": "",
+  const settingsButton = el("button", { type: "button", class: "quiet panel-button", "aria-controls": "panel", "aria-expanded": "false", "data-word-tip": "",
     onclick: () => openSettings() }, icon("settings"), el("span", { class: "bar-word" }, wordOf("settings")));
-  document.getElementById("masthead-settings")?.replaceChildren(settingsButton);
+  document.getElementById("bar-settings")?.replaceChildren(settingsButton);
 
   root.setAttribute("aria-label", "Notebooks and files");
   root.replaceChildren(view.shownTree, recentBox, workHead, inFolder, view.tree, notShown,
@@ -195,7 +195,7 @@ export function columnView({ root, toggle, starters = [] }) {
       "new-notebook": { run: () => newNotebook(folder) },
       "new-file": { run: () => newFile(folder) },
       "new-folder": { run: () => newFolder(folder) },
-      example: { run: () => chooseExample(), when: () => starters.length > 0 },
+      example: { run: () => chooseExample(), when: () => examples.length > 0 },
       // A folder or a .zip from the computer is a handout, a week of its own,
       // so it goes at the top, not inside the folder of the notebook on show.
       "add-files": { run: () => chooseFiles(folder, null) },
@@ -250,7 +250,7 @@ export function columnView({ root, toggle, starters = [] }) {
   // Download or share… is the notebook page's window; for another notebook,
   // that notebook opens first.
   function downloadOrShare(id) {
-    if (id === page.id && column.onKeep) { column.onKeep(); return; }
+    if (id === page.id && column.onDownload) { column.onDownload(); return; }
     asked = { what: "download", id };
     location.hash = `#/n/${id}`;
   }
@@ -335,7 +335,7 @@ export function columnView({ root, toggle, starters = [] }) {
     const dialog = el("dialog", { class: "ask examples", "aria-labelledby": "examples-title" },
       el("h2", { id: "examples-title" }, "Start from an example"),
       el("p", {}, "Each opens as your own copy, ready to run and change."),
-      el("ul", { class: "ruled" }, ...starters.map((s) => el("li", {},
+      el("ul", { class: "ruled" }, ...examples.map((s) => el("li", {},
         el("a", { class: "title", href: `#/start/${s.file}`, onclick: () => { dialog.close(); document.activeElement?.blur(); } }, s.title), el("span", { class: "desc" }, s.description)))),
       el("div", { class: "dialog-actions" }, el("button", { type: "button", onclick: () => dialog.close() }, "Cancel")));
     dialog.addEventListener("close", () => dialog.remove());
@@ -457,7 +457,7 @@ export function columnView({ root, toggle, starters = [] }) {
     // What the page on show does when a heading is chosen, and when Download or
     // share and Settings are pressed. Each page sets its own.
     onHeading: null,
-    onKeep: null,
+    onDownload: null,
     onSettings: null,
     // A new page: its address and, as above, a shared notebook's name or the
     // notebook a file was opened from.

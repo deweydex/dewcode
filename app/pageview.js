@@ -15,7 +15,7 @@ import { framePage } from "./webpage.js";
 import { filledIn } from "./pagefiles.js";
 import { webFrame, sayLink, webLink } from "./webframe.js";
 import { pathIn } from "./addresses.js";
-import { readWords, endingOf } from "./textfile.js";
+import { readWords, endingOf } from "./files.js";
 import { el } from "./ui.js";
 
 export const isPage = (name) => /^html?$/.test(endingOf(name));

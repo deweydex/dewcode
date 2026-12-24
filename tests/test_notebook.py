@@ -1,4 +1,4 @@
-"""The notebook: every kind of cell, saving, keeping a copy, the sidebar."""
+"""The notebook: every kind of cell, saving, keeping a copy, the panel."""
 
 import json
 import zipfile
@@ -183,7 +183,7 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
     cell = page.locator(".cell")
     expect(cell.locator(".output")).to_have_text("from last week")
     for press in ("Run", "Run all"):
-        page.locator("#main, .masthead").get_by_role("button", name=press, exact=True).first.click()
+        page.locator("#main, .bar").get_by_role("button", name=press, exact=True).first.click()
         expect(cell.locator(".output")).to_contain_text("Python could not start")
         expect(cell.locator(".output")).to_contain_text("from last week")   # what it showed is not lost
         expect(cell.locator(".cell-count")).to_have_text("[3]")
@@ -488,30 +488,30 @@ def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
     expect(cells).to_have_count(3)
 
 
-def test_the_sidebar_edge_can_be_dragged_and_moved_by_keyboard(page):
+def test_the_panel_edge_can_be_dragged_and_moved_by_keyboard(page):
     page.set_viewport_size({"width": 1400, "height": 900})
     new_notebook(page)
     page.get_by_role("button", name="Reference", exact=True).click()
-    sidebar = page.locator("#sidebar")
-    start = sidebar.bounding_box()["width"]
-    handle = page.get_by_role("separator", name="Sidebar width")
+    panel = page.locator("#panel")
+    start = panel.bounding_box()["width"]
+    handle = page.get_by_role("separator", name="Panel width")
     box = handle.bounding_box()
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 200)
     page.mouse.down()
     page.mouse.move(box["x"] - 100, box["y"] + 200, steps=5)
     page.mouse.up()
-    wider = sidebar.bounding_box()["width"]
+    wider = panel.bounding_box()["width"]
     assert abs(wider - (start + 100)) < 12
     handle.focus()
     page.keyboard.press("ArrowRight")
-    assert sidebar.bounding_box()["width"] < wider
+    assert panel.bounding_box()["width"] < wider
     page.reload()
     page.wait_for_selector(".cell, .empty-notebook")
     page.get_by_role("button", name="Reference", exact=True).click()
-    assert abs(page.locator("#sidebar").bounding_box()["width"] - (wider - 16)) < 12
+    assert abs(page.locator("#panel").bounding_box()["width"] - (wider - 16)) < 12
 
 
-def test_settings_change_the_theme_and_accent_from_the_sidebar(page):
+def test_settings_change_the_theme_and_accent_from_the_panel(page):
     new_notebook(page)
     open_settings(page)
     page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()

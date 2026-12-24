@@ -43,11 +43,11 @@ import { left, startSaving } from "./saver.js";
 import { lendNotice } from "./telling.js";
 
 const main = document.getElementById("main");
-const masthead = document.getElementById("masthead-slot");
-const mastheadEnd = document.getElementById("masthead-end");
+const barMiddle = document.getElementById("bar-slot");
+const barEnd = document.getElementById("bar-end");
 let open = null;      // the page on show: a notebook's or a file's
 let resting = null;   // while a file is on show, the notebook it was opened from: { page, hash, id, name }
-let starters = [];
+let examples = [];
 let column = null;
 let intro = null;
 let leavePage = null; // what a page about dewcode has to put away when it is left
@@ -56,8 +56,8 @@ let pending = null;   // what Find asked to do once a page has opened: { hash, t
 
 const base = new URL("..", import.meta.url);
 
-async function loadStarters() {
-  try { starters = await (await fetch(new URL("starters/index.json", base))).json(); } catch { starters = []; }
+async function loadExamples() {
+  try { examples = await (await fetch(new URL("examples/index.json", base))).json(); } catch { examples = []; }
 }
 
 async function fetchNotebook(path) {
@@ -110,8 +110,8 @@ function letRestGo() {
 
 function showNotFound(text) {
   letRestGo();
-  masthead.replaceChildren();
-  mastheadEnd.replaceChildren();
+  barMiddle.replaceChildren();
+  barEnd.replaceChildren();
   column.show(location.hash);
   main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your newest notebook"))));
 }
@@ -120,8 +120,8 @@ function showNotFound(text) {
 // sections if the address names one.
 function renderPage(id, section, { title, lede, body, sections }) {
   if (main.firstElementChild?.dataset.page !== id) {
-    masthead.replaceChildren(el("span", { class: "page-name" }, title));
-    mastheadEnd.replaceChildren();
+    barMiddle.replaceChildren(el("span", { class: "page-name" }, title));
+    barEnd.replaceChildren();
     column.show(`#/${id}`);
     document.title = `${title} · dewcode`;
     const made = body();
@@ -132,9 +132,9 @@ function renderPage(id, section, { title, lede, body, sections }) {
 }
 
 // Each page's title is its name in PAGES. The Reference has Copy but not
-// Insert: Insert lives in a notebook's sidebar.
+// Insert: Insert lives in the panel.
 const PAGE_BODIES = {
-  features: { body: () => featuresPage({ go, starters }),
+  features: { body: () => featuresPage({ go, examples }),
     lede: "A short, silent clip of each feature, and links for trying the feature yourself. Many of the links go to the Tour, a notebook for practising in." },
   reference: { sections: false, body: () => referenceView({ language: "python" }),
     lede: "Short notes on Python, SQL, JavaScript, HTML and CSS, each with an example. With a notebook open, press Reference at the top of the page to read the notes beside your work, and Insert to put an example into your cell." },
@@ -184,9 +184,9 @@ async function route() {
     return;
   }
   if (head === "start") {
-    const entry = starters.find((s) => s.file === arg);
+    const entry = examples.find((s) => s.file === arg);
     if (!entry) { showNotFound("That example isn't one of dewcode's."); return; }
-    const { notebook: nb, files } = await fetchNotebook(`starters/${entry.file}`);
+    const { notebook: nb, files } = await fetchNotebook(`examples/${entry.file}`);
     nb.name = entry.title;
     await work.ready();
     if (files.length) await work.run(() => planExample(work.tree, nb, files));
@@ -283,13 +283,13 @@ function smallScreenNote() {
     el("button", { type: "button", onclick: () => { sessionStorage.setItem("dewcode:small-screen-note", "closed"); note.hidden = true; } }, "Close"));
   const show = () => { note.hidden = !narrow.matches || sessionStorage.getItem("dewcode:small-screen-note") === "closed"; };
   narrow.addEventListener("change", show);
-  document.querySelector(".masthead").after(note);
+  document.querySelector(".bar").after(note);
   show();
 }
 
 // The bar wraps onto two lines on a narrow window; whatever sticks under it
-// (the column, the sidebar, a heading chosen in the column) reads its height.
-const bar = document.querySelector(".masthead");
+// (the column, the panel, a heading chosen in the column) reads its height.
+const bar = document.querySelector(".bar");
 new ResizeObserver(() => document.documentElement.style.setProperty("--bar", `${bar.offsetHeight}px`)).observe(bar);
 
 smallScreenNote();
@@ -300,10 +300,10 @@ startSaving();
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
-await loadStarters();
-column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), starters });
+await loadExamples();
+column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
-bar.insertBefore(findView({ column, current: () => open, go, starters }), document.getElementById("masthead-install"));
+bar.insertBefore(findView({ column, current: () => open, go, examples }), document.getElementById("bar-install"));
 window.addEventListener("hashchange", async () => {
   await route();
   // The button that was pressed may be gone with the page it was on. The

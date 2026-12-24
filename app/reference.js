@@ -16,7 +16,7 @@
 //   ```
 //   ::colour-picker      a tool in place of an example
 //
-// In a notebook's sidebar each example has Insert, which the notebook handles:
+// In the panel each example has Insert, which the notebook handles:
 // into the current cell when it is the right kind, or into a new cell below.
 
 import { copyText, el, icon } from "./ui.js";

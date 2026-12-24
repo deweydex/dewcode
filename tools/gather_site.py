@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KEPT = ["index.html", "manifest.webmanifest", "app", "engine", "python", "style", "vendor", "notebooks", "starters", "reference"]
+KEPT = ["index.html", "manifest.webmanifest", "app", "engine", "python", "style", "vendor", "notebooks", "examples", "reference"]
 PUBLISHED = [*KEPT, "sw.js", "clips", "LICENSE", "LICENSES"]
 
 

@@ -9,7 +9,7 @@ from helpers import PYTHON_START, wait_for_notebook
 from playwright.sync_api import expect
 from test_folders import item, tree
 
-STARTERS = [s["file"] for s in json.loads((ROOT / "starters" / "index.json").read_text())]
+EXAMPLES = [s["file"] for s in json.loads((ROOT / "examples" / "index.json").read_text())]
 
 
 # What the notebook is doing, read from the page: an input() waiting, a cell
@@ -54,33 +54,33 @@ def test_every_tour_cell_runs(page):
 
 
 @needs_python
-@pytest.mark.parametrize("starter", STARTERS)
-def test_every_example_cell_runs(page, starter):
+@pytest.mark.parametrize("example", EXAMPLES)
+def test_every_example_cell_runs(page, example):
     page.set_default_timeout(PYTHON_START)
-    page.goto(f"#/start/{starter}")
+    page.goto(f"#/start/{example}")
     page.wait_for_url("**/#/n/*")
     page.wait_for_selector(".cell")
     # The "your turn" cells are empty on purpose: an empty cell runs and shows nothing.
     assert run_everything(page) == []
 
 
-def files_packed_in(starter):
-    cells = json.loads((ROOT / "starters" / starter["file"]).read_text())["cells"]
+def files_packed_in(example):
+    cells = json.loads((ROOT / "examples" / example["file"]).read_text())["cells"]
     return [path for c in cells if c["metadata"].get("dewcode", {}).get("packed") for path in c["attachments"]]
 
 
 def test_an_example_that_comes_with_files_gets_a_folder_of_its_own_each_time(page):
     """Started again it makes a second folder, and asks nothing: a student who
     changed the first one's files keeps them, and the second starts afresh."""
-    starters = json.loads((ROOT / "starters" / "index.json").read_text())
-    starter, files = next((s, files) for s in starters if (files := files_packed_in(s)))
+    examples = json.loads((ROOT / "examples" / "index.json").read_text())
+    example, files = next((s, files) for s in examples if (files := files_packed_in(s)))
     page.goto("#/new")
     wait_for_notebook(page)
-    for folder in (starter["title"], f"{starter['title']} 2"):
-        page.goto(f"#/start/{starter['file']}")
+    for folder in (example["title"], f"{example['title']} 2"):
+        page.goto(f"#/start/{example['file']}")
         page.wait_for_url("**/#/n/*")
         wait_for_notebook(page)
-        expect(page.locator(".nb-name")).to_have_value(starter["title"])
+        expect(page.locator(".nb-name")).to_have_value(example["title"])
         # Beside the notebook, at the paths its code uses, folders included.
         for path in files:
             *folders, name = path.split("/")

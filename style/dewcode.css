@@ -132,7 +132,7 @@
 :root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; --prose-char: 0.4em; }
 :root[data-font="lexend"] { --font-body: "Lexend", system-ui, sans-serif; --line: 1.6; --prose-char: 0.46em; }
 :root[data-font="dyslexic"] { --font-body: "OpenDyslexic", system-ui, sans-serif; --line: 1.7; --prose-char: 0.68em; }
-:root[data-font="dyslexic"] :is(.masthead, .view-switch, .sidebar-head, .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
+:root[data-font="dyslexic"] :is(.bar, .view-switch, .panel-head, .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
 :root[data-font="dyslexic"] :is(.nb-name, .cell-prose h1) { font-size: 1.6rem; }
 :root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; --prose-char: 0.632em; }
 :root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; --prose-char: 0.44em; }
@@ -177,20 +177,20 @@ button, .button { white-space: nowrap; }
 /* ---------- The bar ---------- */
 
 /* The one bar: the column's button, the mark (which opens what dewcode is),
- * the notebook's name and buttons, and the sidebar's button at the far end.
+ * the notebook's name and buttons, and the panel's button at the far end.
  * Its height is measured into --bar (main.js), for everything that sticks under it. */
 :root { --bar: 3.25rem; }
-.masthead {
+.bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.45rem 0.9rem 0.45rem 0.6rem; min-height: 3.25rem;
   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--paper); z-index: 20;
 }
 /* The corner: the column's button and the mark, the same size and in the same
  * place whether the column is open or folded. On a wide window it is as wide
  * as the column, so the column hangs from it. */
-.masthead-corner { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; }
+.bar-corner { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; }
 @media (min-width: 64rem) {
-  .masthead-corner { width: calc(min(var(--column-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
-  body.column-folded .masthead-corner { border-right-color: transparent; }
+  .bar-corner { width: calc(min(var(--column-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
+  body.column-folded .bar-corner { border-right-color: transparent; }
 }
 .column-toggle { padding: 0.4em; }
 .column-toggle .icon { width: 1.15rem; height: 1.15rem; }
@@ -200,29 +200,29 @@ button, .button { white-space: nowrap; }
 }
 .wordmark:hover { border-color: transparent; background: var(--bar-hover); }
 .wordmark[aria-expanded="true"] { background: var(--accent-wash); border-color: transparent; }
-.masthead-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
-.masthead-end { display: flex; align-items: center; gap: 0.25rem; }
-.masthead-end:empty { display: none; }
-.masthead-install { display: contents; }
+.bar-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
+.bar-end { display: flex; align-items: center; gap: 0.25rem; }
+.bar-end:empty { display: none; }
+.bar-install { display: contents; }
 /* The bar's right end: the panel's buttons and Settings. On a wide window it
  * is as wide as the panel, its left edge over the panel's, as the corner is
  * over the column; so its buttons don't move as the panel opens, and a
  * hairline joins the panel's edge while it is open. */
-.masthead-panel { display: flex; align-items: center; gap: 0.25rem; flex: none; }
+.bar-panel { display: flex; align-items: center; gap: 0.25rem; flex: none; }
 @media (min-width: 64rem) {
-  .masthead-panel {
-    width: calc(min(var(--sidebar-width), 60vw) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
+  .bar-panel {
+    width: calc(min(var(--panel-width), 60vw) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
     border-left: 1px solid transparent; justify-content: space-between;
   }
   /* Three words in the panel's width: a little less padding than elsewhere. */
-  .masthead-panel .panel-button { padding-inline: 0.3rem; }
-  :root:has(.sidebar:not([hidden])) .masthead-panel { border-left-color: var(--rule); }
+  .bar-panel .panel-button { padding-inline: 0.3rem; }
+  :root:has(.panel:not([hidden])) .bar-panel { border-left-color: var(--rule); }
 }
 /* Where that leaves too little for the notebook's own buttons, only as wide
  * as its words, and Settings gives up its word for its gear. */
 @media (min-width: 64rem) and (max-width: 71.99rem) {
-  .masthead-panel { width: auto; gap: 0; padding-left: 0; }
-  .masthead-slot { gap: 0.3rem; }
+  .bar-panel { width: auto; gap: 0; padding-left: 0; }
+  .bar-slot { gap: 0.3rem; }
 }
 /* Variables, Reference and Settings: each opens its part of the panel on the right. */
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
@@ -233,8 +233,8 @@ button, .button { white-space: nowrap; }
  * in its place while code runs, takes the error's colour. How Python is
  * sits beside them. */
 :root { --bar-hover: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
-.masthead button { min-height: 2.1rem; }
-.masthead button.quiet:hover, .bar-tools > button:hover { border-color: transparent; background: var(--bar-hover); color: var(--ink); }
+.bar button { min-height: 2.1rem; }
+.bar button.quiet:hover, .bar-tools > button:hover { border-color: transparent; background: var(--bar-hover); color: var(--ink); }
 .bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 .bar-tools > button { border-color: transparent; color: var(--pencil); }
 .bar-tools > .run-all, .bar-tools > .run-all:hover { background: var(--accent-wash); color: var(--accent); font-weight: 700; padding-inline: 0.85em 1em; }
@@ -247,7 +247,7 @@ button, .button { white-space: nowrap; }
 /* On a wide window the bar stays one line: Python's status gives way (it
  * ends in …) rather than wrapping and pushing the page down. */
 @media (min-width: 64rem) {
-  .masthead, .masthead-slot { flex-wrap: nowrap; }
+  .bar, .bar-slot { flex-wrap: nowrap; }
   .bar-tools { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
   .bar-tools > button { flex: none; }
   .bar-tools > .python-chip { flex: 0 1 auto; min-width: 3.6rem; }
@@ -256,22 +256,22 @@ button, .button { white-space: nowrap; }
  * and Reference, keep their icons, and their words become their tips. */
 @media (max-width: 71.99rem) {
   /* Settings goes to its gear first, its word its tip. */
-  .masthead-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .masthead-settings .panel-button { padding: 0.4em; }
+  .bar-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bar-settings .panel-button { padding: 0.4em; }
 }
 @media (max-width: 63.99rem) {
-  .masthead, .masthead-slot, .bar-tools { flex-wrap: nowrap; }
-  .masthead { gap: 0.3rem; }
+  .bar, .bar-slot, .bar-tools { flex-wrap: nowrap; }
+  .bar { gap: 0.3rem; }
 }
 @media (max-width: 51.99rem) {
-  .masthead .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .masthead .panel-button { padding-inline: 0.45em; }
-  .masthead-slot { gap: 0.3rem; }
+  .bar .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bar .panel-button { padding-inline: 0.45em; }
+  .bar-slot { gap: 0.3rem; }
 }
 @media (max-width: 30rem) {
-  .masthead { flex-wrap: wrap; }
-  .masthead-slot { order: 3; flex-basis: 100%; }
-  .masthead-panel { margin-left: auto; }
+  .bar { flex-wrap: wrap; }
+  .bar-slot { order: 3; flex-basis: 100%; }
+  .bar-panel { margin-left: auto; }
 }
 /* Find: a field at the bar's far end, before the panel's buttons, opened
  * from anywhere with Ctrl K. Its results hang under it in one box, grouped,
@@ -364,7 +364,7 @@ button, .button { white-space: nowrap; }
 .bar-back > [aria-hidden] { font-size: 1.25em; line-height: 1; margin-top: -0.12em; }
 .bar-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
 /* With no Variables beside it, Reference stays by Settings, where it was. */
-.masthead-end:has(> :only-child) { margin-left: auto; }
+.bar-end:has(> :only-child) { margin-left: auto; }
 :root[data-contrast="high"] .bar-back { outline: 1px solid var(--accent); }
 .file-body { margin: 0.9rem 0 0 var(--gutter); }
 .file-body .cell-editor .cm-editor { min-height: 8rem; }
@@ -720,25 +720,25 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 :is(.tok-keyword, .tok-tag, .tok-string, .tok-number, .tok-attr, .tok-builtin, .tok-def) { color: color-mix(in srgb, var(--tok) var(--tint), var(--ink)); }
 .tok-comment { color: var(--pencil); font-style: italic; } .tok-heading { font-weight: 700; }
 
-/* ---------- The sidebar ---------- */
+/* ---------- The panel ---------- */
 
-.sidebar {
+.panel {
   flex: none; border-left: 1px solid var(--rule); background: var(--paper);
   position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto; display: flex; flex-direction: column;
 }
 /* The same height as the column's Notebooks row, so the two line up under the bar. */
-.sidebar-head, .sidebar-head [role="tablist"] { display: flex; align-items: stretch; }
-.sidebar-head { min-height: 3rem; border-bottom: 1px solid var(--rule); padding: 0 0.25rem 0 0.5rem; position: sticky; top: 0; background: var(--paper); z-index: 1; }
-.sidebar [role="tab"] {
+.panel-head, .panel-head [role="tablist"] { display: flex; align-items: stretch; }
+.panel-head { min-height: 3rem; border-bottom: 1px solid var(--rule); padding: 0 0.25rem 0 0.5rem; position: sticky; top: 0; background: var(--paper); z-index: 1; }
+.panel [role="tab"] {
   border: none; border-radius: 0; border-bottom: 3px solid transparent; padding: 0.2rem 0.55rem 0; color: var(--pencil); font-size: 0.85rem;
 }
-.sidebar .close { align-self: center; }
-.sidebar [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
-.sidebar [role="tab"]:hover { color: var(--ink); }
-.sidebar .close { margin-left: auto; }
-.sidebar [role="tabpanel"] { padding: 0.9rem 1rem 2rem; font-size: 0.88rem; }
-.sidebar h3 { font-size: 0.82rem; color: var(--pencil); font-weight: 700; margin: 1.2rem 0 0.4rem; }
-.sidebar h3:first-child { margin-top: 0; }
+.panel .close { align-self: center; }
+.panel [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+.panel [role="tab"]:hover { color: var(--ink); }
+.panel .close { margin-left: auto; }
+.panel [role="tabpanel"] { padding: 0.9rem 1rem 2rem; font-size: 0.88rem; }
+.panel h3 { font-size: 0.82rem; color: var(--pencil); font-weight: 700; margin: 1.2rem 0 0.4rem; }
+.panel h3:first-child { margin-top: 0; }
 .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
 .setting select, .setting input[type="range"] { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.2em 0.3em; accent-color: var(--accent); }
 .setting-note { font-size: 0.78rem; color: var(--pencil); margin: 0.3rem 0 0.2rem; }
@@ -755,11 +755,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .panel-note { color: var(--pencil); font-size: 0.82rem; }
 
 @media (max-width: 60rem) {
-  .sidebar { position: fixed; right: 0; top: var(--bar); z-index: 30; box-shadow: -1px 0 0 var(--rule); }
+  .panel { position: fixed; right: 0; top: var(--bar); z-index: 30; box-shadow: -1px 0 0 var(--rule); }
 }
 @media (max-width: 40rem) {
   :root { --gutter: 1.5rem; }
-  .masthead { padding: 0.4rem 0.5rem; }
+  .bar { padding: 0.4rem 0.5rem; }
 }
 
 /* ---------- Menus and dialogs ---------- */
@@ -786,34 +786,34 @@ dialog::backdrop { background: rgb(20 28 50 / 0.38); }
 dialog h2 { margin-bottom: 0.75rem; }
 /* Download or share: the forms as a list of choices, each with what it is
    for under its name; the files a form carries; then the name it goes by. */
-dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; padding-bottom: 0; }
+dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 92vh; padding-bottom: 0; }
 /* Its buttons, and what Copy a link says, stay in sight on a laptop, where the
    list of files can make it taller than the window. */
-.handin-foot { position: sticky; bottom: 0; background: var(--paper); padding: 0.6rem 0 1.1rem; }
-.handin-forms { border-top: 1px solid var(--rule); margin-bottom: 0.9rem; }
-.handin-form { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; row-gap: 0; padding: 0.35rem 0.3rem; line-height: 1.35; border-bottom: 1px solid var(--rule); }
-.handin-form input { margin: 0.25em 0 0; accent-color: var(--accent); }
-.handin-form label { font-weight: 600; cursor: pointer; }
-.handin-form .handin-note { grid-column: 2; color: var(--pencil); font-size: 0.82rem; }
+.download-foot { position: sticky; bottom: 0; background: var(--paper); padding: 0.6rem 0 1.1rem; }
+.download-forms { border-top: 1px solid var(--rule); margin-bottom: 0.9rem; }
+.download-form { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; row-gap: 0; padding: 0.35rem 0.3rem; line-height: 1.35; border-bottom: 1px solid var(--rule); }
+.download-form input { margin: 0.25em 0 0; accent-color: var(--accent); }
+.download-form label { font-weight: 600; cursor: pointer; }
+.download-form .download-note { grid-column: 2; color: var(--pencil); font-size: 0.82rem; }
 /* Packing past 10 MB: the one form that can go out of reach while the window is open. */
-.handin-form:has(input:disabled) label { color: var(--pencil); font-weight: 400; cursor: default; }
-.handin-form:has(input:checked) { background: linear-gradient(90deg, var(--accent-wash), transparent 85%); }
+.download-form:has(input:disabled) label { color: var(--pencil); font-weight: 400; cursor: default; }
+.download-form:has(input:checked) { background: linear-gradient(90deg, var(--accent-wash), transparent 85%); }
 .link-button { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 0.15em; font: inherit; cursor: pointer; }
-.handin-files-box h3 { font-size: 0.85rem; margin: 0 0 0.3rem; }
-.handin-files { list-style: none; padding: 0; margin: 0 0 0.9rem; font-size: 0.88rem; }
-.handin-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; padding: 0.15rem 0; }
-.handin-files code { font-family: var(--font-code); font-size: 0.92em; }
-.handin-how { color: var(--pencil); font-size: 0.85em; }
-.handin-files-box.off, .handin-files-box.off code { color: var(--pencil); }
-.handin-no-files { color: var(--pencil); font-size: 0.85rem; margin: 0 0 0.9rem; }
-.handin-missing code { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--rule-strong); }
-.handin-naming { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.7rem; align-items: center; font-size: 0.88rem; margin-bottom: 0.5rem; }
-.handin-naming input, .setting-text input { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.3em 0.45em; min-width: 0; }
-.handin-last { color: var(--pencil); font-size: 0.82rem; margin: 0 0 0.4rem; }
-.handin-said { font-size: 0.85rem; margin: 0 0 0.6rem; }
-.handin-said:empty { display: none; }
-.handin .dialog-actions .icon { width: 1rem; height: 1rem; }
-.handin .dialog-actions :first-child { margin-right: auto; }
+.download-files-box h3 { font-size: 0.85rem; margin: 0 0 0.3rem; }
+.download-files { list-style: none; padding: 0; margin: 0 0 0.9rem; font-size: 0.88rem; }
+.download-files li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; padding: 0.15rem 0; }
+.download-files code { font-family: var(--font-code); font-size: 0.92em; }
+.download-how { color: var(--pencil); font-size: 0.85em; }
+.download-files-box.off, .download-files-box.off code { color: var(--pencil); }
+.download-no-files { color: var(--pencil); font-size: 0.85rem; margin: 0 0 0.9rem; }
+.download-missing code { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--rule-strong); }
+.download-naming { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.7rem; align-items: center; font-size: 0.88rem; margin-bottom: 0.5rem; }
+.download-naming input, .setting-text input { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.3em 0.45em; min-width: 0; }
+.download-last { color: var(--pencil); font-size: 0.82rem; margin: 0 0 0.4rem; }
+.download-said { font-size: 0.85rem; margin: 0 0 0.6rem; }
+.download-said:empty { display: none; }
+.download-window .dialog-actions .icon { width: 1rem; height: 1rem; }
+.download-window .dialog-actions :first-child { margin-right: auto; }
 .setting.setting-text { grid-template-columns: 1fr; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 
@@ -828,7 +828,7 @@ dialog.handin { width: min(36rem, 94vw); max-width: none; max-height: 92vh; padd
 /* ---------- Print ---------- */
 
 @media print {
-  .masthead, .column, .intro, .sidebar, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -896,12 +896,12 @@ main:focus { outline: none; }
 .swatch { width: 1.6rem; height: 1.6rem; border-radius: 50%; padding: 0; border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--rule-strong); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
 
-/* ---------- The sidebar's edge, for changing its width ---------- */
+/* ---------- The panel's edge, for changing its width ---------- */
 
 /* In text units, so the panel's lines keep their length as the text grows;
    a width the reader drags to is kept in pixels. */
-:root { --sidebar-width: 20rem; }
-.sidebar { width: var(--sidebar-width); max-width: 60vw; }
+:root { --panel-width: 20rem; }
+.panel { width: var(--panel-width); max-width: 60vw; }
 /* The edge a column is dragged by (app/edge.js), over its border. */
 .column-edge {
   flex: none; width: 9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
@@ -911,11 +911,11 @@ main:focus { outline: none; }
 .column-edge:hover::after, .column-edge:focus-visible::after, .column-edge.dragging::after { background: var(--accent); }
 .column-edge:focus-visible { outline: none; }
 .column-handle { margin-left: -9px; }
-.sidebar-handle { margin-right: -9px; }
-.sidebar-handle + .sidebar { border-left-color: var(--rule); }
+.panel-handle { margin-right: -9px; }
+.panel-handle + .panel { border-left-color: var(--rule); }
 @media (max-width: 60rem) {
-  .sidebar { width: min(var(--sidebar-width), 100vw); max-width: 100vw; }
-  .sidebar-handle { position: fixed; right: min(var(--sidebar-width), 100vw); margin-right: 0; transform: translateX(50%); }
+  .panel { width: min(var(--panel-width), 100vw); max-width: 100vw; }
+  .panel-handle { position: fixed; right: min(var(--panel-width), 100vw); margin-right: 0; transform: translateX(50%); }
 }
 
 /* ---------- A phone or other narrow screen ---------- */
@@ -934,7 +934,7 @@ main:focus { outline: none; }
 
 /* ---------- The Reference ---------- */
 
-/* In the sidebar it fills the panel; on its own page it is one column. */
+/* In the panel it fills the panel; on its own page it is one column. */
 .reference-panel { padding-top: 0.7rem !important; }
 .reference { display: flex; flex-direction: column; gap: 0.6rem; }
 .ref-languages { align-self: flex-start; flex-wrap: wrap; }
@@ -956,7 +956,7 @@ main:focus { outline: none; }
 /* An index: each section's name as a small plain heading, and under it
  * every topic's name on a line of its own, which opens to the topic. */
 .ref-section { padding: 0.15rem 0 0.35rem; }
-.sidebar .ref-section h3, .reference .ref-section h3 {
+.panel .ref-section h3, .reference .ref-section h3 {
   margin: 0.7rem 0 0.15rem; font-size: 0.78rem; font-weight: 700; color: var(--pencil); letter-spacing: 0.01em;
 }
 .reference .ref-named h3 { font-size: 0.92rem; color: var(--ink); }
@@ -1128,7 +1128,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 /* Once, after the first save: low on the left, near Install at the column's foot. */
 .install-notice { left: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); }
 .install-notice p { font-size: 0.86rem; color: var(--ink); }
-/* The My work row is as tall as the sidebar's tabs, so the two line up. */
+/* The My work row is as tall as the panel's tabs, so the two line up. */
 .column-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }
 .column-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }
 .column-head .work-root { font-family: var(--font-code); font-weight: 400; margin-left: 0.3em; }
@@ -1137,7 +1137,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .column-sub { color: var(--pencil); font-size: 0.75rem; white-space: nowrap; }
 .column-empty { color: var(--pencil); font-size: 0.82rem; padding: 0.3rem 0.5rem; }
 
-/* My work in a folder on the computer (app/keep.js): which folder, under the
+/* My work in a folder on the computer (app/folderwindow.js): which folder, under the
    heading; what in it isn't shown, under the tree; and the window that sets
    it up. */
 .work-folder { padding: 0 0.5rem 0.5rem; font-size: 0.82rem; }
@@ -1198,8 +1198,8 @@ a.tree-name { cursor: pointer; }
 .tree-error { color: var(--error); font-size: 0.78rem; margin: 0 0 0.3rem calc(1.4rem + (var(--level, 1) - 1) * 0.85rem); }
 .tree-error:empty { display: none; }
 .drop-target { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--accent); }
-.column-keep, .column-put-back { padding: 0.25em; color: var(--pencil); flex: none; }
-.column-keep .icon, .column-put-back .icon { width: 0.95rem; height: 0.95rem; }
+.column-download, .column-put-back { padding: 0.25em; color: var(--pencil); flex: none; }
+.column-download .icon, .column-put-back .icon { width: 0.95rem; height: 0.95rem; }
 .column-more { padding: 0.25em; margin-right: 0.1rem; opacity: 0; flex: none; }
 .column-more .icon { width: 0.95rem; height: 0.95rem; }
 .tree-row:hover .column-more, .tree-item:focus-visible > .tree-row .column-more, .tree-item.current > .tree-row .column-more, .column-more[aria-expanded="true"] { opacity: 1; }
@@ -1227,21 +1227,21 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .move-list input:disabled + label { color: var(--pencil); }
 
 /* The headings hang off a line of their own. */
-.work-tree .rail-outline {
+.work-tree .tree-headings {
   list-style: none; margin: 0.2rem 0 0.5rem calc(0.62rem + var(--level, 0) * 0.85rem); padding: 0;
   border-left: 1.5px solid color-mix(in srgb, var(--mark) 55%, transparent);
 }
-.rail-outline [role="treeitem"] {
+.tree-headings [role="treeitem"] {
   display: block; white-space: normal; border-radius: 0 4px 4px 0; cursor: pointer;
   padding: 0.22rem 0.5rem 0.22rem 0.7rem; font-size: 0.82rem; color: var(--pencil); position: relative;
 }
-.rail-outline [role="treeitem"]:hover { color: var(--ink); background: var(--paper-sunk); }
-.rail-outline [role="treeitem"]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.rail-outline .level-1 { color: var(--ink); font-weight: 600; }
-.rail-outline .level-2 { padding-left: 1.2rem; }
-.rail-outline .level-3 { padding-left: 1.8rem; font-size: 0.78rem; }
-.rail-outline [aria-current="location"] { color: var(--ink); }
-.rail-outline [aria-current="location"]::before {
+.tree-headings [role="treeitem"]:hover { color: var(--ink); background: var(--paper-sunk); }
+.tree-headings [role="treeitem"]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.tree-headings .level-1 { color: var(--ink); font-weight: 600; }
+.tree-headings .level-2 { padding-left: 1.2rem; }
+.tree-headings .level-3 { padding-left: 1.8rem; font-size: 0.78rem; }
+.tree-headings [aria-current="location"] { color: var(--ink); }
+.tree-headings [aria-current="location"]::before {
   content: ""; position: absolute; left: -3px; top: 0.15rem; bottom: 0.15rem; width: 4.5px; border-radius: 3px; background: var(--accent);
 }
 

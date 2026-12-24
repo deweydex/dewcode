@@ -16,8 +16,8 @@ def menu_words(page):
 def test_the_bar_holds_pythons_chip_and_settings_and_the_foot_holds_help(page):
     new_notebook(page)
     # No Restart button or status line in the bar: one chip for Python.
-    expect(page.locator(".masthead [data-panel=settings]")).to_have_count(0)
-    expect(page.locator(".masthead").get_by_role("button", name="Restart", exact=True)).to_have_count(0)
+    expect(page.locator(".bar [data-panel=settings]")).to_have_count(0)
+    expect(page.locator(".bar").get_by_role("button", name="Restart", exact=True)).to_have_count(0)
     chip = page.locator(".python-chip")
     chip.click()
     expect(page.locator(".menu .menu-note")).not_to_be_empty()

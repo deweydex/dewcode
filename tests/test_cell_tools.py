@@ -121,11 +121,11 @@ def test_the_notebook_menu_clears_every_output_and_can_bring_them_back(page):
 
 def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     new_notebook(page)
-    sidebar = page.locator("#sidebar")
+    panel = page.locator("#panel")
     for name in ("Variables", "Reference", "Settings"):
-        button = page.locator(".masthead-panel").get_by_role("button", name=name, exact=True)
+        button = page.locator(".bar-panel").get_by_role("button", name=name, exact=True)
         button.click()
-        expect(sidebar).to_be_visible()
+        expect(panel).to_be_visible()
         expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
         expect(button).to_have_attribute("aria-expanded", "true")
     # The panel's own tabs move the pressed button with them.
@@ -133,7 +133,7 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
     expect(page.get_by_role("button", name="Variables", exact=True)).to_have_attribute("aria-expanded", "true")
     expect(settings_button(page)).to_have_attribute("aria-expanded", "false")
     page.get_by_role("button", name="Variables", exact=True).click()
-    expect(sidebar).to_be_hidden()
+    expect(panel).to_be_hidden()
     assert page.errors == []
 
 
@@ -159,7 +159,7 @@ def test_a_small_screen_gets_a_note_that_can_be_closed(page):
     note.get_by_role("button", name="Close").click()
     expect(note).to_be_hidden()
     page.reload()
-    expect(page.locator(".masthead")).to_be_visible()
+    expect(page.locator(".bar")).to_be_visible()
     expect(note).to_be_hidden()
     page.set_viewport_size({"width": 1200, "height": 800})
 

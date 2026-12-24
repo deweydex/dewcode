@@ -112,7 +112,7 @@ def test_headings_settings_reference_and_answers(page):
     find(page, "line numbers")
     page.keyboard.press("Enter")
     expect(page.get_by_role("tab", name="Settings")).to_have_attribute("aria-selected", "true")
-    expect(page.locator("#sidebar-panel :focus")).to_have_count(1)
+    expect(page.locator("#panel-panel :focus")).to_have_count(1)
     # A topic of the Reference opens there, in its language.
     results = find(page, "slicing")
     expect(option(results, "Slicing").locator(".find-detail")).to_have_text("Python: Text")
@@ -133,14 +133,14 @@ def test_headings_settings_reference_and_answers(page):
 
 def test_an_example_is_found_by_its_name_and_opens_as_a_notebook(page):
     named_notebook(page, "Lab")
-    starter = json.loads((ROOT / "starters" / "index.json").read_text())[-1]
-    results = find(page, starter["title"])
-    expect(option(results, starter["title"])).to_be_visible()
+    example = json.loads((ROOT / "examples" / "index.json").read_text())[-1]
+    results = find(page, example["title"])
+    expect(option(results, example["title"])).to_be_visible()
     # Typing "example" lists them all.
     page.get_by_role("combobox").fill("example")
-    expect(results.locator(".find-example")).to_have_count(len(list((ROOT / "starters").glob("*.ipynb"))))
-    option(results, starter["title"]).click()
-    expect(page.locator(".nb-name")).to_have_value(starter["title"])
+    expect(results.locator(".find-example")).to_have_count(len(list((ROOT / "examples").glob("*.ipynb"))))
+    option(results, example["title"]).click()
+    expect(page.locator(".nb-name")).to_have_value(example["title"])
     expect(page).to_have_url(re.compile("#/n/"))   # a notebook of the student's own
     assert page.errors == []
 

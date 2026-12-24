@@ -85,7 +85,7 @@ def my_work(page):
     page.get_by_role("button", name="Where to go in dewcode").click()
     yield "coming back, with the band open"
     page.get_by_role("button", name="Where to go in dewcode").click()
-    page.locator(".masthead").get_by_role("button", name="More for this notebook").click()
+    page.locator(".bar").get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Download or share…").click()
     yield "Download or share"
     page.keyboard.press("Escape")
@@ -144,7 +144,7 @@ def a_notebook(page):
     yield "Settings"
     page.locator(".cell").first.get_by_role("button", name="Edit").click()
     page.get_by_role("tab", name="Reference").click()
-    page.locator(".sidebar summary").first.click()
+    page.locator(".panel summary").first.click()
     yield "words being written, and the Reference beside them"
     page.get_by_role("button", name="More for this cell").first.click()
     yield "a cell's menu"
@@ -242,10 +242,10 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     page.get_by_role("dialog").wait_for()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
-    settings = page.locator(".masthead").get_by_role("button", name="Settings")
+    settings = page.locator(".bar").get_by_role("button", name="Settings")
     settings.focus()
     page.keyboard.press("Enter")
-    tab_to(page, page.get_by_role("button", name="Close the sidebar"))
+    tab_to(page, page.get_by_role("button", name="Close the panel"))
     page.keyboard.press("Enter")
     expect(settings).to_be_focused()
     # What was pressed goes with the cell, and the next cell is there.

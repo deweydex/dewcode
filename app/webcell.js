@@ -6,7 +6,7 @@ import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
 import { filledIn, oneFolderIn } from "./pagefiles.js";
 import { leftOut, sayLink, sayMissing, webLink } from "./webframe.js";
 import { pathIn } from "./addresses.js";
-import { pageZip } from "./handin.js";
+import { pageZip } from "./downloads.js";
 import { joinPlans } from "./tree.js";
 import * as work from "./work.js";
 import { ask, download, el, slug, toast } from "./ui.js";

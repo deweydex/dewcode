@@ -61,7 +61,7 @@ async function showIt(id) {
 }
 
 // go(hash, then): opens a page, then does something on it (main.js).
-export function featuresPage({ go, starters }) {
+export function featuresPage({ go, examples }) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData;
   let remembered = null;
   try { remembered = localStorage.getItem(KEY); } catch { /* asked again next time */ }
@@ -87,7 +87,7 @@ export function featuresPage({ go, starters }) {
   function feature({ id, title, words, tour, show, start }) {
     const clip = clipOf(id, title);
     clips.push(clip);
-    const example = start && starters.find((s) => s.file === start);
+    const example = start && examples.find((s) => s.file === start);
     const links = [
       tour && el("a", { href: "#/tour", onclick: (e) => { e.preventDefault(); go("#/tour", (open) => open.goTo({ heading: open.headings().indexOf(tour) })); } }, "Practise in the Tour"),
       show && (show !== "keep-folder" || canUseFolder()) && el("button", { type: "button", class: "link-button", onclick: () => go("#/", () => showIt(show)) }, "Show me where to press"),
