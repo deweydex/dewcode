@@ -14,6 +14,7 @@ what a screen reader finds on it, and what the browser logged.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import os
 import re
@@ -33,6 +34,8 @@ PUBLISHED = re.search(r"cp -r (.+) _site/", (ROOT / ".github" / "workflows" / "p
 
 
 class Handler(SimpleHTTPRequestHandler):
+    """The published site, and Pyodide from this computer."""
+
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
@@ -65,18 +68,41 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
 
+class PagesHandler(Handler):
+    """The same without the isolation headers, which GitHub Pages can't send."""
+
+    def end_headers(self):
+        SimpleHTTPRequestHandler.end_headers(self)
+
+
 Handler.extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
                           ".wasm": "application/wasm", ".ipynb": "application/json", ".py": "text/plain",
                           ".webmanifest": "application/manifest+json"}
 
 
+@contextlib.contextmanager
+def serving(handler):
+    """The site, from a server of its own, until the block ends or switch_off()."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    server.url = f"http://127.0.0.1:{server.server_address[1]}/"
+
+    def switch_off():
+        if server.fileno() != -1:
+            server.shutdown()
+            server.server_close()
+
+    server.switch_off = switch_off
+    try:
+        yield server
+    finally:
+        switch_off()
+
+
 @pytest.fixture(scope="session")
 def site_url():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT)))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{server.server_address[1]}/"
-    server.shutdown()
+    with serving(Handler) as server:
+        yield server.url
 
 
 def chromium_path() -> str | None:

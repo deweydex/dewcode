@@ -8,18 +8,15 @@ the service worker kept."""
 
 from __future__ import annotations
 
-import functools
 import json
 import struct
 import sys
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
 from typing import ClassVar
 
-import conftest
 import pytest
-from conftest import needs_python
+from conftest import PagesHandler, needs_python, serving
 from helpers import PYTHON_START, add_cell, new_notebook, run
 from playwright.sync_api import expect
 
@@ -28,30 +25,14 @@ sys.path.insert(0, str(ROOT / "tools"))
 import offline_files  # noqa: E402
 
 
-class PagesHandler(conftest.Handler):
-    """The test site's handler, less the isolation headers GitHub Pages can't send."""
-
-    def end_headers(self):
-        SimpleHTTPRequestHandler.end_headers(self)
-
-
 @pytest.fixture
 def pages(browser):
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(PagesHandler, directory=str(ROOT)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_address[1]}/"
-    context = browser.new_context(base_url=url)
-    page = context.new_page()
-
-    def switch_off():
-        server.shutdown()
-        server.server_close()
-
-    page.switch_off = switch_off
-    yield page
-    context.close()
-    if server.socket.fileno() != -1:
-        switch_off()
+    with serving(PagesHandler) as server:
+        context = browser.new_context(base_url=server.url)
+        page = context.new_page()
+        page.switch_off = server.switch_off
+        yield page
+        context.close()
 
 
 class KeepingPagesHandler(PagesHandler):
@@ -79,13 +60,10 @@ class KeepingPagesHandler(PagesHandler):
 @pytest.fixture
 def keeping_pages(browser):
     KeepingPagesHandler.changed = {}
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(KeepingPagesHandler, directory=str(ROOT)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    context = browser.new_context(base_url=f"http://127.0.0.1:{server.server_address[1]}/")
-    yield context.new_page()
-    context.close()
-    server.shutdown()
-    server.server_close()
+    with serving(KeepingPagesHandler) as server:
+        context = browser.new_context(base_url=server.url)
+        yield context.new_page()
+        context.close()
 
 
 def offline_state(page):

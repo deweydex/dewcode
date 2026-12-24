@@ -448,7 +448,7 @@ def _missing(name: str):
         raise AttributeError(name)
     raise ImportError(
         f"ipywidgets.{name} isn't available in dewcode. interact() is, with sliders, dropdowns, "
-        "text boxes and tick boxes: see 'Explore with a slider' in the Help notebook.",
+        "text boxes and tick boxes: see 'Explore with a slider' in the Tour.",
         name=name,
     )
 

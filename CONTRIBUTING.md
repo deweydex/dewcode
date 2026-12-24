@@ -33,15 +33,15 @@ rest still run. CI runs everything on every pull request.
 is `index.html` and `app/`, Python runs in `engine/worker.js`,
 `python/dewcode_runtime.py`, `python/dewcode_widgets.py` (for `interact()`) and
 `python/dewcode_modules.py` (for modules that have changed),
-the look is `style/dewcode.css`, and the Help
-notebook and examples are `.ipynb` files in `notebooks/` and `starters/`.
+the look is `style/dewcode.css`, and the Tour
+and examples are `.ipynb` files in `notebooks/` and `starters/`.
 
 ## Rules the Checks Hold You To
 
 - **Every address outside dewcode lives in `app/config.js`.** A test fails if
   another file names GitHub, dewlab or the Pyodide CDN.
-- **The Help notebook and every example run without errors.** If you change
-  how something works, change the Help notebook's cell that shows it.
+- **The Tour and every example run without errors.** If you change
+  how something works, change the Tour's cell that shows it.
 - **`vendor/` is built from `vendor-src/`.** After changing `vendor-src/`, run
   `npm ci && npm run build` there and commit the result. CI rebuilds it and
   fails if the two differ.

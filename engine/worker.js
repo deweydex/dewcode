@@ -52,8 +52,6 @@ function streamWriter(name) {
 
 const WORK = "/work";
 let snapshot = new Map();   // path -> "dir", or a file's modified time and size, as last reported
-let placed = WORK;          // the folder code runs in, first on sys.path
-let placeIn = null;         // Python's side of moving it
 
 const parentOf = (path) => path.slice(0, path.lastIndexOf("/")) || "/";
 const relative = (path) => path.slice(WORK.length + 1);
@@ -111,12 +109,11 @@ function removeTree(path) {
   FS.rmdir(path);
 }
 
+// Code runs in this folder, and may not write this file, the notebook's own.
 function place(cwd, readonly) {
   const FS = pyodide.FS;
   FS.mkdirTree(cwd);
-  FS.chdir(cwd);
-  placeIn(placed, cwd);
-  placed = cwd;
+  runtime.place(cwd);
   if (readonly) { try { FS.chmod(readonly, 0o444); } catch { /* not there yet */ } }
 }
 
@@ -150,8 +147,21 @@ function finished(msg, ok, started) {
   currentId = null;
 }
 
+// The libraries Pyodide has are fetched as code first imports them. One that
+// couldn't be is named to Python, whose import will fail, so its hint can say why.
+async function fetchLibraries(code) {
+  const missed = [];
+  try {
+    await pyodide.loadPackagesFromImports(code, {
+      messageCallback(line) { if (/^Loading /.test(line)) status(line.replace(/\s*$/, "…")); },
+      errorCallback(line) { missed.push(...(/error occurred while loading (.+):/.exec(line)?.slice(1) || [])); },
+    });
+  } catch { /* code Python can't read: running it says so */ }
+  runtime.not_fetched(missed.join(" and "));
+}
+
 function readInput(prompt) {
-  if (!inputFlag) return null;
+  if (!inputFlag) return undefined;  // Python's None, which null isn't
   Atomics.store(inputFlag, 0, 0);
   post({ type: "input", id: currentId, prompt });
   Atomics.wait(inputFlag, 0, 0);
@@ -203,15 +213,11 @@ const handlers = {
       const source = await (await fetch(url)).text();
       FS.writeFile(`/home/pyodide/${url.slice(url.lastIndexOf("/") + 1)}`, source);
     }
+    // dewcode's own Python, and all it imports, before any file of the
+    // student's can be found: one called numbers.py would be taken for Python's.
     pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
-    placeIn = pyodide.runPython(`
-def _dewcode_place(old, new):
-    import sys, importlib
-    while old in sys.path:
-        sys.path.remove(old)
-    sys.path.insert(0, new)
-    importlib.invalidate_caches()
-_dewcode_place`);
+    runtime = pyodide.pyimport("dewcode_runtime");
+    runtime.setup(emit, readInput, stoppable);
 
     // The student's work, in memory, from the page.
     const work = msg.work || { entries: [], cwd: WORK, readonly: null };
@@ -219,14 +225,8 @@ _dewcode_place`);
     for (const entry of work.entries) {
       if (entry.dir) FS.mkdirTree(entry.path); else writeFile(entry.path, entry.bytes, false);
     }
-    placed = work.cwd;
-    FS.mkdirTree(work.cwd);
-    FS.chdir(work.cwd);
-    placeIn(null, work.cwd);
-    if (work.readonly) { try { FS.chmod(work.readonly, 0o444); } catch { /* not there */ } }
+    place(work.cwd, work.readonly);
     snapshot = scan();
-    runtime = pyodide.pyimport("dewcode_runtime");
-    runtime.setup(emit, readInput, stoppable);
     status("Python is ready", "ready");
     post({ type: "ready" });
   },
@@ -242,14 +242,7 @@ _dewcode_place`);
         snapshot.set(msg.own.path, `${+st.mtime}:${st.size}`);
       } catch { /* its folder is being moved: the next run writes it */ }
     }
-    if (msg.kind === "python") {
-      try {
-        await pyodide.loadPackagesFromImports(msg.code, {
-          messageCallback(line) { if (/^Loading /.test(line)) status(line.replace(/\s*$/, "…")); },
-          errorCallback() {},
-        });
-      } catch { /* the import itself will say what is missing */ }
-    }
+    if (msg.kind === "python") await fetchLibraries(msg.code);
     status(msg.file ? "Running the file" : `Running cell ${msg.number}`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
