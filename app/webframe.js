@@ -39,6 +39,7 @@ export function webFrame(output, { here, onLink }) {
       frame.srcdoc = framePage(page);
       output.replaceChildren(frame, ...leftOut(page, here()));
     },
+    clear() { frame = null; output.style.minHeight = ""; output.replaceChildren(); },
     dispose() { window.removeEventListener("message", onMessage); },
   };
 }

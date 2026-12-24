@@ -5,8 +5,8 @@
 // dewcode link carries the notebook in a share link, for a reader who wants
 // to run it.
 
-import { renderMarkdown, latexAsMarkdown, typesetWith } from "./markdown.js";
-import { sanitize } from "./sanitize.js";
+import { renderMarkdown, typesetWith } from "./markdown.js";
+import { renderDisplay } from "./outputs.js";
 import { highlightInto } from "./editor.js";
 import { INTERACT } from "./formats.js";
 import { stillPage } from "./webpage.js";
@@ -98,17 +98,6 @@ function code(source, language) {
   return highlightInto(make("pre", { class: "code" }), source || "", language);
 }
 
-function display(data) {
-  if (data["text/html"]) return make("div", { class: "rich" }, sanitize(data["text/html"]));
-  for (const mime of ["image/png", "image/jpeg"]) {
-    if (data[mime]) return make("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
-  }
-  if (data["image/svg+xml"]) return make("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
-  if (data["text/markdown"]) return make("div", { class: "rich prose" }, renderMarkdown(data["text/markdown"]));
-  if (data["text/latex"]) return make("div", { class: "rich prose" }, renderMarkdown(latexAsMarkdown(data["text/latex"])));
-  return make("pre", {}, data["text/plain"] ?? "");
-}
-
 function outputs(list) {
   const box = make("div", { class: "output" });
   for (const o of list || []) {
@@ -119,7 +108,7 @@ function outputs(list) {
       // A slider's controls can't move here: show what they last drew.
       box.append(make("p", { class: "note" }, "Controls from interact() work when the notebook is opened in dewcode. What they last showed:"));
       box.append(...outputs(o.widgetOutputs).childNodes);
-    } else if (o.type === "display") box.append(display(o.data || {}));
+    } else if (o.type === "display") box.append(renderDisplay(o.data || {}, { prose: "prose", still: true }));
   }
   return box;
 }

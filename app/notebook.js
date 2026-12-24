@@ -5,21 +5,25 @@ import { Engine } from "./engine.js";
 import { javaScriptIn } from "./javascript.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { KIND_FOR } from "./reference.js";
-import { renderMarkdown, typeset, latexAsMarkdown, headingsIn } from "./markdown.js";
-import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
-import { filledIn, oneFolderIn, PAGE_MOST } from "./pagefiles.js";
-import { pathIn } from "./addresses.js";
-import { pageZip } from "./handin.js";
+import { renderMarkdown, typeset, headingsIn } from "./markdown.js";
+import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./download.js";
-import { sanitize } from "./sanitize.js";
 import { newCell, newId, getNotebook } from "./store.js";
-import { bytesOf, fileNameOf, isLive, joinPath, joinPlans } from "./tree.js";
+import { bytesOf, isLive } from "./tree.js";
 import * as work from "./work.js";
-import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
+import { PY_MARKER, usedPictures } from "./formats.js";
+import { appendOutput, keepOutput } from "./outputs.js";
+import { interactControls } from "./interact.js";
+import { missingFile } from "./missing.js";
+import { moduleNotices } from "./modulenotice.js";
+import { webFrame } from "./webframe.js";
+import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
+import { keepPicture } from "./pictures.js";
+import { dragCell } from "./dragcell.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { loadSettings, updateSettings, onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
-import { copyText, el, icon, menu, toast, ask, askIn, download, slug } from "./ui.js";
+import { copyText, el, icon, menu, toast, askIn } from "./ui.js";
 import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./keep.js";
 import { saver } from "./saver.js";
@@ -38,43 +42,6 @@ const KINDS = {
 const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false });
 const resultOf = ({ outputs, count, ms, ok, stale }) => ({ outputs, count, ms, ok, stale });
 
-// Pictures in text cells: past a megabyte one is drawn again smaller, and
-// past five it is too large to keep.
-const PICTURE_BIG = 1024 * 1024;
-const PICTURE_MOST = 5 * 1024 * 1024;
-const PICTURE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg" };
-
-// The picture at most 1600 pixels across, as a JPEG on white, or null if that
-// isn't smaller.
-async function smaller(file) {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-    const g = canvas.getContext("2d");
-    g.fillStyle = "#fff";
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-    return blob && blob.size < file.size ? blob : null;
-  } catch {
-    return null;
-  }
-}
-
-// A name for a picture that no other picture in the cell has: from the file's
-// own name, or "picture" for a pasted one, which browsers all call image.png.
-function pictureName(cell, fileName, type) {
-  const ext = PICTURE_TYPES[type] || "png";
-  let base = (fileName || "").replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-  if (!base || base === "image") base = "picture";
-  const taken = cell.attachments || {};
-  let name = `${base}.${ext}`;
-  for (let n = 2; name in taken; n++) name = `${base}-${n}.${ext}`;
-  return name;
-}
-
 // mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
 // library: the column on the left (library.js), which this fills with headings.
 // unsaved: the notebook as another page left it, with something in it that
@@ -91,12 +58,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   let variables = [];
   let disposed = false;
   let resting = false;              // a file is on show in this page's place (rest, below)
-  const widgets = new Map();        // interact() widget id -> its controls, while Python has it
-  let widgetCalls = 0;
   let file = null;                  // { cells, editor } while File view is up
   let pythonUsed = false;           // since Python last started, so a file run knows whether to start it again
-  let changedModules = {};          // modules whose file has changed since Python read them: name -> { file, gone }
-  const noticeAt = new Map();       // each of those a cell has used -> the cell that used it last
 
   // ------------------------------------------------------------ the engine
 
@@ -108,9 +71,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     onStatus: (text, state) => showStatus(text, state),
     onVariables: (vars) => { variables = vars; panel.changed("variables"); },
     onRestart: () => {
-      forgetWidgets();
-      noticeAt.clear();
-      modulesChanged({});
+      controls.forget();
+      modules.clear();
       ipynbChanged = false;
       pythonUsed = false;
       // The numbers begin again, and what the cells show is from before.
@@ -120,7 +82,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     },
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(changes),
-    onModules: (changed) => modulesChanged(changed),
+    onModules: (changed) => modules.changed(changed),
   });
   work.usePython(engine, own ? nb : null);
   let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
@@ -278,7 +240,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // are kept.
   async function look() {
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const behind = () => own && !disposed && !deleted && !keeper.pending() && !running && !widgetCalls && work.tree.get(nb.id)?.written !== nb.written;
+    const behind = () => own && !disposed && !deleted && !keeper.pending() && !running && !controls.busy() && work.tree.get(nb.id)?.written !== nb.written;
     if (!behind()) return;
     const newer = await getNotebook(nb.id).catch(() => null);
     if (!newer || !behind()) return;
@@ -299,7 +261,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       }
       return old;
     });
-    for (const gone of mine.values()) { dropView(gone); modulesUsed(gone, []); }
+    for (const gone of mine.values()) { dropView(gone); modules.used(gone, []); }
     if (current && !nb.cells.includes(current)) current = null;
     layout();
     if (current) views.get(current.id).root.classList.add("current");
@@ -310,79 +272,59 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     keeper.sayNews("Changed somewhere else just now, and shown as it is.");
   }
 
-  // ------------------------------------------------------------ Web cells
+  // ------------------------------------------------------------ what a cell shows
 
-  const webFrames = new Map();   // cell id -> the frame its page is in
+  // Who looks for a file, for the account of one that isn't there (missing.js).
+  const here = () => ({ name: whoRuns(), folder: folderHere(), move: own ? library.move : null });
+  const showOutput = (container, o, cell = null) => appendOutput(container, o, {
+    controls: () => controls.view(o, cell),
+    under: () => [file && container === views.get(fileCell.id).output ? lineButton(o.text) : null, missingFile(o, here())],
+  });
 
-  function onFrameMessage(e) {
-    const data = e.data || {};
-    if (data.dcweb !== 1) return;
-    for (const [id, frame] of webFrames) {
-      if (e.source !== frame.contentWindow) continue;
-      if (data.kind === "size" && resting) continue;  // hidden, a page has no size
-      if (data.kind === "size") frame.style.height = `${Math.min(Math.max(data.h, 80), 900)}px`;
-      // What the page prints, and its errors, show under it, as a
-      // JavaScript cell's do. They belong to this run of the page only.
-      else if (data.kind === "log" || data.kind === "error") {
-        const output = views.get(id)?.output;
-        if (!output) continue;
-        if (data.kind === "log") appendOutput(output, { type: "stream", name: data.name, text: data.text });
-        else appendOutput(output, { type: "error", ename: "Error", text: data.text, hint: "" });
-      } else if (data.kind === "missing" || data.kind === "link") {
-        const output = views.get(id)?.output;
-        if (output) sayUnder(output, data, frame.tooBig);
-      }
-    }
+  function renderOutputs(cell) {
+    const view = views.get(cell.id);
+    if (!view) return;
+    view.output.replaceChildren();
+    for (const o of cell.outputs || []) showOutput(view.output, o);
   }
-  window.addEventListener("message", onFrameMessage);
 
-  // The page, with the files it uses in it. What a cell above has just written
-  // is in My work first, so its picture is there to show.
+  function collect(cell, o) {
+    if (controls.receive(o)) return;
+    const output = keepOutput(cell.outputs, o);
+    const view = views.get(cell.id);
+    if (view) showOutput(view.output, output, cell);
+  }
+
+  function askInput(cell, prompt, answer) {
+    askIn(views.get(cell.id).output, prompt, (value) => {
+      collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
+      answer(value);
+    });
+  }
+
+  const controls = interactControls({
+    call: (id, values, cell, onOutput) => engine.callWidget(id, values, { onOutput, onInput: (prompt, answer) => askInput(cell, prompt, answer), onModules: (used) => modules.used(cell, used) }),
+    draw: showOutput,
+    changed: () => scheduleSave(),
+    onBusy: () => syncStop(),
+  });
+
+  // A Web cell's page, with the files it uses in it. What a cell above has
+  // just written is in My work first, so its picture is there to show.
   async function renderWeb(cell, view) {
     await work.settled();
     const page = await filledIn(cell, folderHere(), { blank: true });
-    if (disposed) return;
-    const frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title: "Web cell page" });
-    frame.srcdoc = framePage(page);
-    frame.tooBig = page.tooBig;
-    view.output.replaceChildren(frame, ...leftOut(page));
-    webFrames.set(cell.id, frame);
+    if (disposed || views.get(cell.id) !== view) return;
+    view.page ||= webFrame(view.output, { here, onLink: (to) => linkInCell(view.output, to, folderHere()) });
+    view.page.show(page, "Web cell page");
   }
 
-  // What a page names and couldn't be given, said under it.
-  function leftOut(page) {
-    const said = page.missing.map(missingOnPage);
-    if (page.tooBig.length) {
-      const names = page.tooBig.map((i) => i.name).join(", ");
-      said.push(el("p", { class: "note" }, `Left out: ${names}. A page shown here can carry ${PAGE_MOST / 1024 / 1024} MB of files. Download the page as separate files and ${page.tooBig.length === 1 ? "it goes" : "they go"} too.`));
-    }
-    return said;
-  }
-
-  // What a page asks for as it runs: a file its JavaScript names, or a link
-  // pressed. One too big to give it has been named already.
-  function sayUnder(container, { kind, path, to }, tooBig) {
-    if (kind === "missing" && typeof path === "string") {
-      if (tooBig.includes(work.tree.resolve(path, folderHere()))) return;
-      if (![...container.querySelectorAll("[data-path]")].some((box) => box.dataset.path === path)) container.append(missingOnPage({ path, folder: folderHere() }));
-      return;
-    }
-    if (typeof to !== "string") return;
-    const said = linkNote(to);
-    const last = container.querySelector(".link-note");
-    if (last) last.replaceWith(said); else container.append(said);
-  }
-
-  function linkNote(to) {
-    const path = pathIn(to);
-    if (path === null) {
-      const web = /^(https?:)?\/\//i.test(to);
-      return el("p", { class: "note link-note" }, "That link goes to ", web ? el("a", { href: to, target: "_blank", rel: "noopener" }, to) : to, ", outside this page, and can't be shown inside it.");
-    }
-    const there = work.tree.resolve(path, folderHere())?.kind === "file";
-    return el("p", { class: "note link-note" }, "That link goes to ", el("code", {}, path), ". A Web cell shows one page, so links between pages don't work here. ",
-      there ? "They do once you download the page as separate files, which takes that file too." : `There is no ${path} in My work, either.`);
-  }
+  // Under a cell that used a module whose file has changed since.
+  const modules = moduleNotices(() => [...nb.cells, fileCell].filter((cell) => views.has(cell.id)).map((cell) => ({
+    cell, notice: views.get(cell.id).notice,
+    ...(cell === fileCell ? { run: "this run", button: { word: "Run the file", press: () => runFile() } }
+      : { run: "this cell", button: { word: "Restart and run to here", tip: "Start Python afresh, then run each cell from the top down to this one", press: () => restartAndRunTo(cell) } }),
+  })));
 
   // ------------------------------------------------------------ cells
 
@@ -486,7 +428,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     if (cell.kind === "text") { if (cell.source.trim()) renderText(cell); }
     else renderOutputs(cell);
     showCount(cell);
-    showModules(cell);
     return view;
   }
 
@@ -592,20 +533,9 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     view.textButton.textContent = "Edit";
   }
 
-  // A picture pasted or dropped into a text cell is kept on the cell, under a
-  // name of its own. One larger than a megabyte is drawn again, at most 1600
-  // pixels across, so that the notebook stays quick to save and to send.
   async function addPicture(cell, file) {
-    let blob = file;
-    if (file.size > PICTURE_BIG && /^image\/(png|jpeg|webp)$/.test(file.type)) blob = (await smaller(file)) || file;
-    if (blob.size > PICTURE_MOST) {
-      toast(`That picture is too large to keep in a notebook (${(blob.size / 1048576).toFixed(1)} MB). A screenshot of the part that matters will fit.`, { timeout: 0 });
-      return null;
-    }
-    const name = pictureName(cell, file.name, blob.type);
-    cell.attachments = { ...(cell.attachments || {}), [name]: { [blob.type]: bytesToBase64(new Uint8Array(await blob.arrayBuffer())) } };
-    if (blob !== file) toast("The picture was made smaller, to keep the notebook light.");
-    edited(cell);
+    const name = await keepPicture(cell, file);
+    if (name) edited(cell);
     return name;
   }
 
@@ -687,6 +617,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       for (const child of [...cellsRoot.children]) if (!parts.includes(child)) child.remove();
       parts.forEach((part, i) => { if (cellsRoot.children[i] !== part) cellsRoot.insertBefore(part, cellsRoot.children[i] || null); });
       if (held?.isConnected && held !== document.activeElement) held.focus({ preventScroll: true });
+      modules.draw();
     };
     if (file) {
       parts.push(views.get(fileCell.id).root);
@@ -916,19 +847,21 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return cell;
   }
 
+  function freeView(view) { view.page?.dispose(); view.editors.forEach((editor) => editor.destroy()); }
+
   // What the page made for a cell goes: it was deleted, or is to be drawn afresh.
   function dropView(cell) {
-    views.get(cell.id)?.editors.forEach((v) => v.destroy());
+    const view = views.get(cell.id);
+    if (view) freeView(view);
     views.delete(cell.id);
-    webFrames.delete(cell.id);
-    forgetWidgets(cell);
+    controls.forget(cell);
   }
 
   function removeCell(cell) {
     const index = nb.cells.indexOf(cell);
     nb.cells.splice(index, 1);
     dropView(cell);
-    modulesUsed(cell, []);
+    modules.used(cell, []);
     if (current === cell) current = null;
     layout();
     scheduleSave();
@@ -954,59 +887,13 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return true;
   }
 
-  // Dragging a cell by its grip. The seam where it would land shows a line;
-  // near the top or bottom of the window the page scrolls; Escape cancels.
   function startDrag(cell, e) {
-    if (e.button !== 0 || nb.cells.length < 2) return;
-    e.preventDefault();
-    const grip = e.currentTarget;
-    grip.setPointerCapture(e.pointerId);
-    const root = views.get(cell.id).root;
-    const from = nb.cells.indexOf(cell);
-    const seams = [...cellsRoot.querySelectorAll(":scope > .seam")];
-    let target = from;
-    let y = e.clientY;
-    let frame = 0;
-    root.classList.add("dragging");
-    document.body.classList.add("dragging-cell");
-
-    function place() {
-      target = nb.cells.length;
-      for (let i = 0; i < nb.cells.length; i++) {
-        const r = views.get(nb.cells[i].id).root.getBoundingClientRect();
-        if (y < r.top + r.height / 2) { target = i; break; }
-      }
-      const stays = target === from || target === from + 1;
-      seams.forEach((s, i) => s.classList.toggle("drop", !stays && i === target));
-    }
-    function scroll() {
-      const edge = 72;
-      const by = y < edge ? -(edge - y) / 3 : y > innerHeight - edge ? (y - innerHeight + edge) / 3 : 0;
-      if (by) { window.scrollBy(0, by); place(); }
-      frame = requestAnimationFrame(scroll);
-    }
-    const move = (ev) => { y = ev.clientY; place(); };
-    const key = (ev) => { if (ev.key === "Escape") { target = from; end({ type: "cancel" }); } };
-    function end(ev) {
-      cancelAnimationFrame(frame);
-      grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("pointerup", end);
-      grip.removeEventListener("pointercancel", end);
-      document.removeEventListener("keydown", key);
-      root.classList.remove("dragging");
-      document.body.classList.remove("dragging-cell");
-      seams.forEach((s) => s.classList.remove("drop"));
-      if (ev.type === "pointerup" && target !== from && target !== from + 1) {
-        moveCellTo(cell, target > from ? target - 1 : target);
-        views.get(cell.id)?.grip.focus();
-      }
-    }
-    grip.addEventListener("pointermove", move);
-    grip.addEventListener("pointerup", end);
-    grip.addEventListener("pointercancel", end);
-    document.addEventListener("keydown", key);
-    place();
-    frame = requestAnimationFrame(scroll);
+    dragCell(e, {
+      cells: nb.cells.map((c) => views.get(c.id).root),
+      seams: [...cellsRoot.querySelectorAll(":scope > .seam")],
+      from: nb.cells.indexOf(cell),
+      dropped: (to) => { moveCellTo(cell, to); views.get(cell.id)?.grip.focus(); },
+    });
   }
 
   function kindMenu(cell, anchor) {
@@ -1032,7 +919,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // What a cell is, changed: it is drawn afresh.
   function change(cell, changes) {
     dropView(cell);
-    modulesUsed(cell, []);
+    modules.used(cell, []);
     Object.assign(cell, changes);
     layout();
     focusCell(cell);
@@ -1060,8 +947,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   function clearCell(cell) {
-    forgetWidgets(cell);
-    modulesUsed(cell, []);
+    controls.forget(cell);
+    modules.used(cell, []);
     Object.assign(cell, notRun());
     renderOutputs(cell);
     showCount(cell);
@@ -1137,9 +1024,9 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       clear: { run: () => { clearCell(cell); scheduleSave(); }, when: () => runs() && !views.get(cell.id)?.clearButton.hidden },
       "hide-code": { run: () => setHidden(cell, "hideCode", !cell.hideCode), when: runs, word: () => (cell.hideCode ? "Show code" : "Hide code") },
       "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
-      "open-page": { run: () => openPage(cell), when: web },
-      "make-project": { run: () => makeProject(cell), when: web },
-      "download-page": { run: () => askPageForm(cell), when: web },
+      "open-page": { run: () => openPage(cell, here, nb.name), when: web },
+      "make-project": { run: () => makeProject(cell, folderHere(), nb.name), when: web },
+      "download-page": { run: () => downloadPage(cell, folderHere(), nb.name, cellNumber(cell)), when: web },
       "copy-code": { run: () => copyCode(cell) },
       "add-below": { run: () => setTimeout(() => menu(more() || pythonChip, Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
       "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
@@ -1179,415 +1066,14 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     copyText(text, { code: true });
   }
 
-  // The page full size in a tab of its own. It runs in a sandboxed frame, as
-  // in the cell, so its script cannot reach dewcode or your notebooks. What it
-  // couldn't be given, and where a link goes, is said along the tab's foot.
-  async function openPage(cell) {
-    const title = pageTitle(cell, nb.name);
-    const tab = window.open("", "_blank");
-    if (!tab) { toast("The new tab was blocked. Allow pop-ups for dewcode, or download the page instead."); return; }
-    tab.opener = null;
-    const page = await filledIn(cell, folderHere(), { blank: true });
-    if (tab.closed) return;
-    const doc = tab.document;
-    doc.open();
-    doc.write(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column}
-iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color:#1b2440;background:#f1f4f9;border-top:1px solid #d3ddec;padding:0 1rem;max-height:40%;overflow:auto}
-#said:empty{display:none}#said button{display:none}#said p{margin:.5rem 0}</style>`);
-    doc.close();
-    doc.title = title;
-    const frame = doc.createElement("iframe");
-    frame.setAttribute("sandbox", "allow-scripts allow-modals allow-forms");
-    frame.setAttribute("title", title);
-    frame.srcdoc = framePage(page, title);
-    const said = doc.createElement("div");
-    said.id = "said";
-    said.setAttribute("role", "status");
-    said.append(...leftOut(page));
-    doc.body.append(frame, said);
-    tab.addEventListener("message", (e) => {
-      if (e.source === frame.contentWindow && e.data?.dcweb === 1 && (e.data.kind === "missing" || e.data.kind === "link")) sayUnder(said, e.data, page.tooBig);
-    });
-  }
-
-  // The page as real files: a folder named after it, beside this notebook,
-  // with index.html, style.css and script.js in it, and index.html opened. The
-  // files the page uses stay where they are, and its paths go to them.
-  async function makeProject(cell) {
-    const title = pageTitle(cell, nb.name);
-    const name = title.replace(/[\\/:*?"<>|\s]+/g, " ").replace(/^[. ]+|[. ]+$/g, "").slice(0, 60).trim() || "Website";
-    const encoder = new TextEncoder();
-    let index;
-    try {
-      const page = oneFolderIn(cell, folderHere());
-      // The page gets its title in its head, so a cell that names it needs it there only.
-      if (!/<html[\s>]/i.test(page.source)) page.source = page.source.replace(/<title[^>]*>[\s\S]*?<\/title>\s*/i, "");
-      await work.run(() => {
-        const folder = work.tree.planNewFolder(folderHere(), name);
-        const files = siteFiles(page, title).map((f) => work.tree.planNewFile(folder.item.id, f.name, encoder.encode(f.text)));
-        index = files[0].item.id;
-        return joinPlans(folder, ...files);
-      });
-    } catch (err) { toast(`The project couldn't be saved (${err.message}).`, { timeout: 0 }); return; }
-    location.hash = `#/f/${index}`;
-  }
-
-  // Download the page…: as one file or as three, chosen with one press.
-  async function askPageForm(cell) {
-    const form = await ask({
-      title: "Download the page",
-      body: [el("dl", { class: "ask-choices" },
-        el("dt", {}, "One file (.html)"), el("dd", {}, "The page, with everything it uses inside it. It opens in any browser, and is easy to send."),
-        el("dt", {}, "Separate files (.zip)"), el("dd", {}, "index.html, style.css and script.js, with any files the page uses, the way a website is kept."))],
-      buttons: [{ label: "One file", value: "one" }, { label: "Separate files", value: "three" }, { label: "Cancel", value: "" }],
-    });
-    if (form) downloadPage(cell, form);
-  }
-
-  // A Web cell's page as files that open in any browser and can go on a
-  // website: one index.html with everything inside, or index.html, style.css,
-  // script.js and the files it uses in a .zip.
-  async function downloadPage(cell, form) {
-    const base = `${slug(nb.name) || "notebook"}-page-${cellNumber(cell)}`;
-    const title = pageTitle(cell, nb.name);
-    await work.settled();
-    if (form === "one") {
-      const page = await filledIn(cell, folderHere());
-      download(new Blob([onePage(page, title)], { type: "text/html" }), `${base}.html`);
-      if (page.tooBig.length) toast(`Too large to go inside the page: ${page.tooBig.map((i) => i.name).join(", ")}. Separate files take everything.`, { timeout: 0 });
-      return;
-    }
-    const { blob, index } = await pageZip(cell, folderHere(), title);
-    download(blob, `${base}.zip`);
-    if (index.includes("/")) toast(`Once it is unzipped, the page is ${index}, since its code uses files outside its own folder.`);
-  }
-
-  // ------------------------------------------------------------ output
-
-  function renderOutputs(cell) {
-    const view = views.get(cell.id);
-    if (!view) return;
-    view.output.replaceChildren();
-    for (const o of cell.outputs || []) appendOutput(view.output, o);
-  }
-
-  function appendOutput(container, o, cell = null) {
-    if (o.type === "display" && o.data?.[INTERACT]) { container.append(widgetView(o, cell)); return; }
-    if (o.type === "stream") {
-      const last = container.lastElementChild;
-      if (last && last.classList.contains("stream") && last.dataset.name === (o.name || "stdout")) { last.textContent += o.text; return; }
-      container.append(el("pre", { class: "stream", "data-name": o.name || "stdout" }, o.text));
-      return;
-    }
-    if (o.type === "note") { container.append(el("p", { class: "note" }, o.text)); return; }
-    if (o.type === "error") {
-      const box = el("div", { class: "error", role: "alert" }, el("pre", {}, o.text));
-      if (o.hint) box.append(el("p", { class: "hint" }, o.hint));
-      const line = file && container === views.get(fileCell.id).output ? lineButton(o.text) : null;
-      if (line) box.append(line);
-      const missing = missingFile(o);
-      if (missing) box.append(missing);
-      container.append(box);
-      return;
-    }
-    if (o.type === "display") container.append(renderDisplay(o.data || {}));
-  }
-
-  // Under a FileNotFoundError, the plain account: where Python looked, and
-  // where in My work something of that name is, with its path from here.
-  // Python's own message stays above it, as it is.
-  function missingFile(o) {
-    if (o.ename && o.ename !== "FileNotFoundError") return null;
-    const m = /No such file or directory: (['"])(.+?)\1/.exec(o.evalue || o.text || "");
-    return m ? whereItIs(m[2]) : null;
-  }
-
-  // The same for a file a page names: from is the stylesheet or page in My
-  // work that names it, if not the cell, and part and line where.
-  function missingOnPage({ path, folder, from = null, part = null, line = null }) {
-    const who = from ? work.tree.relativePath(from.id, folderHere()) : null;
-    const box = el("div", { class: "error", role: "alert", "data-path": path });
-    const item = work.tree.resolve(path, folder);
-    if (item?.kind === "file") {
-      box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path),
-        ", a name its JavaScript put together as it ran. A page here is given only the files named in full in its code: write the whole name in quotes somewhere in the JavaScript, in a list for example, and run it again.")));
-    } else if (item) {
-      box.append(el("div", { class: "missing" }, el("p", {}, "The page asked for ", el("code", {}, path), `, which is a ${item.kind}. A page can use files.`)));
-    } else box.append(whereItIs(path, { folder, who: who || "The page", from: who || whoRuns(), counts: "a website" }) || el("p", {}, path));
-    if (part) box.querySelector("p").append(` It is named in ${from ? who : `the ${part}`}, line ${line}.`);
-    return box;
-  }
-
-  function whereItIs(wanted, { folder = folderHere(), who = whoRuns(), from = who, counts = "Python" } = {}) {
-    const cut = wanted.lastIndexOf("/") + 1;
-    const base = wanted.slice(cut);
-    if (!base) return null;
-    const looked = joinPath(work.tree.pathOf(folder), wanted.slice(0, cut));
-    const into = work.tree.folderAt(wanted.slice(0, cut), folder);
-    const found = work.tree.named(base).filter((i) => i.kind !== "folder" && !(into !== undefined && i.parent === into && fileNameOf(i) === base));
-    const box = el("div", { class: "missing" });
-    const code = (text) => el("code", {}, text);
-    // C:\Users\Sam\cat.png is a place on one computer, not in My work.
-    const outside = /^[a-z]:\//i.test(wanted);
-    const said = el("p", {}, `${who} looked for `, code(base), " in ", code(outside ? wanted.slice(0, cut) : looked), outside ? ", a folder on one computer that code here can't reach" : "");
-    box.append(said);
-    if (!found.length) {
-      said.append(`, and there is nothing called ${base} in My work. Add it with + at the top of the column, or drag it there from your computer.`);
-      return box;
-    }
-    const copy = (path) => el("button", { type: "button", class: "quiet", onclick: () => copyText(path) }, "Copy that path");
-    const pathFrom = (item) => [`From ${from}, its path is `, code(`"${work.tree.relativePath(item.id, folder)}"`), "."];
-    const capitals = (item) => (fileNameOf(item) === base ? [] : [` Its name is `, code(fileNameOf(item)), `: the capitals differ, and ${counts} counts them.`]);
-    if (found.length === 1) {
-      const item = found[0];
-      said.append(", but it is in ", code(`${work.tree.pathOf(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item));
-      const actions = el("p", { class: "missing-actions" }, copy(work.tree.relativePath(item.id, folder)));
-      // Moved to where the code looked, if that folder is there.
-      if (into !== undefined && own) {
-        actions.append(el("button", { type: "button", class: "quiet", onclick: async () => {
-          await library.move(item.id, into);
-          if (work.tree.get(item.id)?.parent === into) box.replaceChildren(el("p", {}, `Moved ${fileNameOf(work.tree.get(item.id))} to `, code(`${work.tree.pathOf(into)}/`), ". Run it again."));
-        } }, "Move it here"));
-      }
-      box.append(actions);
-      return box;
-    }
-    said.append(`. There are ${found.length} things called ${base} elsewhere in My work:`);
-    box.append(el("ul", {}, ...found.slice(0, 5).map((item) => el("li", {}, "In ", code(`${work.tree.pathOf(item.parent)}/`), ".", ...capitals(item), " ", ...pathFrom(item), " ", copy(work.tree.relativePath(item.id, folder))))));
-    return box;
-  }
-
-  // ------------------------------------------------------------ a changed module
-
-  // Python reads a module's file once, so a file changed since then is an old
-  // version at work, which Python never says. It is said here, under the last
-  // cell to use the module: one notice for each, which moves to the next cell
-  // that uses it, so it is where the student is looking and in one place only.
-  // It goes when Python restarts, when the file is what Python read once more,
-  // and when its cell is cleared.
-  function modulesChanged(changed) {
-    changedModules = changed;
-    for (const name of noticeAt.keys()) if (!changed[name]) noticeAt.delete(name);
-    showNotices();
-  }
-
-  function modulesUsed(cell, used) {
-    for (const [name, at] of noticeAt) if (at === cell) noticeAt.delete(name);
-    for (const name of used) noticeAt.set(name, cell);
-    showNotices();
-  }
-
-  function showNotices() {
-    for (const cell of nb.cells) showModules(cell);
-    showModules(fileCell);
-  }
-
-  function showModules(cell) {
-    const notice = views.get(cell.id)?.notice;
-    if (!notice) return;
-    const names = [...noticeAt].filter(([, at]) => at === cell).map(([name]) => name).sort();
-    // Drawn again only when it says something else, so a screen reader
-    // doesn't hear it twice.
-    const says = JSON.stringify(names.map((name) => changedModules[name]));
-    if (notice.dataset.says === says) return;
-    notice.dataset.says = says;
-    const list = (files) => files.flatMap((file, i) => [i === 0 ? "" : i === files.length - 1 ? " and " : ", ", el("code", {}, file)]);
-    const files = (gone) => names.map((name) => changedModules[name]).filter((m) => m.gone === gone).map((m) => m.file);
-    const old = files(false);
-    const lost = files(true);
-    const run = cell === fileCell ? "this run" : "this cell";
-    const box = el("div", {});
-    if (old.length) {
-      const [has, them, version] = old.length === 1 ? ["has", "it", "version"] : ["have", "them", "versions"];
-      box.append(el("p", {}, ...list(old), ` ${has} changed since Python read ${them}, so ${run} used the old ${version}. `,
-        el("span", { class: "why" }, "Python reads a file once, the first time it is imported, and keeps that copy until it restarts.")));
-    }
-    if (lost.length) box.append(goneNotice(lost, list, run));
-    if (old.length) {
-      box.append(cell === fileCell
-        ? el("button", { type: "button", onclick: () => runFile() }, icon("restart"), "Run the file")
-        : el("button", { type: "button", "data-tip": "Start Python afresh, then run each cell from the top down to this one", onclick: () => restartAndRunTo(cell) }, icon("restart"), "Restart and run to here"));
-    }
-    notice.replaceChildren(...(names.length ? [box] : []));
-  }
-
-  // A module whose file was moved, renamed or deleted works until Python
-  // restarts. A button to restart would only take the working copy away, so
-  // there is none: the words say where the file went.
-  function goneNotice(files, list, run) {
-    const [copy, them] = files.length === 1 ? ["copy", "it"] : ["copies", "them"];
-    const p = el("p", {}, "Python can't find ", ...list(files), ` now. ${run[0].toUpperCase()}${run.slice(1)} used the ${copy} it read before, and importing ${them} will fail once Python restarts.`);
-    for (const file of files) {
-      const base = file.split("/").pop();
-      const [there, ...others] = base === "__init__.py" ? [] : work.tree.named(base).filter((i) => i.kind === "file");
-      if (there && !others.length) p.append(" ", el("code", {}, base), " is in ", el("code", {}, `${work.tree.pathOf(there.parent)}/`), ".");
-      else if (!there && [...work.tree.items.values()].some((i) => i.deleted && i.name === base)) p.append(" ", el("code", {}, base), " is in Recently deleted, where Put back returns it.");
-    }
-    return p;
-  }
-
-  function renderDisplay(data) {
-    if (data["text/html"]) return el("div", { class: "rich" }, sanitize(data["text/html"]));
-    for (const mime of ["image/png", "image/jpeg"]) {
-      if (data[mime]) return el("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
-    }
-    if (data["image/svg+xml"]) return el("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
-    if (data["text/markdown"]) { const d = el("div", { class: "rich cell-prose" }, renderMarkdown(data["text/markdown"])); typeset(d); return d; }
-    if (data["text/latex"]) { const d = el("div", { class: "rich cell-prose" }, renderMarkdown(latexAsMarkdown(data["text/latex"]))); typeset(d); return d; }
-    return el("pre", { class: "result" }, data["text/plain"] ?? "");
-  }
-
-  // Keep an output, joining a run of print() text into one, as Jupyter does.
-  function keep(outputs, o) {
-    const last = outputs[outputs.length - 1];
-    if (o.type === "stream" && last && last.type === "stream" && last.name === o.name) last.text += o.text;
-    else outputs.push(o);
-  }
-
-  function collect(cell, o) {
-    if (o.widget != null && widgets.has(o.widget)) { widgets.get(o.widget).receive(o); return; }
-    const { id: _id, widget: _widget, ...output } = o;
-    keep(cell.outputs, output);
-    const view = views.get(cell.id);
-    if (view) appendOutput(view.output, output, cell);
-  }
-
-  // ------------------------------------------------------------ interact()
-
-  // The controls interact() asked for, and what its function last showed under
-  // them. `cell` is null for outputs drawn from a saved notebook: Python no
-  // longer has the function, so the controls are shown but cannot be used.
-  function widgetView(o, cell) {
-    const spec = o.data[INTERACT];
-    o.widgetOutputs ||= [];
-    const out = el("div", { class: "widget-output" });
-    for (const x of o.widgetOutputs) appendOutput(out, x);
-    const fields = [];
-    const controls = el("div", { class: "widget-controls" });
-    const uid = `w${Math.random().toString(36).slice(2, 8)}`;
-
-    for (const [i, c] of spec.controls.entries()) {
-      const id = `${uid}-${i}`;
-      if (c.kind === "int" || c.kind === "float") {
-        const places = c.kind === "float" ? decimals(c.step) : 0;
-        const field = el("input", { type: "range", id, min: c.min, max: c.max, step: c.step, value: c.value });
-        const shown = el("output", { for: id }, Number(c.value).toFixed(places));
-        field.addEventListener("input", () => { c.value = field.valueAsNumber; shown.textContent = field.valueAsNumber.toFixed(places); changed(); });
-        controls.append(el("div", { class: "control" }, el("label", { for: id }, c.label), field, shown));
-        fields.push(field);
-      } else if (c.kind === "select") {
-        const field = el("select", { id }, ...c.options.map((label, n) => el("option", { value: String(n) }, label)));
-        field.value = String(c.value);
-        field.addEventListener("change", () => { c.value = Number(field.value); changed(); });
-        controls.append(el("div", { class: "control" }, el("label", { for: id }, c.label), field));
-        fields.push(field);
-      } else if (c.kind === "check") {
-        const field = el("input", { type: "checkbox", id });
-        field.checked = !!c.value;
-        field.addEventListener("change", () => { c.value = field.checked; changed(); });
-        controls.append(el("div", { class: "control check" }, field, el("label", { for: id }, c.label)));
-        fields.push(field);
-      } else {
-        const field = el("input", { type: "text", id, value: c.value, placeholder: c.placeholder || "", autocomplete: "off", spellcheck: "false" });
-        field.addEventListener("input", () => { c.value = field.value; changed(); });
-        field.addEventListener("keydown", (e) => { if (e.key === "Enter" && spec.manual) { e.preventDefault(); update(); } });
-        controls.append(el("div", { class: "control" }, el("label", { for: id }, c.label), field));
-        fields.push(field);
-      }
-    }
-    if (spec.manual) {
-      // The cell has its own Run button, so this one says whose it is to a screen reader.
-      const name = spec.manual_name || "Run";
-      const button = el("button", { type: "button", class: "primary", "aria-label": name === "Run" ? `Run ${spec.function}` : name, onclick: () => update() }, icon("run"), name);
-      controls.append(el("div", { class: "control" }, button));
-      fields.push(button);
-    }
-    const note = el("p", { class: "note widget-note", hidden: "" }, "Run the cell to use these controls.");
-    const root = el("div", { class: "widget", role: "group", "aria-label": `Controls for ${spec.function}` }, controls, note, out);
-
-    let busy = false;
-    let again = false;
-    let fresh = false;   // the last call's output is still shown, until the new one starts
-    let live = !!cell;
-
-    function values() { return Object.fromEntries(spec.controls.map((c) => [c.name, c.value])); }
-    function changed() { scheduleSave(); if (!spec.manual) update(); }
-    function clearIfFresh() { if (fresh) { out.replaceChildren(); o.widgetOutputs = []; fresh = false; } }
-
-    function receive(x) {
-      clearIfFresh();
-      const { id: _id, widget: _widget, ...output } = x;
-      keep(o.widgetOutputs, output);
-      appendOutput(out, output);
-    }
-
-    // A slider dragged quickly changes many times a second. One call runs at a
-    // time; changes made meanwhile are gathered into one more call at the end.
-    async function update() {
-      if (!live) return;
-      if (busy) { again = true; return; }
-      busy = true;
-      fresh = true;
-      widgetCalls++;
-      syncStop();
-      root.setAttribute("aria-busy", "true");
-      try {
-        await engine.callWidget(spec.id, values(), { onOutput: receive, onInput: (prompt, answer) => askInput(cell, prompt, answer), onModules: (used) => modulesUsed(cell, used) });
-      } finally {
-        busy = false;
-        widgetCalls--;
-        syncStop();
-        root.removeAttribute("aria-busy");
-      }
-      clearIfFresh();
-      scheduleSave();
-      if (again) { again = false; update(); }
-    }
-
-    function disable() {
-      live = false;
-      again = false;
-      for (const field of fields) field.disabled = true;
-      note.hidden = false;
-      root.classList.add("stale");
-    }
-
-    if (live) widgets.set(spec.id, { cell, receive, disable });
-    else disable();
-    return root;
-  }
-
-  function decimals(step) {
-    const text = String(step);
-    if (text.includes("e-")) return Number(text.split("e-")[1]);
-    return text.includes(".") ? text.split(".")[1].length : 0;
-  }
-
-  // Controls whose function Python no longer has: after Restart, or when their
-  // cell runs again or is cleared or deleted.
-  function forgetWidgets(cell = null) {
-    for (const [id, widget] of widgets) {
-      if (cell && widget.cell !== cell) continue;
-      widget.disable();
-      widgets.delete(id);
-    }
-  }
-
   function syncStop() {
-    const busy = running || widgetCalls > 0;
+    const busy = running || controls.busy();
     if (busy === !stopButton.hidden) return;
     // The keyboard stays on whichever of the two is showing.
     const had = document.activeElement === runAllButton || document.activeElement === stopButton;
     stopButton.hidden = !busy;
     runAllButton.hidden = busy;
     if (had) (busy ? stopButton : resting ? pythonChip : runAllButton).focus();
-  }
-
-  function askInput(cell, prompt, answer) {
-    askIn(views.get(cell.id).output, prompt, (value) => {
-      collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
-      answer(value);
-    });
   }
 
   // ------------------------------------------------------------ running
@@ -1612,8 +1098,8 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     syncStop();
     const { output, root } = views.get(cell.id);
     const { outputs, source } = cell;
-    forgetWidgets(cell);
-    modulesUsed(cell, []);
+    controls.forget(cell);
+    modules.used(cell, []);
     cell.outputs = [];
     output.replaceChildren();
     root.classList.remove("failed");
@@ -1622,7 +1108,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       result = await begin({
         onOutput: (o) => collect(cell, o),
         onInput: (prompt, answer) => askInput(cell, prompt, answer),
-        onModules: (used) => modulesUsed(cell, used),
+        onModules: (used) => modules.used(cell, used),
       });
     } finally {
       running = false;
@@ -1631,7 +1117,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     if (result.neverRan) {   // what it showed before still stands
       cell.outputs = outputs;
       renderOutputs(cell);
-      if (result.why) appendOutput(output, { type: "note", text: result.why });
+      if (result.why) showOutput(output, { type: "note", text: result.why });
       ipynbChanged = true;   // Python never had the .ipynb it would have been given
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
     else Object.assign(cell, { count: ++runCounter, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
@@ -1781,10 +1267,10 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     goTo,
     headings: () => outlineNow().map((h) => h.text),
     // For the cell in the band under the mark (app/firstcell.js).
-    draw: (container, output) => appendOutput(container, output),
+    draw: (container, output) => showOutput(container, output),
     own: () => own && !deleted,
     // Whether code is running, for the folder on the computer (app/folder.js).
-    busy: () => running || widgetCalls > 0,
+    busy: () => running || controls.busy(),
     // A file opened from the column shows in this page's place. The notebook
     // isn't left: it waits, hidden, with its Python alive, its outputs and
     // its place, and comes back as it was. While it waits, its Stop and its
@@ -1829,7 +1315,6 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
         work.forget(nb.id).catch(() => {});
       } else keeper.flush();
       offSettings();
-      window.removeEventListener("message", onFrameMessage);
       javaScript.dispose();
       window.removeEventListener("scroll", onScroll);
       clearTimeout(outlineTimer);
@@ -1838,7 +1323,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
       work.usePython(null);
       unprovide();
       if (resting) workbench.remove();
-      for (const view of views.values()) view.editors.forEach((v) => v.destroy());
+      for (const view of views.values()) freeView(view);
       engine.terminate();
     },
   };
