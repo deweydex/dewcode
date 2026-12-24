@@ -6,8 +6,8 @@ import json
 import pytest
 from conftest import ROOT, needs_python
 from helpers import PYTHON_START, wait_for_notebook
+from mywork import item, tree
 from playwright.sync_api import expect
-from test_folders import item, tree
 
 EXAMPLES = [s["file"] for s in json.loads((ROOT / "examples" / "index.json").read_text())]
 

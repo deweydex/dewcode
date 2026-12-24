@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from conftest import needs_python
 from helpers import PYTHON_START, add_cell, new_notebook, open_settings
+from mywork import item, lab, open_file, picture, row_menu, view
 from playwright.sync_api import expect
-from test_open_files import item, lab, open_file, picture, row_menu, view
 
 AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
 

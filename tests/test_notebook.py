@@ -15,8 +15,8 @@ from helpers import (
     run,
     wait_for_notebook,
 )
+from mywork import add_files, row_menu
 from playwright.sync_api import expect
-from test_folders import add_files, row_menu
 
 
 @needs_python

@@ -3,40 +3,18 @@ a picture as a picture. Nothing is lost on the way: not a file's bytes, not
 what was typed, not the names Python holds for the notebook left behind."""
 
 import re
-import struct
-import zlib
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, press_in_page, run, set_code, wait_for_notebook
+from helpers import add_cell, output, press_in_page, run, set_code, wait_for_notebook
+from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, title, tree, view, words
 from playwright.sync_api import expect
-from test_real_folder import STAND_IN, ipynb, look, start, wait_text, write
-
-
-def tree(page):
-    return page.get_by_role("tree", name="My work")
-
-
-def item(page, name):
-    return tree(page).get_by_role("treeitem", name=name, exact=True)
-
-
-def add_files(page, *files):
-    """Files, as (name, bytes), into the folder of what is on show."""
-    page.locator("input[aria-label='Add files']").set_input_files(
-        [{"name": name, "mimeType": "application/octet-stream", "buffer": body} for name, body in files])
-    for name, _ in files:
-        expect(item(page, name)).to_be_visible()
-
-
-def row_menu(page, name, choice):
-    item(page, name).locator(":scope > .tree-row .column-more").click()
-    page.get_by_role("menuitem", name=choice, exact=True).click()
+from realfolder import STAND_IN, ipynb, look, start, wait_text, write
 
 
 def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     page.goto("#/new")
     page.wait_for_selector(".empty-notebook")
-    add_files(page, ("lab.py", b"# %%\nx = 1\n\n# %% [markdown]\n# ## Notes\n"), ("notes.txt", b"hello"))
+    give_files(page, ("lab.py", b"# %%\nx = 1\n\n# %% [markdown]\n# ## Notes\n"), ("notes.txt", b"hello"))
     before = page.evaluate("location.hash")
     row_menu(page, "lab.py", "Open as a notebook")
     page.wait_for_function("h => location.hash !== h", arg=before)
@@ -52,57 +30,14 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     assert page.errors == []
 
 
-def title(page):
-    return page.get_by_role("textbox", name="File's name")
-
-
-def words(page, name):
-    """The editor holding a file's text."""
-    return page.get_by_role("textbox", name=f"{name}, its text")
-
-
-def open_file(page, name):
-    item(page, name).locator(":scope > .tree-row .tree-name").click()
-    expect(title(page)).to_have_value(name)
-
-
-def lab(page, *files):
-    """A notebook called Lab, with these files beside it."""
-    new_notebook(page)
-    page.locator(".nb-name").fill("Lab")
-    expect(item(page, "Lab")).to_be_visible()
-    if files:
-        add_files(page, *files)
-
-
-def view(page, name):
-    page.get_by_role("group", name="Show the file as").get_by_role("button", name=name).click()
-
-
 def saved(page):
     page.locator(".file-page .saved-note", has_text="Saved in this browser").wait_for()
-
-
-def held(page, name):
-    """What My work holds for a file: the bytes its Download gives."""
-    with page.expect_download() as info:
-        row_menu(page, name, "Download")
-    assert info.value.suggested_filename == name
-    with open(info.value.path(), "rb") as f:
-        return f.read()
 
 
 def back(page, name="Lab"):
     page.get_by_role("link", name=name).and_(page.locator(".bar-back")).click()
     wait_for_notebook(page)
     expect(page.locator(".nb-name:visible")).to_have_value(name)
-
-
-def picture(width, height):
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = b"".join(b"\0" + b"\x30\x60\xa0" * width for _ in range(height))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
 def test_a_file_opens_at_an_address_of_its_own_and_saves_as_it_is_written(page):
@@ -477,11 +412,6 @@ def test_the_reference_puts_an_example_in_the_file(page):
     expect(panel.get_by_role("button", name="Copy this example").locator("visible=true").first).to_be_visible()
     expect(panel.get_by_role("button", name="Insert this example")).to_have_count(0)
     assert page.errors == []
-
-
-def made(page):
-    """The page an .html file makes, as it is drawn."""
-    return page.frame_locator(".file-made iframe")
 
 
 def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):

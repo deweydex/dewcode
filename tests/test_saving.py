@@ -5,8 +5,8 @@ hold for a notebook and for a file. No Python needed, but for one test."""
 import pytest
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
+from mywork import held, item, lab, open_file, words
 from playwright.sync_api import expect
-from test_open_files import held, item, lab, open_file, words
 
 # While window.full is true the store has no room, as when a computer's disk
 # is full: every write to it fails, and says so as a browser does.

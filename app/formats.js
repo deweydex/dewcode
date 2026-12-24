@@ -10,7 +10,7 @@ import { blankNotebook, newCell, newId, usedPictures } from "./cells.js";
 
 const META_KEY = "dewcode";
 const FENCE_LANG = { sql: "sql", javascript: "javascript", web: "html" };
-export const PY_HEADER = "# dewcode export";
+const PY_HEADER = "# dewcode export";
 // The line that starts a cell in a .py, its kind in brackets when not Python.
 export const PY_MARKER = /^# %%(?:\s*\[(\w+)\])?/;
 

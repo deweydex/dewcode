@@ -6,9 +6,8 @@ import json
 import zipfile
 
 from helpers import add_cell, download_as
+from mywork import add_files, item, lab_beside_week_2, named_notebook, open_row, row_menu
 from playwright.sync_api import expect
-from test_folders import add_files, item, named_notebook, open_row, row_menu
-from test_paths import lab_beside_week_2
 
 
 def window(page):

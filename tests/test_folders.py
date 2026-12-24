@@ -4,86 +4,20 @@ runs in its notebook's folder."""
 
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, restart_python, run, wait_for_notebook
+from mywork import (
+    add_files,
+    add_menu,
+    expect_inside,
+    item,
+    move_to,
+    named_notebook,
+    new_folder,
+    notebook_here,
+    open_row,
+    row_menu,
+    tree,
+)
 from playwright.sync_api import expect
-
-
-def tree(page):
-    return page.get_by_role("tree", name="My work")
-
-
-def item(page, name):
-    return tree(page).get_by_role("treeitem", name=name, exact=True)
-
-
-def add_menu(page, choice):
-    page.get_by_role("button", name="New notebook, folder or files").click()
-    page.get_by_role("menuitem", name=choice).click()
-
-
-def row_menu(page, name, choice):
-    item(page, name).locator(":scope > .tree-row .column-more").click()
-    page.get_by_role("menuitem", name=choice, exact=True).click()
-
-
-def named_notebook(page, name):
-    new_notebook(page)
-    page.locator(".nb-name").fill(name)
-    expect(item(page, name)).to_be_visible()
-    page.wait_for_selector(".saved-note:text('Saved in ')")
-
-
-def new_folder(page, name, inside=None):
-    if inside:
-        row_menu(page, inside, "New folder here")
-    else:
-        add_menu(page, "New folder")
-    box = page.locator(".tree-rename")
-    expect(box).to_be_focused()
-    page.keyboard.press("ControlOrMeta+a")
-    page.keyboard.type(name)
-    page.keyboard.press("Enter")
-    expect(item(page, name)).to_be_visible()
-
-
-def notebook_here(page, folder, name):
-    before = page.evaluate("location.hash")
-    row_menu(page, folder, "New notebook here")
-    page.wait_for_function("h => location.hash !== h && location.hash.startsWith('#/n/')", arg=before)
-    wait_for_notebook(page)
-    page.locator(".nb-name").fill(name)
-    expect(tree(page).locator("[aria-current=page] > .tree-row .tree-name")).to_have_text(name)
-    page.wait_for_selector(".saved-note:text('Saved in ')")
-
-
-def add_files(page, files, folder=None):
-    with page.expect_file_chooser() as chooser:
-        if folder:
-            row_menu(page, folder, "Add files here…")
-        else:
-            add_menu(page, "Add files…")
-    chooser.value.set_files(files)
-
-
-def open_row(page, name):
-    row = item(page, name)
-    if row.get_attribute("aria-expanded") != "true":
-        row.locator(":scope > .tree-row").click()
-    expect(row).to_have_attribute("aria-expanded", "true")
-    return row
-
-
-def move_to(page, name, folder, anyway=False):
-    row_menu(page, name, "Move to…")
-    page.get_by_role("dialog").get_by_label(folder).check()
-    page.get_by_role("dialog").get_by_role("button", name="Move").click()
-    if anyway:
-        page.get_by_role("dialog", name="This will break a path in your code").get_by_role("button", name="Move anyway").click()
-    expect(page.get_by_role("dialog")).to_have_count(0)
-
-
-def expect_inside(page, folder, names):
-    """The names directly inside a folder, as the tree shows them, in order."""
-    expect(item(page, folder).locator(":scope > [role=group] > [role=treeitem] > .tree-row .tree-name")).to_have_text(names)
 
 
 def test_a_folder_holds_notebooks_and_new_ones_land_beside_the_one_on_show(page):

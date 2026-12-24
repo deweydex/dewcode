@@ -24,7 +24,7 @@ const ASKED = "dewcode:install-asked";
 const both = (notebooks, files) => [notebooks && count(notebooks, "notebook"), files && count(files, "file")].filter(Boolean).join(" and ") || "nothing yet";
 const strong = (words) => el("strong", {}, words);
 
-export const KINDS_SHOWN = "notebooks, code, data, text, web pages, pictures and sound";
+const KINDS_SHOWN = "notebooks, code, data, text, web pages, pictures and sound";
 
 // ------------------------------------------------------------------ the offer
 
