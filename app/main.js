@@ -30,7 +30,7 @@ import * as work from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
 import { applySettings, loadSettings } from "./settings.js";
-import { libraryView } from "./library.js";
+import { columnView } from "./column.js";
 import { introView } from "./intro.js";
 import { PAGES, frame, goToSection, words } from "./pages.js";
 import { aboutPage } from "./about.js";
@@ -48,7 +48,7 @@ const mastheadEnd = document.getElementById("masthead-end");
 let open = null;      // the page on show: a notebook's or a file's
 let resting = null;   // while a file is on show, the notebook it was opened from: { page, hash, id, name }
 let starters = [];
-let library = null;
+let column = null;
 let intro = null;
 let leavePage = null; // what a page about dewcode has to put away when it is left
 let shownAt = "";     // the address of the page on show
@@ -112,7 +112,7 @@ function showNotFound(text) {
   letRestGo();
   masthead.replaceChildren();
   mastheadEnd.replaceChildren();
-  library.show(location.hash);
+  column.show(location.hash);
   main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your newest notebook"))));
 }
 
@@ -122,7 +122,7 @@ function renderPage(id, section, { title, lede, body, sections }) {
   if (main.firstElementChild?.dataset.page !== id) {
     masthead.replaceChildren(el("span", { class: "page-name" }, title));
     mastheadEnd.replaceChildren();
-    library.show(`#/${id}`);
+    column.show(`#/${id}`);
     document.title = `${title} · dewcode`;
     const made = body();
     leavePage = made.leave;
@@ -178,7 +178,7 @@ async function route() {
   if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "new") {
     await work.ready().catch(() => {});
-    const nb = blankNotebook(undefined, [], library.here());
+    const nb = blankNotebook(undefined, [], column.here());
     await work.saveNotebook(nb).catch(() => {});
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
@@ -190,7 +190,7 @@ async function route() {
     nb.name = entry.title;
     await work.ready();
     if (files.length) await work.run(() => planExample(work.tree, nb, files));
-    else await work.saveNotebook(Object.assign(nb, { parent: library.here() }));
+    else await work.saveNotebook(Object.assign(nb, { parent: column.here() }));
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
   }
@@ -201,7 +201,7 @@ async function route() {
     // cell run here has it.
     await saved;
     if (location.hash !== here || !resting) return;
-    library.show(here, { shared: head === "share" ? { name: resting.name } : null });
+    column.show(here, { shared: head === "share" ? { name: resting.name } : null });
     open = resting.page;
     resting = null;
     shownAt = here;
@@ -234,8 +234,8 @@ async function route() {
     return;
   }
   if (location.hash !== here) return;  // moved on while it loaded
-  library.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
-  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, library, onCopy: makeOwnCopy });
+  column.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
+  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, column, onCopy: makeOwnCopy });
   intro.notebook(open);
   shownAt = here;
   doPending(here);
@@ -252,8 +252,8 @@ async function showFile(id, here, saved) {
   if (location.hash !== here) return;
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
-  library.show(here, { from });
-  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, library, notebook: from });
+  column.show(here, { from });
+  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from });
   shownAt = here;
   doPending(here);
 }
@@ -301,9 +301,9 @@ applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadStarters();
-library = libraryView({ root: document.getElementById("library"), toggle: document.querySelector(".library-toggle"), starters });
+column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), starters });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
-bar.insertBefore(findView({ library, current: () => open, go, starters }), document.getElementById("masthead-install"));
+bar.insertBefore(findView({ column, current: () => open, go, starters }), document.getElementById("masthead-install"));
 window.addEventListener("hashchange", async () => {
   await route();
   // The button that was pressed may be gone with the page it was on. The

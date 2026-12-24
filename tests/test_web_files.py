@@ -283,7 +283,7 @@ def test_a_hand_in_and_a_page_to_read_hold_the_pages_files(lab, tmp_path):
 def test_moving_a_picture_a_page_shows_warns_first(lab):
     add_cell(lab, "web", '<img src="../images/cat.png">')
     lab.wait_for_selector(".saved-note:text('Saved in this browser')")
-    item(lab, "images").locator(":scope > .tree-row .library-more").click()
+    item(lab, "images").locator(":scope > .tree-row .column-more").click()
     lab.get_by_role("menuitem", name="Move to…").click()
     lab.get_by_role("dialog").get_by_label("Week 3").check()
     lab.get_by_role("dialog").get_by_role("button", name="Move").click()

@@ -32,7 +32,7 @@ def on_show(page):
 def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
     expect(page.locator(".nb-name")).to_have_value("Tour")  # a first visit: the Tour
-    expect(column(page).locator(".library-foot").get_by_role("button", name="Help")).to_have_attribute("data-here", "")
+    expect(column(page).locator(".column-foot").get_by_role("button", name="Help")).to_have_attribute("data-here", "")
     page.goto("#/reference")
     page.goto("")
     expect(page.locator(".nb-name")).to_have_value("Tour")  # and again, with nothing in My work yet
@@ -73,10 +73,10 @@ def test_every_notebook_is_in_the_column_and_the_tour_at_its_foot(page):
 
     # The Tour opens from Help, at the column's foot, which marks Help, and
     # heads the column while it is on show, so its headings unfold.
-    column(page).locator(".library-foot").get_by_role("button", name="Help").click()
+    column(page).locator(".column-foot").get_by_role("button", name="Help").click()
     page.get_by_role("menuitem", name="Tour").click()
     expect(page.locator(".nb-name")).to_have_value("Tour")
-    expect(column(page).locator(".library-foot [data-here]")).to_have_text("Help")
+    expect(column(page).locator(".column-foot [data-here]")).to_have_text("Help")
     expect(page.get_by_role("tree", name="On show").get_by_role("treeitem", name="Tour")).to_be_visible()
     expect(column(page).locator(".rail-outline [role=treeitem]").first).to_be_visible()
     assert page.errors == []

@@ -1,7 +1,7 @@
 // What is added from the computer, as things in My work: a file, a notebook
 // with the files packed inside it, or all that a folder or a .zip holds. Each
 // plan (app/tree.js) adds one thing. The column asks what to do about a name
-// that is taken, and carries the plans out (app/library.js).
+// that is taken, and carries the plans out (app/column.js).
 
 import { fromIpynb, handInName } from "./formats.js";
 import { fileNameOf, joinPlans } from "./tree.js";

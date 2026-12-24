@@ -29,7 +29,7 @@ def add_files(page, *files):
 
 
 def row_menu(page, name, choice):
-    item(page, name).locator(":scope > .tree-row .library-more").click()
+    item(page, name).locator(":scope > .tree-row .column-more").click()
     page.get_by_role("menuitem", name=choice, exact=True).click()
 
 
@@ -46,7 +46,7 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     expect(page.locator(".cell[data-kind=text]")).to_contain_text("Notes")
     expect(item(page, "lab.py")).to_be_visible()
     # Only a .py is offered it.
-    item(page, "notes.txt").locator(":scope > .tree-row .library-more").click()
+    item(page, "notes.txt").locator(":scope > .tree-row .column-more").click()
     expect(page.get_by_role("menuitem", name="Rename")).to_be_visible()
     expect(page.get_by_role("menuitem", name="Open as a notebook")).to_have_count(0)
     assert page.errors == []

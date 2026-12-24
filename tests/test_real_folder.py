@@ -107,7 +107,7 @@ def window(page):
 
 
 def keep_in_folder(page):
-    page.locator(".library-foot").get_by_role("button", name="Keep in a folder…").click()
+    page.locator(".column-foot").get_by_role("button", name="Keep in a folder…").click()
     window(page).get_by_role("button", name="Choose a folder").click()
 
 
@@ -128,7 +128,7 @@ def test_the_guide_the_copy_and_every_change_after_it(folder):
     page = folder
     named_notebook(page, "Lab")
     add_cell(page, "python", "x = 1")
-    page.locator(".library-foot").get_by_role("button", name="Keep in a folder…").click()
+    page.locator(".column-foot").get_by_role("button", name="Keep in a folder…").click()
     expect(window(page)).to_contain_text("OneDrive, or another place that saves your files")
     # Closing the browser's window changes nothing, and says so.
     page.evaluate("window.pickable = null")
@@ -585,14 +585,14 @@ def test_out_of_reach_the_work_goes_on_and_both_changes_are_kept(folder):
 def test_changing_and_stopping_leave_the_files_alone(folder):
     page = folder
     start(page)
-    page.locator(".library-foot").get_by_role("button", name="Your folder…").click()
+    page.locator(".column-foot").get_by_role("button", name="Your folder…").click()
     page.evaluate("window.pickable = 'second'")
     window(page).get_by_role("button", name="Choose another…").click()
     expect(window(page)).to_contain_text("Your dewcode folder keeps the files it had.")
     window(page).get_by_role("button", name="Done").click()
     wait_files(page, "Lab.ipynb", root="second")
     assert files(page) == ["Lab.ipynb"]
-    page.locator(".library-foot").get_by_role("button", name="Your folder…").click()
+    page.locator(".column-foot").get_by_role("button", name="Your folder…").click()
     window(page).get_by_role("button", name="Stop using it").click()
     window(page).get_by_role("button", name="Stop using it").click()
     expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
@@ -639,5 +639,5 @@ def test_a_first_save_offers_a_folder_once(folder):
 def test_a_browser_without_folders_offers_none(page):
     page.add_init_script("delete window.showDirectoryPicker;")
     named_notebook(page, "Lab")
-    expect(page.locator(".library-foot").get_by_role("button", name="Keep in a folder…")).to_be_hidden()
+    expect(page.locator(".column-foot").get_by_role("button", name="Keep in a folder…")).to_be_hidden()
     expect(page.locator(".saved-note")).to_have_text("Saved in this browser")

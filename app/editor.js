@@ -140,15 +140,15 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   if (paths) {
     extensions.push(EditorView.domEventHandlers({
       dragover(e) {
-        if (!e.dataTransfer.types.includes(ITEM)) return false;
+        if (!e.dataTransfer.types.includes(ROW)) return false;
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
         return true;
       },
       drop(e, view) {
-        if (!e.dataTransfer.types.includes(ITEM)) return false;
+        if (!e.dataTransfer.types.includes(ROW)) return false;
         e.preventDefault();
-        const path = paths.dropped(e.dataTransfer.getData(ITEM));
+        const path = paths.dropped(e.dataTransfer.getData(ROW));
         if (!path) return true;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }) ?? view.state.selection.main.head;
         // In Python or JavaScript a path is a string, so it comes in quotes,
@@ -231,7 +231,8 @@ function sectionLines(pattern) {
   }, { decorations: (plugin) => plugin.decorations });
 }
 
-const ITEM = "application/x-dewcode-item";
+// What a row dragged from the column carries (dropping.js): its id.
+export const ROW = "application/x-dewcode-item";
 const PATH_TYPES = { folder: "namespace", notebook: "text", file: "text", up: "keyword" };
 // The string the position is in, in any of the cells' languages, or null.
 function stringAt(state, pos) {

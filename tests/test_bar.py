@@ -45,7 +45,7 @@ def test_on_a_wide_window_the_cells_are_centred_and_stay_put_as_the_sides_open(p
     # The column and the panel open the same width, and the panel's buttons
     # in the bar sit over the panel.
     page.get_by_role("button", name="Show your notebooks and files").click()
-    column = page.locator("#library").bounding_box()
+    column = page.locator("#column").bounding_box()
     panel = page.locator("#sidebar").bounding_box()
     assert abs(column["width"] - panel["width"]) <= 1
     buttons = page.locator(".masthead-panel").bounding_box()

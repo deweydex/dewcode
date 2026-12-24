@@ -143,7 +143,7 @@ function finished(chosen, { notebooks, files, met }, before) {
         installed() ? null : el("li", {}, strong("On this one: "), "when you come back, press ", strong("Reconnect"), " at the top of the left column.", app ? " Installed as an app, dewcode opens straight into the folder." : ""),
         el("li", {}, strong("Deleting: "), "what you delete here goes from the folder too. Recently deleted keeps a copy for 30 days.")),
     ],
-    actions: [app ? { label: "Install dewcode", icon: "install", run: () => { shut(); startInstall(document.querySelector(".library-install") || document.body); } } : null, { label: "Done", class: "primary", run: shut }],
+    actions: [app ? { label: "Install dewcode", icon: "install", run: () => { shut(); startInstall(document.querySelector(".column-install") || document.body); } } : null, { label: "Done", class: "primary", run: shut }],
   });
 }
 

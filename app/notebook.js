@@ -33,10 +33,10 @@ import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
 // mode: "own" (saved as it changes), "tour" or "shared" (changes are not kept).
-// library: the column on the left (library.js), which this fills with headings.
+// column: the column on the left (column.js), which this fills with headings.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, library }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, column }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -137,7 +137,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   });
   function sayName() {
     document.title = `${nb.name} · dewcode`;
-    library.setName(nb.name);
+    column.setName(nb.name);
   }
 
   // ------------------------------------------------------------ the notebook's buttons, in the bar
@@ -176,11 +176,11 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
   const area = el("div", { class: "notebook-area" }, cellsRoot);
   // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { variables: drawVariables }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, library });
+  const panel = sidePanel({ own: { variables: drawVariables }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, column });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   main.replaceChildren(workbench);
   const javaScript = javaScriptIn(workbench);
-  const bar = pageBar({ library, label: "This notebook", title, area, panel });
+  const bar = pageBar({ column, label: "This notebook", title, area, panel });
 
   // The bar, the column and the browser's tab are this notebook's while it is
   // on show, and again when it comes back from a file (wake, below).
@@ -265,7 +265,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // ------------------------------------------------------------ what a cell shows
 
   // Who looks for a file, for the account of one that isn't there (missing.js).
-  const here = () => ({ name: whoRuns(), folder: folderHere(), move: own ? library.move : null });
+  const here = () => ({ name: whoRuns(), folder: folderHere(), move: own ? column.move : null });
   const showOutput = (container, o, cell = null) => appendOutput(container, o, {
     controls: () => controls.view(o, cell),
     under: () => [file && container === views.get(fileCell.id).output ? lineButton(o.text) : null, missingFile(o, here())],
@@ -594,7 +594,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     outlineTimer = setTimeout(() => {
       if (resting) return;
       outline = outlineNow();
-      library.setHeadings(outline.map(({ level, text }) => ({ level, text })));
+      column.setHeadings(outline.map(({ level, text }) => ({ level, text })));
       markReading();
     }, 250);
   }
@@ -612,28 +612,28 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   function goToHeading(i) {
     const h = outline[i];
-    if (file) { if (h) { goToLine(headingLine(h)); library.mark(i); } return; }
+    if (file) { if (h) { goToLine(headingLine(h)); column.mark(i); } return; }
     const place = h && headingPlace(h);
     if (!place) return;
     place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     setCurrent(h.cell);
     const view = views.get(h.cell.id);
     (view.isWritten() ? view.prose : view.editors[0])?.focus({ preventScroll: true });
-    library.mark(i);
+    column.mark(i);
   }
 
   // The heading being read: the last one above a line a little under the bar.
   let readingFrame = 0;
   function markReading() {
     if (resting) return;
-    if (!outline.length) { library.mark(-1); return; }
+    if (!outline.length) { column.mark(-1); return; }
     const line = barBottom() + 48;
     let at = -1;
     outline.forEach((h, i) => {
       const top = file ? lineTop(headingLine(h)) : headingPlace(h)?.getBoundingClientRect().top;
       if (top <= line) at = i;
     });
-    library.mark(at);
+    column.mark(at);
   }
   const onScroll = () => { cancelAnimationFrame(readingFrame); readingFrame = requestAnimationFrame(markReading); };
   window.addEventListener("scroll", onScroll, { passive: true });
@@ -763,21 +763,16 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // What this notebook's page can do, for its menus, Find and Show me.
   function notebookHandlers() {
-    const own = mode === "own" && work.tree.get(nb.id);
     const busy = !stopButton.hidden;
     const cells = () => !file;
     return {
+      ...(mode === "own" && work.tree.get(nb.id) ? column.notebookHandlers(nb.id) : null),
       "run-all": { run: () => runWhole(), when: () => !busy, word: () => (file ? "Run the file" : wordOf("run-all")) },
       "file-view": { run: () => setView(!file), word: () => (file ? "Show as cells" : wordOf("file-view")) },
       "clear-all": { run: () => clearAllOutputs(), when: cells, disabled: () => !nb.cells.some((c) => c.outputs?.length || c.count) },
       "show-hidden": { run: () => showAllHidden(), when: () => cells() && nb.cells.some((c) => c.hideCode || c.hideOutput) },
-      "copy-path": own ? library.pathHandlers(nb.id)["copy-path"] : null,
-      "copy-full-path": own ? library.pathHandlers(nb.id)["copy-full-path"] : null,
       rename: { run: () => { title.input.focus(); title.input.select(); }, when: () => mode !== "tour" },
-      duplicate: own ? { run: () => library.duplicate(nb.id) } : null,
-      move: own ? { run: () => library.chooseMove(nb.id) } : null,
       download: { run: () => openKeepDialog() },
-      delete: own ? { run: () => library.remove(nb.id) } : null,
       stop: { run: () => stop(), when: () => busy },
       restart: { run: () => restart() },
       "restart-run-all": { run: () => restartAndRun(nb.cells), when: () => cells() && !resting },
@@ -821,7 +816,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // foot: Help's Tour and Keys, and Give feedback. (Settings is in the bar.)
   function notebookMenu(anchor) {
     const items = menuFrom("notebook", notebookHandlers());
-    if (library.isFolded()) items.push(null, ...library.footItems(anchor));
+    if (column.isFolded()) items.push(null, ...column.footItems(anchor));
     menu(anchor, items);
   }
 
@@ -999,7 +994,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // Asked for from the column before this page was up.
   function doAsked() {
-    const asked = library.takeAsked(nb.id);
+    const asked = column.takeAsked(nb.id);
     if (asked === "settings") setTimeout(() => panel.open("settings"), 0);
     else if (asked === "download") setTimeout(() => openKeepDialog(), 0);
   }
@@ -1061,7 +1056,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       panel.wake();
       takeBar();
       unprovide = provide("page", doings);
-      library.setHeadings(outlineNow().map(({ level, text }) => ({ level, text })));
+      column.setHeadings(outlineNow().map(({ level, text }) => ({ level, text })));
       scheduleOutline();
       for (const view of views.values()) for (const editor of view.editors) editor.requestMeasure();
       window.scrollTo(0, at);

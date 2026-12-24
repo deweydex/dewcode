@@ -66,7 +66,7 @@ const TAKES = { python: ["python"], sql: ["sql"], javascript: ["javascript"], ht
 // writing (app/work.js). unsaved: another page left them so and couldn't save
 // them, which this page goes on trying to do. notebook: what the notebook it
 // was opened from lends (lent() in notebook.js) with its address as hash, or null.
-export function openFile({ main, item, bytes, written = item.written, unsaved = false, library, notebook = null }) {
+export function openFile({ main, item, bytes, written = item.written, unsaved = false, column, notebook = null }) {
   const id = item.id;
   let name = item.name;
   let from = notebook;
@@ -96,7 +96,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   title.input.addEventListener("blur", async () => {
     const wanted = title.input.value.trim();
     if (disposed) return;
-    if (wanted !== name && !problemWith(wanted)) await library.rename(id, wanted);
+    if (wanted !== name && !problemWith(wanted)) await column.rename(id, wanted);
     if (disposed) return;
     title.input.value = name;
     title.sayProblem(null);
@@ -112,9 +112,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   }
 
   function fileMenu(anchor) {
-    const own = library.fileHandlers(id);
-    const items = menuFrom("file", { ...own, "file-rename": { run: () => rename() }, "file-delete": { run: own["file-delete"].run } });
-    if (library.isFolded()) items.push(null, ...library.footItems(anchor));
+    const own = column.fileHandlers(id);
+    const items = menuFrom("file", { ...own, "file-rename": { run: () => rename() } });
+    if (column.isFolded()) items.push(null, ...column.footItems(anchor));
     menu(anchor, items);
   }
   function rename() {
@@ -129,9 +129,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const body = el("div", { class: "file-body" });
   const page = el("div", { class: "notebook file-page" }, title.block, reading, body);
   const area = el("div", { class: "notebook-area" }, page);
-  const panel = sidePanel({ language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null), library });
+  const panel = sidePanel({ language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null), column });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
-  const bar = pageBar({ library, label: "This file", title, area, panel });
+  const bar = pageBar({ column, label: "This file", title, area, panel });
   // The notebook this was opened from stays where it is, hidden: taken out of
   // the page, its frames would lose what is in them.
   for (const other of [...main.children]) if (!other.hidden) other.remove();
@@ -184,7 +184,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
 
   // A page finds its files from its own folder; a module's code, from the
   // folder of the notebook that runs it.
-  const pathsFrom = () => library.runsIn().folder;
+  const pathsFrom = () => column.runsIn().folder;
   const paths = {
     choices: (typed) => work.tree.pathChoices(typed, pathsFrom()),
     dropped: (other) => (isLive(work.tree.get(other)) ? work.tree.relativePath(other, pathsFrom()) : null),
@@ -371,13 +371,13 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     return [el("p", { class: "file-note" }, what, " ", downloadButton())];
   }
 
-  const downloadButton = () => el("button", { type: "button", onclick: () => library.fileHandlers(id)["file-download"].run() }, icon("download"), "Download");
+  const downloadButton = () => el("button", { type: "button", onclick: () => column.fileHandlers(id)["file-download"].run() }, icon("download"), "Download");
 
   // ------------------------------------------------------------ the code that reads it
 
   function codeHere() {
     if (!base.byteLength || endingOf(name) === "md") return null;
-    const { folder } = library.runsIn();
+    const { folder } = column.runsIn();
     return codeToRead(name, work.tree.relativePath(id, folder), { encoding: words?.encoding, separator: kind.view === "table" ? separatorOf(text, name) : "," });
   }
 
@@ -398,7 +398,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   let outline = [];
   function sayHeadings() {
     outline = kind.view === "words" ? headingsIn(text) : [];
-    library.setHeadings(outline.map(({ level, text: heading }) => ({ level, text: heading })));
+    column.setHeadings(outline.map(({ level, text: heading }) => ({ level, text: heading })));
   }
   function goToHeading(i) {
     const heading = outline[i];
@@ -406,7 +406,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     if (editor) { goToLine(heading.line); return; }
     const place = body.querySelectorAll("h1, h2, h3")[i];
     place?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    library.mark(i);
+    column.mark(i);
   }
   function goToLine(line) {
     const { doc } = editor.state;
@@ -434,13 +434,13 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   drawBar();
   draw();
   bar.take({ onHeading: goToHeading });
-  const asked = library.takeAsked(id);
+  const asked = column.takeAsked(id);
   if (asked === "write") editor?.focus();
   else if (asked === "settings") panel.open("settings");
 
   const unprovide = provide("page", {
     handlers: () => {
-      const own = library.fileHandlers(id);
+      const own = column.fileHandlers(id);
       const other = view === "text" ? kind.view : "text";
       return {
         ...own, "file-rename": { run: () => rename() }, ...(from?.handlers() || {}),
@@ -465,7 +465,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     // The notebook behind this page was deleted, and its Python went with it.
     notebookGone() {
       from = null;
-      library.forgetFrom();
+      column.forgetFrom();
       drawBar();
       reading.dataset.code = "";
       showReading();

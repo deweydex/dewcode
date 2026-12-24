@@ -30,7 +30,7 @@ const DEFAULTS = {
   borders: "faint",      // round code: none | faint | clear | strong | highest
   kindColours: "standard", // standard | safe (colour-blind safe) | one | off
   webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
-  libraryWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
+  columnWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
   sidebarWidth: null,    // and the panel's
   yourName: "",           // put at the front of files handed in: Sam Okafor - Week 3 - Lab.zip
   handInForm: null,       // the form last chosen in Download or share, chosen first next time
@@ -70,7 +70,7 @@ function lookOf(s) {
     "--text-size": `${s.textSize}px`,
     "--code-scale": String(s.codeScale),
     "--columns": String(s.columns),
-    "--library-width": s.libraryWidth ? `${s.libraryWidth}px` : null,
+    "--column-width": s.columnWidth ? `${s.columnWidth}px` : null,
     "--sidebar-width": s.sidebarWidth ? `${s.sidebarWidth}px` : null,
   };
 }

@@ -100,7 +100,7 @@ const placeOf = (nb) => (nb.parent ? `${where(nb.parent)}${nb.name}` : nb.name);
 // field: where the field goes. current(): the open notebook's page, if any.
 // go(hash, then): open a page and do something there once it has opened.
 // starters: the examples, as starters/index.json lists them.
-export function findView({ library, current, go, starters = [] }) {
+export function findView({ column, current, go, starters = [] }) {
   const input = el("input", {
     type: "text", class: "find-input", role: "combobox", "aria-expanded": "false", "aria-controls": "find-results", "aria-autocomplete": "list",
     "aria-label": "Find a notebook, file, heading or setting", placeholder: "Find", autocomplete: "off", spellcheck: "false",
@@ -167,7 +167,7 @@ export function findView({ library, current, go, starters = [] }) {
     if (typed.includes("/")) return inFolder(typed);
     const whole = fold(typed);
     const words = whole.split(/\s+/).filter(Boolean);
-    const here = library.here();
+    const here = column.here();
     const out = [];
     const add = (group, entry, s) => { if (s > 0) out.push({ group, score: s, ...entry }); };
 
@@ -229,7 +229,7 @@ export function findView({ library, current, go, starters = [] }) {
   // last slash.
   function inFolder(typed) {
     const cut = typed.lastIndexOf("/") + 1;
-    const folder = folderAtLoosely(typed.slice(0, cut), library.here());
+    const folder = folderAtLoosely(typed.slice(0, cut), column.here());
     if (folder === undefined) return [{ group: "none", label: `No folder ${typed.slice(0, cut)} from here.` }];
     const stem = fold(typed.slice(cut));
     const title = `In ${where(folder)}`;
@@ -331,17 +331,17 @@ export function findView({ library, current, go, starters = [] }) {
     const r = results[i];
     if (!r || r.group === "none") return;
     close({ clear: true });
-    if (r.group === "answer" && r.go === "trash") { library.reveal("trash"); return; }
+    if (r.group === "answer" && r.go === "trash") { column.reveal("trash"); return; }
     const action = r.action || r.go;   // an answer can name the action to do
     if (action) { if (inColumn) showMe(action); else perform(action); return; }
     if (r.group === "answer") return;
     if (inColumn) { showInColumn(r); return; }
-    if (r.group === "deleted") { library.putBack(r.id); return; }
+    if (r.group === "deleted") { column.putBack(r.id); return; }
     if (r.id) {
       const item = work.tree.get(r.id);
       if (item?.kind === "notebook") go(`#/n/${item.id}`);
       else if (item?.kind === "file") go(`#/f/${item.id}`);
-      else if (item?.kind === "folder" && r.group === "path") { input.value = `${work.tree.pathOf(item.id).slice(ROOT.length + 1)}/`; focus(); update(); } else library.reveal(r.id);
+      else if (item?.kind === "folder" && r.group === "path") { input.value = `${work.tree.pathOf(item.id).slice(ROOT.length + 1)}/`; focus(); update(); } else column.reveal(r.id);
       return;
     }
     if (r.group === "example") { location.hash = `#/start/${r.start}`; return; }
@@ -362,10 +362,10 @@ export function findView({ library, current, go, starters = [] }) {
   }
 
   function showInColumn(r) {
-    if (r.group === "deleted") library.reveal("trash");
+    if (r.group === "deleted") column.reveal("trash");
     else if (r.group === "example") showMe("example");
-    else if (r.id) library.reveal(r.id);
-    else if (r.nb) library.reveal(r.nb);
+    else if (r.id) column.reveal(r.id);
+    else if (r.nb) column.reveal(r.nb);
   }
 
   // ---------------------------------------------------------------- the keys

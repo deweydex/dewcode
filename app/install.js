@@ -62,7 +62,7 @@ function showSteps(anchor) {
 
 // The row at the foot of the column, gone once dewcode is installed.
 export function installRow() {
-  const row = el("button", { type: "button", class: "quiet library-foot-row library-install", "data-tip": "Its own window, and it works offline" },
+  const row = el("button", { type: "button", class: "quiet column-foot-row column-install", "data-tip": "Its own window, and it works offline" },
     icon("install"), el("span", {}, "Install dewcode"));
   row.addEventListener("click", () => startInstall(row));
   const show = () => { row.hidden = !worthOffering(); };

@@ -21,7 +21,7 @@ def add_menu(page, choice):
 
 
 def row_menu(page, name, choice):
-    item(page, name).locator(":scope > .tree-row .library-more").click()
+    item(page, name).locator(":scope > .tree-row .column-more").click()
     page.get_by_role("menuitem", name=choice, exact=True).click()
 
 
@@ -193,6 +193,18 @@ def test_deleting_goes_to_recently_deleted_with_undo_and_put_back(page):
     assert page.errors == []
 
 
+def test_the_keyboard_goes_on_from_the_next_row_after_a_delete(page):
+    for name in ("Alpha", "Gamma", "Beta"):   # Beta is on show, and stays
+        named_notebook(page, name)
+    item(page, "Alpha").focus()
+    page.keyboard.press("Delete")
+    expect(item(page, "Beta")).to_be_focused()
+    item(page, "Gamma").focus()
+    page.keyboard.press("Delete")
+    expect(item(page, "Recently deleted")).to_be_focused()
+    assert page.errors == []
+
+
 def test_the_tree_answers_the_keyboard(page):
     named_notebook(page, "Alpha")
     new_folder(page, "Week 3")
@@ -260,11 +272,11 @@ def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
 def test_the_column_is_as_wide_as_it_is_dragged_and_stays_so(page):
     new_notebook(page)
     edge = page.get_by_role("separator", name="Column width")
-    before = page.locator("#library").bounding_box()["width"]
+    before = page.locator("#column").bounding_box()["width"]
     edge.focus()
     for _ in range(4):
         page.keyboard.press("ArrowRight")
-    after = page.locator("#library").bounding_box()["width"]
+    after = page.locator("#column").bounding_box()["width"]
     assert after == before + 64
     # Dragged, it follows the pointer.
     box = edge.bounding_box()
@@ -274,20 +286,20 @@ def test_the_column_is_as_wide_as_it_is_dragged_and_stays_so(page):
     page.mouse.move(x - 30, 300, steps=3)
     page.mouse.up()
     after -= 30
-    assert page.locator("#library").bounding_box()["width"] == after
+    assert page.locator("#column").bounding_box()["width"] == after
     # Kept, and drawn at that width from the start, not widened once the
     # column is built.
     # (The script runs in every frame, cells' frames too, which have no column.)
     page.add_init_script("""document.addEventListener("DOMContentLoaded", () => {
-      const column = document.getElementById("library");
+      const column = document.getElementById("column");
       if (column) window.firstWidth = column.getBoundingClientRect().width; })""")
     page.reload()
-    expect(page.locator("#library")).to_be_visible()
+    expect(page.locator("#column")).to_be_visible()
     assert abs(page.evaluate("window.firstWidth") - after) < 2
-    assert abs(page.locator("#library").bounding_box()["width"] - after) < 2
+    assert abs(page.locator("#column").bounding_box()["width"] - after) < 2
     # A double-click goes back to the width it came with.
     edge.dblclick()
-    assert page.locator("#library").bounding_box()["width"] == before
+    assert page.locator("#column").bounding_box()["width"] == before
     assert page.errors == []
 
 
