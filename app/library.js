@@ -20,19 +20,18 @@
 // narrower window it is folded until that button opens it over the page.
 
 import { installRow } from "./install.js";
-import { el, icon, menu, download, toast, ask, slug, openKeys, ago } from "./ui.js";
+import { el, icon, menu, download, toast, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
-import { toIpynb, fromIpynb, fromPy, handInName } from "./formats.js";
-import { isLive, joinPlans, sameBytes } from "./tree.js";
-import { JUNK, thingsIn, readThing, planAdd, addedWords } from "./adding.js";
+import { handInName } from "./formats.js";
+import { isLive } from "./tree.js";
 import * as work from "./work.js";
-import { LINKS } from "./config.js";
-import { unzip } from "./zip.js";
+import * as things from "./things.js";
+import { bringIn, chosenFiles, chosenFolder, dropped } from "./bringin.js";
 import { folderZip } from "./handin.js";
+import { giveFeedback, closeFeedback } from "./feedback.js";
 import { loadSettings } from "./settings.js";
-import { contentOf } from "./saver.js";
-import { readWords, kindOf, endingOf } from "./textfile.js";
+import { endingOf } from "./textfile.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
 import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
 
@@ -45,7 +44,6 @@ const widthMax = () => Math.max(WIDTH_MIN, Math.round(window.innerWidth * 0.5));
 const KIND_WORD = { folder: "folder", notebook: "notebook", file: "file" };
 const ALL_KEY = "dewcode:downloaded-all";
 const DAY = 24 * 60 * 60 * 1000;
-const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { return new Set(); } };
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } };
@@ -76,7 +74,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     onclick: () => openSettings() }, icon("settings"), el("span", { class: "bar-word" }, wordOf("settings")));
   document.getElementById("masthead-settings")?.replaceChildren(settingsButton);
   const feedbackButton = el("button", { type: "button", class: "quiet library-foot-row", "aria-haspopup": "dialog", "aria-expanded": "false",
-    onclick: () => feedback(feedbackButton) }, icon("flag"), el("span", {}, "Give feedback"));
+    onclick: () => giveFeedback(feedbackButton) }, icon("flag"), el("span", {}, "Give feedback"));
   // Download all: My work as one .zip, which brings it all back on another
   // computer or a wiped browser. Under it, when that last happened; the line
   // turns rust once there are changes a week old that it does not have. It
@@ -545,7 +543,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     return {
       ...pathHandlers(id),
       rename: { run: () => startRename(id), key: "F2" },
-      duplicate: { run: () => copyNotebook(id) },
+      duplicate: { run: () => duplicate(id) },
       move: { run: () => chooseMove(id) },
       download: { run: () => downloadOrShare(id) },
       delete: { run: () => remove(id), key: "Del" },
@@ -561,7 +559,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       "file-as-notebook": { run: () => openAsNotebook(id), when: () => /\.py$/i.test(work.tree.get(id)?.name || "") },
       "file-rename": { run: () => startRename(id), key: "F2" },
       "file-move": { run: () => chooseMove(id) },
-      "file-download": { run: () => downloadItem(id) },
+      "file-download": { run: () => things.downloadThing(id) },
       "file-delete": { run: () => remove(id), key: "Del" },
     };
   }
@@ -579,7 +577,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (!item) return;
     let items;
     if (item.deleted) {
-      items = [["Put back", () => putBack(id)], null, ["Delete now", () => deleteNow(id), false, "danger"]];
+      items = [["Put back", () => putBack(id)], null, ["Delete now", () => things.deleteForGood(id), false, "danger"]];
     } else if (item.kind === "folder") {
       items = [
         ...pathItems(id),
@@ -636,48 +634,12 @@ export function libraryView({ root, toggle, starters = [] }) {
     openMade(`#/n/${nb.id}`);
   }
 
-  // A file by name, ending and all: the ending says what it is, to dewcode and
-  // to every other program. It opens empty, ready to be written in.
+  // A file just made opens ready to be written in.
   async function newFile(folder) {
-    const input = el("input", { type: "text", id: "new-file-name", class: "ask-name", autocomplete: "off", spellcheck: "false", "aria-describedby": "new-file-hint new-file-problem" });
-    const problem = el("p", { class: "name-note", id: "new-file-problem", role: "alert", hidden: "" });
-    const why = () => {
-      const wanted = input.value.trim();
-      const ending = endingOf(wanted);
-      const kind = ending === "ipynb" ? "notebook" : "file";
-      const taken = work.tree.nameProblem(kind === "notebook" ? wanted.slice(0, -6) : wanted, kind, folder);
-      if (taken) return taken;
-      if (!ending) return `Give it an ending, which says what it is: ${wanted.replace(/\.+$/, "") || "notes"}.txt, for one.`;
-      if (kind === "file" && !kindOf(wanted).text) return `A .${ending} file isn't written by hand. Bring one from your computer with Add files.`;
-      return null;
-    };
-    const say = (words) => { problem.textContent = words || ""; problem.hidden = !words; if (words) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); };
-    input.addEventListener("input", () => say(null));
-    const answer = await ask({
-      title: "New file",
-      body: [
-        el("p", {}, "In ", el("code", {}, `${work.tree.pathOf(folder)}/`)),
-        el("label", { for: "new-file-name", class: "ask-label" }, "Its name, with its ending"),
-        input, problem,
-        el("p", { class: "setting-note", id: "new-file-hint" }, "The ending says what it is: .py for Python your notebooks can import, .csv for a table, .txt or .md for words, .html, .css and .js for a web page."),
-      ],
-      buttons: [{ label: "Make it", value: "make", when: () => { const words = why(); say(words); if (words) input.focus(); return !words; } }, { label: "Cancel", value: "no" }],
-      onOpen: (dialog) => {
-        input.focus();
-        input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); dialog.querySelector(".dialog-actions button").click(); } });
-      },
-    });
-    if (answer !== "make") return;
-    const wanted = input.value.trim();
-    if (endingOf(wanted) === "ipynb") {
-      const nb = blankNotebook(wanted.slice(0, -6), [], folder);
-      await work.saveNotebook(nb);
-      openMade(`#/n/${nb.id}`);
-      return;
-    }
-    const { item } = await work.run(() => work.tree.planNewFile(folder, work.tree.freeName(wanted, "file", folder), new Uint8Array()));
-    pending = item.id;
-    openMade(`#/f/${item.id}`);
+    const item = await things.newFile(folder);
+    if (!item) return;
+    if (item.kind === "file") pending = item.id;
+    openMade(`#/${item.kind === "file" ? "f" : "n"}/${item.id}`);
   }
 
   async function newFolder(folder) {
@@ -686,25 +648,10 @@ export function libraryView({ root, toggle, starters = [] }) {
     startRename(plan.item.id);
   }
 
-  async function copyNotebook(id) {
-    const item = work.tree.get(id);
-    const body = await contentOf(id);
-    const nb = blankNotebook(`${item.name} copy`, structuredClone(body?.cells || []), item.parent);
-    await work.saveNotebook(nb);
-    toast(`Duplicated ${item.name} as ${nb.name}.`);
-    focusRow(nb.id);
-  }
+  async function duplicate(id) { focusRow((await things.duplicate(id)).id); }
 
-  // A .py file's cells as a notebook of its own, beside it: its # %% marks
-  // become cells, and a file without them is one cell. The file stays as it is.
   async function openAsNotebook(id) {
-    const item = work.tree.get(id);
-    try {
-      const { notebook } = fromPy(readWords(await contentOf(id) || new Uint8Array())?.text ?? "", item.name.replace(/\.py$/i, ""));
-      notebook.parent = item.parent;
-      await work.saveNotebook(notebook);
-      location.hash = `#/n/${notebook.id}`;
-    } catch (err) { toast(`${item.name} couldn't be opened as a notebook: ${err.message}`, { timeout: 0 }); }
+    try { location.hash = `#/n/${(await things.notebookFrom(id)).id}`; } catch (err) { toast(`${work.tree.get(id).name} couldn't be opened as a notebook: ${err.message}`, { timeout: 0 }); }
   }
 
   // The examples, a line on each. Choosing one makes a copy of it beside the
@@ -724,105 +671,26 @@ export function libraryView({ root, toggle, starters = [] }) {
   // ---------------------------------------------------------------- adding from the computer
 
   upload.addEventListener("change", async () => {
-    const things = [...upload.files].map((file) => ({ file }));
+    const files = chosenFiles(upload.files);
     upload.value = "";
-    await addThings(things, uploadTo, apartTo);
+    await add(files, uploadTo, apartTo);
   });
 
   folderPicker.addEventListener("change", async () => {
-    const files = [...folderPicker.files];
+    const folder = folderPicker.files.length ? [chosenFolder([...folderPicker.files])] : [];
     folderPicker.value = "";
-    if (files.length) await addThings([{ files }], null, apartTo);
+    await add(folder, null, apartTo);
   });
 
-  // What was chosen in Add files… or Add a folder…, or dropped from the
-  // computer: [{ file, entry? } | { files }], entry being what a drop says of a
-  // folder, and files a chosen folder's. A .zip or a folder becomes a folder of
-  // its own, in `apart`; the rest go in `folder`. One notebook on its own
-  // opens, since that is what it was added for. Otherwise the page stays as it
-  // is, and one notice says what was added, and where.
-  async function addThings(given, folder, apart) {
-    const said = [];
-    const loose = [];
-    let failed = false;
-    for (const { file, entry, files } of given) {
-      const name = files ? (files[0].webkitRelativePath || "Folder").split("/")[0] : entry?.name || file.name;
-      const zipped = !files && !entry?.isDirectory && /\.zip$/i.test(name);
-      try {
-        if (!files && !entry?.isDirectory && !zipped) { loose.push({ name, bytes: new Uint8Array(await file.arrayBuffer()) }); continue; }
-        const contents = files ? await readFiles(files) : zipped ? await unzip(file) : await readTree(entry);
-        const { things, left } = thingsIn(contents, zipped ? name.slice(0, -4) : name);
-        if (!things.length) { said.push(`${name} has no files in it to add.`); continue; }
-        const { added, notes } = await addEach(things.map((thing) => readThing(thing)), apart);
-        if (added.length) said.push(addedWords(added, work.tree.folderName(apart)), left ? `Left out ${count(left, "hidden file")} the computer made for itself.` : "", ...notes);
-        if (added.length === 1 && added[0].item.kind === "folder") focusRow(added[0].item.id);
-      } catch (err) { failed = true; said.push(`${name} couldn't be added: ${err.message.replace(/\.$/, "")}.`); }
-    }
-    let notes = [];
-    try {
-      const alone = given.length === 1;
-      const result = await addEach(loose.map((thing) => readThing(thing, { alone })), folder);
-      const { added } = result;
-      notes = result.notes;
-      if (alone && added[0]?.item.kind === "notebook") {
-        const [{ item, packed }] = added;
-        location.hash = `#/n/${item.id}`;
-        if (packed.length) said.push(`${item.name} came with ${count(packed.length, "file")} packed inside, now back where its code looks for ${packed.length === 1 ? "it" : "them"}.`);
-      } else if (added.length) said.push(addedWords(added, work.tree.folderName(folder)));
-    } catch (err) { failed = true; said.push(`${loose.length === 1 ? loose[0].name : "Some of those"} couldn't be added: ${err.message.replace(/\.$/, "")}.`); }
-    const words = [...said, ...notes].filter(Boolean).join(" ");
-    if (words) toast(words, { timeout: failed ? 0 : notes.length ? 10000 : undefined });
-  }
-
-  // Adds things, as readThing gives them, to a folder. A name already there is
-  // a question: Replace it, Keep both, or Cancel. Gives what planAdd says of
-  // each one added, and anything to say about them.
-  async function addEach(things, folder) {
-    const queue = things.map((thing) => ({ thing, to: folder }));
-    const added = [];
-    let always = null;
-    for (let i = 0; i < queue.length; i++) {
-      const { thing, to, inside } = queue[i];
-      const other = work.tree.clash(thing.name, thing.kind, to);
-      // A file packed inside a notebook, and the same file is there already.
-      if (inside && other?.kind === "file" && sameBytes(await contentOf(other.id), thing.bytes)) continue;
-      let choice = null;
-      if (other) {
-        const answer = always ? { choice: always } : await askSameName({ other, folder: to, verb: "add", rest: queue.length - i - 1 });
-        choice = answer.choice;
-        if (answer.all) always = choice;
-        if (choice === "cancel") continue;
-      }
-      const made = await work.run(() => planAdd(work.tree, thing, to, choice === "replace" ? other.id : null));
-      if (inside) inside.packed.push(made.item); else added.push(made);
-      queue.push(...made.taken.map(({ folder: at, ...file }) => ({ thing: readThing(file), to: at, inside: made })));
-      openRows(to, ...(made.item.kind === "folder" ? [made.item.id] : made.packed.map((item) => item.parent)));
-    }
-    return { added, notes: added.flatMap((made) => made.notes) };
-  }
-
-  // What a chosen folder holds: [{ path, bytes }]. What the computer made for
-  // itself is named, to be counted, and not read: a .git can be larger than
-  // the work.
-  const readFiles = (files) => Promise.all(files.map(async (file) => {
-    const path = file.webkitRelativePath || file.name;
-    return path.split("/").some(JUNK) ? { path } : { path, bytes: new Uint8Array(await file.arrayBuffer()) };
-  }));
-
-  // A folder dropped from the computer, in the same way, empty folders too.
-  async function readTree(dir, base = dir.name) {
-    const out = [{ path: base, dir: true }];
-    const reader = dir.createReader();
-    for (;;) {
-      const batch = await new Promise((done, fail) => reader.readEntries(done, fail));
-      if (!batch.length) return out;
-      for (const entry of batch) {
-        const path = `${base}/${entry.name}`;
-        if (JUNK(entry.name)) out.push({ path });
-        else if (entry.isDirectory) out.push(...await readTree(entry, path));
-        else out.push({ path, bytes: new Uint8Array(await (await new Promise((done, fail) => entry.file(done, fail))).arrayBuffer()) });
-      }
-    }
+  // One notebook added on its own opens, since that is what it was added for.
+  // Otherwise the page stays as it is, and the column shows what came.
+  async function add(given, folder, apart) {
+    const { added, alone } = await bringIn(given, folder, apart);
+    openRows(...added.flatMap(({ item, packed }) => (item.kind === "folder" ? [item.parent, item.id] : [item, ...packed].map((one) => one.parent))));
+    if (added.length !== 1) return;
+    const [{ item }] = added;
+    if (item.kind === "folder") focusRow(item.id);
+    else if (alone && item.kind === "notebook") location.hash = `#/n/${item.id}`;
   }
 
   // ---------------------------------------------------------------- keeping it all
@@ -847,13 +715,6 @@ export function libraryView({ root, toggle, starters = [] }) {
     const stale = !inUse() && since.length > 0 && Date.now() - Math.min(...since) > 7 * DAY;
     allLine.textContent = !stale ? `Last downloaded: ${ago(last)}` : last ? `Last downloaded: ${ago(last)}, changed since` : "Never downloaded, after a week of work";
     allButton.classList.toggle("stale", stale);
-  }
-
-  async function downloadItem(id) {
-    const item = work.tree.get(id);
-    const body = await contentOf(id);
-    if (item.kind === "notebook") download(new Blob([JSON.stringify(toIpynb({ name: item.name, cells: body?.cells || [] }), null, 1)], { type: "application/x-ipynb+json" }), `${slug(item.name) || "notebook"}.ipynb`);
-    else download(new Blob([body || new Uint8Array()]), item.name);
   }
 
   // ---------------------------------------------------------------- renaming, in place
@@ -885,7 +746,7 @@ export function libraryView({ root, toggle, starters = [] }) {
         return;
       }
       end();
-      await renameTo(id, value);
+      await rename(id, value);
     };
     input.addEventListener("keydown", (e) => {
       e.stopPropagation();
@@ -900,55 +761,25 @@ export function libraryView({ root, toggle, starters = [] }) {
     }, 0));
   }
 
-  // A file given the ending .ipynb becomes the notebook it holds.
-  async function renameTo(id, value) {
-    const item = work.tree.get(id);
-    if (item.kind !== "file" || !/\.ipynb$/i.test(value)) return change(work.tree.planRename(id, value), "Rename");
-    try {
-      const { notebook } = fromIpynb(readWords(await contentOf(id)).text, value.slice(0, -6));
-      const plan = joinPlans({ drop: [id] }, work.tree.planNewNotebook({ ...notebook, name: value.slice(0, -6), parent: item.parent }));
-      const open = currentId() === id;
-      if (open) currentWasLive = false;
-      await work.run(plan);
-      if (open) location.hash = `#/n/${notebook.id}`;
-      return true;
-    } catch { toast(`${item.name} doesn't hold a notebook, so its name can't end in .ipynb.`); return false; }
-  }
-
-  // A change that could leave code looking in the wrong place: the paths it
-  // would break are said first, with the choice to go ahead.
-  function change(plan, verb) {
-    return work.act(async () => {
-      const broken = await work.brokenBy(plan);
-      if (broken.length && !(await askBroken(broken, verb))) return false;
-      await work.commit(plan);
-      return true;
-    });
+  // From a row or a page's title. A file that becomes a notebook opens as one.
+  async function rename(id, name) {
+    const opens = currentId() === id && endingOf(name) === "ipynb";
+    if (opens) currentWasLive = false;   // or its page would close, the file being gone
+    const item = await things.rename(id, name);
+    if (opens && item) location.hash = `#/n/${item.id}`;
   }
 
   // ---------------------------------------------------------------- moving
 
   async function chooseMove(id) {
-    const to = await chooseFolder(id);
-    if (to !== undefined) await moveTo(id, to);
+    const folder = await things.chooseFolder(id);
+    if (folder !== undefined) await moveTo(id, folder);
   }
 
   async function moveTo(id, folder) {
-    const item = work.tree.get(id);
-    if (!item || item.parent === folder) return;
-    if (item.kind === "folder" && (folder === id || work.tree.isInside(folder, id))) { toast("A folder can't go inside itself."); return; }
-    let plan = work.tree.planMove(id, folder);
-    const other = work.tree.clash(item.name, item.kind, folder);
-    if (other) {
-      const { choice } = await askSameName({ other, folder, verb: "move" });
-      if (choice === "cancel") return;
-      if (choice === "both") plan = joinPlans(plan, { patches: [{ id, name: work.tree.freeName(item.name, item.kind, folder) }] });
-      else plan = work.tree.planMove(id, folder, other.id);
-    }
-    if (await change(plan, "Move")) {
-      openRows(folder);
-      focusRow(id);
-    }
+    if (!(await things.move(id, folder))) return;
+    openRows(folder);
+    focusRow(id);
   }
 
   // Drag a row onto a folder, or onto a row inside it, to move it there; onto
@@ -997,12 +828,9 @@ export function libraryView({ root, toggle, starters = [] }) {
       const id = e.dataTransfer.getData(DRAG) || dragged;
       if (id) moveTo(id, folder);
       // On a folder, everything goes in that folder, a .zip's own folder too.
-      else if (e.dataTransfer.files.length) addThings(dropped(e.dataTransfer), folder, folder);
+      else if (e.dataTransfer.files.length) add(dropped(e.dataTransfer), folder, folder);
     });
   }
-
-  // What was dropped, taken at once: the browser forgets it when the event ends.
-  const dropped = (data) => [...data.items].filter((i) => i.kind === "file").map((i) => ({ entry: i.webkitGetAsEntry?.(), file: i.getAsFile() }));
 
   // Dropped anywhere else on the page, files go where Add files… in the +
   // puts them. Left alone, the browser would leave dewcode to show the file,
@@ -1031,7 +859,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     e.preventDefault();
     e.stopPropagation();
     markDrop(undefined);
-    if (!document.querySelector("dialog[open]")) addThings(dropped(e.dataTransfer), here(), null);
+    if (!document.querySelector("dialog[open]")) add(dropped(e.dataTransfer), here(), null);
   }, true);
 
   // ---------------------------------------------------------------- deleting
@@ -1076,119 +904,6 @@ export function libraryView({ root, toggle, starters = [] }) {
     focusRow(id);
   }
 
-  async function deleteNow(id) {
-    const item = work.tree.get(id);
-    const label = item.name;
-    const sure = await ask({
-      title: `Delete ${label} for good?`,
-      body: [el("p", {}, "It can't be put back after this.")],
-      buttons: [{ label: "Delete for good", value: "yes", className: "danger" }, { label: "Cancel", value: "no" }],
-    });
-    if (sure !== "yes") return;
-    await work.run(() => work.tree.planDeleteNow(id));
-    toast(`Deleted ${label} for good.`);
-  }
-
-  // ---------------------------------------------------------------- questions
-
-  async function askSameName({ other, folder, verb, rest = 0 }) {
-    const label = other.name;
-    const all = rest ? el("input", { type: "checkbox", id: "same-all" }) : null;
-    const choice = await ask({
-      title: `${work.tree.folderName(folder)} already has ${({ folder: "a folder", notebook: "a notebook", file: "a file" })[other.kind]} called ${label}`,
-      body: [
-        el("p", {}, `Replace it puts the one there now in Recently deleted. Keep both ${verb === "move" ? "moves this one" : "adds this one"} as ${work.tree.freeName(other.name, other.kind, folder)}.`),
-        all ? el("p", { class: "ask-option" }, all, el("label", { for: "same-all" }, `Do the same for the other ${rest === 1 ? "file" : `${rest} files`} with a name already here`)) : null,
-      ],
-      buttons: [{ label: "Replace it", value: "replace" }, { label: "Keep both", value: "both" }, { label: "Cancel", value: "cancel" }],
-    });
-    return { choice, all: !!all?.checked };
-  }
-
-  async function askBroken(broken, verb) {
-    const list = el("ul", { class: "ask-list" }, ...broken.slice(0, 8).map((b) => el("li", {}, el("strong", {}, b.notebook), " finds ", el("code", {}, b.name), " as ", el("code", {}, b.path))));
-    const answer = await ask({
-      title: "This will break a path in your code",
-      body: [
-        el("p", {}, `Code names files by their path from the notebook's folder. After this, these paths won't find what they name:`),
-        list,
-        broken.length > 8 ? el("p", {}, `And ${broken.length - 8} more.`) : null,
-        el("p", {}, "You can change the paths in the code afterwards."),
-      ],
-      buttons: [{ label: `${verb} anyway`, value: "yes" }, { label: "Cancel", value: "no" }],
-    });
-    return answer === "yes";
-  }
-
-  // Move to…: every folder, as a list to choose one from. The folder it is in
-  // now, and for a folder itself and what is inside it, can't be chosen.
-  function chooseFolder(id) {
-    const item = work.tree.get(id);
-    return new Promise((resolve) => {
-      const options = [];
-      const add = (folder, depth) => {
-        const fid = folder ? folder.id : null;
-        if (folder && (folder.id === id)) return;
-        const here = item.parent === fid;
-        const input = el("input", { type: "radio", name: "move-to", value: fid ?? "", id: `move-${fid ?? "top"}`, disabled: here ? "" : undefined });
-        options.push(el("li", { role: "none", style: `--level: ${depth}` }, input,
-          el("label", { for: input.id }, icon("folder"), folder ? folder.name : "My work", here ? el("span", { class: "library-sub" }, "here now") : null)));
-        for (const child of work.tree.childrenOf(fid)) if (child.kind === "folder") add(child, depth + 1);
-      };
-      add(null, 0);
-      const moveButton = el("button", { type: "submit", class: "primary", disabled: "" }, "Move");
-      const form = el("form", { method: "dialog" },
-        el("h2", { id: "move-title" }, `Move ${item.name} to…`),
-        el("ul", { class: "move-list", role: "radiogroup", "aria-labelledby": "move-title" }, ...options),
-        el("div", { class: "dialog-actions" }, moveButton, el("button", { type: "button", onclick: () => dialog.close("") }, "Cancel")));
-      const dialog = el("dialog", { "aria-labelledby": "move-title", class: "ask" }, form);
-      form.addEventListener("change", () => { moveButton.disabled = !form.querySelector("input:checked"); });
-      form.addEventListener("submit", (e) => { e.preventDefault(); const picked = form.querySelector("input:checked"); dialog.close(picked ? `to:${picked.value}` : ""); });
-      dialog.addEventListener("close", () => {
-        dialog.remove();
-        const v = dialog.returnValue;
-        resolve(v.startsWith("to:") ? (v.slice(3) || null) : undefined);
-      });
-      document.body.append(dialog);
-      dialog.showModal();
-      (form.querySelector("input:not([disabled])"))?.focus();
-    });
-  }
-
-  // ---------------------------------------------------------------- give feedback
-
-  // A small box beside what opened it, with three doors to GitHub. It holds a
-  // few lines and is read once, so it is not a panel.
-  let box = null;
-  function closeFeedback() {
-    if (!box) return;
-    box.remove();
-    box = null;
-    feedbackButton.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", outside, true);
-  }
-  function outside(e) { if (box && !box.contains(e.target) && !e.target.closest(".library-foot-row")) closeFeedback(); }
-  function feedback(anchor) {
-    if (box) { const was = box.anchor; closeFeedback(); if (was === anchor) return; }
-    const door = (href, words, hint) => el("li", {}, el("a", { href, target: "_blank", rel: "noopener" }, words), el("span", {}, hint));
-    box = el("div", { class: "feedback", role: "dialog", "aria-labelledby": "feedback-title" },
-      el("h2", { id: "feedback-title" }, "Give feedback"),
-      el("ul", {},
-        door(LINKS.question, "I have a question", "Ask it in the discussions, where others can answer too."),
-        door(LINKS.reportError, "Something gives an error", "Tell us what you ran and what it said."),
-        door(LINKS.reportPage, "The page is wrong, or I could not follow it", "Say which part, and what you expected.")),
-      el("p", {}, "These open GitHub, which asks you to sign in."));
-    box.anchor = anchor;
-    const r = anchor.getBoundingClientRect();
-    if (anchor === feedbackButton) Object.assign(box.style, { left: `${r.right + 8}px`, bottom: `${Math.max(8, innerHeight - r.bottom)}px` });
-    else Object.assign(box.style, { right: `${Math.max(8, innerWidth - r.right)}px`, top: `${r.bottom + 6}px` });
-    box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFeedback(); anchor.focus(); } });
-    document.body.append(box);
-    if (anchor === feedbackButton) feedbackButton.setAttribute("aria-expanded", "true");
-    document.addEventListener("pointerdown", outside, true);
-    box.querySelector("a").focus();
-  }
-
   // ---------------------------------------------------------------- what the pages call
 
   const library = {
@@ -1221,15 +936,13 @@ export function libraryView({ root, toggle, starters = [] }) {
     isFolded: () => root.hidden,
     footItems: (anchor) => [
       ...menuFrom("help", helpHandlers()).filter((i) => i?.id !== "find"),
-      { id: "feedback", label: wordOf("feedback"), run: () => feedback(anchor) },
+      { id: "feedback", label: wordOf("feedback"), run: () => giveFeedback(anchor) },
     ],
     // The bar's ⋯ draws a notebook's row menu from these, and a file's from fileHandlers.
     fileHandlers: (id) => fileHandlers(id),
-    // Renaming from a page's title: asks about paths it would break, as the
-    // column does. True if it was renamed.
-    rename: (id, to) => renameTo(id, to),
+    rename: (id, to) => rename(id, to),
     pathHandlers: (id) => pathHandlers(id),
-    duplicate: (id) => copyNotebook(id),
+    duplicate: (id) => duplicate(id),
     chooseMove: (id) => chooseMove(id),
     remove: (id) => remove(id),
     onSettings: null,
@@ -1241,7 +954,6 @@ export function libraryView({ root, toggle, starters = [] }) {
       if (was === "settings" || was === id) pending = null;
       return was === "settings" ? "settings" : was === id ? (route.startsWith("#/f/") ? "write" : "download") : null;
     },
-    giveFeedback: (anchor) => feedback(anchor),
     setName(text) {
       name = text;
       for (const link of root.querySelectorAll(".work-tree .current > .tree-row .tree-name, .recent-list [aria-current] .tree-name")) link.textContent = text || "Untitled notebook";
@@ -1270,7 +982,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       ...addHandlers(here()),
       ...helpHandlers(),
       settings: { run: () => openSettings() },
-      feedback: { run: () => { unfold(); feedback(feedbackButton); } },
+      feedback: { run: () => { unfold(); giveFeedback(feedbackButton); } },
       "download-all": { run: () => downloadAll() },
       start: { run: () => document.querySelector(".wordmark")?.click() },
       "keep-folder": { run: () => keepFolder(), when: () => canUseFolder(), word: () => keepWord() },
@@ -1294,23 +1006,4 @@ function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-// The headings in a text cell's Markdown, outside code blocks: # to ###, as
-// plain text without the * and ` marks.
-export function headingsIn(source) {
-  const found = [];
-  let fence = null;
-  for (const [at, line] of source.split("\n").entries()) {
-    const f = line.match(/^\s*(`{3,}|~{3,})/);
-    if (f) { if (!fence) fence = f[1][0]; else if (f[1][0] === fence) fence = null; continue; }
-    if (fence) continue;
-    const m = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/);
-    if (m) found.push({ level: m[1].length, text: plain(m[2]), line: at });
-  }
-  return found;
-}
-
-function plain(text) {
-  return text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\$/g, "").trim();
 }

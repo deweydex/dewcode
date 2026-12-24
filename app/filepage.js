@@ -16,13 +16,12 @@
 
 import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
 import { referenceView } from "./reference.js";
-import { renderMarkdown, typeset } from "./markdown.js";
+import { renderMarkdown, typeset, headingsIn } from "./markdown.js";
 import { getContent, newId } from "./store.js";
 import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { drawSidebar, focusTab, settingsPanel, sidebarHandle } from "./notebook.js";
 import { el, icon, menu, toast } from "./ui.js";
-import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { saver } from "./saver.js";

@@ -4,7 +4,7 @@
 import { Engine } from "./engine.js";
 import { createEditor, insertAtCursor } from "./editor.js";
 import { referenceView, KIND_FOR } from "./reference.js";
-import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
+import { renderMarkdown, typeset, latexAsMarkdown, headingsIn } from "./markdown.js";
 import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
 import { filledIn, oneFolderIn, PAGE_MOST } from "./pagefiles.js";
 import { pathIn } from "./addresses.js";
@@ -18,7 +18,6 @@ import { INTERACT, PY_MARKER, bytesToBase64, usedPictures } from "./formats.js";
 import { CellsInFile, fileText } from "./fileview.js";
 import { ACCENTS, loadSettings, updateSettings, resetSettings, onSettings } from "./settings.js";
 import { el, icon, menu, toast, ask, download, slug } from "./ui.js";
-import { headingsIn } from "./library.js";
 import { installBarButton } from "./install.js";
 import { offerOnce } from "./keep.js";
 import { saver } from "./saver.js";
