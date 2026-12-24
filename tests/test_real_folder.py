@@ -14,7 +14,6 @@ from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, set_code, until, wait_for_notebook
 from playwright.sync_api import expect
 from test_folders import item, named_notebook, new_folder, open_row, row_menu
-from test_open_files import add_files
 
 STAND_IN = """
 window.pickable = 'dewcode';
@@ -203,7 +202,8 @@ def test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced(folder):
 def test_a_folder_that_holds_other_things_loses_none_of_them(folder):
     page = folder
     named_notebook(page, "Lab")
-    add_files(page, ("marks.csv", b"mine"))
+    page.locator("input[aria-label='Add files']").set_input_files([{"name": "marks.csv", "mimeType": "text/csv", "buffer": b"mine"}])
+    expect(item(page, "marks.csv")).to_be_visible()
     for path in ("essay.docx", "marks.csv", "Photos/me.png"):
         write(page, path, f"their {path}")
     keep_in_folder(page)
