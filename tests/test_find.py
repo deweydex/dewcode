@@ -96,7 +96,7 @@ def test_headings_settings_reference_and_answers(page):
     find(page, "line numbers")
     page.keyboard.press("Enter")
     expect(page.get_by_role("tab", name="Settings")).to_have_attribute("aria-selected", "true")
-    expect(page.locator("#panel-panel :focus")).to_have_count(1)
+    expect(page.locator("#panel-part :focus")).to_have_count(1)
     # A topic of the Reference opens there, in its language.
     results = find(page, "slicing")
     expect(option(results, "Slicing").locator(".find-detail")).to_have_text("Python: Text")
