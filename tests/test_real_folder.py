@@ -48,6 +48,22 @@ window.disk = {
   },
   async texts() { return still(async () => Promise.all((await this.list()).filter((p) => !p.endsWith('/')).map((p) => this.read(p)))); },
 };
+// What My work holds, asked of the code in this one place, and changes made
+// to it at a moment a click can't be timed for.
+window.mine = {
+  async all() { return (await import('/app/work.js')).tree.inside(null); },
+  async named(name) { return (await this.all()).find((item) => item.name === name); },
+  async text(name) {
+    const item = await this.named(name);
+    return item && new TextDecoder().decode(await (await import('/app/store.js')).getContent(item.id));
+  },
+  // change is planRename, planMove or planDelete of app/tree.js.
+  async change(change, name, ...how) {
+    const work = await import('/app/work.js');
+    const { id } = await this.named(name);
+    await work.run(() => work.tree[change](id, ...how));
+  },
+};
 """
 
 
@@ -196,16 +212,10 @@ def test_a_renamed_folder_takes_along_what_is_not_shown(folder):
     wait_files(page, "Lab.ipynb", "Week 03/", "Week 03/data/", "Week 03/data/essay.docx", "Week 03/marks.csv")
     # A file changed on the computer a moment before, and not yet read, isn't missed.
     page.evaluate("""async () => {
-      const work = await import('/app/work.js');
-      const folder = [...work.all().values()].find((i) => i.name === 'Week 03');
       await disk.write('Week 03/marks.csv', 'mark,name\\n');
-      await work.run(() => work.planRename(folder.id, 'Week 3a'));
+      await mine.change('planRename', 'Week 03', 'Week 3a');
     }""")
-    until(page, """async () => {
-      const work = await import('/app/work.js'); const store = await import('/app/store.js');
-      const marks = [...work.all().values()].find((i) => i.name === 'marks.csv');
-      return new TextDecoder().decode(await store.getContent(marks.id)).startsWith('mark,name') && (await disk.list()).includes('Week 3a/marks.csv');
-    }""")
+    until(page, "async () => (await mine.text('marks.csv')).startsWith('mark,name') && (await disk.list()).includes('Week 3a/marks.csv')")
     row_menu(page, "Week 3a", "Rename")
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("Week 03")
@@ -228,11 +238,9 @@ def test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each(folder):
     wait_files(page, "Draft/", "Lab.ipynb")
     # The rename happens here while the new folder is being read.
     page.evaluate("""async () => {
-      const work = await import('/app/work.js');
-      const draft = [...work.all().values()].find((i) => i.name === 'Draft');
       const read = FileSystemFileHandle.prototype.getFile;
       FileSystemFileHandle.prototype.getFile = async function () {
-        if (this.name === 'marks.csv' && !window.renamed) { window.renamed = true; await work.run(() => work.planRename(draft.id, 'Week 9')); }
+        if (this.name === 'marks.csv' && !window.renamed) { window.renamed = true; await mine.change('planRename', 'Draft', 'Week 9'); }
         return read.call(this);
       };
       await disk.write('Week 9/marks.csv', 'name,mark');
@@ -240,8 +248,7 @@ def test_a_folder_arriving_as_another_takes_its_name_leaves_one_of_each(folder):
     look(page)
     wait_files(page, "Lab.ipynb", "Week 9 (other copy)/", "Week 9 (other copy)/marks.csv", "Week 9/")
     names = until(page, """async () => {
-      const work = await import('/app/work.js');
-      const names = [...work.all().values()].filter((i) => i.kind === 'folder' && !i.deleted).map((i) => i.name);
+      const names = (await mine.all()).filter((i) => i.kind === 'folder').map((i) => i.name);
       return names.length === 2 && names;
     }""")
     assert len(set(names)) == 2, names
@@ -387,11 +394,7 @@ def test_a_file_saved_elsewhere_as_dewcode_renames_it_is_read(folder, old, new, 
     page.keyboard.type(new)
     page.keyboard.press("Enter")
     wait_files(page, *sorted({"Lab.ipynb", new if old == "marks.txt" else f"{new}/", new if old == "marks.txt" else f"{new}/marks.txt"}))
-    until(page, """async () => {
-      const { allItems, getContent } = await import('/app/store.js');
-      const file = (await allItems()).find((i) => i.name.endsWith('.txt'));
-      return new TextDecoder().decode(await getContent(file.id)) === 'one and two';
-    }""")
+    until(page, "async (name) => (await mine.text(name)) === 'one and two'", new if old == "marks.txt" else "marks.txt")
     assert page.errors == []
 
 
@@ -429,15 +432,13 @@ def test_a_folder_moves_whole_though_a_file_in_it_goes_meanwhile(folder):
     assert page.errors == []
 
 
-# Do something here at the moment dewcode reads a file of this name in the folder.
-AS_IT_IS_READ = """([name, does]) => {
+# Change My work at the moment dewcode reads a file of this name in the folder.
+AS_IT_IS_READ = """([name, ...change]) => {
   const read = FileSystemFileHandle.prototype.getFile;
   FileSystemFileHandle.prototype.getFile = async function () {
     if (this.name === name) {
       FileSystemFileHandle.prototype.getFile = read;
-      const work = await import('/app/work.js');
-      const named = (name) => [...work.all().values()].find((i) => i.name === name && !i.deleted).id;
-      await work.run(() => new Function('work', 'named', `return ${does}`)(work, named));
+      await mine.change(...change);
     }
     return read.call(this);
   };
@@ -450,15 +451,15 @@ def test_a_file_that_arrives_as_its_folder_goes_is_still_in_my_work(folder):
     new_folder(page, "Week 1")
     wait_files(page, "Lab.ipynb", "Week 1/")
     write(page, "Week 1/marks.csv", "name,mark")
-    page.evaluate(AS_IT_IS_READ, ["marks.csv", "work.planDelete(named('Week 1'))"])
+    page.evaluate(AS_IT_IS_READ, ["marks.csv", "planDelete", "Week 1"])
     look(page)
-    until(page, "async () => (await import('/app/work.js')).liveInside(null).some((i) => i.name === 'marks.csv')")
+    until(page, "async () => !!(await mine.named('marks.csv'))")
     open_row(page, "Week 1")
     expect(item(page, "marks.csv")).to_be_visible()
     assert files(page) == ["Lab.ipynb", "Week 1/", "Week 1/marks.csv"]
     # Changed on the computer as it is moved here: the change and the move both hold.
     write(page, "Week 1/marks.csv", "name,mark\nAoife,71")
-    page.evaluate(AS_IT_IS_READ, ["marks.csv", "work.planMove(named('marks.csv'), null)"])
+    page.evaluate(AS_IT_IS_READ, ["marks.csv", "planMove", "marks.csv", None])
     look(page)
     wait_files(page, "Lab.ipynb", "Week 1/", "marks.csv")
     wait_text(page, "marks.csv", "Aoife")
