@@ -20,6 +20,8 @@ OPENED = {
     "a frame": "<iframe srcdoc=\"<script>parent.ran = true</script>\"></iframe>",
     "hidden in noscript": "<noscript><p title=\"</noscript><img src=x onerror='RAN'>\">",
     "hidden in a drawing's style": "<svg></p><style><a id=\"</style><img src=x onerror='RAN'>\">",
+    "that reads differently the second time": "<math><mtext><table><mglyph><style><!--</style><style>--><img src=x onerror='RAN'></style></mglyph></table></mtext></math>",
+    "the same with malignmark": "<math><mi><table><malignmark><style><img src=x onerror='RAN'></style></malignmark></table></mi></math>",
     "hidden in xmp": "<xmp><p title=\"</xmp><img src=x onerror='RAN'>\"></xmp>",
 }
 CLICKED = {

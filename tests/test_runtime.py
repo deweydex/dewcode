@@ -5,7 +5,6 @@ here as it does in dewcode. tests/test_notebook.py checks that it all reaches
 the page.
 """
 
-import asyncio
 import json
 import re
 import sys
@@ -28,7 +27,6 @@ class Python:
     def __init__(self):
         self.sent = []
         self.typed = []   # what input() is answered with, in turn
-        self.loop = asyncio.new_event_loop()
 
     def answer(self, prompt):
         self.sent.append(("input", {"prompt": prompt}))
@@ -36,8 +34,14 @@ class Python:
 
     def run(self, code, how=runtime.run_cell):
         self.sent.clear()
-        # Not asyncio.run(), which would take a Stop for itself.
-        return self.loop.run_until_complete(how(code, "Lab.py" if how is runtime.run_file else "<cell 1>"))
+        # Stepped through by hand, since none of this waits for anything: a
+        # process has one event loop, and the browser tests' may be running.
+        cell = how(code, "Lab.py" if how is runtime.run_file else "<cell 1>")
+        try:
+            cell.send(None)
+        except StopIteration as end:
+            return end.value
+        raise AssertionError("the cell is waiting for something")
 
     def sql(self, code):
         self.sent.clear()
@@ -68,7 +72,6 @@ def py(tmp_path, monkeypatch):
     runtime.not_fetched("")
     before = dict(runtime.user_ns)
     yield it
-    it.loop.close()
     runtime.user_ns.clear()
     runtime.user_ns.update(before)
     for (table,) in runtime.db.execute("select name from sqlite_master where type = 'table'").fetchall():

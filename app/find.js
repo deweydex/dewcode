@@ -16,9 +16,9 @@
 import { el, icon } from "./ui.js";
 import { ROOT, fileNameOf, isLive } from "./tree.js";
 import * as work from "./work.js";
+import { headingsIn } from "./markdown.js";
 import { getContents } from "./store.js";
 import { canUseFolder, whereKept } from "./folder.js";
-import { headingsIn } from "./library.js";
 import { REFERENCES, loadReference } from "./reference.js";
 import { fromIpynb } from "./formats.js";
 import { settingsPanel } from "./notebook.js";

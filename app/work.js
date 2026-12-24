@@ -36,7 +36,7 @@ let writing = Promise.resolve();
 let acting = Promise.resolve();
 const serial = (work) => { const next = writing.then(work); writing = next.catch(() => {}); return next; };
 // A change from the column is planned once what Python reported has been written.
-export const act = (work) => { const next = acting.then(() => writing).then(work); acting = next.catch(() => {}); return next; };
+const act = (work) => { const next = acting.then(() => writing).then(work); acting = next.catch(() => {}); return next; };
 // Once what Python reported, and every change before now, is in the store.
 export const settled = () => writing;
 
@@ -77,7 +77,7 @@ async function tellPython(steps, contents = []) {
 }
 
 // The steps to Python, and the change to the store, together (see the top).
-export async function commit(plan) {
+async function commit(plan) {
   await ready();
   const next = tree.after(plan);
   if (python) {
