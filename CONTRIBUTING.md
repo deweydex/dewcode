@@ -24,6 +24,12 @@ npm run lint --prefix tools/lint
 DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest -n 4
 ```
 
+To try it by hand, run `python3 -m http.server` here and open
+`http://localhost:8000`. At that address each file comes fresh from the disk,
+so a reload shows your change. To see dewcode as it is published, and without
+the internet, serve what `python3 tools/gather_site.py _site` makes, at
+`http://127.0.0.1:8000`.
+
 Without `DEWCODE_PYODIDE_DIR`, the tests that run Python are skipped and the
 rest still run. CI runs everything on every pull request.
 
@@ -45,11 +51,6 @@ and examples are `.ipynb` files in `notebooks/` and `starters/`.
 - **`vendor/` is built from `vendor-src/`.** After changing `vendor-src/`, run
   `npm ci && npm run build` there and commit the result. CI rebuilds it and
   fails if the two differ.
-- **`offline-files.json` lists what the site serves.** After adding, removing
-  or changing a file under `app/`, `engine/`, `python/`, `style/`, `vendor/`,
-  `notebooks/`, `starters/` or `reference/`, run `python tools/offline_files.py`
-  and commit the result. The service worker keeps those files for offline use,
-  and a test fails while the list is out of date.
 - **New colours pass contrast.** Each accent is checked at WCAG AA, as text on
   the page and under text, in both themes.
 

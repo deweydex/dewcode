@@ -30,17 +30,15 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
 RESULTS = ROOT / "test-results"
-# What .github/workflows/pages.yml publishes. A file left out of its list is
-# missing for the tests too, as it would be for a student.
 sys.path.insert(0, str(ROOT / "tools"))
-import offline_files  # noqa: E402
+from gather_site import PUBLISHED, files_kept, fingerprint  # noqa: E402
 
-LISTED = offline_files.listing()
-PUBLISHED = re.search(r"cp -r (.+) _site/", (ROOT / ".github" / "workflows" / "pages.yml").read_text())[1].split()
+KEPT = files_kept()
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """The published site, and Pyodide from this computer."""
+    """The site as it is published, and Pyodide from this computer. A file that
+    tools/gather_site.py leaves out is missing here too."""
 
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
@@ -72,7 +70,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0].lstrip("/")
         altered = self.altered()
         if path == "offline-files.json":
-            body = json.dumps(LISTED | {name: offline_files.fingerprint(body) for name, body in altered.items()}).encode()
+            body = json.dumps(KEPT | {name: fingerprint(body) for name, body in altered.items()}).encode()
         elif path in altered:
             body = altered[path]
         else:

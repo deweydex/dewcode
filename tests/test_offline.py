@@ -10,19 +10,17 @@ from __future__ import annotations
 
 import json
 import struct
-import sys
 import time
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
 from conftest import PagesHandler, needs_python, serving
+from gather_site import fingerprint, gather
 from helpers import PYTHON_START, add_cell, new_notebook, run
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
-import offline_files  # noqa: E402
 
 
 @pytest.fixture
@@ -84,13 +82,13 @@ def offline_state(page):
     return page.evaluate("JSON.parse(localStorage.getItem('dewcode:offline') || 'null')")
 
 
-def test_the_offline_list_is_up_to_date():
-    kept = (ROOT / "offline-files.json").read_text(encoding="utf-8")
-    assert kept == offline_files.text(), "run: python tools/offline_files.py"
-    files = json.loads(kept)
-    for needed in ("index.html", "manifest.webmanifest", "app/main.js", "engine/worker.js",
-                   "python/dewcode_runtime.py", "notebooks/tour.ipynb", "reference/python.md", "vendor/editor.js"):
-        assert needed in files
+def test_the_site_gathered_to_publish_has_every_file_it_lists(tmp_path):
+    site = tmp_path / "_site"
+    gather(site)
+    kept = json.loads((site / "offline-files.json").read_text())
+    assert {name: fingerprint((site / name).read_bytes()) for name in kept} == kept
+    assert {"index.html", "app/main.js", "python/dewcode_runtime.py", "reference/python.md", "vendor/editor.js"} <= kept.keys()
+    assert (site / "sw.js").exists() and not (site / "tests").exists()
 
 
 def png_size(path):
