@@ -10,6 +10,9 @@
 //
 // A page that came from someone else waits for Run the first time, as a
 // notebook's cells do. A link pressed in a page that runs is followed at once.
+//
+// Not called pageview.js, because blockers of trackers stop any file of that
+// name, and dewcode doesn't start without all of its files (tests/test_site.py).
 
 import { isLive } from "./tree.js";
 import * as work from "./work.js";

@@ -30,7 +30,7 @@ import { pageBar, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { bytesToBase64 } from "./formats.js";
 import { saver } from "./saver.js";
-import { pageView, isPage } from "./pageview.js";
+import { pageView, isPage } from "./webfile.js";
 import { programView } from "./program.js";
 import { menuFrom, provide } from "./actions.js";
 import {

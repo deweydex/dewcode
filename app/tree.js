@@ -271,7 +271,7 @@ export class Tree {
     return planNew("notebook", folder, this.freeName(name, "notebook", folder), { cells }, { id });
   }
 
-  // arrived: it was brought in, not made here, so a page waits for Run (pageview.js).
+  // arrived: it was brought in, not made here, so a page waits for Run (webfile.js).
   planNewFile(folder, name, bytes, { arrived = false } = {}) { return planNew("file", folder, name, new Uint8Array(bytes), { size: bytes.byteLength, ...(arrived && { arrived }) }); }
 
   planRename(id, name) { return { patches: [{ id, name: name.trim(), updated: Date.now() }] }; }
