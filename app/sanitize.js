@@ -22,6 +22,9 @@ function safeUrl(value, attr) {
   return true;
 }
 
+// Gives back the elements that were checked, to be put on the page as they are.
+// Never text: some HTML reads differently the second time, and what was hidden
+// the first time would then run.
 export function sanitize(html) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT);
@@ -40,5 +43,7 @@ export function sanitize(html) {
     }
   }
   remove.forEach((el) => el.remove());
-  return doc.body.innerHTML;
+  const clean = document.createDocumentFragment();
+  clean.append(...doc.body.childNodes);
+  return clean;
 }
