@@ -44,6 +44,48 @@
     }, (error) => console.error("dewcode's service worker did not register:", error));
   })();
 </script>
+<script>
+  // If dewcode's code can't start, the page says so and why, and is not left
+  // blank. Every file of the code is needed, and an ad blocker, or a filter on
+  // the computer or the network, may stop one for its name: pageview.js was
+  // one. main.js says "dewcode:started" once the page is up.
+  (() => {
+    let why = "";
+    let started = false;
+    const heard = (e) => {
+      if (e.type !== "error" || e.message) why ||= String(e.message || e.reason);
+      if (e.message || e.reason || e.target?.type === "module") say();
+    };
+    const late = setTimeout(() => say(), 20000);
+    const stop = () => { clearTimeout(late); removeEventListener("error", heard, true); removeEventListener("unhandledrejection", heard); };
+    addEventListener("error", heard, true);
+    addEventListener("unhandledrejection", heard);
+    addEventListener("dewcode:started", () => { started = true; stop(); document.getElementById("not-started")?.remove(); });
+
+    async function missing() {
+      const files = Object.keys(await (await fetch("offline-files.json")).json()).filter((name) => /^(app|vendor)\/.*\.js$/.test(name));
+      const came = await Promise.all(files.map((name) => fetch(name).then((r) => r.ok, () => false)));
+      return files.filter((_, i) => !came[i]);
+    }
+    async function say() {
+      stop();
+      if (document.readyState === "loading") await new Promise((ready) => addEventListener("DOMContentLoaded", ready));
+      const files = await missing().catch(() => []);
+      const main = document.getElementById("main");
+      if (started || main.firstChild) return;   // a slip, and the page came all the same
+      const box = document.getElementById("not-started-template").content.cloneNode(true);
+      box.querySelector(".not-started-why").textContent = files.length
+        ? `${files.length === 1 ? "This file" : "These files"} didn't arrive: ${files.join(", ")}. An ad blocker or privacy extension, or a filter on this computer or network, may have stopped ${files.length === 1 ? "it" : "them"}. Let ${location.host} through, then try again.`
+        : why ? `The browser said: ${why}` : "Some of dewcode is taking a long time to arrive. The connection may be slow.";
+      // Fetches every file again. Work is kept elsewhere, and isn't touched.
+      box.querySelector("button").addEventListener("click", async () => {
+        for (const name of await caches.keys()) if (name.startsWith("dewcode-site")) await caches.delete(name);
+        location.reload();
+      });
+      main.replaceChildren(box);
+    }
+  })();
+</script>
 <script type="module" src="app/main.js"></script>
 </head>
 <body>
@@ -67,6 +109,15 @@
     <main id="main" tabindex="-1"></main>
   </div>
 </div>
+
+<template id="not-started-template">
+  <div id="not-started" class="not-started" role="alert">
+    <h1>dewcode couldn't start</h1>
+    <p>Your work is safe: the notebooks and files you made are still saved here.</p>
+    <p class="not-started-why"></p>
+    <p><button type="button">Try again</button></p>
+  </div>
+</template>
 
 <template id="intro-template">
   <button type="button" class="quiet intro-fold" aria-label="Close" data-tip="Close" aria-controls="intro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
