@@ -437,6 +437,16 @@ button, .button { white-space: nowrap; }
   background: var(--accent-wash); font-size: 0.9rem; display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap;
 }
 
+/* Over a notebook that came by a link (app/sharebanner.js). */
+.share-banner {
+  position: relative; margin: 0 0 1.5rem var(--gutter); padding: 0.9rem 3rem 1rem 1.1rem;
+  border: 1px solid var(--accent); border-left-width: 0.35rem; border-radius: var(--radius); background: var(--accent-wash);
+}
+.share-banner p { margin: 0 0 0.75rem; }
+.share-banner strong { display: block; font-size: 1.1rem; }
+.share-banner .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.share-banner .share-close { position: absolute; top: 0.5rem; right: 0.5rem; }
+
 /* A cell: a little room on the left for the grip and the mark of the
    current cell, then the work. Its kind, at its top right, is in the
    kind's colour (--kind, below). */
@@ -829,7 +839,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .cell-corner, .cell-foot, .view-switch, .file-skips, .read-only-note, .share-banner, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }

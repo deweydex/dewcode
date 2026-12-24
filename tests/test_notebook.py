@@ -2,6 +2,7 @@
 
 import json
 import zipfile
+from pathlib import Path
 
 from conftest import needs_python
 from helpers import (
@@ -15,7 +16,7 @@ from helpers import (
     run,
     wait_for_notebook,
 )
-from mywork import add_files, row_menu
+from mywork import add_files, item, row_menu
 from playwright.sync_api import expect
 
 
@@ -451,23 +452,102 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     assert page.errors == []
 
 
-def test_a_share_link_opens_the_notebook_without_keeping_changes(page):
+def shared_notebook(page):
+    """A notebook called Shared one, opened from its link as somebody else would:
+    the notebook it was made from is deleted first. Returns the link."""
     new_notebook(page)
     page.locator(".nb-name").fill("Shared one")
-    add_cell(page, "python", "print('from a link')")
+    add_cell(page, "javascript", "console.log('from a link')")
     page.get_by_role("button", name="Download or share").click()
     page.locator("dialog button", has_text="Copy a link").click()
     page.wait_for_selector("dialog :text('Link copied.')")
     link = page.evaluate("navigator.clipboard.readText()")
     assert "#/share/" in link
+    page.locator("dialog").get_by_role("button", name="Close").click()
+    row_menu(page, "Shared one", "Delete")
+    expect(item(page, "Shared one")).to_have_count(0)
     page.goto(link)
-    page.wait_for_selector(".read-only-note")
-    assert "print('from a link')" in page.locator(".cell .cm-content").inner_text()
-    page.get_by_role("button", name="Make my own copy").click()
+    expect(banner(page)).to_contain_text("Someone shared this notebook with you.")
+    return link
+
+
+def banner(page):
+    return page.get_by_role("region", name="Shared notebook")
+
+
+def test_looking_at_a_shared_notebook_keeps_nothing(page):
+    shared_notebook(page)
+    banner(page).get_by_role("button", name="Dismiss").click()
+    expect(banner(page)).to_have_count(0)
+    assert "from a link" in page.locator(".cell .cm-content").inner_text()
+    page.wait_for_timeout(800)   # longer than a save waits
+    assert "#/share/" in page.url
+    expect(item(page, "Shared one")).to_have_count(0)
+
+
+def test_running_a_shared_notebook_makes_it_your_own(page):
+    link = shared_notebook(page)
+    run(page, page.locator(".cell"))
     page.wait_for_url("**/#/n/*")
-    page.goto("/")
-    # The original and the copy. expect() keeps looking until the list has loaded.
-    expect(page.get_by_role("link", name="Shared one")).to_have_count(2)
+    expect(banner(page)).to_contain_text("This is your own copy now.")
+    expect(item(page, "Shared one")).to_have_count(1)
+    page.reload()
+    expect(page.locator(".cell .output")).to_have_text("from a link")
+    # The same link again, as next week: it leads back to the copy.
+    page.goto(link)
+    expect(banner(page)).to_contain_text("You already have a copy")
+    banner(page).get_by_role("link", name="Open my copy").click()
+    page.wait_for_url("**/#/n/*")
+    expect(page.locator(".cell .output")).to_have_text("from a link")
+    expect(item(page, "Shared one")).to_have_count(1)
+
+
+def test_typing_in_a_shared_notebook_keeps_every_letter_and_the_cursor(page):
+    shared_notebook(page)
+    page.locator(".cell .cm-content").click()
+    page.keyboard.press("ControlOrMeta+End")
+    page.keyboard.type("\nlet week = 'typed as the copy was being made'", delay=8)
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    page.keyboard.type(" // and after")
+    expect(page.locator(".saved-note")).to_have_text("Saving…")
+    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    page.reload()
+    expect(page.locator(".cell .cm-content")).to_contain_text("let week = 'typed as the copy was being made' // and after")
+    expect(item(page, "Shared one")).to_have_count(1)
+
+
+def test_a_shared_notebook_can_be_saved_before_anything_is_done(page):
+    shared_notebook(page)
+    with page.expect_download() as info:
+        banner(page).get_by_role("button", name="Save as a file").click()
+    assert info.value.suggested_filename == "Shared one.ipynb"
+    assert "from a link" in Path(info.value.path()).read_text()
+    assert "#/share/" in page.url
+    banner(page).get_by_role("button", name="Save to My work").click()
+    page.wait_for_url("**/#/n/*")
+    expect(item(page, "Shared one")).to_have_count(1)
+    expect(banner(page).get_by_role("button", name="Dismiss")).to_be_focused()
+
+
+def test_a_shared_notebook_that_cannot_be_kept_says_so(page):
+    shared_notebook(page)
+    banner(page).get_by_role("button", name="Dismiss").click()
+    page.evaluate("""() => { IDBDatabase.prototype.transaction = function () { throw new Error("no room"); }; }""")
+    run(page, page.locator(".cell"))
+    expect(banner(page)).to_contain_text("couldn't be saved to My work")
+    expect(banner(page).get_by_role("button", name="Save as a file")).to_be_visible()
+    expect(page.locator(".cell .output")).to_have_text("from a link")
+
+
+@needs_python
+def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
+    shared_notebook(page)
+    first = add_cell(page, "python", "kept = 41")
+    page.wait_for_url("**/#/n/*")
+    run(page, first)
+    second = add_cell(page, "python", "import os\nkept + 1, os.path.exists('Shared one.ipynb')")
+    run(page, second)
+    assert output(second).strip() == "(42, True)"
 
 
 def test_cells_can_be_moved_duplicated_deleted_and_brought_back(page):
