@@ -23,16 +23,16 @@ import { installRow } from "./install.js";
 import { el, icon, menu, download, toast, ask, slug, openKeys, ago } from "./ui.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 import { blankNotebook } from "./store.js";
-import { toIpynb, fromIpynb, fromPy } from "./formats.js";
-import { fileNameOf, isLive, joinPlans } from "./tree.js";
+import { toIpynb, fromIpynb, fromPy, handInName } from "./formats.js";
+import { isLive, joinPlans, sameBytes } from "./tree.js";
+import { JUNK, thingsIn, readThing, planAdd, addedWords } from "./adding.js";
 import * as work from "./work.js";
 import { LINKS } from "./config.js";
 import { unzip } from "./zip.js";
-import { folderZip, handInName } from "./handin.js";
+import { folderZip } from "./handin.js";
 import { loadSettings } from "./settings.js";
 import { contentOf } from "./saver.js";
 import { readWords, kindOf, endingOf } from "./textfile.js";
-import { JUNK } from "./disk.js";
 import { canUseFolder, inUse, onFolderChange } from "./folder.js";
 import { openGuide, openFolder, folderLine, leftLine } from "./keep.js";
 
@@ -466,6 +466,13 @@ export function libraryView({ root, toggle, starters = [] }) {
     focusRow(id);
   }
 
+  // Opens folders (null is My work itself), so what was put in them shows.
+  function openRows(...folders) {
+    for (const id of folders) if (id) opened.add(id);
+    keep(OPENED, JSON.stringify([...opened]));
+    renderTree();
+  }
+
   function activate(row, e) {
     const kind = row.dataset.kind;
     const id = row.dataset.id;
@@ -675,8 +682,7 @@ export function libraryView({ root, toggle, starters = [] }) {
 
   async function newFolder(folder) {
     const plan = await work.run(() => work.tree.planNewFolder(folder));
-    if (folder) { opened.add(folder); keep(OPENED, JSON.stringify([...opened])); }
-    renderTree();
+    openRows(folder);
     startRename(plan.item.id);
   }
 
@@ -715,264 +721,111 @@ export function libraryView({ root, toggle, starters = [] }) {
     dialog.showModal();
   }
 
+  // ---------------------------------------------------------------- adding from the computer
+
   upload.addEventListener("change", async () => {
     const things = [...upload.files].map((file) => ({ file }));
     upload.value = "";
     await addThings(things, uploadTo, apartTo);
   });
 
-  // What was chosen in Add files…, or dropped from the computer:
-  // [{ file, entry? }], entry being what a drop says of a folder. A .zip or a
-  // folder becomes a folder of its own, in `apart`; the rest go in `folder`.
-  // One notebook on its own opens, since that is what it was added for.
-  // Otherwise the page stays as it is, and one notice says what was added,
-  // and where.
-  async function addThings(things, folder, apart) {
+  folderPicker.addEventListener("change", async () => {
+    const files = [...folderPicker.files];
+    folderPicker.value = "";
+    if (files.length) await addThings([{ files }], null, apartTo);
+  });
+
+  // What was chosen in Add files… or Add a folder…, or dropped from the
+  // computer: [{ file, entry? } | { files }], entry being what a drop says of a
+  // folder, and files a chosen folder's. A .zip or a folder becomes a folder of
+  // its own, in `apart`; the rest go in `folder`. One notebook on its own
+  // opens, since that is what it was added for. Otherwise the page stays as it
+  // is, and one notice says what was added, and where.
+  async function addThings(given, folder, apart) {
     const said = [];
     const loose = [];
     let failed = false;
-    const couldNot = (name, err) => { failed = true; said.push(`${name} couldn't be added: ${err.message.replace(/\.$/, "")}.`); };
-    for (const { file, entry } of things) {
-      const name = entry?.name || file.name;
+    for (const { file, entry, files } of given) {
+      const name = files ? (files[0].webkitRelativePath || "Folder").split("/")[0] : entry?.name || file.name;
+      const zipped = !files && !entry?.isDirectory && /\.zip$/i.test(name);
       try {
-        if (entry?.isDirectory) said.push(await bringIn(await readTree(entry), { name, folder: apart }));
-        else if (/\.zip$/i.test(name)) said.push(await bringIn(await unzip(file), { name: name.replace(/\.zip$/i, ""), folder: apart }));
-        else loose.push({ name, bytes: new Uint8Array(await file.arrayBuffer()), folder });
-      } catch (err) { couldNot(name, err); }
+        if (!files && !entry?.isDirectory && !zipped) { loose.push({ name, bytes: new Uint8Array(await file.arrayBuffer()) }); continue; }
+        const contents = files ? await readFiles(files) : zipped ? await unzip(file) : await readTree(entry);
+        const { things, left } = thingsIn(contents, zipped ? name.slice(0, -4) : name);
+        if (!things.length) { said.push(`${name} has no files in it to add.`); continue; }
+        const { added, notes } = await addEach(things.map((thing) => readThing(thing)), apart);
+        if (added.length) said.push(addedWords(added, work.tree.folderName(apart)), left ? `Left out ${count(left, "hidden file")} the computer made for itself.` : "", ...notes);
+        if (added.length === 1 && added[0].item.kind === "folder") focusRow(added[0].item.id);
+      } catch (err) { failed = true; said.push(`${name} couldn't be added: ${err.message.replace(/\.$/, "")}.`); }
     }
     let notes = [];
     try {
-      const alone = things.length === 1;
-      const { made, packed, notes: found } = await addEntries(loose, { alone });
-      notes = found;
-      for (const at of new Set([...made, ...packed].map((i) => i.parent))) if (at) opened.add(at);
-      if (made.length) { keep(OPENED, JSON.stringify([...opened])); renderTree(); }
-      if (alone && made[0]?.kind === "notebook") {
-        location.hash = `#/n/${made[0].id}`;
-        if (packed.length) said.push(`${made[0].name} came with ${count(packed.length, "file")} packed inside, now back where its code looks for ${packed.length === 1 ? "it" : "them"}.`);
-      } else if (made.length) said.push(`Added ${made.length === 1 ? fileNameOf(made[0]) : amounts([...made, ...packed])} to ${work.tree.folderName(folder)}.`);
-    } catch (err) { couldNot(loose.length === 1 ? loose[0].name : "Some of those", err); }
+      const alone = given.length === 1;
+      const result = await addEach(loose.map((thing) => readThing(thing, { alone })), folder);
+      const { added } = result;
+      notes = result.notes;
+      if (alone && added[0]?.item.kind === "notebook") {
+        const [{ item, packed }] = added;
+        location.hash = `#/n/${item.id}`;
+        if (packed.length) said.push(`${item.name} came with ${count(packed.length, "file")} packed inside, now back where its code looks for ${packed.length === 1 ? "it" : "them"}.`);
+      } else if (added.length) said.push(addedWords(added, work.tree.folderName(folder)));
+    } catch (err) { failed = true; said.push(`${loose.length === 1 ? loose[0].name : "Some of those"} couldn't be added: ${err.message.replace(/\.$/, "")}.`); }
     const words = [...said, ...notes].filter(Boolean).join(" ");
     if (words) toast(words, { timeout: failed ? 0 : notes.length ? 10000 : undefined });
   }
 
-  // 2 notebooks and 1 file.
-  const amounts = (items) => {
-    const notebooks = items.filter((i) => i.kind === "notebook").length;
-    const files = items.filter((i) => i.kind === "file").length;
-    return [notebooks && count(notebooks, "notebook"), files && count(files, "file")].filter(Boolean).join(" and ");
-  };
-
-  // A notebook from an .ipynb's bytes, or null and a note when it can't be
-  // read as one: it is kept, as a file.
-  function readNotebook(bytes, fileName, notes) {
-    try { return fromIpynb(new TextDecoder().decode(bytes), fileName.slice(0, -6)); } catch {
-      notes.push(`${fileName} can't be read as a notebook, so it is there as a file.`);
-      return null;
-    }
-  }
-
-  // The name for a notebook added on its own. Download or share names a file
-  // for a teacher's pile (Sam Okafor - Week 3 - Lab), and a browser numbers a
-  // second download (Lab (1)): it is still Lab. A file someone has renamed
-  // keeps its new name.
-  function ownName(stem, inside) {
-    const plain = stem.replace(/ ?\(\d+\)$/, "");
-    const written = handInName([inside], "");
-    return plain === written || plain.endsWith(` - ${written}`) ? inside : stem;
-  }
-
-  // Each into its folder: [{ name, bytes, folder }]. A .ipynb becomes a
-  // notebook, and any files packed inside it go back beside it; anything
-  // else, a .py included, stays a file that code can open or import. A name
-  // already there is a question: Replace it, Keep both, or Cancel. Gives what
-  // was made, what came packed inside it, and anything to say about them.
-  async function addEntries(given, { alone = false } = {}) {
-    const entries = [...given];
-    const made = [];
-    const packed = [];
-    const notes = [];
+  // Adds things, as readThing gives them, to a folder. A name already there is
+  // a question: Replace it, Keep both, or Cancel. Gives what planAdd says of
+  // each one added, and anything to say about them.
+  async function addEach(things, folder) {
+    const queue = things.map((thing) => ({ thing, to: folder }));
+    const added = [];
     let always = null;
-    for (let i = 0; i < entries.length; i++) {
-      const { bytes, folder } = entries[i];
-      let { name } = entries[i];
-      let kind = "file";
-      const found = [];
-      const read = /\.ipynb$/i.test(name) ? readNotebook(bytes, name, found) : null;
-      if (read) {
-        kind = "notebook";
-        name = name.slice(0, -6);
-        if (alone) name = ownName(name, read.notebook.name);
-        found.push(...read.notes.map((note) => (alone ? note : `${name}: ${note}`)));
-      }
-      const other = work.tree.clash(name, kind, folder);
-      let choice = "add";
+    for (let i = 0; i < queue.length; i++) {
+      const { thing, to, inside } = queue[i];
+      const other = work.tree.clash(thing.name, thing.kind, to);
+      // A file packed inside a notebook, and the same file is there already.
+      if (inside && other?.kind === "file" && sameBytes(await contentOf(other.id), thing.bytes)) continue;
+      let choice = null;
       if (other) {
-        choice = always || await askSameName({ other, folder, verb: "add", rest: entries.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
+        const answer = always ? { choice: always } : await askSameName({ other, folder: to, verb: "add", rest: queue.length - i - 1 });
+        choice = answer.choice;
+        if (answer.all) always = choice;
         if (choice === "cancel") continue;
       }
-      let item = null;
-      await work.run(() => {
-        const free = choice === "both" ? work.tree.freeName(name, kind, folder) : name;
-        const plan = read ? work.tree.planNewNotebook({ ...read.notebook, name: free, parent: folder }) : work.tree.planNewFile(folder, free, bytes);
-        item = plan.item;
-        return choice === "replace" ? joinPlans(work.tree.planDelete(other.id), plan) : plan;
-      });
-      (i < given.length ? made : packed).push(item);
-      notes.push(...found);
-      if (read?.files.length) entries.push(...await besideAt(folder, read.files));
+      const made = await work.run(() => planAdd(work.tree, thing, to, choice === "replace" ? other.id : null));
+      if (inside) inside.packed.push(made.item); else added.push(made);
+      queue.push(...made.taken.map(({ folder: at, ...file }) => ({ thing: readThing(file), to: at, inside: made })));
+      openRows(to, ...(made.item.kind === "folder" ? [made.item.id] : made.packed.map((item) => item.parent)));
     }
-    return { made, packed, notes };
+    return { added, notes: added.flatMap((made) => made.notes) };
   }
 
-  // Files packed inside a notebook, as entries at the paths its code uses
-  // from its folder, making the folders on the way (../data/ gives a folder
-  // data beside the notebook's). A path that climbs above My work stops there.
-  async function besideAt(folder, files) {
-    const out = [];
-    for (const f of files) {
-      const parts = f.path.split("/").filter((p) => p && p !== ".");
-      const name = parts.pop();
-      if (!name) continue;
-      let at = folder;
-      for (const part of parts) {
-        if (part === "..") { at = at ? work.tree.get(at)?.parent ?? null : null; continue; }
-        const found = work.tree.childrenOf(at).find((i) => i.kind === "folder" && i.name === part);
-        at = found ? found.id : (await work.run(() => work.tree.planNewFolder(at, part))).item.id;
-      }
-      out.push({ name, bytes: f.bytes, folder: at });
-    }
-    return out;
-  }
+  // What a chosen folder holds: [{ path, bytes }]. What the computer made for
+  // itself is named, to be counted, and not read: a .git can be larger than
+  // the work.
+  const readFiles = (files) => Promise.all(files.map(async (file) => {
+    const path = file.webkitRelativePath || file.name;
+    return path.split("/").some(JUNK) ? { path } : { path, bytes: new Uint8Array(await file.arrayBuffer()) };
+  }));
 
-  // ---------------------------------------------------------------- bringing work in, and keeping it all
-
-  folderPicker.addEventListener("change", async () => {
-    const files = [...folderPicker.files];
-    folderPicker.value = "";
-    if (!files.length) return;
-    try {
-      const entries = [];
-      for (const file of files) {
-        const path = file.webkitRelativePath || file.name;
-        // What the computer made for itself is counted but not read: a .git
-        // inside can be larger than the work.
-        entries.push(path.split("/").some(JUNK) ? { path } : { path, bytes: new Uint8Array(await file.arrayBuffer()) });
-      }
-      const words = await bringIn(entries, { name: (files[0].webkitRelativePath || "Folder").split("/")[0], folder: apartTo });
-      if (words) toast(words);
-    } catch (err) { toast(`That folder couldn't be added: ${err.message}.`, { timeout: 0 }); }
-  });
-
-  const fileOf = (entry) => new Promise((done, fail) => entry.file(done, fail));
-
-  // A folder dropped from the computer, everything inside it, empty folders
-  // too: [{ path, bytes } | { path, dir }]. What the computer makes for itself
-  // is named, to be counted, but not read.
+  // A folder dropped from the computer, in the same way, empty folders too.
   async function readTree(dir, base = dir.name) {
-    const out = [{ path: `${base}/`, dir: true }];
+    const out = [{ path: base, dir: true }];
     const reader = dir.createReader();
     for (;;) {
       const batch = await new Promise((done, fail) => reader.readEntries(done, fail));
-      if (!batch.length) break;
+      if (!batch.length) return out;
       for (const entry of batch) {
-        if (JUNK(entry.name)) { out.push({ path: `${base}/${entry.name}` }); continue; }
-        if (entry.isDirectory) out.push(...await readTree(entry, `${base}/${entry.name}`));
-        else out.push({ path: `${base}/${entry.name}`, bytes: new Uint8Array(await (await fileOf(entry)).arrayBuffer()) });
+        const path = `${base}/${entry.name}`;
+        if (JUNK(entry.name)) out.push({ path });
+        else if (entry.isDirectory) out.push(...await readTree(entry, path));
+        else out.push({ path, bytes: new Uint8Array(await (await new Promise((done, fail) => entry.file(done, fail))).arrayBuffer()) });
       }
     }
-    return out;
   }
 
-  // A .zip or a folder from the computer, as a plain folder of the student's,
-  // inside `folder`: [{ path, bytes } | { path, dir }], paths with the folder's
-  // own name first. A .zip of loose files has none, so it is called `name`.
-  // A .zip from Download all, whose one folder is My work, brings what it
-  // holds back into the folder, not a My work inside it. A name already there
-  // is the same question as for files. Gives the words that say what came in.
-  async function bringIn(entries, { name, folder }) {
-    let left = 0;
-    const clean = [];
-    for (const e of entries) {
-      const parts = e.path.split("/").filter((p) => p && p !== "." && p !== "..");
-      if (!parts.length) continue;
-      if (parts.some(JUNK)) { if (!e.dir) left++; continue; }
-      clean.push({ parts, bytes: e.bytes, dir: !!e.dir });
-    }
-    if (!clean.some((e) => !e.dir)) return `${name} has no files in it to add.`;
-    const firsts = new Set(clean.map((e) => e.parts[0]));
-    const oneFolder = firsts.size === 1 && clean.every((e) => e.dir || e.parts.length > 1);
-    let units;
-    if (oneFolder && firsts.has("My work")) {
-      const groups = new Map();
-      for (const e of clean) {
-        const rest = e.parts.slice(1);
-        if (!rest.length) continue;
-        if (!groups.has(rest[0])) groups.set(rest[0], []);
-        groups.get(rest[0]).push({ ...e, parts: rest });
-      }
-      units = [...groups].map(([unitName, list]) => ({ name: unitName, list }));
-    } else if (oneFolder) units = [{ name: [...firsts][0], list: clean }];
-    else units = [{ name, list: clean.map((e) => ({ ...e, parts: [name, ...e.parts] })) }];
-
-    let always = null;
-    const came = [];     // the notebooks and files, for the count
-    const notes = [];
-    let first = null;
-    for (let i = 0; i < units.length; i++) {
-      const unit = units[i];
-      // A file on its own at the top of My work, from Download all.
-      if (unit.list.length === 1 && !unit.list[0].dir && unit.list[0].parts.length === 1) {
-        const { made, notes: found } = await addEntries([{ name: unit.name, bytes: unit.list[0].bytes, folder }]);
-        came.push(...made);
-        notes.push(...found);
-        continue;
-      }
-      let top = unit.name;
-      const other = work.tree.clash(top, "folder", folder);
-      if (other) {
-        const choice = always || await askSameName({ other, folder, verb: "add", rest: units.length - i - 1 }).then(({ choice: c, all }) => { if (all) always = c; return c; });
-        if (choice === "cancel") continue;
-        if (choice === "replace") await work.run(() => work.tree.planDelete(other.id));
-        else top = work.tree.freeName(top, "folder", folder);
-      }
-      // The folders first, so what they hold has somewhere to go.
-      const ids = new Map();
-      await work.run(() => {
-        const plans = [];
-        const folderFor = (parts) => {
-          const key = parts.join("/");
-          if (ids.has(key)) return ids.get(key);
-          const parent = parts.length === 1 ? folder : folderFor(parts.slice(0, -1));
-          const plan = work.tree.planNewFolder(parent, parts.length === 1 ? top : parts[parts.length - 1]);
-          plans.push(plan);
-          ids.set(key, plan.item.id);
-          return plan.item.id;
-        };
-        folderFor([unit.name]);
-        for (const e of unit.list) folderFor(e.dir ? e.parts : e.parts.slice(0, -1));
-        return joinPlans(...plans);
-      });
-      await work.run(() => joinPlans(...unit.list.filter((e) => !e.dir).map((e) => {
-        const parent = ids.get(e.parts.slice(0, -1).join("/"));
-        const fileName = e.parts[e.parts.length - 1];
-        const read = /\.ipynb$/i.test(fileName) ? readNotebook(e.bytes, fileName, notes) : null;
-        const plan = read ? work.tree.planNewNotebook({ ...read.notebook, name: fileName.slice(0, -6), parent }) : work.tree.planNewFile(parent, fileName, e.bytes);
-        came.push(plan.item);
-        return plan;
-      })));
-      first ??= ids.get(unit.name);
-      opened.add(ids.get(unit.name));
-    }
-    if (!came.length) return "";
-    if (folder) opened.add(folder);
-    keep(OPENED, JSON.stringify([...opened]));
-    renderTree();
-    if (first && units.length === 1) focusRow(first);
-    const words = units.length === 1 && first ? `Added ${work.tree.get(first).name} to ${work.tree.folderName(folder)}: ${amounts(came)}.` : `Added ${amounts(came)} to ${work.tree.folderName(folder)}.`;
-    if (left) notes.unshift(`Left out ${count(left, "hidden file")} the computer made for itself.`);
-    return [words, ...notes].join(" ");
-  }
+  // ---------------------------------------------------------------- keeping it all
 
   // My work, all of it, as one .zip named for the day.
   async function downloadAll() {
@@ -1093,7 +946,7 @@ export function libraryView({ root, toggle, starters = [] }) {
       else plan = work.tree.planMove(id, folder, other.id);
     }
     if (await change(plan, "Move")) {
-      if (folder) { opened.add(folder); keep(OPENED, JSON.stringify([...opened])); renderTree(); }
+      openRows(folder);
       focusRow(id);
     }
   }
@@ -1199,16 +1052,11 @@ export function libraryView({ root, toggle, starters = [] }) {
   // Find shows a thing in the column: its folders open, the column unfolded
   // if it was folded, and its row focused. "trash" shows Recently deleted.
   function showInColumn(id) {
-    if (id === "trash") opened.add("trash");
-    else {
-      const item = work.tree.get(id);
-      if (!item) return;
-      if (item.deleted) opened.add("trash");
-      for (let at = work.tree.get(item.parent); at; at = work.tree.get(at.parent)) opened.add(at.id);
-    }
-    keep(OPENED, JSON.stringify([...opened]));
+    const item = work.tree.get(id);
+    if (!item && id !== "trash") return;
+    const folders = item ? work.tree.wayTo(item.parent).map((folder) => folder.id) : [];
     unfold();
-    renderTree();
+    openRows(!item || item.deleted ? "trash" : null, ...folders);
     focusRow(id);
   }
 
@@ -1223,7 +1071,7 @@ export function libraryView({ root, toggle, starters = [] }) {
     if (!item?.deleted) return;
     await work.run(() => work.tree.planPutBack(id));
     const back = work.tree.get(id);
-    if (back.parent) { opened.add(back.parent); keep(OPENED, JSON.stringify([...opened])); renderTree(); }
+    openRows(back.parent);
     toast(`Put back ${back.name} in ${work.tree.folderName(back.parent)}.`);
     focusRow(id);
   }
@@ -1360,8 +1208,6 @@ export function libraryView({ root, toggle, starters = [] }) {
     },
     // Where a new notebook goes: beside what is on show.
     here,
-    // Where the files packed inside an example go (main.js saves them).
-    besideAt,
     // The folder paths are given from, and what to call it.
     runsIn,
     // The notebook a file was opened from has gone.

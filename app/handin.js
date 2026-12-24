@@ -130,12 +130,3 @@ export async function folderZip(folder) {
 export function sizeOf(files) {
   return files.reduce((n, f) => n + (f.item.size || 0), 0);
 }
-
-// A name for a teacher's pile: Sam Okafor - Week 3 - Lab.zip, not thirty
-// copies of untitled.ipynb. Characters no computer allows in a file name
-// become hyphens.
-export function handInName(parts, ending) {
-  const clean = (text) => String(text || "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/\s+/g, " ").trim();
-  const name = parts.map(clean).filter(Boolean).join(" - ") || "notebook";
-  return `${name}${ending}`;
-}

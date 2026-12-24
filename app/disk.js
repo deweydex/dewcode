@@ -26,6 +26,7 @@
 
 import { allItems, getContent, diskRecords, writeDisk, newId } from "./store.js";
 import { fromIpynb } from "./formats.js";
+import { JUNK } from "./adding.js";
 import { bytesOf, fileNameOf, otherCopy } from "./tree.js";
 import * as work from "./work.js";
 
@@ -37,12 +38,6 @@ const USED = new Set(("ipynb py sql js mjs html htm css "
   + "png jpg jpeg gif webp svg bmp ico mp3 wav ogg m4a mp4 webm woff woff2 ttf otf").split(" "));
 export const BIGGEST = 50 * 1024 * 1024;
 export const FOLDER = "@folder";
-
-// What a computer makes that is nobody's work: a Mac's __MACOSX and
-// .DS_Store, Windows' Thumbs.db, Python's and Jupyter's own copies, a file
-// half written, and hidden files and folders generally.
-export const JUNK = (part) => part.startsWith(".") || part.startsWith("~$") || part === "__MACOSX" || part === "__pycache__" || part === "node_modules"
-  || /^(thumbs\.db|desktop\.ini)$/i.test(part) || /\.(crswap|tmp|crdownload)$/i.test(part);
 
 const fold = (path) => path.normalize("NFC").toLocaleLowerCase();
 const baseOf = (path) => path.slice(path.lastIndexOf("/") + 1);

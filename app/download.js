@@ -6,13 +6,13 @@
 // works out what each form holds.
 
 import * as work from "./work.js";
-import { toPy, toShareCode, PACK_LIMIT } from "./formats.js";
+import { toPy, toShareCode, handInName, PACK_LIMIT } from "./formats.js";
 import { toHtml } from "./snapshot.js";
 import { hasMaths, loadKatex } from "./markdown.js";
 import { loadSettings, updateSettings } from "./settings.js";
 import { el, icon, toast, download, ago } from "./ui.js";
 import { stillPages } from "./pagefiles.js";
-import { filesUsed, notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf, handInName } from "./handin.js";
+import { filesUsed, notebookZip, packedNotebook, notebookAlone, folderZip, sizeOf } from "./handin.js";
 
 const SHARE_WARN_LENGTH = 8000;
 const LAST_KEY = "dewcode:downloaded";

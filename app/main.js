@@ -25,6 +25,7 @@ import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
 import { getNotebook, getContent, blankNotebook, newCell, newId } from "./store.js";
 import { isLive } from "./tree.js";
+import { planExample } from "./adding.js";
 import * as work from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
 import { el, toast } from "./ui.js";
@@ -187,16 +188,9 @@ async function route() {
     if (!entry) { showNotFound("That example isn't one of dewcode's."); return; }
     const { notebook: nb, files } = await fetchNotebook(`starters/${entry.file}`);
     nb.name = entry.title;
-    nb.parent = library.here();
-    // One that comes with files gets a folder of its own to hold them, at the
-    // top of My work. Started again it gets a second folder, so neither copy
-    // can change the other's.
-    if (files.length) {
-      await work.ready();
-      nb.parent = (await work.run(() => work.tree.planNewFolder(null, entry.title))).item.id;
-      for (const { name, bytes, folder } of await library.besideAt(nb.parent, files)) await work.run(() => work.tree.planNewFile(folder, name, bytes));
-    }
-    await work.saveNotebook(nb);
+    await work.ready();
+    if (files.length) await work.run(() => planExample(work.tree, nb, files));
+    else await work.saveNotebook(Object.assign(nb, { parent: library.here() }));
     if (location.hash === here) location.replace(`#/n/${nb.id}`);
     return;
   }
