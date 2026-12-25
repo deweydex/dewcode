@@ -93,7 +93,7 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
 
     page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.reload()
-    cell = page.locator(".cell").first
+    cell = shown(page).locator(".cell").first
     expect(cell.locator(".widget-output")).to_have_text("90")
     expect(cell.get_by_label("n", exact=True)).to_be_disabled()
     expect(cell.locator("output")).to_have_text("9")

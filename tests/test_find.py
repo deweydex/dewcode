@@ -104,7 +104,7 @@ def test_headings_settings_reference_and_answers(page):
     results = find(page, "where your files are")
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile("#/tour$"))
-    expect(page.locator(".cell.current h2", has_text="Where your files are")).to_be_visible()
+    expect(shown(page).locator(".cell.current h2", has_text="Where your files are")).to_be_visible()
     # A question in words gets an answer that leads somewhere.
     results = find(page, "how do I save")
     expect(results.locator(".find-answer")).to_contain_text("saves itself")

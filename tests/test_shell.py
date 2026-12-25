@@ -3,7 +3,7 @@ cells have made, with nothing of it in the notebook."""
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, restart_python, run
+from helpers import PYTHON_START, add_cell, new_notebook, restart_python, run, shown
 from playwright.sync_api import expect
 
 pytestmark = needs_python
@@ -36,7 +36,7 @@ def test_a_line_answers_from_the_cells_names_and_stays_out_of_the_notebook(page,
     page.keyboard.type("first")   # the keyboard has stayed in the shell
     page.keyboard.press("Enter")
     expect(answers(shell)).to_have_text(["2", "", "'Aoife'"])
-    expect(page.locator(".cell")).to_have_count(1)
+    expect(shown(page).locator(".cell")).to_have_count(1)
     expect(page.locator("#cells .cell-count")).to_have_text("[1]")
     assert "first" not in page.locator("#cells").inner_text()
 

@@ -4,7 +4,7 @@ Tour under it; after that, a notebook, ready to be written in."""
 import base64
 
 from conftest import ROOT, needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, set_code, wait_for_notebook
+from helpers import PYTHON_START, add_cell, new_notebook, set_code, shown, wait_for_notebook
 from mywork import add_menu, names
 from playwright.sync_api import expect
 
@@ -84,7 +84,7 @@ def test_code_left_running_in_the_first_cell_stops_when_the_notebook_under_it_is
     first.get_by_role("button", name="Run").click()
     expect(first.locator(".output")).to_contain_text("going", timeout=PYTHON_START)
     page.goto("#/new")
-    expect(page.locator(".starters")).to_be_visible()
+    expect(shown(page).locator(".starters")).to_be_visible()
     page.goto("#/tour")
     cell = page.locator("#cells .cell[data-kind='python']").first
     set_code(page, cell.locator(".cm-content"), "6 * 7")
