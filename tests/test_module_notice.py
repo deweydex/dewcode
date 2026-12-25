@@ -274,7 +274,7 @@ def test_the_notice_is_where_a_module_was_used_last_and_its_button_puts_it_right
     expect(notices(page)).to_have_count(1)
     # Its button starts Python again and runs the cells down to this one, and no further.
     notice_of(second).get_by_role("button").click()
-    expect(shown(second).locator(".output")).to_have_text("25", timeout=PYTHON_START)
+    expect(second.locator(".output")).to_have_text("25", timeout=PYTHON_START)
     expect(notices(page)).to_have_count(0)
     expect(second.locator(".run-button")).to_be_focused()
     assert third.get_attribute("data-state") == "changed"

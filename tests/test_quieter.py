@@ -2,7 +2,7 @@
 the notebook's name as its title, what Run's row says about a cell, the
 cell's ⋯ menu, a Web cell's tabs, and the Cells settings."""
 
-from helpers import add_cell, new_notebook, open_settings, run, shown
+from helpers import add_cell, new_notebook, open_settings, run
 from playwright.sync_api import expect
 
 SLOW = "new Promise((r) => setTimeout(() => r('done'), 1500))"
@@ -47,7 +47,7 @@ def test_the_arrow_beside_run_runs_the_cells_above(page):
     second.locator(".cm-content").click()
     second.get_by_role("button", name="Run more").click()
     page.get_by_role("menuitem", name="Run this and all above").click()
-    expect(shown(second).locator(".output")).to_have_text("42")
+    expect(second.locator(".output")).to_have_text("42")
     expect(first.locator(".cell-count")).not_to_have_text("")
 
 
