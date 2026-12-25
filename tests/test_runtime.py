@@ -199,18 +199,12 @@ def test_input_says_when_the_browser_can_t_wait_and_stop_ends_it(py):
 # ---------------------------------------------------------------- errors
 
 @pytest.mark.parametrize("code, says", [
-    ("print(totl)", "doesn't know the name 'totl'"),
-    ("if True:\nprint(1)", "don't line up"),
-    ("print('hello)", "missing bracket, quote mark or colon"),
-    ("1 / 0", "divided by zero"),
-    ("{'a': 1}['b']", "That key isn't there"),
-    ("'3' < 4", "different types"),
+    ("print(totl)", "doesn't know the name 'totl' yet. If a cell above makes it"),
     ("x = 1\n%timeit x", "a command for Jupyter"),
     ("!ls", "a command for Jupyter"),
-    ("import nothing_like_it", "found nothing of that name to import"),
     ("db.execute('select * from marks')", "That table doesn't exist yet"),
 ])
-def test_the_errors_students_meet_most_come_with_a_plain_sentence(py, code, says):
+def test_an_error_comes_with_a_plain_sentence(py, code, says):   # each sentence: test_hints.py
     assert not py.run(code)
     assert says in py.error["hint"]
 
