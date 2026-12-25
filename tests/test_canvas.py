@@ -162,7 +162,7 @@ def test_stop_stops_the_turtle_as_well_as_the_code(page):
     new_notebook(page)
     cell = add_cell(page, "python", "from turtle import *\ncolor('red')\nwhile True:\n    forward(90)\n    left(91)\n    total = sum(range(50_000))")
     cell.locator(".run-button").click()
-    page.wait_for_function(f"() => document.querySelector('.canvas-pane canvas') && ({INK})({RED})[0] > 50", timeout=180_000)
+    expect(play(page)).to_have_text("Skip to the end", timeout=180_000)
     page.get_by_role("button", name="Stop", exact=True).first.click()
     expect(cell.locator(".output")).to_contain_text("Stopped")
     expect(play(page)).to_have_text("Draw again", timeout=1000)
@@ -346,7 +346,7 @@ def test_code_can_look_closer_as_it_draws(page):
     until(page, f"() => {{ const [, left, right] = ({INK})({RED}); return right - left > 30; }}")
     rest(page)
     wide, high = red_box(page)
-    set_code(page, cell.locator(".cm-content"), code + "\nfor far in range(100, 24, -5):\n    setworldcoordinates(-far, -far, far, far)\n    update()")
+    set_code(page, cell.locator(".cm-content"), code + "\nfrom time import sleep\nfor far in range(100, 24, -5):\n    setworldcoordinates(-far, -far, far, far)\n    update()\n    sleep(0.05)")
     run(page, cell)
     expect(play(page)).to_have_text("Draw again")
     rest(page)
@@ -356,6 +356,215 @@ def test_code_can_look_closer_as_it_draws(page):
     expect(play(page)).to_have_text("Draw again")
     rest(page)
     assert red_box(page) == closer and page.errors == []
+
+
+@needs_python
+def test_a_star_that_crosses_itself_is_hollow_as_in_a_window_of_pythons(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    run(page, add_cell(page, "python", "from turtle import *\nspeed(0)\nhideturtle()\ncolor('red')\npenup()\ngoto(-90, 29)\nbegin_fill()\nfor point in range(5):\n    forward(180)\n    right(144)\nend_fill()"))
+    until(page, f"() => ({INK})({RED})[0] > 1000")
+    rest(page)
+    colour_at = "([x, y]) => { const c = document.querySelector('.canvas-pane canvas'); return [...c.getContext('2d').getImageData(c.width / 2 + x, c.height / 2 - y, 1, 1).data].slice(0, 3); }"
+    assert page.evaluate(colour_at, [0, 60]) == RED and page.evaluate(colour_at, [7, 7]) == [255, 255, 255]
+
+
+@needs_python
+def test_what_code_prints_and_asks_comes_in_step_with_the_turtle(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    code = "from turtle import *\nspeed(1)\ndelay(40)\ncolor('red')\nprint('off')\nforward(300)\nprint('there')\nname = textinput('Hello', 'Who are you? ')\nwrite(name)\nprint('bye', name)"
+    cell = add_cell(page, "python", code)
+    cell.locator(".run-button").click()
+    out = cell.locator(".output")
+    expect(out).to_contain_text("off", timeout=180_000)
+    until(page, f"() => {{ const c = document.querySelector('.canvas-pane canvas'); return c && ({INK})({RED})[0] > 20; }}")
+    assert "there" not in out.inner_text(), "it isn't there yet"
+    expect(out).to_contain_text("there")
+    expect(page.get_by_label("Who are you?")).to_be_focused()
+    page.keyboard.type("Sam")
+    page.keyboard.press("Enter")
+    expect(out).to_contain_text("bye Sam")
+    expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 1 line, 1 piece of writing")
+    assert page.errors == []
+
+
+@needs_python
+def test_skipping_to_the_end_has_the_code_go_on_without_waiting(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    # It would take a minute.
+    cell = add_cell(page, "python", "from turtle import *\nspeed(1)\ncolor('red')\nfor line in range(40):\n    forward(200)\n    left(171)\nprint('done')")
+    cell.locator(".run-button").click()
+    expect(play(page)).to_have_text("Skip to the end", timeout=180_000)
+    play(page).focus()
+    page.keyboard.press("Enter")
+    expect(cell.locator(".output")).to_contain_text("done", timeout=3000)
+    expect(play(page)).to_have_text("Draw again", timeout=1000)
+    expect(play(page)).to_be_focused()
+    # The next run is watched from its beginning again.
+    cell.locator(".run-button").click()
+    expect(play(page)).to_have_text("Skip to the end")
+    page.wait_for_timeout(500)
+    expect(page.get_by_role("button", name="Stop", exact=True).first).to_be_visible()
+    play(page).click()
+    expect(play(page)).to_have_text("Draw again")
+    assert page.errors == []
+
+
+STEER = """from turtle import *
+
+speed(0)
+hideturtle()
+color("red")
+pensize(20)
+
+def walk():
+    forward(40)
+
+def turn():
+    left(90)
+
+onkeypress(walk, "Up")
+onkeypress(turn, "Left")
+onscreenclick(goto)
+listen()
+done()
+print("never")"""
+
+
+@needs_python
+def test_a_turtle_is_steered_with_keys_and_clicks_until_stop(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    cell = add_cell(page, "python", STEER)
+    page.keyboard.press("Control+Enter")
+    says = page.locator(".canvas-says")
+    expect(says).to_have_text("Listening for keys and clicks", timeout=180_000)
+    around = page.get_by_role("group", name="The drawing")
+    expect(around).to_be_focused()
+
+    def goes(keys, wide, high):
+        for key in keys:
+            page.keyboard.press(key)
+        until(page, f"([wide, high]) => {{ const [n, l, r, t, b] = ({INK})({RED}); return Math.abs(r - l - wide) < 3 && Math.abs(b - t - high) < 3; }}", [wide, high])
+
+    goes(["ArrowUp"], 60, 20)
+    goes(["ArrowUp", "ArrowLeft", "ArrowUp"], 100, 60)
+    # A key it hasn't asked for is still the reader's, and Tab always leaves.
+    page.keyboard.press("+")
+    expect(tool(page, "Show the whole drawing")).to_have_text("125%")
+    page.keyboard.press("0")
+    page.keyboard.press("Tab")
+    expect(around).not_to_be_focused()
+    expect(says).to_have_text("Click the drawing to use the keys")
+    # A click goes where it was, and has the keys heard again.
+    box = page.locator(".canvas-pane canvas").bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2 - 120, box["y"] + box["height"] / 2 - 40)
+    expect(says).to_have_text("Listening for keys and clicks")
+    goes([], 220, 60)
+    expect(cell.locator(".run-state")).to_have_text("Running")
+    page.get_by_role("button", name="Stop", exact=True).first.click()
+    # That is how it ends, and nothing has gone wrong.
+    expect(cell.locator(".cell-count")).to_have_text("[1]")
+    expect(cell.locator(".run-state")).to_contain_text(" s")
+    assert cell.locator(".output").inner_text().strip() == ""
+    expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 3 lines")
+    # And then the arrows look round it again.
+    expect(says).to_have_text("")
+    around.focus()
+    left = page.evaluate(INK, RED)[1]
+    page.keyboard.press("ArrowRight")
+    until(page, f"(was) => ({INK})({RED})[1] < was - 20", left)
+    assert page.errors == []
+
+
+@needs_python
+def test_the_keyboard_goes_back_to_the_code_once_the_turtle_has_no_use_for_it(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    cell = add_cell(page, "python", STEER.replace("onscreenclick(goto)", "onkeypress(bye, 'q')").replace("never", "over"))
+    page.keyboard.press("Control+Enter")
+    expect(page.locator(".canvas-says")).to_have_text("Listening for keys", timeout=180_000)
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("q")
+    expect(cell.locator(".output")).to_contain_text("over")
+    expect(cell.locator(".cm-content")).to_be_focused()
+    expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 1 line")
+    assert page.errors == []
+
+
+@needs_python
+def test_a_question_takes_the_keyboard_and_listening_again_gives_it_back_to_the_turtle(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    asks = "\ndef ask():\n    color(textinput('Colour', 'Which colour? '))\n    listen()\n\nonkeypress(ask, 'c')\nlisten()\ndone()"
+    add_cell(page, "python", STEER.replace('color("red")', 'color("blue")').replace("\nlisten()\ndone()", asks))
+    page.keyboard.press("Control+Enter")
+    expect(page.locator(".canvas-says")).to_have_text("Listening for keys and clicks", timeout=180_000)
+    page.keyboard.press("c")
+    expect(page.get_by_label("Which colour?")).to_be_focused()
+    page.keyboard.type("red")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("group", name="The drawing")).to_be_focused()
+    page.keyboard.press("ArrowUp")
+    until(page, f"() => ({INK})({RED})[0] > 500")
+    assert page.errors == []
+
+
+@needs_python
+def test_code_that_listens_opens_the_canvas_even_where_it_covers_the_code(page):
+    page.set_viewport_size({"width": 900, "height": 800})
+    new_notebook(page)
+    cell = add_cell(page, "python", STEER)
+    cell.locator(".run-button").click()
+    expect(page.locator(".canvas-says")).to_have_text("Listening for keys and clicks", timeout=180_000)
+    page.keyboard.press("ArrowUp")
+    until(page, f"() => ({INK})({RED})[0] > 1000")
+    page.get_by_role("button", name="Stop", exact=True).first.click()
+    expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 1 line")
+    assert page.errors == []
+
+
+@needs_python
+def test_stop_ends_run_all_and_not_only_the_turtle_that_listens(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    first, second = add_cell(page, "python", STEER), add_cell(page, "python", "print('next')")
+    page.get_by_role("button", name="Run all").click()
+    expect(page.locator(".canvas-says")).to_have_text("Listening for keys and clicks", timeout=180_000)
+    page.get_by_role("button", name="Stop", exact=True).first.click()
+    expect(first.locator(".cell-count")).to_have_text("[1]")
+    page.wait_for_timeout(500)
+    expect(second.locator(".run-state")).to_have_text("Not run yet")
+    assert page.errors == []
+
+
+@needs_python
+def test_an_animation_goes_on_by_itself_and_stops_at_once(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    code = "from turtle import *\nhideturtle()\ntracer(0)\ncolor('red')\ndef step():\n    clear()\n    penup()\n    forward(5)\n    dot(40)\n    update()\n    ontimer(step, 30)\nstep()\ndone()"
+    cell = add_cell(page, "python", code)
+    cell.locator(".run-button").click()
+    until(page, f"() => {{ const c = document.querySelector('.canvas-pane canvas'); return c && ({INK})({RED})[0] > 500; }}")
+    first = page.evaluate(INK, RED)
+    until(page, f"(was) => ({INK})({RED})[1] > was + 30", first[1])
+    assert red_box(page) == (about(40), about(40)), "the dot moves, and leaves nothing behind"
+    page.get_by_role("button", name="Stop", exact=True).first.click()
+    expect(cell.locator(".cell-count")).to_have_text("[1]", timeout=1000)
+    assert page.errors == []
+
+
+@needs_python
+def test_the_turtles_words_are_offered_before_it_is_imported(page):
+    new_notebook(page)
+    run(page, add_cell(page, "python", "1"))
+    cell = add_cell(page, "python", "")
+    cell.locator(".cm-content").click()
+    page.keyboard.insert_text("import turtle\n")
+    page.keyboard.type("turtle.onscr")
+    expect(page.locator(".cm-tooltip-autocomplete")).to_contain_text("onscreenclick", timeout=30_000)
 
 
 @needs_python

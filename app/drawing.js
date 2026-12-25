@@ -1,145 +1,91 @@
-// A drawing, as Python sends it (python/dewcode_canvas.py): the turtle's steps
-// in the order it took them, and what follows from them. How much room they
-// need, how fast to show them, and which can still be seen.
+// A drawing, as Python sends it (python/dewcode_window.py), a frame at a time:
+// what has changed since the last one. The items on it, the lowest first, and
+// what follows from them: how much room they need, and where to look from.
 //
-// Places are the turtle's own: 0, 0 is the middle, and up is more. On the canvas
-// one of its steps is one step too, unless setworldcoordinates() has said which
-// numbers the canvas goes from and to: a "world". How wide a line is, how large
-// a dot or a letter, is in the canvas's steps whatever the world.
+// Places are in px, or in what a window of Python's would call px: 0, 0 is the
+// middle, across goes right and down goes down. A view (sight.js) has up as
+// more, as the turtle does.
 
-const LONGEST = 6000;   // ms a drawing takes to watch, unless the student's code sets its pace
+const TALL = 1.15;    // how high a line of writing is, and
+const BELOW = 0.22;   // how much of that is under the letters, for a letter of 1 (as in python/dewcode_window.py)
+export const LEFT_OF = { sw: 0, s: 0.5, se: 1 };   // how much of some writing is left of its place
 
-// How many of the canvas's steps one of the turtle's is, across and up.
-export function scalesOf(world) {
-  if (!world) return [1, 1];
-  const [left, bottom, right, top] = world.at;
-  return [world.size[0] / (right - left), world.size[1] / (top - bottom)];
-}
+// How far down from a piece of writing's place its nth line stands.
+export const standsAt = ({ lines, font }, n) => -font.size * (BELOW + TALL * (lines.length - 1 - n));
 
-// Which way a turtle is seen to face, in degrees, where across and up are not
-// stretched alike.
-export function facing(degrees, [across, up]) {
-  if (across === up && up > 0) return degrees;
-  const turn = (degrees * Math.PI) / 180;
-  return (Math.atan2(Math.sin(turn) * up, Math.cos(turn) * across) * 180) / Math.PI;
-}
-
-// Where a piece leaves a mark: the places it goes to, and how far round them.
-// Nothing for a piece that leaves none.
-function marked(piece) {
-  switch (piece.do) {
-    case "line": return [[piece.from, piece.to], piece.width / 2];
-    case "dot": return [[piece.at], piece.size / 2];
-    case "fill": return [piece.points, 0];
-    case "stamp": return [piece.points, piece.width];
-    case "write": {
-      const start = piece.at[0] - piece.wide * { left: 0, center: 0.5, right: 1 }[piece.align];
-      return [[[start, piece.at[1]], [start + piece.wide, piece.at[1] + piece.size]], 0];
-    }
-    default: return null;
+// How far an item goes: [left, top, right, bottom]. Null for one that can't be seen.
+export function boxOf(item) {
+  const { kind, at } = item;
+  if (kind === "text") {
+    const left = at[0] - item.wide * LEFT_OF[item.anchor];
+    return [left, at[1] - item.lines.length * TALL * item.font.size, left + item.wide, at[1]];
   }
+  if (kind === "image") {
+    if (!item.image) return null;
+    const [wide, high] = item.image.size;
+    return [at[0] - wide / 2, at[1] - high / 2, at[0] + wide / 2, at[1] + high / 2];
+  }
+  if (!item.fill && !item.outline) return null;
+  const round = kind === "line" || item.outline ? item.width / 2 : 0;
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < at.length; i += 2) {
+    box[0] = Math.min(box[0], at[i] - round);
+    box[1] = Math.min(box[1], at[i + 1] - round);
+    box[2] = Math.max(box[2], at[i] + round);
+    box[3] = Math.max(box[3], at[i + 1] + round);
+  }
+  return box;
 }
 
 export function newDrawing() {
-  const pieces = [];
-  const reaches = new Map();   // turtle -> how far its shape goes from where it is; none while it is hidden
-  let [left, right, bottom, top] = [Infinity, -Infinity, Infinity, -Infinity];
-  let size = null;           // what setup() asked for
-  let world = null;          // and setworldcoordinates(), last
-  let ms = 0;
-  let own = false;
-
-  function reach([x, y], round = 0) {
-    left = Math.min(left, x - round);
-    right = Math.max(right, x + round);
-    bottom = Math.min(bottom, y - round);
-    top = Math.max(top, y + round);
-  }
-
-  function add(piece) {
-    pieces.push(piece);
-    ms += piece.ms || 0;
-    const [places, round] = marked(piece) || [[]];
-    for (const place of places) reach(place, round);
-    switch (piece.do) {
-      case "look": {
-        const far = Math.max(0, ...piece.shape.map(([x, y]) => Math.hypot(x, y)));
-        reaches.set(piece.who, piece.shown ? far : 0);
-        if (piece.shown) reach(piece.at, far);
-        break;
-      }
-      case "line":
-      case "move": if (reaches.get(piece.who)) reach(piece.to, reaches.get(piece.who)); break;
-      case "window": size = piece.size; break;
-      case "world": world = piece.at && piece; break;
-      case "pace": own = true; break;
-      // no default
-    }
-  }
-
-  return {
-    pieces,
-    add: (more) => { for (const piece of more) add(piece); },
-    // How many of its own ms the drawing goes through in one of ours.
-    pace: () => (own ? 1 : Math.max(1, ms / LONGEST)),
-    // Whether there is anything to watch.
-    moves: () => ms > 0,
-    // Where to look from, in a room of this many px: which of the canvas's
-    // places is in the middle, and how many px a step takes. A step is one px,
-    // as in a window of Python's, so that twice as far looks twice as far, and
-    // 0, 0 is in the middle. A drawing with no room for that is looked at from
-    // its own middle, and from further off if it has to be.
-    view(width, height, world = null) {
-      if (world) {
-        const [across, up] = scalesOf(world);
-        return { x: ((world.at[0] + world.at[2]) / 2) * across, y: ((world.at[1] + world.at[3]) / 2) * up, scale: Math.min(1, width / world.size[0], height / world.size[1]) };
-      }
-      if (size) return { x: 0, y: 0, scale: Math.min(1, width / size[0], height / size[1]) };
-      if (left > right || (Math.max(-left, right) <= width / 2 && Math.max(-bottom, top) <= height / 2)) return { x: 0, y: 0, scale: 1 };
-      return { x: (left + right) / 2, y: (bottom + top) / 2, scale: Math.min(1, width / (right - left), height / (top - bottom)) };
-    },
-    // Whether anything drawn is in a room of this many px, looked at from there.
-    isIn({ x, y, scale }, width, height) {
-      const scales = scalesOf(world);
-      const room = [[x, width / 2 / scale], [y, height / 2 / scale]];
-      const marks = pieces.map(marked).filter(Boolean);
-      return !marks.length || marks.some(([places, round]) => room.every(([middle, half], i) => {
-        const along = places.map((place) => place[i] * scales[i]);
-        return along.some((n) => n + round >= middle - half) && along.some((n) => n - round <= middle + half);
-      }));
-    },
-  };
-}
-
-// Follows a drawing from its start: what each turtle looks like and where it
-// is, and what has been rubbed out.
-export function follower() {
-  const turtles = new Map();
-  const cleared = new Map();   // turtle, or null for all of them -> the piece that rubbed out what came before it
-  return {
-    turtles,
+  let items = new Map();
+  let far = null;   // how far anything has gone since it began: what is rubbed out leaves its room
+  const drawing = {
+    // What Python says of the canvas itself:
     paper: "white",
-    world: null,
-    canBeSeen: (piece, n) => n > Math.max(cleared.get(piece.who) ?? -1, cleared.get(null) ?? -1),
-    take(piece, n) {
-      const turtle = turtles.get(piece.who);
-      if (piece.do === "look") turtles.set(piece.who, piece);
-      else if (piece.do === "line" || piece.do === "move") turtles.set(piece.who, { ...turtle, at: piece.to });
-      else if (piece.do === "turn") turtles.set(piece.who, { ...turtle, heading: piece.to });
-      else if (piece.do === "paper") this.paper = piece.colour;
-      else if (piece.do === "world") this.world = piece.at && piece;
-      else if (piece.do === "clear") {
-        cleared.set(piece.who, n);
-        if (piece.who === null) turtles.clear();
+    size: null,       // [wide, high], where setup() has asked for one
+    world: null,      // [left, top, right, bottom], where setworldcoordinates() has
+    steps: [1, 1],    // how many px one of the turtle's steps is, across and up
+    hears: null,      // { keys, buttons } the code is to be told of: no keys, some, or "any"
+    listens: 0,       // how often it has asked for the keyboard
+    waits: false,     // whether it now does nothing but wait for them
+    get items() { return items; },
+    take({ items: changed = [], gone = [], ...about }) {
+      for (const n of gone) items.delete(n);
+      for (const [n, to, item] of changed) {
+        if (to) items.delete(n);
+        if (to < 0) items = new Map([[n, item], ...items]); else items.set(n, item);
+        const box = boxOf(item);
+        if (box) far = far ? far.map((side, i) => (i < 2 ? Math.min : Math.max)(side, box[i])) : box;
       }
+      for (const name of ["paper", "size", "world", "steps", "hears", "listens", "waits"]) if (name in about) drawing[name] = about[name];
+    },
+    // Where to look from, in a room of this many px: the place in the middle,
+    // and how many px a step takes. A step is one px, as in a window of
+    // Python's, so that twice as far looks twice as far, and 0, 0 is in the
+    // middle. The view moves only as far from there as a drawing needs, and
+    // no further off than it needs: it changes while the turtle draws.
+    view(width, height) {
+      const [wide, high] = drawing.size || [];
+      const [left, top, right, bottom] = drawing.world || (wide ? [-wide / 2, -high / 2, wide / 2, high / 2] : far || [0, 0, 0, 0]);
+      const scale = Math.min(1, width / (right - left), height / (bottom - top));
+      if (drawing.world || wide) return { x: (left + right) / 2, y: 0 - (top + bottom) / 2, scale };
+      const near = (least, most, room) => Math.max(most - room, Math.min(least + room, 0));
+      return { x: near(left, right, width / 2 / scale), y: 0 - near(top, bottom, height / 2 / scale), scale };
+    },
+    // Whether anything there is in a room of this many px, looked at from there.
+    isIn({ x, y, scale }, width, height) {
+      const boxes = [...items.values()].map(boxOf).filter(Boolean);
+      return !boxes.length || boxes.some(([left, top, right, bottom]) =>
+        right >= x - width / 2 / scale && left <= x + width / 2 / scale && bottom >= -y - height / 2 / scale && top <= -y + height / 2 / scale);
     },
   };
+  return drawing;
 }
 
-// A step while it is being taken, part of the way through: 0 to 1.
-const between = (from, to, part) => from + (to - from) * part;
-export function partOf(piece, part) {
-  if (piece.do === "turn") return { ...piece, to: between(piece.from, piece.to, part) };
-  if (!piece.to) return piece;
-  return { ...piece, to: [0, 1].map((i) => between(piece.from[i], piece.to[i], part)) };
+// When to show each of these frames again, in ms from the first. A wait for the
+// reader, or a long one of the code's, isn't sat through twice.
+export function timesOf(frames, longest = 2000) {
+  let when = 0;
+  return frames.map(({ at }, i) => (when += i ? Math.min(longest, at - frames[i - 1].at) : 0));
 }

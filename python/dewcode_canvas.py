@@ -1,7 +1,10 @@
-"""The drawing that code makes with turtle.py, piece by piece.
+"""Python's own turtle, drawing on the page.
 
-Each piece goes to the page as it is made, and app/canvaspane.js draws it in
-the panel at the turtle's pace. Once the code has run, the whole drawing is
+`import turtle` gets the turtle.py that Python comes with, unchanged
+(python/stdlib/turtle.py: Pyodide leaves it out), with dewcode_window.py in
+tkinter's place while it is read. What the turtles draw goes to the canvas in
+the panel as they draw it (app/canvaspane.js), at their own pace, and the code
+waits for them as it does anywhere else. Once the code has run, the drawing is
 shown under it too, as an SVG picture: that is what the notebook keeps, and
 what Jupyter shows.
 
@@ -15,224 +18,301 @@ ordinary Python.
 
 from __future__ import annotations
 
+import copy  # noqa: F401  turtle.py's imports, read now, so that a student's copy.py isn't read for Python's
+import functools
 import html
+import inspect  # noqa: F401
 import math
+import os
+import sys
+import weakref
+from importlib.machinery import PathFinder, SourceFileLoader
+from importlib.util import spec_from_file_location
 
-MOST = 100_000   # pieces in one drawing: more would be slow to draw, and to keep
+import dewcode_window as window
+
+FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stdlib", "turtle.py")
 LONGEST = 360    # px, the longer side of the picture under a cell
 MARGIN = 12      # around what is drawn
-SIDE = 700       # how many steps wide and high the canvas is, for code that asks: all of them fit on a large screen
+BEND = 40        # degrees: a line that turns by less at each step is one line, bending, and a circle is one of those
 
 _send = lambda kind, payload: None   # noqa: E731  set by setup()
 
 
-def setup(send) -> None:
+# ---------------------------------------------------------------- finding it
+
+class _Loader(SourceFileLoader):
+    """Reads turtle.py with the window here as its tkinter. Code that imports
+    tkinter for itself hears from Pyodide that it isn't here, as before."""
+
+    def exec_module(self, module):
+        ours = {"tkinter": window, "tkinter.simpledialog": window.simpledialog}
+        were = {name: sys.modules.get(name) for name in ours}
+        sys.modules.update(ours)
+        try:
+            super().exec_module(module)
+        finally:
+            for name, was in were.items():
+                sys.modules.pop(name)
+                if was:
+                    sys.modules[name] = was
+        _settle(module)
+
+
+class _Finder:
+    """Finds it as any module is found, a student's own turtle.py first, but
+    for the one that Python has beside its other modules: that is the same
+    file, and would look for a tkinter that isn't there."""
+
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        if name != "turtle":
+            return None
+        theirs = PathFinder.find_spec(name, path)
+        if theirs and os.path.dirname(theirs.origin or "") != os.path.dirname(os.__file__):
+            return theirs
+        return spec_from_file_location(name, FILE, loader=_Loader(name, FILE))
+
+
+def _settle(turtle) -> None:
+    """Two things that shut a window do otherwise where there is only a page."""
+    screen = turtle._Screen
+
+    @functools.wraps(screen.exitonclick)
+    def exitonclick(self):
+        # It keeps the window open until a click. With nothing else to listen
+        # for, there is no window to keep, and the code is done.
+        if self.cv._canvas.bound or self.cv._canvas.timers:
+            whole(self)
+    whole, screen.exitonclick = screen.exitonclick, exitonclick
+
+    def _destroy(self):
+        # Its turtles stay on the canvas, for the next cell to begin with.
+        turtle.TurtleScreen._RUNNING = False
+        self._root.destroy()
+    screen._destroy = _destroy
+
+
+def setup(send, page=None) -> None:
+    """send(kind, payload) is how the page hears of a drawing, and page (a
+    dewcode_window.Page) how the code waits, and hears of keys and clicks."""
     global _send
     _send = send
+    window.page = page or window.Page()
+    window.page.send = lambda frame: send("draw", frame)
+    window.ruled = _ruled
+    if _Finder not in sys.meta_path:
+        sys.meta_path.insert(0, _Finder)
 
 
-class Drawing:
-    def __init__(self):
-        self.pieces = []       # everything done, in order
-        self.waiting = []      # what the page hasn't been sent yet
-        self.turtles = []      # by the number each piece calls them, who
-        self.shown = 0         # how many pieces the picture under the code has
-        self.paper = "white"
-        self.window = None     # (width, height), once setup() has asked for one
-        self.world = None      # setworldcoordinates(): (left, bottom, right, top), in the turtle's own numbers,
-        self.world_size = None   # and how many steps wide and high the canvas shows them
-        self.title = ""
-        self.every = 1         # tracer(): how many steps to a picture; 0 waits for update()
-        self.delay = 10        # delay(), in ms
-        self.own_pace = False  # whether the code has said how fast to draw
-
-    @property
-    def scales(self) -> tuple[float, float]:
-        """How many steps on the canvas one of the turtle's own is, across and up."""
-        if not self.world:
-            return 1, 1
-        left, bottom, right, top = self.world
-        return self.world_size[0] / (right - left), self.world_size[1] / (top - bottom)
-
-    def show_world(self, world) -> None:
-        """Have the canvas go from these numbers to those, for everything in the drawing."""
-        self.world, self.world_size = world, self.window or (SIDE, SIDE)
-        self.add("world", who=None, at=world, size=self.world_size)
-
-    def join(self, turtle) -> int:
-        self.turtles.append(turtle)
-        return len(self.turtles) - 1
-
-    def add(self, do: str, **what) -> None:
-        if len(self.pieces) >= MOST:
-            raise RuntimeError(f"This drawing has {MOST:,} pieces, as many as the canvas can hold. Is there a loop that never ends?")
-        piece = {"do": do, **what}
-        self.pieces.append(piece)
-        self.waiting.append(piece)
-        # One at a time to begin with, so a program that waits between steps is
-        # seen to; in larger and larger batches as a drawing grows long.
-        if self.every and len(self.waiting) > len(self.pieces) // 100:
-            self.send()
-
-    def send(self) -> None:
-        if self.waiting:
-            _send("draw", {"pieces": self.waiting, "new": len(self.waiting) == len(self.pieces)})
-            self.waiting = []
-
-    def set_pace(self) -> None:
-        if not self.own_pace:
-            self.own_pace = True
-            self.add("pace")
+def forget() -> None:
+    """Python is as new: so is the turtle, with nothing it was told of colours and angles."""
+    sys.modules.pop("turtle", None)
+    window.canvas = None
 
 
-now = Drawing()
+# ---------------------------------------------------------------- a drawing
+
+def _screen():
+    """The turtles' screen, once they have one."""
+    turtle = sys.modules.get("turtle")
+    return turtle.Turtle._screen if window.canvas and isinstance(getattr(turtle, "__loader__", None), _Loader) else None
 
 
-def begin() -> None:
-    """Start a new drawing, its turtles in the middle again."""
-    global now
-    turtles, now = now.turtles, Drawing()
-    for turtle in turtles:
-        turtle._rest()
+def begin(goes_on: bool = False) -> None:
+    """Code is about to run. goes_on: with the drawing there is."""
+    screen = _screen()
+    if not screen:
+        return
+    sys.modules["turtle"].TurtleScreen._RUNNING = True
+    canvas = window.canvas
+    canvas.over = canvas.closed = canvas.waited = canvas.looping = False
+    if goes_on:
+        return
+    # A turtle that somebody has a name for is there for the next drawing too,
+    # back in the middle with the pen it had. The one that forward() alone
+    # moves is as new, or the same cell run twice could draw two pictures.
+    turtles = [weakref.ref(turtle) for turtle in screen._turtles]
+    numbers = screen.colormode()
+    canvas.begin()
+    screen._keys = []   # which are let go of now, and one that there isn't would be refused again
+    with canvas.unseen():
+        screen.clear()
+        if screen.mode() == "world":   # which was this drawing's
+            screen.mode("standard")
+        screen.colormode(numbers)
+    for turtle in filter(None, (ref() for ref in turtles)):
+        with canvas.unseen():
+            _start(turtle, screen)
+
+
+def _start(turtle, screen) -> None:
+    """Put a turtle on a screen that has been cleared, as it was when it was made but for its pen."""
+    pen, shape, turn, undo = turtle.pen(), turtle.shape(), turtle._fullcircle, turtle._undobuffersize
+    sys.modules["turtle"].RawTurtle.__init__(turtle, screen, shape, undo, pen["shown"])
+    turtle.degrees(turn)
+    turtle.pen(pen, pendown=True)
+    turtle.setundobuffer(undo)
+
+
+def _ruled() -> dict:
+    """What the lines behind the drawing count: how many px one of the turtle's
+    steps is, across and up, and what setworldcoordinates() has the canvas go
+    from and to, in px."""
+    screen = _screen()
+    if not screen:
+        return {}
+    world = screen.mode() == "world"
+    return {"steps": [screen.xscale, screen.yscale], "world": [float(n) for n in screen.cv.cget("scrollregion")] if world else None}
 
 
 def keep_up() -> None:
-    """The code is about to wait: what it has drawn is to be seen, unless
-    tracer(0) keeps it for update()."""
-    if now.every:
-        now.send()
+    """The code is about to wait: what it has drawn is to be seen."""
+    if _screen():
+        window.canvas.keep_up()
 
 
 def show() -> None:
     """Show the drawing under the code that made it, if there is more of it than last time."""
-    if now.shown == len(now.pieces):
+    screen = _screen()
+    if not screen:
         return
-    now.send()
-    now.shown = len(now.pieces)
-    marks = _marks(now.pieces)
-    svg = _svg(marks, now)
-    if svg:
-        _send("display", {"data": {"image/svg+xml": svg, "text/plain": _words(marks, now.title)}, "drawing": True})
+    canvas = window.canvas
+    canvas.over = True
+    if screen._tracing != 1 and not canvas.closed and not canvas.fresh:
+        screen.update()   # tracer() has kept some of it back
+    canvas.show()
+    marks = _marks(canvas, screen)
+    picture = _svg(marks, canvas, screen)
+    if picture and picture != canvas.pictured:
+        canvas.pictured = picture
+        _send("display", {"data": {"image/svg+xml": picture, "text/plain": _words(marks, canvas)}, "drawing": True})
+
+
+def listening() -> bool:
+    """Whether what has just stopped was listening, in done() or mainloop()."""
+    return bool(_screen() and window.canvas.looping)
+
+
+def unheard() -> bool:
+    """Whether the code asked to hear of keys, clicks or time, and ended without waiting for any."""
+    canvas = _screen() and window.canvas
+    return bool(canvas and (canvas.bound or canvas.timers) and not canvas.waited)
 
 
 # ---------------------------------------------------------------- the picture
 
-def _marks(pieces) -> list[dict]:
-    """The pieces that can be seen at the end, the lowest first."""
+def _marks(canvas, screen) -> list[tuple]:
+    """What can be seen, the lowest first: (what it is, the item's number)."""
+    turtles, stamps = set(), {}
+    for turtle in screen.turtles():
+        turtles.update(_all(turtle.turtle._item))
+        for stamp in turtle.stampItems:
+            first, *others = _all(stamp)   # a shape of several parts has an item for each
+            stamps |= {first: "stamp", **dict.fromkeys(others, "part")}
     marks = []
-    for n, piece in enumerate(pieces):
-        if piece["do"] == "clear":
-            marks = [] if piece["who"] is None else [m for m in marks if m[1]["who"] != piece["who"]]
-        elif piece["do"] in ("line", "dot", "fill", "stamp", "write"):
-            # A filled shape goes under the lines drawn round it.
-            marks.append((piece.get("under", n) - (piece["do"] == "fill") / 2, piece))
-    return [piece for _, piece in sorted(marks, key=lambda m: m[0])]
+    for n, item in canvas.items.items():
+        if n in canvas.asleep or not window.is_seen(item):
+            continue
+        kind, at = item["kind"], item["at"]
+        if kind == "line":
+            kind = "line" if at[:2] * (len(at) // 2) != at else "dot" if item["width"] > 2 else "speck"   # which forward(0) leaves
+        elif n in turtles:
+            kind = "turtle"
+        elif kind == "polygon":
+            kind = stamps.get(n, "shape")
+        marks.append((kind, n))
+    return marks
 
 
-def _words(marks, title) -> str:
+def _all(item):
+    return item if isinstance(item, (list, tuple)) else (item,)
+
+
+_CALLED = {"line": ("line", "lines"), "dot": ("dot", "dots"), "shape": ("filled shape", "filled shapes"), "stamp": ("stamp", "stamps"),
+           "text": ("piece of writing", "pieces of writing"), "image": ("picture", "pictures")}
+
+
+def _words(marks, canvas) -> str:
     """What is drawn, for whoever can't see it."""
-    kinds = [piece["do"] for piece in marks if not piece.get("on")]
-    said = [f"{n:,} {word}{'s' if n != 1 else ''}" for do, word in
-            (("line", "line"), ("dot", "dot"), ("fill", "filled shape"), ("stamp", "stamp"), ("write", "piece of writing"))
-            if (n := kinds.count(do))]
+    counts = dict.fromkeys(_CALLED, 0)
+    end = turned = None   # where the last line stopped and how it looked, and which way it was going
+    for kind, n in marks:
+        if kind == "line":
+            item = canvas.items[n]
+            at, look = item["at"], (item["fill"], item["width"])
+            for i in range(0, len(at) - 2, 2):
+                x, y, u, v = at[i:i + 4]
+                if (x, y) == (u, v):
+                    continue
+                way = math.degrees(math.atan2(v - y, u - x))
+                if end != (x, y, look) or abs((way - turned + 180) % 360 - 180) > BEND:
+                    counts["line"] += 1
+                end, turned = (u, v, look), way
+        elif kind in counts:
+            counts[kind] += 1
+    said = [f"{n:,} {_CALLED[kind][n != 1]}" for kind, n in counts.items() if n]
     about = "A turtle drawing" + (f": {', '.join(said)}" if said else "")
+    title = canvas.root.words
     return f"{title}. {about}" if title else about
 
 
-def _on_canvas(piece, scales) -> dict:
-    """A piece with its places in the canvas's steps. How wide a line is stays as it was."""
-    def put(place):
-        return place[0] * scales[0], place[1] * scales[1]
-    return piece | {key: put(piece[key]) for key in ("at", "from", "to") if key in piece} | \
-        ({"points": [put(point) for point in piece["points"]]} if "points" in piece else {})
-
-
-def facing(degrees, scales) -> float:
-    """Which way a turtle is seen to face, where across and up are stretched differently."""
-    if scales[0] == scales[1] > 0:
-        return degrees
-    turn = math.radians(degrees)
-    return math.degrees(math.atan2(math.sin(turn) * scales[1], math.cos(turn) * scales[0]))
-
-
 def _n(x: float) -> str:
-    """A number as short as it can be, to a tenth of a step."""
+    """A number as short as it can be, to a tenth of a px."""
     text = f"{x:.1f}".removesuffix(".0")
     return "0" if text == "-0" else text
 
 
-def _at(point) -> str:
-    return f"{_n(point[0])} {_n(-point[1])}"   # in a picture, down is more
-
-
-def _shape(points, fill, stroke=None, width=0) -> str:
-    edge = f' stroke="{stroke}" stroke-width="{_n(width)}"' if stroke else ""
-    return f'<path d="M{"L".join(map(_at, points))}Z" fill="{fill}"{edge}/>'
-
-
-def _svg(marks, drawing) -> str:
+def _svg(marks, canvas, screen) -> str:
     """The drawing as a picture, just large enough for what is in it."""
-    scales = drawing.scales
-    if drawing.world:
-        marks = [_on_canvas(m, scales) for m in marks]
-    out, box = [], []   # box: (x, y, how far round it) of everything
-    path = None         # a line that goes on from the last is one path with it
-    for m in marks:
-        if m["do"] == "line":
-            box += [(*m["from"], m["width"] / 2), (*m["to"], m["width"] / 2)]
-            if path and path[0] == (m["who"], m["colour"], m["width"]) and path[1] == m["from"]:
-                path[2].append(_at(m["to"]))
-            else:
-                _close(path, out)
-                path = [(m["who"], m["colour"], m["width"]), None, [_at(m["from"]), _at(m["to"])]]
-            path[1] = m["to"]
-            continue
-        _close(path, out)
-        path = None
-        if m["do"] == "dot":
-            box.append((*m["at"], m["size"] / 2))
-            x, y = _at(m["at"]).split()
-            out.append(f'<circle cx="{x}" cy="{y}" r="{_n(m["size"] / 2)}" fill="{m["colour"]}"/>')
-        elif m["do"] == "fill":
-            box += [(*p, 0) for p in m["points"]]
-            out.append(_shape(m["points"], m["colour"]))
-        elif m["do"] == "stamp":
-            box += [(*p, m["width"]) for p in m["points"]]
-            out.append(_shape(m["points"], m["fill"], m["colour"], m["width"]))
+    out, box = [], []   # box: how far each goes, as (left, top, right, bottom)
+    for kind, n in marks:
+        item = canvas.items[n]
+        at, look = item["at"], item.get("fill") or "none"
+        xs, ys = at[::2], at[1::2]
+        edge = item["width"] if item["kind"] == "line" or item.get("outline") else 0
+        path = "L".join(f"{_n(x)} {_n(y)}" for x, y in zip(xs, ys, strict=True))
+        if kind in ("dot", "speck"):
+            out.append(f'<circle cx="{_n(xs[0])}" cy="{_n(ys[0])}" r="{_n(edge / 2)}" fill="{look}"/>')
+        elif kind == "line":
+            out.append(f'<path d="M{path}" fill="none" stroke="{look}" stroke-width="{_n(edge)}" stroke-linecap="round" stroke-linejoin="round"/>')
+        elif item["kind"] == "polygon":
+            line = f' stroke="{item["outline"]}" stroke-width="{_n(edge)}" stroke-linejoin="round"' if edge else ""
+            out.append(f'<path d="M{path}Z" fill="{look}" fill-rule="evenodd"{line}/>')
+        elif item["kind"] == "text":
+            out.append(_written(item))
         else:
-            left = m["at"][0] - m["wide"] * {"left": 0, "center": 0.5, "right": 1}[m["align"]]
-            box += [(left, m["at"][1] - m["size"] / 4, 0), (left + m["wide"], m["at"][1] + m["size"], 0)]
-            x, y = _at(m["at"]).split()
-            anchor = {"left": "start", "center": "middle", "right": "end"}[m["align"]]
-            out.append(f'<text x="{x}" y="{y}" fill="{m["colour"]}" font-family="{html.escape(m["font"])}, sans-serif" font-size="{_n(m["size"])}"'
-                       f' font-weight="{"bold" if m["bold"] else "normal"}" font-style="{"italic" if m["italic"] else "normal"}" text-anchor="{anchor}">{html.escape(m["words"])}</text>')
-    _close(path, out)
-    for turtle in drawing.turtles:
-        points = turtle._points() if turtle._shown else []
-        if points:
-            points = [(x * scales[0], y * scales[1]) for x, y in points]
-            box += [(*p, turtle._stretch[2]) for p in points]
-            out.append(_shape(points, turtle._css(turtle._fill), turtle._css(turtle._pen), turtle._stretch[2]))
+            wide, high = item["image"]["size"]
+            out.append(f'<image x="{_n(xs[0] - wide / 2)}" y="{_n(ys[0] - high / 2)}" width="{wide}" height="{high}" href="{item["image"]["data"]}"/>')
+        if item["kind"] in ("text", "image"):
+            box.append(canvas.bbox(n))
+        else:
+            box.append((min(xs) - edge / 2, min(ys) - edge / 2, max(xs) + edge / 2, max(ys) + edge / 2))
     if not out:
         return ""
-    if drawing.world:
-        wide, high = drawing.world_size
-        left, top = min(x * scales[0] for x in drawing.world[::2]), max(y * scales[1] for y in drawing.world[1::2])
-    elif drawing.window:
-        wide, high = drawing.window
-        left, top = -wide / 2, high / 2
+    if screen.mode() == "world":
+        left, top, right, bottom = map(float, screen.cv.cget("scrollregion"))
+    elif canvas.root.asked:
+        wide, high = canvas.root.asked
+        left, top, right, bottom = -wide / 2, -high / 2, wide / 2, high / 2
     else:
-        left, right = min(x - r for x, y, r in box) - MARGIN, max(x + r for x, y, r in box) + MARGIN
-        low, top = min(y - r for x, y, r in box) - MARGIN, max(y + r for x, y, r in box) + MARGIN
-        wide, high = right - left, top - low
+        left, top = (min(side) - MARGIN for side in list(zip(*box, strict=True))[:2])
+        right, bottom = (max(side) + MARGIN for side in list(zip(*box, strict=True))[2:])
+    wide, high = right - left, bottom - top
     scale = min(1, LONGEST / max(wide, high))
-    place = f'{_at((left, top))} {_n(wide)} {_n(high)}'
-    x, y, w, h = place.split()
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{round(wide * scale)}" height="{round(high * scale)}" viewBox="{place}">'
-            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{drawing.paper}"/>' + "".join(out) + "</svg>")
+    x, y, w, h = map(_n, (left, top, wide, high))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{round(wide * scale)}" height="{round(high * scale)}" viewBox="{x} {y} {w} {h}">'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{canvas.said.get("paper", "white")}"/>' + "".join(out) + "</svg>")
 
 
-def _close(path, out) -> None:
-    if path:
-        (_, colour, width), _, points = path
-        out.append(f'<path d="M{"L".join(points)}" fill="none" stroke="{colour}" stroke-width="{_n(width)}" stroke-linecap="round" stroke-linejoin="round"/>')
+def _written(item) -> str:
+    font, (x, y) = item["font"], item["at"]
+    size, lines = font["size"], item["lines"]
+    if len(lines) == 1:   # from the place it was written at, however wide the letters come out
+        ends = {"sw": "", "s": ' text-anchor="middle"', "se": ' text-anchor="end"'}[item["anchor"]]
+    else:                 # tkinter has the lines of a longer text begin together
+        ends, x = "", x - {"sw": 0, "s": 0.5, "se": 1}[item["anchor"]] * item["wide"]
+    look = (f'fill="{item["fill"]}" font-family="{html.escape(font["name"])}, sans-serif" font-size="{_n(size)}"'
+            f' font-weight="{"bold" if font["bold"] else "normal"}" font-style="{"italic" if font["italic"] else "normal"}"{ends}')
+    return "".join(f'<text x="{_n(x)}" y="{_n(y - size * (window.BELOW + window.TALL * (len(lines) - 1 - i)))}" {look}>{html.escape(line)}</text>'
+                   for i, line in enumerate(lines))

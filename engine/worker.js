@@ -16,21 +16,28 @@
  * which imported modules have changed since Python read them: before and after
  * each cell, and after each change (python/dewcode_modules.py finds them).
  *
- * input() and Stop need memory shared with the page (SharedArrayBuffer), which
- * browsers give only to a cross-origin-isolated page. When the page is not
- * isolated, init carries no buffers: Stop then ends this worker and starts a
- * new one, input() explains why it cannot wait, and time.sleep() is Pyodide's.
+ * input(), Stop, and keys and clicks for a turtle need memory shared with the
+ * page (SharedArrayBuffer), which browsers give only to a cross-origin-isolated
+ * page. When the page is not isolated, init carries no buffers: Stop then ends
+ * this worker and starts a new one, input() explains why it cannot wait, and
+ * time.sleep() is Pyodide's.
  */
+
+/* The shared memory, which app/engine.js lays out in the same way: six numbers,
+ * the answer to input(), and a ring of events, each in 64 bytes: how many of
+ * them it uses, then itself as JSON. While code waits, this worker sleeps on
+ * the bell. The page rings it after every change, and what woke this looks
+ * at the rest to see whether that was for it. */
+const [BELL, STOP_FOR, HURRY_FOR, ANSWERED, TOLD, TAKEN] = [0, 1, 2, 3, 4, 5];
+const [ANSWER_BYTES, EVENTS, EVENT_BYTES] = [64 * 1024, 256, 64];
 
 /* global loadPyodide */
 
 let pyodide = null;
 let runtime = null;
 let currentId = null;
-let inputFlag = null;     // Int32Array over the shared input buffer
-let inputBytes = null;
+let shared = null;        // what the page and this worker both hold: { numbers, answer, events }
 let interrupt = null;     // Uint8Array over Python's Stop flag: 2 means Stop
-let stopFor = null;       // Int32Array: the run Stop was last pressed for
 let queue = Promise.resolve();
 
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
@@ -169,25 +176,74 @@ async function loadLibraries(names) {
 const librariesOf = (code) => JSON.parse(runtime.libraries(code));
 const triedForCompletion = new Set();
 
-function readInput(prompt) {
-  if (!inputFlag) return undefined;  // Python's None, which null isn't
-  Atomics.store(inputFlag, 0, 0);
-  post({ type: "input", id: currentId, prompt });
-  Atomics.wait(inputFlag, 0, 0);
-  const state = Atomics.load(inputFlag, 0);
-  if (state === 2) return "\x03"; // Stop pressed while waiting
-  const length = inputFlag[1];
-  return new TextDecoder().decode(inputBytes.slice(0, length));
+// Waits until ready() says so, or this many ms have gone. Gives which.
+function until(ready, ms = Infinity) {
+  const end = performance.now() + ms;
+  for (;;) {
+    const rung = Atomics.load(shared.numbers, BELL);   // before looking, so that nothing slips in between
+    if (ready()) return true;
+    const left = end - performance.now();
+    if (left <= 0) return false;
+    Atomics.wait(shared.numbers, BELL, rung, left);
+  }
 }
 
-// Wait this many ms, for time.sleep(). Gives whether Stop was pressed for this
-// run, just before the wait or during it: the page wakes this as it wakes
-// input(), and Python's own look at Stop's flag is not needed.
-function sleep(ms) {
-  Atomics.store(inputFlag, 0, 0);
-  const stopped = Atomics.load(stopFor, 0) === currentId || Atomics.wait(inputFlag, 0, 0, ms) !== "timed-out";
-  if (stopped) interrupt[0] = 0;
-  return stopped;
+// Whether Stop was pressed for this run. Whoever asks passes it on, so
+// Python's own look at Stop's flag is not needed.
+function stopped() {
+  if (Atomics.load(shared.numbers, STOP_FOR) !== currentId) return false;
+  interrupt[0] = 0;
+  return true;
+}
+
+function readInput(prompt) {
+  if (!shared) return undefined;  // Python's None, which null isn't
+  Atomics.store(shared.numbers, ANSWERED, 0);
+  post({ type: "input", id: currentId, prompt });
+  let stop = false;
+  until(() => (stop = stopped()) || Atomics.load(shared.numbers, ANSWERED) > 0);
+  return stop ? "\x03" : text(shared.answer, shared.numbers[ANSWERED] - 1);
+}
+
+const text = (bytes, length) => new TextDecoder().decode(bytes.slice(0, length));   // a copy: it won't read shared memory
+
+// Wait this many ms, for time.sleep(). Gives whether Stop was pressed.
+const sleep = (ms) => until(stopped, ms);
+
+// What the page has told since the last time, waiting up to this many ms for
+// something: JSON for each, a line apart. "\x03" for Stop.
+function events(ms) {
+  if (!shared) return undefined;
+  const { numbers } = shared;
+  const some = () => Atomics.load(numbers, TOLD) !== numbers[TAKEN];
+  let stop = false;
+  until(() => (stop = stopped()) || some(), ms);
+  if (stop) return "\x03";
+  const told = [];
+  while (some()) {
+    const event = shared.events.subarray((numbers[TAKEN] % EVENTS) * EVENT_BYTES);
+    told.push(text(event.subarray(1), event[0]));
+    Atomics.add(numbers, TAKEN, 1);
+  }
+  return told.join("\n");
+}
+
+// Whether the turtle is to walk without waiting (engine.js, hurry()).
+const hurried = () => Boolean(shared) && Atomics.load(shared.numbers, HURRY_FOR) === currentId;
+
+// How wide these words are in this font, in px, where the browser can say.
+let ruler = null;
+function width(words, font) {
+  ruler ||= typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(1, 1).getContext("2d");
+  if (!ruler) return undefined;
+  ruler.font = font;
+  return ruler.measureText(words).width;
+}
+
+// Code is about to run: what was told to the code before it isn't for this.
+function begin(id) {
+  currentId = id;
+  if (shared) Atomics.store(shared.numbers, TAKEN, Atomics.load(shared.numbers, TOLD));
 }
 
 // Stop reaches Python only while a cell's own code runs (dewcode_runtime turns
@@ -196,7 +252,7 @@ function sleep(ms) {
 function stoppable(on) {
   if (!interrupt) return;
   if (on) {
-    interrupt[0] = stopFor[0] === currentId ? 2 : 0;
+    interrupt[0] = shared.numbers[STOP_FOR] === currentId ? 2 : 0;
     pyodide.setInterruptBuffer(interrupt);
   } else {
     pyodide.setInterruptBuffer(undefined);
@@ -213,13 +269,13 @@ const handlers = {
     status("Starting Python…");
     importScripts(msg.indexURL + "pyodide.js");
     pyodide = await loadPyodide({ indexURL: msg.indexURL });
-    if (msg.interruptBuffer) {
-      interrupt = new Uint8Array(msg.interruptBuffer, 0, 1);
-      stopFor = new Int32Array(msg.interruptBuffer, 4, 1);
-    }
-    if (msg.inputBuffer) {
-      inputFlag = new Int32Array(msg.inputBuffer, 0, 2);
-      inputBytes = new Uint8Array(msg.inputBuffer, 8);
+    if (msg.sharedBuffer) {
+      interrupt = new Uint8Array(msg.interruptBuffer);
+      shared = {
+        numbers: new Int32Array(msg.sharedBuffer, 0, 6),
+        answer: new Uint8Array(msg.sharedBuffer, 24, ANSWER_BYTES),
+        events: new Uint8Array(msg.sharedBuffer, 24 + ANSWER_BYTES, EVENTS * EVENT_BYTES),
+      };
     }
     pyodide.setStdout(streamWriter("stdout"));
     pyodide.setStderr(streamWriter("stderr"));
@@ -229,13 +285,15 @@ const handlers = {
     const FS = pyodide.FS;
     for (const url of msg.pythonURLs) {
       const source = await (await fetch(url)).text();
-      FS.writeFile(`/home/pyodide/${url.slice(url.lastIndexOf("/") + 1)}`, source);
+      const path = `/home/pyodide/${url.slice(url.lastIndexOf("/python/") + 8)}`;
+      FS.mkdirTree(parentOf(path));
+      FS.writeFile(path, source);
     }
     // dewcode's own Python, and all it imports, before any file of the
     // student's can be found: one called numbers.py would be taken for Python's.
     pyodide.runPython("import sys; sys.path.remove(''); sys.path.insert(0, '/home/pyodide')");
     runtime = pyodide.pyimport("dewcode_runtime");
-    runtime.setup(emit, readInput, stoppable, inputFlag && interrupt ? sleep : undefined);
+    runtime.setup.callKwargs(emit, readInput, stoppable, { wait: shared ? sleep : undefined, events, hurried, width });
 
     // The student's work, in memory, from the page.
     const work = msg.work || { entries: [], cwd: WORK, readonly: null };
@@ -250,7 +308,7 @@ const handlers = {
   },
 
   async run(msg) {
-    currentId = msg.id;
+    begin(msg.id);
     const started = performance.now();
     // The notebook as it stands on the page, so code that reads it sees this.
     if (msg.own) {
@@ -277,7 +335,7 @@ const handlers = {
 
   // A control made by interact() changed: call its function again.
   async widget(msg) {
-    currentId = msg.id;
+    begin(msg.id);
     const started = performance.now();
     status("Running");
     const ok = runtime.call_widget(msg.widget, JSON.stringify(msg.values));

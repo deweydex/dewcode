@@ -37,6 +37,7 @@ import types
 import dewcode_canvas as canvas
 import dewcode_modules as modules
 import dewcode_widgets as widgets
+import dewcode_window as window
 from dewcode_hints import hint_for
 from pyodide.code import eval_code_async
 
@@ -45,6 +46,7 @@ _read_input = None    # read_input(prompt) -> str | None   } setup(), before
 _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
 _wait = None          # wait(ms) -> whether Stop ended it  } or None, where it can't
+_aside = False        # whether what runs is nobody's cell, and what a turtle draws in it is shown when it has
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
@@ -62,7 +64,7 @@ db.set_progress_handler(lambda: 0, 100_000)
 user_ns["db"] = db
 
 
-def setup(emit, read_input, stoppable, wait=None) -> None:
+def setup(emit, read_input, stoppable, wait=None, events=None, hurried=None, width=None) -> None:
     global _emit, _read_input, _stoppable, _wait
     _first_path[:] = sys.path
     _emit = emit
@@ -76,7 +78,7 @@ def setup(emit, read_input, stoppable, wait=None) -> None:
     _install_ipython()
     os.environ["MPLBACKEND"] = "Agg"   # figures are drawn to be shown, with no window
     modules.install()
-    canvas.setup(_send)
+    canvas.setup(_send, _Page(events, hurried, width))
     widgets.setup(send=_send, display=display, report=_report, show_pictures=_show_pictures)
     widgets.install()
 
@@ -332,6 +334,38 @@ def _input(prompt: str = "") -> str:
     return str(answer)
 
 
+class _Page(window.Page):
+    """How a turtle's window waits, and hears of keys and clicks (engine/worker.js)."""
+
+    def __init__(self, events, hurried, width):
+        self._events, self._hurried, self._width = events, hurried, width
+
+    def wait(self, ms):
+        _flush_stdout()
+        if _wait is None:
+            super().wait(ms)
+        elif _wait(ms):
+            raise KeyboardInterrupt
+
+    def events(self, ms):
+        if ms:
+            _flush_stdout()
+        told = self._events and self._events(ms)
+        if told is None:
+            return None
+        if told == "\x03":
+            raise KeyboardInterrupt
+        return [json.loads(line) for line in told.splitlines()]
+
+    def in_a_hurry(self):
+        # A slider is to be seen to answer.
+        return _aside or widgets.current_target() is not None or bool(self._hurried and self._hurried())
+
+    def width(self, words, font):
+        css = f'{"italic " * font["italic"]}{"bold " * font["bold"]}{font["size"]}px "{font["name"]}", sans-serif'
+        return self._width(words, css) if self._width else super().width(words, font)
+
+
 def _sleep(seconds, /) -> None:
     """time.sleep(). Pyodide's own hands the wait to the browser, and a Stop
     pressed meanwhile is taken by what tidies up after the wait: Python calls
@@ -423,16 +457,21 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     if not is_file:   # a .py file is Python and nothing else
         code = _without_magics(code)
-    if not filename.startswith("<shell"):   # a line there goes on with the drawing
-        canvas.begin()
+    goes_on = filename.startswith("<shell")   # a line there goes on with the drawing
+    canvas.begin(goes_on)
     try:
         with _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
     except BaseException as exc:
         _show_pictures()
+        if isinstance(exc, KeyboardInterrupt) and canvas.listening():
+            return True   # Stop is how a program that listens ends, as shutting its window is elsewhere
         _report(exc)
         return False
     _show_pictures()
+    if canvas.unheard() and not goes_on:
+        _send("note", {"text": "This code asks to hear of keys, clicks or a timer, but it has ended. "
+                               "With turtle.done() as its last line, it goes on listening until you press Stop."})
     if not is_file and result is not None:
         user_ns["_"] = result
         # interact(f, ...) on the last line gives back f, which Jupyter shows as
@@ -461,7 +500,7 @@ def _start_afresh() -> None:
     user_ns.update({"__name__": "__main__", "__builtins__": builtins})
     modules.forget()
     widgets.forget()
-    sys.modules.pop("turtle", None)   # with what it was told of colours and angles
+    canvas.forget()
     os.chdir(_placed)
     sys.path[:] = _first_path
     random.seed()
@@ -476,12 +515,14 @@ async def run_aside(code: str, filename: str) -> bool:
     """Run a cell that isn't the notebook's (the band's under the mark), in
     names of its own: the notebook's cells see nothing it made, nor it theirs.
     """
-    global user_ns
+    global user_ns, _aside
     notebook_ns, user_ns = user_ns, {"__name__": "__main__", "__builtins__": builtins}
+    _aside = True
     try:
         return await run_cell(code, filename)
     finally:
         user_ns = notebook_ns
+        _aside = False
 
 
 def call_widget(widget_id: int, values_json: str) -> bool:

@@ -14,7 +14,7 @@
 // files        what Python starts with, and
 // onChanges    what the code changed in My work, as in app/engine.js
 // runButton    the bar's Run, which gives its place to Stop while code runs
-// viewOf(cell) where it is drawn, { output, root, showState }, or undefined
+// viewOf(cell) where it is drawn, { output, root, showState }, or undefined.
 // shell        { note, paths, apart }: the words over an empty shell, its paths,
 //              and whether the page has it apart from the panel
 // again        starts Python again and runs everything, or null
@@ -120,7 +120,6 @@ export function codeRunner({
     const output = keepOutput(cell.outputs, o);
     const container = outputOf(cell);
     if (container) showOutput(container, output, cell);
-    if (o.drawing) canvas.hold(container?.lastElementChild);
   }
 
   // The canvas hears of a drawing first. Gives whether that was all it was
@@ -128,12 +127,16 @@ export function codeRunner({
   const canvas = canvasPane({
     insert: (code) => insertExample({ code, lang: "python", block: true }),
     more: () => panel().openReference("python", null, "Drawing with a turtle"),
+    tell: (event) => engine.tell(event),
+    hurry: (on) => engine.hurry(on),
   });
   function drawn(o, cell) {
-    if (o.drawing) canvas.finished(o.data["text/plain"]);
+    if (o.drawing) canvas.pictured(o.data["text/plain"]);
     if (o.type !== "draw") return false;
     // The canvas opening would hide the panel's shell while the student types there.
     if (o.new && (apart || !cell.output)) panel().offer("canvas");
+    // And code that waits for a key or a click can't go on without it.
+    if (o.hears && o.widget == null && !canvas.inSight()) panel().open("canvas");
     canvas.take(o, cell);
     return true;
   }
@@ -166,6 +169,7 @@ export function codeRunner({
   const controls = interactControls({
     call: async (id, values, cell, onOutput) => {
       const result = await engine.callWidget(id, values, { ...hears(cell), onOutput: (o) => { if (!drawn(o, cell)) onOutput(o); } });
+      canvas.ended();
       sayOldModules(cell, result.oldModules);
       return result;
     },
@@ -195,12 +199,15 @@ export function codeRunner({
     cell.outputs = [];
     output.replaceChildren();
     root.classList.remove("failed");
+    const lasts = setTimeout(() => viewOf(cell)?.showState(true), 400);   // most code is done sooner, and the words would only flash
     let result;
     try {
       result = await begin(hears(cell));
     } finally {
       running = false;
+      clearTimeout(lasts);
       syncStop();
+      canvas.ended();
     }
     if (result.neverRan) {   // what it showed before still stands
       cell.outputs = outputs;
@@ -209,7 +216,7 @@ export function codeRunner({
       neverRan();
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
     else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
-    viewOf(cell)?.showState();
+    viewOf(cell)?.showState(false);
     sayOldModules(cell, result.oldModules);
     return result;
   }
@@ -228,11 +235,11 @@ export function codeRunner({
       linesRunning--;
       running = linesRunning > 0;
       syncStop();
+      canvas.ended();
     }
   }
 
   function stop() {
-    canvas.skip();
     onStop();
     engine.stop();
   }

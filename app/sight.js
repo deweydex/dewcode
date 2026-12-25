@@ -18,6 +18,9 @@ export function moved({ x, y, scale }, times, from = [0, 0], to = from) {
   return { x: x + from[0] / scale - to[0] / next, y: y - from[1] / scale + to[1] / next, scale: next };
 }
 
+// The place that is at a point of the canvas.
+export const placeAt = ({ x, y, scale }, [across, down]) => [x + across / scale, y - down / scale];
+
 // How near a view is, in words. 100% is a step to a px.
 export function nearness(scale) {
   const percent = scale * 100;

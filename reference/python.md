@@ -447,7 +447,7 @@ pets.sort_values("age", ascending=False)
 
 ## Drawing with a turtle
 
-A turtle walks where your code tells it to, and its pen leaves a line behind. The drawing appears in the **Canvas**, on the right. The numbers along its edges count the turtle's steps. To look closer, press **+** or hold Ctrl and turn the mouse's wheel, and drag to move around.
+A turtle walks where your code tells it to, and its pen leaves a line behind. The drawing appears in the **Canvas**, on the right. This is the `turtle` that comes with Python, so the same code draws the same picture on any computer. The numbers along its edges count the turtle's steps. To look closer, press **+** or hold Ctrl and turn the mouse's wheel, and drag to move around.
 
 ### A shape
 `forward()` walks and `left()` turns, in degrees. A square turns four times by 90. What would you change for a triangle?
@@ -507,7 +507,7 @@ turtle.write("The sun", align="center", font=("Arial", 16, "bold"))
 ```
 
 ### How fast to draw
-`speed()` goes from 1, slow, to 10, fast. `speed(0)` shows the drawing at once.
+`speed()` goes from 1, slow, to 10, fast. With `speed(0)` the turtle doesn't walk, and each line appears whole. **Skip to the end**, under the Canvas, shows the drawing without the wait.
 ```python
 import turtle
 
@@ -542,6 +542,57 @@ for step in range(36):
     ann.left(10)
     ben.forward(10)
     ben.right(10)
+```
+
+### Keys
+`onkeypress()` runs a function each time you press a key: first the function's name, without brackets, and then the key's. `listen()` starts to listen, and `done()` keeps the code running until you press **Stop**. Which other keys could you use? `"space"`, `"Return"` and letters all work.
+```python norun
+import turtle
+
+def walk():
+    turtle.forward(20)
+
+def turn():
+    turtle.left(30)
+
+turtle.onkeypress(walk, "Up")
+turtle.onkeypress(turn, "Left")
+turtle.listen()
+turtle.done()
+```
+
+### Clicks
+`onscreenclick()` runs a function each time you click the drawing, and gives it the place you clicked.
+```python norun
+import turtle
+
+def leave_a_dot(x, y):
+    turtle.goto(x, y)
+    turtle.dot(20, "tomato")
+
+turtle.onscreenclick(leave_a_dot)
+turtle.done()
+```
+
+### An animation
+`tracer(0)` has the turtle draw out of sight, and `update()` shows what there is. `ontimer()` runs a function after a wait, in thousandths of a second. Here the function asks for itself again, so the square goes on turning.
+```python norun
+import turtle
+
+turtle.tracer(0)
+turtle.hideturtle()
+
+def draw_the_next_square():
+    turtle.clear()
+    for side in range(4):
+        turtle.forward(100)
+        turtle.left(90)
+    turtle.left(3)
+    turtle.update()
+    turtle.ontimer(draw_the_next_square, 40)
+
+draw_the_next_square()
+turtle.done()
 ```
 
 ## Charts with matplotlib

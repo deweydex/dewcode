@@ -87,9 +87,10 @@ def test_the_python_examples_run(page):
                 for name in ("python.md", "sql.md")
                 for title, x in examples(name, "python") if "norun" not in x["flags"]]
     assert len(runnable) > 30
+    page.emulate_media(reduced_motion="reduce")   # nobody is watching the turtle
     new_notebook(page)
     code = (
-        "import json, pandas, matplotlib.pyplot as plt\n"   # here, since an import inside exec() loads nothing
+        "import json, pandas, turtle, matplotlib.pyplot as plt\n"   # here, since an import inside exec() loads nothing
         f"examples = json.loads({json.dumps(json.dumps(runnable))})\n"
         "failed = []\n"
         "for title, source in examples:\n"
@@ -99,6 +100,7 @@ def test_the_python_examples_run(page):
         "    except Exception as exc:\n"
         "        failed.append(f'{title}: {type(exc).__name__}: {exc}')\n"
         "    plt.close('all')\n"
+        "    turtle.resetscreen(); turtle.mode('standard')\n"   # a cell starts a new drawing, and here they share one
         "print('FAILED', failed)\n"
     )
     cell = run(page, add_cell(page, "python", code), timeout=PYTHON_START)
