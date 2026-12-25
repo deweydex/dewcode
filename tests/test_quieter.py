@@ -2,7 +2,7 @@
 the notebook's name as its title, what Run's row says about a cell, the
 cell's ⋯ menu, a Web cell's tabs, and the Cells settings."""
 
-from helpers import add_cell, new_notebook, open_settings, run, shown
+from helpers import add_cell, new_notebook, open_settings, run
 from playwright.sync_api import expect
 
 SLOW = "new Promise((r) => setTimeout(() => r('done'), 1500))"
