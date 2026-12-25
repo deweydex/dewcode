@@ -293,6 +293,9 @@ RULES = [
     (IndexError, r"^pop from empty", "The list is empty, so there is nothing to take out of it."),
     (KeyError, "", "That key isn't there. For a pandas table, check the column's exact name with "
                    "df.columns; for a dictionary, with d.keys()."),
+    (Exception, r"^bad color",   # the turtle's
+     "The turtle doesn't know that colour. Try a name such as 'teal' or 'orange', or a code such as "
+     "'#2a7f62' from Colours in the Reference."),
     (ZeroDivisionError, "", "A number was divided by zero somewhere on this line."),
     (RecursionError, "", "A function went on calling itself and never stopped. It needs a case in which it returns without calling itself."),
 

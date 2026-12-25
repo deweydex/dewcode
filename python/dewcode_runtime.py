@@ -23,15 +23,18 @@ import importlib.util
 import io
 import json
 import linecache
+import operator
 import os
 import random
 import re
 import shlex
 import sqlite3
 import sys
+import time
 import traceback
 import types
 
+import dewcode_canvas as canvas
 import dewcode_modules as modules
 import dewcode_widgets as widgets
 from dewcode_hints import hint_for
@@ -41,6 +44,7 @@ _emit = None          # emit(kind, json_text)            } what the page gives
 _read_input = None    # read_input(prompt) -> str | None   } setup(), before
 _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
+_wait = None          # wait(ms) -> whether Stop ended it  } or None, where it can't
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _told = False         # whether the page was last told of a changed module
 _placed = None        # the folder code runs in, first on sys.path
@@ -59,18 +63,22 @@ db.set_progress_handler(lambda: 0, 100_000)
 user_ns["db"] = db
 
 
-def setup(emit, read_input, stoppable) -> None:
-    global _emit, _read_input, _stoppable
+def setup(emit, read_input, stoppable, wait=None) -> None:
+    global _emit, _read_input, _stoppable, _wait
     _first_path[:] = sys.path
     _emit = emit
     _read_input = read_input
     _stoppable = stoppable
+    _wait = wait
+    if wait is not None:
+        time.sleep = _sleep
     builtins.input = _input
     builtins.display = display
     _install_ipython()
     os.environ["MPLBACKEND"] = "Agg"   # figures are drawn to be shown, with no window
     modules.install()
-    widgets.setup(send=_send, display=display, report=_report, show_figures=_show_figures)
+    canvas.setup(_send)
+    widgets.setup(send=_send, display=display, report=_report, show_pictures=_show_pictures)
     widgets.install()
 
 
@@ -301,10 +309,18 @@ def _show_figures() -> None:
     plt.close("all")
 
 
-# ---------------------------------------------------------------- input()
+def _show_pictures() -> None:
+    """What code drew and hasn't shown, now that it has run: charts, and what a turtle drew."""
+    _show_figures()
+    _flush_stdout()
+    canvas.show()
+
+
+# ---------------------------------------------------------------- input() and time.sleep()
 
 def _input(prompt: str = "") -> str:
     _flush_stdout()
+    canvas.keep_up()
     answer = _read_input(str(prompt))
     if answer is None:
         raise RuntimeError(
@@ -315,6 +331,20 @@ def _input(prompt: str = "") -> str:
     if answer == "\x03":
         raise KeyboardInterrupt
     return str(answer)
+
+
+def _sleep(seconds, /) -> None:
+    """time.sleep(). Pyodide's own hands the wait to the browser, and a Stop
+    pressed meanwhile is taken by what tidies up after the wait: Python calls
+    it an exception ignored, and the student's code runs on."""
+    if not isinstance(seconds, float):
+        seconds = operator.index(seconds)   # which says what Python's says, of a str
+    if not seconds >= 0:
+        raise ValueError("sleep length must be non-negative")
+    _flush_stdout()
+    canvas.keep_up()
+    if _wait(seconds * 1000):
+        raise KeyboardInterrupt
 
 
 def _flush_stdout() -> None:
@@ -417,14 +447,16 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     if not is_file:   # a .py file is Python and nothing else
         code = _without_magics(code)
+    if not filename.startswith("<shell"):   # a line there goes on with the drawing
+        canvas.begin()
     try:
         with _telling_modules(code), _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
     except BaseException as exc:
-        _show_figures()
+        _show_pictures()
         _report(exc)
         return False
-    _show_figures()
+    _show_pictures()
     if not is_file and result is not None:
         user_ns["_"] = result
         # interact(f, ...) on the last line gives back f, which Jupyter shows as
@@ -453,6 +485,7 @@ def _start_afresh() -> None:
     user_ns.update({"__name__": "__main__", "__builtins__": builtins})
     modules.forget()
     widgets.forget()
+    sys.modules.pop("turtle", None)   # with what it was told of colours and angles
     os.chdir(_placed)
     sys.path[:] = _first_path
     random.seed()
@@ -564,6 +597,8 @@ def variables() -> str:
     for name, value in list(user_ns.items()):
         if name.startswith("_") or name in ("db",) or isinstance(value, types.ModuleType):
             continue
+        if callable(value) and getattr(value, "__module__", None) == "turtle":
+            continue   # from turtle import * brings a hundred of them
         rows.append({"name": name, "type": type(value).__name__, "value": _summary(value)})
     rows.sort(key=lambda r: r["name"].lower())
     return json.dumps(rows)
@@ -583,6 +618,9 @@ def _summary(value) -> str:
             return _count(len(value), "value")
         if kind == "ndarray":
             return f"shape {value.shape}, {value.dtype}"
+        if kind == "Turtle" and type(value).__module__ == "turtle":
+            x, y = value.position()
+            return f"at ({x:.0f}, {y:.0f}), facing {value.heading():.0f}"
         if isinstance(value, (list, tuple, set, frozenset, dict)):
             text = repr(value)
             return f"{_count(len(value), 'item')}: " + (text if len(text) <= 60 else text[:57] + "…")

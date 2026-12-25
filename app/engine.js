@@ -26,7 +26,7 @@
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
 const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
-const PYTHON_URLS = ["dewcode_widgets.py", "dewcode_modules.py", "dewcode_hints.py", "dewcode_runtime.py"]
+const PYTHON_URLS = ["dewcode_canvas.py", "turtle.py", "dewcode_widgets.py", "dewcode_modules.py", "dewcode_hints.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 // What a student is told when Python could not start.

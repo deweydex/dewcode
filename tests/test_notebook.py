@@ -12,6 +12,7 @@ from helpers import (
     output,
     restart_python,
     run,
+    set_code,
     shown,
 )
 from mywork import add_files, item, row_menu, tree
@@ -195,6 +196,29 @@ def test_a_running_cell_prints_asks_and_stops(page):
 
 
 @needs_python
+def test_stop_ends_code_that_is_sleeping(page):
+    new_notebook(page)
+    run(page, add_cell(page, "python", "import time\nkept = 7"))
+    stop = page.get_by_role("button", name="Stop")
+    cell = add_cell(page, "python", "")
+    # One long sleep, one short sleep after another, and a sleep inside a try.
+    for code in ("time.sleep(60)", "while True:\n    print('.', end='')\n    time.sleep(0.02)",
+                 "while True:\n    try:\n        time.sleep(0.5)\n    except Exception:\n        pass"):
+        set_code(page, cell.locator(".cm-content"), "print('begun')\n" + code)
+        cell.locator(".run-button").click()
+        expect(cell.locator(".output")).to_contain_text("begun")   # printed before the wait is over
+        page.wait_for_timeout(300)
+        stop.click()
+        expect(cell.locator(".output .error")).to_have_text("Stopped.", timeout=1500)
+        expect(stop).to_be_hidden()
+        assert "ignored" not in output(cell)
+    # It is the same Python, and a sleep nobody stops is as long as it says.
+    set_code(page, cell.locator(".cm-content"), "began = time.time()\ntime.sleep(0.5)\nprint(kept, 0.5 <= time.time() - began < 0.9)")
+    assert output(run(page, cell)).strip() == "7 True"
+    assert page.errors == []
+
+
+@needs_python
 def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path):
     # A school's network can block the site Python comes from.
     page.context.route("**/pyodide/**", lambda route: route.abort())
@@ -338,7 +362,8 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
 
 def shared_notebook(page):
     """A notebook called Shared one, opened from its link as somebody else would:
-    the notebook it was made from is deleted first. Returns the link."""
+    the notebook it was made from is deleted first. Deleting it opens the Tour,
+    which can be waiting behind, hidden. Returns the link."""
     new_notebook(page)
     page.locator(".nb-name:visible").fill("Shared one")
     add_cell(page, "javascript", "console.log('from a link')")
@@ -434,15 +459,17 @@ def test_an_address_asked_for_twice_opens_one_page(page):
     page.evaluate("(link) => { location.hash = '#/about'; location.hash = '#/tour'; location.hash = new URL(link).hash; }", link)
     expect(banner(page)).to_be_visible()
     page.wait_for_timeout(500)   # longer than a second page takes to open
-    # A page left open behind the one on show would keep a Python of its own.
-    # The page before this one takes a moment to stop its Python.
-    def pythons():
-        return sum(worker.url.endswith("engine/worker.js") for worker in page.workers)
+    assert page.evaluate("[...document.querySelectorAll('.nb-name')].filter((name) => name.value === 'Shared one').length") == 1
+    # A page left open and out of sight of dewcode would keep a Python of its
+    # own: there is one for each page dewcode has, the Tour's too if it had
+    # opened. The page before this one takes a moment to stop its Python.
+    def one_for_each_page():
+        return sum(worker.url.endswith("engine/worker.js") for worker in page.workers) == page.locator(".workbench").count()
     for _ in range(50):
-        if pythons() == 1:
+        if one_for_each_page():
             break
         page.wait_for_timeout(100)
-    assert pythons() == 1
+    assert one_for_each_page()
 
 
 def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):

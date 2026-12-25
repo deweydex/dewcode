@@ -6,7 +6,7 @@
 // from a terminal. Python starts when the student begins to write or run, not
 // when they only look.
 //
-//   const program = programView({ id, name, text, save, move, goToLine });
+//   const program = programView({ id, name, text, save, move, goToLine, panel, insertExample });
 //   program.host.append(…the editor…);  body.append(program.root);
 
 import { runState } from "./cellview.js";
@@ -21,7 +21,8 @@ import { el, icon } from "./ui.js";
 // text in My work, where this file's own code finds it. move: puts a file where
 // the code looked for it (app/missing.js). goToLine(n): to line n of the text,
 // counted from 0.
-export function programView({ id, name, text, save, move, goToLine }) {
+// panel() and insertExample: as in app/runner.js.
+export function programView({ id, name, text, save, move, goToLine, panel, insertExample }) {
   // It runs as a cell does, though what it showed isn't kept with the file.
   const file = { kind: "python", get source() { return text(); }, outputs: [] };
   let ran = null;   // the text as it was when it last ran
@@ -52,6 +53,7 @@ export function programView({ id, name, text, save, move, goToLine }) {
     under: (o, container) => (container === output && o.type === "error" ? lineButton(o.text) : null),
     shell: { paths, apart: true, note: "Type a line of Python to try something on the names the file has made. Nothing typed here goes in the file." },
     onRestart: () => { if (file.count) { file.stale = true; state.show(); } },
+    panel, insertExample,
   });
   const { engine, shell } = runner;
   work.usePython(engine, { file: id });

@@ -6,6 +6,7 @@ window the bar keeps to one line, its icons named by their tips. And a long line
 of code fades under its cell's kind."""
 
 from helpers import add_cell, new_notebook
+from mywork import lab, open_file
 from playwright.sync_api import expect
 
 UNDER_THE_TITLE = """() => {
@@ -43,8 +44,7 @@ def test_the_bar_and_the_page_line_up_at_every_width(page):
     page.get_by_role("button", name="Show your notebooks and files").click()
     assert abs((right("#column") - left("#column")) - (right("#panel") - left("#panel"))) <= 1
     assert left(".bar-panel") >= left("#panel") and right(".bar-panel") <= right("#panel") + 1
-    widths = [round(b.bounding_box()["width"]) for b in page.locator(".bar-panel button").all()]
-    assert len(widths) == 3 and max(widths) - min(widths) <= 1
+    assert [b.inner_text() for b in page.locator(".bar-panel button").all()] == ["Canvas", "Python", "Reference", "Settings"]
     page.locator(".bar-panel").get_by_role("button", name="Reference", exact=True).click()
 
     # A little too narrow to centre the page beside the column: folding the
@@ -67,6 +67,10 @@ def test_the_bar_and_the_page_line_up_at_every_width(page):
         page.wait_for_timeout(300)
         assert left(".bar-title") >= right(".bar-corner")
         assert right(".bar-tools") <= left(".find")
+    for width in (1366, 1152, 1151, 1024):
+        page.set_viewport_size({"width": width, "height": 730})
+        page.wait_for_timeout(300)
+        assert page.locator(".bar").bounding_box()["height"] < 64 and right(".bar-panel") <= width, width
 
     # Narrow: one line, of icons that say what they are.
     page.set_viewport_size({"width": 760, "height": 800})
@@ -76,6 +80,21 @@ def test_the_bar_and_the_page_line_up_at_every_width(page):
     python.hover()
     expect(page.locator("#dewcode-tip")).to_have_text("Python")
     assert page.errors == []
+
+
+def test_the_panels_buttons_keep_their_places_on_a_page_without_them_all(page):
+    page.set_viewport_size({"width": 1920, "height": 900})
+    lab(page, ("notes.txt", b"Bring a pencil."))
+
+    def places():
+        return {b.get_attribute("data-panel"): round(b.bounding_box()["x"]) for b in page.locator(".bar-panel button:visible").all()}
+    with_all = places()
+    open_file(page, "notes.txt")
+    page.reload()   # opened by itself, and not from the notebook with its Python
+    expect(page.locator(".bar-panel button")).to_have_count(2)
+    alone = places()
+    assert set(with_all) == {"canvas", "python", "reference", "settings"} and set(alone) == {"reference", "settings"}
+    assert alone == {name: with_all[name] for name in alone}
 
 
 def test_the_title_and_run_all_are_in_the_bar_once_the_page_has_scrolled_past_them(page):
