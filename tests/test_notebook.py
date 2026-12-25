@@ -429,20 +429,22 @@ def test_a_shared_notebook_that_cannot_be_kept_says_so(page):
 
 @needs_python
 def test_an_address_asked_for_twice_opens_one_page(page):
-    page.goto("#/about")   # no notebook yet, so none waits behind this one
     link = shared_notebook(page)
     page.evaluate("(link) => { location.hash = '#/about'; location.hash = '#/tour'; location.hash = new URL(link).hash; }", link)
     expect(banner(page)).to_be_visible()
     page.wait_for_timeout(500)   # longer than a second page takes to open
-    # A page left open behind the one on show would keep a Python of its own.
-    # The page before this one takes a moment to stop its Python.
+    names = page.locator(".workbench .nb-name").evaluate_all("(all) => all.map((name) => name.value)")
+    assert names.count("Shared one") == 1
+    # A page left open but not kept would hold a Python of its own, so there
+    # are as many Pythons as notebooks: this one, and the Tour if it opened
+    # before the link did. A page takes a moment to stop its Python.
     def pythons():
         return sum(worker.url.endswith("engine/worker.js") for worker in page.workers)
     for _ in range(50):
-        if pythons() == 1:
+        if pythons() == len(names):
             break
         page.wait_for_timeout(100)
-    assert pythons() == 1
+    assert pythons() == len(names)
 
 
 def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
