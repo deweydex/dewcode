@@ -552,14 +552,13 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .run-group { display: inline-flex; align-items: stretch; }
 .run-button {
   display: inline-flex; align-items: center; gap: 0.35em; font: inherit; font-weight: 700;
-  color: color-mix(in srgb, var(--accent) 70%, var(--paper)); background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 0.2em 0.35em;
+  color: var(--accent); background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 0.2em 0.35em;
 }
 .run-button .icon { width: 1.25rem; height: 1.25rem; }
 .run-button .icon path { fill: none; stroke-width: 1.6; }
 .run-button:hover { color: var(--accent); background: var(--paper-sunk); }
-.cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-:root[data-run-word="on"] .cell:not(.current) .run-button { color: var(--accent); }
-:root[data-run-word="on"] .cell:not(.current) .run-word { position: static; width: auto; height: auto; clip: auto; }
+:root[data-run-word="off"] .cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-run-word="off"] .cell:not(.current) .run-button:not(:hover) { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); }
 .page-waits .run-button, .cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
 .page-waits .run-button .icon, .cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
 .page-waits .run-button .icon path, .cell.current .run-button .icon path { fill: currentColor; }
@@ -612,6 +611,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-prose h2 { font-size: 1.35rem; margin: 0.8em 0 0.35em; }
 .cell-prose h3 { font-size: 1.1rem; margin: 0.8em 0 0.3em; }
 .cell-prose code { background: var(--paper-sunk); padding: 0.05em 0.3em; border-radius: 4px; }
+/* A word with a note in the Reference, <dfn> in a tutorial's Markdown: drawn as
+   if with a marker pen. It isn't a link, so it doesn't look like one. */
+.cell-prose dfn { font-style: normal; background: linear-gradient(transparent 58%, color-mix(in srgb, var(--mark) 26%, transparent) 58%); padding: 0 0.1em; }
+.cell-prose dfn code { background: none; padding: 0; }
 .cell-prose pre { background: var(--paper-sunk); padding: 0.6rem 0.8rem; border-radius: var(--radius); overflow-x: auto; }
 .cell-prose pre code { background: none; padding: 0; }
 /* One hairline under each row, a stronger one under the headings. A pandas
@@ -688,19 +691,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .output .error .missing button { font-size: 0.85rem; padding: 0.2em 0.6em; border: 1px solid var(--rule-strong); }
 .output img { max-width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; }
 .output .note { color: var(--pencil); font-size: 0.85rem; font-family: var(--font-body); }
+.output .old-modules { color: var(--ink); }
+.output .old-modules code { font-family: var(--font-code); }
 .output .input-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
 .output .input-row input { font: inherit; font-family: var(--font-code); padding: 0.3em 0.5em; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
-
-/* A module changed since Python read it: said between Run and the output, in the
-   rust of Changed since it ran. */
-.module-notice > div {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin: 0.35rem 0 0.2rem; padding: 0.45rem 0.75rem;
-  background: color-mix(in srgb, var(--mark) 9%, var(--paper)); border-left: 3px solid var(--mark); border-radius: 0 var(--radius) var(--radius) 0;
-  font-size: 0.88rem; line-height: 1.5;
-}
-.module-notice p { margin: 0; flex: 1 1 20rem; }
-.module-notice code { font-family: var(--font-code); font-size: 0.92em; overflow-wrap: anywhere; }
-.module-notice button { font-size: 0.85rem; padding: 0.25em 0.7em; border: 1px solid var(--rule-strong); background: var(--paper); }
 
 /* interact(): one row per control, name | control | value, ruled off from what
    the function shows below. The value is in the code face so its width holds
@@ -905,7 +899,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -1133,28 +1127,12 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .page-body td code { overflow-wrap: anywhere; }
 .about-page .ref-code { font-size: 0.86rem; }
 
-/* What dewcode can do: the words, and the clip beside them. */
-.about-page[data-page="features"] { max-width: 63rem; container-type: inline-size; }
-.clips-how { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 1rem; font-size: 0.95rem; }
-
-.clips-how input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
-.clips-offline { background: var(--accent-wash); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
-.clips-offline:empty { display: none; }
-.feature { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 0 1.8rem; padding: 1.2rem 0; border-top: 1px solid var(--rule); }
-.feature h3 { margin: 0 0 0.35rem; font-size: 1.12rem; line-height: 1.3; }
-.feature p { margin: 0 0 0.6rem; line-height: 1.5; }
-.feature-try { display: flex; flex-direction: column; align-items: start; gap: 0.25rem; font-size: 0.95rem; }
-.clip { position: relative; margin: 0; aspect-ratio: 700 / 440; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; background: var(--paper-sunk); align-self: start; }
-.clip img, .clip video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* The clips are filmed in the light theme: less of a glare on a dark page. */
-:root[data-theme="dark"] .clip :is(img, video) { filter: brightness(0.82); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clip :is(img, video) { filter: brightness(0.82); } }
-.clip p { padding: 1rem; color: var(--pencil); }
-.clip button { position: absolute; right: 0.5rem; bottom: 0.5rem; font-size: 0.85rem; padding: 0.25em 0.7em; background: var(--paper); }
-@container (max-width: 50rem) {
-  .feature { grid-template-columns: minmax(0, 1fr); }
-  .feature-try { flex-direction: row; flex-wrap: wrap; gap: 0.25rem 1.4rem; }
-}
+/* A short film beside the words it shows. Filmed in the light theme: less of a glare on a dark page. */
+.film { margin: 1rem 0 1.4rem; }
+.film video { display: block; width: 100%; height: auto; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper-sunk); }
+.film figcaption { font-size: 0.9rem; color: var(--pencil); margin-top: 0.4rem; max-width: 40rem; }
+:root[data-theme="dark"] .film video { filter: brightness(0.82); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .film video { filter: brightness(0.82); } }
 @media (max-width: 40rem) {
   .page-body > .links > li { grid-template-columns: 1fr; }
   .page-body table, .page-body tbody, .page-body tr, .page-body td, .page-body tbody th { display: block; border: 0; padding-right: 0; }

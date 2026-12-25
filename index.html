@@ -129,8 +129,13 @@
 <template id="down-arrow-template"><svg class="icon down-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m0 0-5.5-5.5M12 18l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
 
 <template id="teach-template">
-  <h2 id="stores">What dewcode stores, and where</h2>
+  <h2 id="working">How students work in dewcode</h2>
   <p>Students write and run code in notebooks. A notebook is a page made of cells: boxes for code or notes.</p>
+  <figure class="film">
+    <video controls muted playsinline preload="none" width="880" height="552" poster="clips/errors.webp" src="clips/errors.webm" aria-label="A student runs a cell and corrects a mistake"></video>
+    <figcaption>A short, silent film. A student runs a cell, and Python shows an error. The sentence under the error says what to check: the name length has a spelling mistake. The student corrects the name, and the cell runs.</figcaption>
+  </figure>
+  <h2 id="stores">What dewcode stores, and where</h2>
   <p>Everything a student makes stays in the browser, on the computer the student used. There are no accounts, and no server that collects students' work.</p>
   <table>
     <thead><tr><th>What</th><th>Where</th></tr></thead>
@@ -177,6 +182,10 @@
       <tr><th>A link to the notebook</th><td>The notes and the code.</td><td data-label="Left out: ">The output, the pictures in the notes, and the files the code uses. Some apps cut off a link that is over 8,000 characters, so dewcode warns you when a link is long.</td></tr>
     </tbody>
   </table>
+  <figure class="film">
+    <video controls muted playsinline preload="none" width="880" height="552" poster="clips/handout.webp" src="clips/handout.webm" aria-label="A student opens a .zip file from a teacher"></video>
+    <figcaption>A student brings a .zip file into dewcode with Add files…, and opens the notebook in the new folder.</figcaption>
+  </figure>
   <ul>
     <li>To open your file, a student presses <b>+</b> beside My work and chooses <b>Add files…</b>, or drags the file onto the page. A .zip file becomes a new folder at the top of My work.</li>
     <li>To open your link, a student clicks the link. The notebook opens straight away. The first time the student runs or changes something, dewcode saves a copy to the student's My work, and the copy saves itself from then on. A student who opens your link again next week is offered the copy from this week.</li>
@@ -184,6 +193,10 @@
   </ul>
   <h2 id="hand-in">How students hand in work</h2>
   <p>A student presses ⋯ at the top of the notebook, chooses <b>Download or share…</b>, and gets a file to send you in whatever way your school collects work. dewcode doesn't send anything.</p>
+  <figure class="film">
+    <video controls muted playsinline preload="none" width="880" height="552" poster="clips/share.webp" src="clips/share.webm" aria-label="A student makes a file to hand in"></video>
+    <figcaption>A student chooses Download or share…. dewcode finds the files the code uses, and names the .zip file after the student.</figcaption>
+  </figure>
   <ul>
     <li>When the code uses files, dewcode suggests a .zip file of the notebook and the files, and lists the files for the student to check. A student who picked another kind of file last time is offered the same kind again.</li>
     <li>Each student types a name once. From then on, dewcode names every file after the student, the folder and the notebook: <b>Sam Okafor - Week 3 - Lab.zip</b>.</li>
@@ -200,6 +213,10 @@
   <h3>With a folder, in Chrome or Edge</h3>
   <p>The student presses <b>Keep in a folder…</b> at the bottom of the column on the left, and chooses a folder. From then on, dewcode also saves the notebooks in the folder, as ordinary files. Please suggest a folder that every computer can open, such as a OneDrive folder.</p>
   <p>On another computer, or after a computer has been wiped, the student presses <b>Keep in a folder…</b> and chooses the same folder. The notebooks then appear in My work.</p>
+  <figure class="film">
+    <video controls muted playsinline preload="none" width="880" height="552" poster="clips/computer.webp" src="clips/computer.webm" aria-label="A student chooses a folder to keep work in"></video>
+    <figcaption>A student presses Keep in a folder… and chooses a folder.</figcaption>
+  </figure>
   <ul>
     <li>The browser asks for permission to use the folder, and may ask again on another day.</li>
     <li>Any file over 50 MB is left out of My work.</li>
@@ -214,7 +231,7 @@
     <li>Two people can't work in one notebook together. Each person has a separate copy.</li>
     <li>Safari and Firefox can't keep work in a folder on the computer.</li>
     <li>If work was saved only in the browser, and the browser's data is cleared, nobody can bring back the work.</li>
-    <li>Some Python code can't run in a browser: the turtle and tkinter libraries, threads (several jobs running at the same time), and code that starts other programs. Code can read a web address only when the website allows visits from other websites.</li>
+    <li>Some Python code can't run in a browser: the tkinter library, threads (several jobs running at the same time), and code that starts other programs. Code can read a web address only when the website allows visits from other websites.</li>
   </ul>
 </template>
 

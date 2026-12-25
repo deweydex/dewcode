@@ -134,13 +134,20 @@ ellipsis (Rename…) promises a window. Delete is last in every menu.
 **The keyboard.** Everything can be done without a mouse, and no key is the only
 way to do anything.
 
+**Tutorials.** The Tour and the examples teach, so they are friendly and broken
+up: a sentence or two, then steps, a list or a small table, and something to try.
+A word with a note in the Reference is written `<dfn>loop</dfn>`, once, where a
+reader first needs it. dewcode draws it as if with a marker pen, and Jupyter in
+italics. Pages that explain dewcode stay in plain prose.
+
 **Comments.** Say why, and only where a reader would otherwise "fix" it. A reason
 lives beside the code it explains.
 
 ## Things the Checks Hold
 
 - Every address outside dewcode is in `app/config.js`.
-- Every cell of the Tour and the examples runs.
+- Every cell of the Tour and the examples runs, and every word marked in them has
+  a note in the Reference.
 - `vendor/` is built from `vendor-src/`: change that, run `npm ci && npm run build`
   there, and commit both.
 - Colours can be read: light and dark pass WCAG AA, with every accent, and high
