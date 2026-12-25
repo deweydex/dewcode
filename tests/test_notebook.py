@@ -12,8 +12,9 @@ from helpers import (
     output,
     restart_python,
     run,
+    shown,
 )
-from mywork import add_files, item, row_menu
+from mywork import add_files, item, row_menu, tree
 from playwright.sync_api import expect
 
 
@@ -30,6 +31,50 @@ def test_python_cells_share_names_until_python_starts_again(page):
     page.get_by_role("button", name="Restart and run all").click()
     expect(page.locator("#cells .cell-count").last).to_have_text("[3]", timeout=PYTHON_START)
     expect(second.locator(".output")).to_have_text("42")     # x was 41 again, not 100
+
+
+@needs_python
+def test_a_notebook_keeps_its_names_behind_a_page_about_dewcode_and_one_other_notebook(page):
+    def named(name):
+        new_notebook(page)
+        page.locator(".nb-name:visible").fill(name)
+        run(page, add_cell(page, "python", f"here = '{name}'"))
+
+    def says(code):
+        return output(run(page, add_cell(page, "python", code))).strip()
+
+    def back_to(name):
+        tree(page).get_by_role("link", name=name, exact=True).click()
+        expect(page.locator(".nb-name:visible")).to_have_value(name)
+
+    named("One")
+    loop = add_cell(page, "python", "import time\nfor n in range(30):\n    print(n)\n    time.sleep(0.1)")
+    loop.locator(".run-button").click()
+    expect(loop.locator(".output")).to_contain_text("1")
+    page.goto("#/reference")
+    page.get_by_role("link", name="Back to my notebook").click()
+    expect(loop.locator(".output")).to_contain_text("29")    # it went on running meanwhile
+    assert says("here") == "'One'"
+    # Each of two notebooks has its own, and looking something up between them ends neither.
+    named("Two")
+    page.goto("#/about")
+    back_to("One")
+    assert says("here") == "'One'"
+    back_to("Two")
+    assert says("here") == "'Two'"
+    # A third takes the place of the one left longest ago.
+    named("Three")
+    back_to("Two")
+    assert says("here") == "'Two'"
+    back_to("One")
+    assert "NameError" in says("here")
+    # Deleted while it waits, a notebook is not there to go back to.
+    row_menu(page, "Two", "Delete")
+    page.goto("#/about")
+    page.get_by_role("link", name="Back to my notebook").click()
+    expect(page.locator(".nb-name:visible")).to_have_value("One")
+    expect(page.locator(".workbench")).to_have_count(1)
+    assert page.errors == []
 
 
 @needs_python
@@ -62,7 +107,7 @@ def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     code.click()
     page.keyboard.press("End")
     page.keyboard.type("a")
-    page.locator(".nb-name").click()
+    page.locator(".nb-name:visible").click()
     expect(busy.locator(".cell-count")).to_have_text("[2]", timeout=30_000)
     page.wait_for_timeout(300)
     expect(offered).to_have_count(0)
@@ -257,7 +302,7 @@ def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_p
 
 def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_path):
     new_notebook(page)
-    page.locator(".nb-name").fill("Snapshot")
+    page.locator(".nb-name:visible").fill("Snapshot")
     add_cell(page, "text", "## Results\n\nWhat the cells gave: $e^{i\\pi} + 1 = 0$.")
     js = add_cell(page, "javascript", "var total = 2 + 3;\ntotal")
     run(page, js)
@@ -280,7 +325,7 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     assert page.locator(".cell[data-kind=web] iframe").get_attribute("sandbox") == ""
     page.get_by_role("link", name="Open in dewcode to run it").click()
     page.wait_for_selector(".cell")
-    expect(page.locator(".nb-name")).to_have_value("Snapshot")
+    expect(page.locator(".nb-name:visible")).to_have_value("Snapshot")
     expect(page.locator(".cell")).to_have_count(3)
     assert page.errors == []
 
@@ -289,7 +334,7 @@ def shared_notebook(page):
     """A notebook called Shared one, opened from its link as somebody else would:
     the notebook it was made from is deleted first. Returns the link."""
     new_notebook(page)
-    page.locator(".nb-name").fill("Shared one")
+    page.locator(".nb-name:visible").fill("Shared one")
     add_cell(page, "javascript", "console.log('from a link')")
     page.get_by_role("button", name="Download or share").click()
     page.locator("dialog button", has_text="Copy a link").click()
@@ -331,23 +376,23 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
     expect(banner(page)).to_contain_text("You already have a copy")
     banner(page).get_by_role("link", name="Open my copy").click()
     page.wait_for_url("**/#/n/*")
-    expect(page.locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
     expect(item(page, "Shared one")).to_have_count(1)
 
 
 def test_typing_in_a_shared_notebook_keeps_every_letter_and_the_cursor(page):
     shared_notebook(page)
-    expect(page.locator(".saved-note")).to_have_text("Not saved yet")
+    expect(page.locator(".saved-note:visible")).to_have_text("Not saved yet")
     page.locator(".cell .cm-content").click()
     page.keyboard.press("ControlOrMeta+End")
     top = page.locator(".cell").bounding_box()["y"]
     page.keyboard.type("\nlet week = 'typed as the copy was being made'", delay=8)
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     expect(banner(page)).to_contain_text("This is your own copy now.")
     assert page.locator(".cell").bounding_box()["y"] == top   # nothing moved under the typing
     page.keyboard.type(" // and after")
-    expect(page.locator(".saved-note")).to_have_text("Saving…")
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saving…")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     page.reload()
     expect(page.locator(".cell .cm-content")).to_contain_text("let week = 'typed as the copy was being made' // and after")
     expect(item(page, "Shared one")).to_have_count(1)

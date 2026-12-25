@@ -21,7 +21,7 @@ import { dragCell } from "./dragcell.js";
 import { onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu, toast } from "./ui.js";
-import { pageBar, titleBlock } from "./pagetop.js";
+import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
 import { shareBanner } from "./sharebanner.js";
@@ -46,7 +46,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   let current = null;
   let stopAll = false;
   let disposed = false;
-  let resting = false;              // a file is on show in this page's place (rest, below)
+  let resting = false;              // another page is on show, and this one waits (rest, below)
 
   let own = mode === "own";
   let ipynbChanged = false;  // since Python was last given this notebook's .ipynb
@@ -121,7 +121,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
   const area = el("div", { class: "notebook-area" }, cellsRoot);
   // The bar, the column and the browser's tab are this notebook's while it is
-  // on show, and again when it comes back from a file (wake, below).
+  // on show, and again when it comes back (wake, below).
   function takeBar() {
     bar.put({ tools: [runAllButton, runner.stopButton, moreButton], says: runner.statusLine });
     bar.take({ onHeading: goToHeading, onDownload: () => openDownload() });
@@ -163,10 +163,12 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // The Reference opens on the language of the cell being worked on.
   const panel = sidePanel({ own: { python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
-  main.replaceChildren(workbench);
+  putOnShow(main, workbench);
   const javaScript = javaScriptIn(workbench);
   const signInFile = runner.newSign();   // on the page of a file opened from here
   const bar = pageBar({ label: "This notebook", title, area, panel, column });
+
+  const isNothing = () => own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(nb.name);
 
   // Over the cells: what becomes of changes in a notebook that isn't the student's.
   let above = null;
@@ -766,11 +768,14 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     own: () => own && !deleted,
     // Whether code is running, for the folder on the computer (app/folder.js).
     busy: runner.busy,
-    // A file opened from the column shows in this page's place. The notebook
-    // isn't left: it waits, hidden, with its Python alive, its outputs and
-    // its place, and comes back as it was. While it waits, its Stop and its
-    // Python are on the file's page (lent()), and Python hears of every
-    // change to the file (app/work.js).
+    // Whether there is nothing to come back to: it was deleted, or it is a new
+    // notebook left as it was made.
+    isOver: () => deleted || isNothing(),
+    // Another page is on show, and this one waits (main.js says how many do):
+    // hidden, with its Python alive, its outputs and its place, and it comes
+    // back as it was. Code that is running goes on. Python hears of every
+    // change to My work meanwhile (app/work.js), and a file opened from here
+    // has its Stop and its Python on the file's page (lent()).
     rest() {
       at = window.scrollY;
       bar.leave();
@@ -780,11 +785,12 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       runner.pane.againButton.hidden = true;   // it would run cells out of sight
       keeper.flush();
       workbench.hidden = true;
+      cellsRoot.id = "";   // the notebook on show has it
     },
     wake() {
       resting = false;
-      for (const other of [...main.children]) if (other !== workbench) other.remove();
-      workbench.hidden = false;
+      cellsRoot.id = "cells";
+      putOnShow(main, workbench);
       panel.wake();
       runner.pane.againButton.hidden = false;
       takeBar();
@@ -804,11 +810,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       if (disposed) return;
       disposed = true;
       bar.dispose();
-      // A new notebook left as it was made, empty and unnamed, isn't kept:
-      // otherwise every New notebook or first visit would leave one behind.
-      // Otherwise it is saved only if something changed, so that looking at a
-      // notebook doesn't make it the newest.
-      if (own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(nb.name)) {
+      // Nothing isn't kept: otherwise every New notebook would leave one
+      // behind. Anything else is saved only if it changed, so that looking at
+      // a notebook doesn't make it the newest.
+      if (isNothing()) {
         keeper.stop();
         work.forget(nb.id).catch(() => {});
       } else keeper.flush();

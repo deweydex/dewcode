@@ -69,7 +69,7 @@ def test_no_address_leads_to_a_dead_end(page, address, says):
     page.goto(address)
     expect(page.get_by_role("heading", name="Not here")).to_be_visible()
     expect(page.locator("main")).to_contain_text(says)
-    page.get_by_role("link", name="Back to your newest notebook").click()
+    page.get_by_role("link", name="Back to my notebook").click()
     expect(page.locator("#cells .cell").first).to_be_visible()
     assert page.errors == []
 

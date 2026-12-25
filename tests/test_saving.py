@@ -4,7 +4,7 @@ hold for a notebook and for a file. No Python needed, but for one test."""
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
+from helpers import add_cell, new_notebook, output, run, set_code, shown, wait_for_notebook
 from mywork import held, item, lab, open_file, words
 from playwright.sync_api import expect
 
@@ -24,7 +24,7 @@ def full(page, yes):
 
 
 def cells(page):
-    return page.locator("#cells .cell .cm-content")
+    return shown(page).locator(".cell .cm-content")
 
 
 def note(page):
@@ -223,7 +223,7 @@ def test_a_notebook_changed_in_two_tabs_at_once_is_kept_twice(page):
     assert sum(said) == 1
     here = cells(page).first.inner_text()
     copy.click()
-    expect(page.get_by_label("Notebook name")).to_have_value("Lab (other copy)")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab (other copy)")
     assert {here, cells(page).first.inner_text()} == {"from the first", "from the second"}
 
 

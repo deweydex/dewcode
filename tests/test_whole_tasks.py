@@ -17,6 +17,7 @@ from helpers import (
     restart_python,
     run,
     set_code,
+    shown,
     wait_for_notebook,
 )
 from mywork import add_files, item, made, new_folder, open_row, picture, title
@@ -59,10 +60,10 @@ def test_a_first_visit(page):
     # What was typed goes along, and it is no longer a first visit.
     first.get_by_role("button", name="Carry on in my own notebook").click()
     wait_for_notebook(page)
-    expect(page.locator("#cells .cell .cm-content")).to_have_text('name = "Aoife"print("Hello,", name)')
+    expect(shown(page).locator(".cell .cm-content")).to_have_text('name = "Aoife"print("Hello,", name)')
     expect(first).to_be_hidden()
     page.get_by_role("textbox", name="Notebook name").fill("My first notebook")
-    run(page, page.locator(".cell").first)
+    run(page, shown(page).locator(".cell").first)
     run(page, add_cell(page, "python", "len(name)"))
     # The next day, dewcode opens at that notebook, as it was left.
     page.goto("about:blank")
@@ -89,7 +90,7 @@ def test_a_class(page, browser, site_url, tmp_path):
     add_files(page, [str(handout)])
     open_row(page, "Week 3")
     item(page, "Lab").locator(".tree-name").click()
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     run_all(page, "[3]")
     assert "67.5" in output(page.locator(".cell").nth(2))
     answer = page.locator(".cell").nth(3)
@@ -107,7 +108,7 @@ def test_a_class(page, browser, site_url, tmp_path):
         add_files(teacher, [str(path)])
         open_row(teacher, "Sam Okafor - Week 3 - Lab")
         item(teacher, "Lab").locator(".tree-name").click()
-        expect(teacher.locator(".nb-name")).to_have_value("Lab")
+        expect(teacher.locator(".nb-name:visible")).to_have_value("Lab")
         answer = teacher.locator(".cell").nth(3)
         assert output(answer).strip() == "71"
         run_all(teacher, "[3]")
@@ -148,7 +149,7 @@ def test_something_goes_wrong(page):
 
 def test_a_web_page(page, tmp_path):
     new_notebook(page)
-    page.locator(".nb-name").fill("Lab")
+    page.locator(".nb-name:visible").fill("Lab")
     new_folder(page, "images")
     (tmp_path / "cat.png").write_bytes(picture(12, 7))
     add_files(page, [str(tmp_path / "cat.png")], folder="images")

@@ -5,8 +5,7 @@
 //   #/              the newest notebook; on a first visit, the Tour
 //   #/new           a new notebook
 //   #/n/<id>        one of the student's notebooks
-//   #/f/<id>        one of the student's files (app/filepage.js); the notebook
-//                   it was opened from waits behind it, its Python alive
+//   #/f/<id>        one of the student's files (app/filepage.js)
 //   #/start/<file>  a copy of an example, then that copy
 //   #/tour          the Tour, a notebook of how dewcode works (changes not kept)
 //   #/share/<code>  a notebook someone shared (copied to My work when it is run or changed)
@@ -15,6 +14,9 @@
 //   #/teach         for a teacher, or whoever looks after a school's computers
 //   #/about         who made dewcode, where work is kept, licences
 //                   (#/about/privacy opens it at that section)
+//
+// A notebook that is left waits behind the next page for a while (waiting,
+// below), so that its variables and outputs are there on the way back.
 //
 // Everything after # stays in the browser, so the site is a set of static
 // files and a share link is never sent to any server.
@@ -35,7 +37,7 @@ import { introView } from "./intro.js";
 import { PAGES, frame, goToSection, words } from "./pages.js";
 import { aboutPage } from "./about.js";
 import { provide } from "./actions.js";
-import { barPlace } from "./pagetop.js";
+import { barPlace, putOnShow } from "./pagetop.js";
 import { panelButton } from "./panel.js";
 import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
@@ -48,7 +50,7 @@ import { earlierCopy, rememberCopy } from "./sharebanner.js";
 
 const main = document.getElementById("main");
 let open = null;      // the page on show: a notebook's or a file's
-let resting = null;   // while a file is on show, the notebook it was opened from: { page, hash, id, name }
+let waiting = [];     // the notebooks left and not yet let go, the last one left first: { page, hash, id, name }
 let examples = [];
 let column = null;
 let intro = null;
@@ -101,7 +103,8 @@ async function makeOwnCopy(notebook) {
 function nowOwn(nb, code) {
   rememberCopy(code, nb.id);
   const address = `#/n/${nb.id}`;
-  if (resting?.page.notebook === nb) Object.assign(resting, { hash: address, id: nb.id });
+  const itself = waiting.find((one) => one.page.notebook === nb);
+  if (itself) Object.assign(itself, { hash: address, id: nb.id });
   if (open?.notebook !== nb) return;
   history.replaceState(null, "", address);
   shownAt = address;
@@ -127,28 +130,25 @@ function plainBar(name = "") {
 }
 function openSettings() { go("#/", (page) => page.openPanel("settings")); }
 
-function letRestGo() {
-  resting?.page.dispose();
-  resting = null;
-}
-
 function showNotFound(text) {
-  letRestGo();
   plainBar();
   column.show(location.hash);
-  main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your newest notebook"))));
+  putOnShow(main, el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to my notebook"))));
 }
+
+// Which page about dewcode is on show, if one is.
+const aboutOnShow = () => main.querySelector(":scope > [data-page]")?.dataset.page;
 
 // A page about dewcode, in the frame they share (pages.js), at one of its
 // sections if the address names one.
 function renderPage(id, section, { title, lede, body, sections }) {
-  if (main.firstElementChild?.dataset.page !== id) {
+  if (aboutOnShow() !== id) {
     plainBar(title);
     column.show(`#/${id}`);
     document.title = `${title} · dewcode`;
     const made = body();
     leavePage = made.leave;
-    main.replaceChildren(frame(id, { lede, body: made.body || made, sections }));
+    putOnShow(main, frame(id, { lede, body: made.body || made, sections }));
   }
   goToSection(main, section);
 }
@@ -165,9 +165,11 @@ const PAGE_BODIES = {
   about: { body: aboutPage, lede: "Who made dewcode, where your work is saved, and what happens to your information." },
 };
 
-// The notebook opened or changed last in this browser, or the Tour when there
-// is none: on a first visit, under the intro with its cell to try (intro.js).
+// The notebook just left, if one waits. Otherwise the one opened or changed
+// last in this browser, or the Tour when there is none: on a first visit,
+// under the intro with its cell to try (intro.js).
 async function newest() {
+  if (waiting.length) return waiting[0].hash;
   await work.ready().catch(() => {});
   const list = work.tree.notebooks().sort((a, b) => Math.max(b.opened || 0, b.updated) - Math.max(a.opened || 0, a.updated));
   return list.length ? `#/n/${list[0].id}` : "#/tour";
@@ -193,7 +195,7 @@ async function route() {
   const visit = newVisit();
   const [head, ...rest] = visit.address.replace(/^#\/?/, "").split("/");
   const arg = rest.join("/");
-  if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
+  if (aboutOnShow() !== head) { leavePage?.(); leavePage = null; }
   const saved = putAway({ forFile: head === "f" });
   window.scrollTo(0, 0);
 
@@ -206,28 +208,46 @@ async function route() {
     return;
   }
   const page = PAGES.find((p) => p.id === head);
-  if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
+  if (page) { renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "f") { await showFile(arg, visit, saved); return; }
   document.body.classList.add("on-notebook");
-  if (resting?.hash === visit.address) await comeBack(visit, saved);
+  if (waiting.some((one) => one.hash === visit.address)) await comeBack(visit, saved);
   else await showNotebook(head, arg, visit);
 }
 
-// The page on show steps aside for the next. A notebook left for a file isn't
-// over: it waits behind the file, so its names and outputs are there when the
-// student comes back. Losing them for a look at a file would teach students
-// not to look. Only one waits, as each holds a Python of its own. Gives a
+// How many notebooks have their Python alive, the one on show among them. Each
+// takes about 100 MB of memory, and nearly twice that once it has pandas.
+const ALIVE = 2;
+
+// Lets go of the notebooks that wait and are such as test() says, and of those
+// left longest ago until only so many wait. Their variables are gone then.
+function letGoOf(test) {
+  const going = waiting.filter(test);
+  waiting = waiting.filter((one) => !going.includes(one));
+  for (const { page } of going) page.dispose();
+}
+const letGoDownTo = (most) => letGoOf((one) => waiting.indexOf(one) >= most);
+
+// The page on show steps aside for the next. A notebook isn't over when it is
+// left: it waits, so its variables and outputs are there when the student
+// comes back. Losing them for a look at a file, the Reference or another
+// notebook would teach students not to look. One with nothing to come back to
+// waits only behind a file, which may be what its code is to be about. Gives a
 // promise, once a file that was being written in is saved.
 function putAway({ forFile }) {
   const leaving = open;
   open = null;
   intro.notebook(null);
   document.body.classList.remove("on-notebook");
-  if (!forFile || !leaving?.rest) return leaving?.dispose();
-  const { name } = leaving.lent();
-  leaving.rest();
-  resting = { page: leaving, hash: shownAt, id: leaving.own() ? leaving.notebook.id : null, name };
-  return null;
+  const saved = leaving && !leaving.rest ? leaving.dispose() : null;
+  if (leaving?.rest) {
+    const { name } = leaving.lent();
+    leaving.rest();
+    waiting.unshift({ page: leaving, hash: shownAt, id: leaving.own() ? leaving.notebook.id : null, name });
+  }
+  if (!forFile) letGoOf(({ page }) => page.isOver());
+  letGoDownTo(ALIVE);
+  return saved;
 }
 
 // ---------------------------------------------------------------- a new notebook
@@ -275,7 +295,7 @@ const NOTEBOOK_AT = {
 };
 
 async function showNotebook(head, arg, visit) {
-  letRestGo();
+  letGoDownTo(ALIVE - 1);
   keepForOffline({ python: true });
   const found = Object.hasOwn(NOTEBOOK_AT, head) ? await NOTEBOOK_AT[head](arg) : "dewcode has no page at this address.";
   if (!visit.goesOn()) return;
@@ -285,13 +305,14 @@ async function showNotebook(head, arg, visit) {
   nowOnShow(openNotebook({ main, column, examples, onCopy: makeOwnCopy, ...found }), visit);
 }
 
-// Back from a file to the notebook that waited behind it. What was typed in
-// the file is saved first, so that the next cell run here has it.
+// Back to a notebook that waited. What was typed in a file meanwhile is saved
+// first, so that the next cell run here has it.
 async function comeBack(visit, saved) {
   await saved;
-  if (!visit.goesOn() || !resting) return;
-  const { page, id, name } = resting;
-  resting = null;
+  const back = waiting.find((one) => one.hash === visit.address);
+  if (!visit.goesOn() || !back) return;
+  waiting = waiting.filter((one) => one !== back);
+  const { page, id, name } = back;
   column.show(visit.address, { shared: visit.address.startsWith("#/share/") ? { name } : null });
   if (id) work.markOpened(id);
   page.wake();
@@ -318,7 +339,9 @@ async function showFile(id, visit, saved) {
   const bytes = unsaved?.bytes || (isLive(item) ? await getContent(id).catch(() => null) : null);
   if (!visit.goesOn()) return;
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
-  const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
+  // The notebook left last is the one the file was opened from.
+  const [last] = waiting;
+  const from = last ? { id: last.id, hash: last.hash, ...last.page.lent() } : null;
   column.show(visit.address, { from });
   nowOnShow(openFile({
     main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from,
@@ -385,15 +408,15 @@ window.addEventListener("hashchange", async () => {
 });
 // "#main" is a place on this page and not an address of dewcode's.
 document.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
-// The notebook behind a file was deleted, or its folder was; once its own page
-// has heard, it goes.
+// A notebook that waits was deleted, or its folder was; once its own page has
+// heard, it goes. A file opened from it hears too.
 work.onChange(() => queueMicrotask(() => {
-  if (!resting?.id || isLive(work.tree.get(resting.id))) return;
-  letRestGo();
-  open?.notebookGone?.();
+  const [last] = waiting;
+  letGoOf(({ id }) => id && !isLive(work.tree.get(id)));
+  if (last !== waiting[0]) open?.notebookGone?.();
 }));
 // The folder on the computer waits for a notebook whose code is running.
-lendBusy((id) => [open, resting?.page].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
+lendBusy((id) => [open, ...waiting.map(({ page }) => page)].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
 startFolder();
 await route();
 dispatchEvent(new Event("dewcode:started"));   // index.html waits to hear it

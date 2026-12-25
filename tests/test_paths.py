@@ -15,7 +15,7 @@ from playwright.sync_api import expect
 
 def test_the_page_shows_where_code_runs_and_the_menu_copies_paths(page, tmp_path):
     lab_beside_week_2(page, tmp_path)
-    expect(page.locator(".nb-where")).to_have_text("/work/Week 3/")
+    expect(page.locator(".nb-where:visible")).to_have_text("/work/Week 3/")
     expect(page.locator(".column-head .work-root")).to_have_text("/work")
     name = item(page, "marks.csv").locator(".tree-name")
     expect(name).to_have_attribute("data-tip", "From Lab: ../Week 2/marks.csv. In full: /work/Week 2/marks.csv")
@@ -29,7 +29,7 @@ def test_the_page_shows_where_code_runs_and_the_menu_copies_paths(page, tmp_path
     row_menu(page, "Lab", "Move to…")
     page.get_by_role("dialog").get_by_label("My work").check()
     page.get_by_role("dialog").get_by_role("button", name="Move").click()
-    expect(page.locator(".nb-where")).to_have_text("/work/")
+    expect(page.locator(".nb-where:visible")).to_have_text("/work/")
     item(page, "marks.csv").locator(":scope > .tree-row .column-more").click()
     expect(page.get_by_role("menuitem", name="Copy path from Lab Week 2/marks.csv")).to_be_visible()
     assert page.errors == []

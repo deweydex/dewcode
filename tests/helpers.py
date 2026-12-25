@@ -27,23 +27,29 @@ def wait_for_notebook(page):
     page.wait_for_function("() => { const id = location.hash.slice(4); return document.querySelector(`.workbench[data-notebook='${id}']`); }")
 
 
+def shown(page):
+    """The page on show. A notebook left for it can be waiting behind, hidden."""
+    return page.locator(".workbench:not([hidden])")
+
+
 def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None = None):
     """Add a cell of this kind at the end, type code into it, and return it."""
     label = {"python": "+ Python", "text": "+ Text", "sql": "+ SQL", "javascript": "+ JavaScript", "web": "+ Web"}[kind]
-    page.wait_for_selector(".empty-notebook, .seam.always .add")  # the notebook has drawn
-    if page.locator(".starters").count():
+    notebook = shown(page)
+    notebook.locator(".empty-notebook, .seam.always .add").first.wait_for()  # the notebook has drawn
+    if notebook.locator(".starters").count():
         # A new notebook begins with an empty Python cell: that is the one to use.
         if kind != "python":
-            page.locator(".cell .cell-kind").click()
+            notebook.locator(".cell .cell-kind").click()
             page.get_by_role("menuitem", name=label[2:], exact=True).click()
-    elif page.locator(".empty-notebook").count():
-        page.locator(".empty-notebook button", has_text=label).click()
-    elif page.locator(".seam.always .add", has_text=label).count():
-        page.locator(".seam.always .add", has_text=label).click()
+    elif notebook.locator(".empty-notebook").count():
+        notebook.locator(".empty-notebook button", has_text=label).click()
+    elif notebook.locator(".seam.always .add", has_text=label).count():
+        notebook.locator(".seam.always .add", has_text=label).click()
     else:  # a kind the seam keeps under + more
-        page.locator(".seam.always .add-more").click()
+        notebook.locator(".seam.always .add-more").click()
         page.get_by_role("menuitem", name=label[2:], exact=True).click()
-    cell_id = page.locator(".cell").last.get_attribute("data-id")
+    cell_id = notebook.locator(".cell").last.get_attribute("data-id")
     cell = page.locator(f".cell[data-id='{cell_id}']")
     editors = cell.locator(".cm-content")
     set_code(page, editors.nth(0), code)

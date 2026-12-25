@@ -4,7 +4,7 @@ Tour under it; after that, a notebook, ready to be written in."""
 import base64
 
 from conftest import ROOT, needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, wait_for_notebook
+from helpers import PYTHON_START, add_cell, new_notebook, set_code, wait_for_notebook
 from mywork import add_menu, names
 from playwright.sync_api import expect
 
@@ -49,7 +49,7 @@ def test_the_picture_beside_the_first_cell_is_the_one_its_code_draws(page):
 
 def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_something_is_written(page):
     new_notebook(page)
-    page.locator(".nb-name").fill("Mine")
+    page.locator(".nb-name:visible").fill("Mine")
     add_menu(page, "New notebook")
     examples = page.get_by_role("region", name="Or start from an example")
     expect(examples).to_be_visible()
@@ -61,7 +61,7 @@ def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_someth
     expect(page.locator("#cells .cm-content")).to_be_focused()
     # One of them opens in its place, and the empty notebook isn't kept.
     examples.get_by_role("link", name="A small game").click()
-    expect(page.locator(".nb-name")).to_have_value("A small game")
+    expect(page.locator(".nb-name:visible")).to_have_value("A small game")
     expect(names(page)).to_have_text(["A small game", "Mine"])
     assert page.errors == []
 
@@ -74,3 +74,20 @@ def test_nothing_is_said_about_downloading_until_there_is_something_to_download(
     new_notebook(page)
     add_cell(page, "python", "x = 1")
     expect(when).to_have_text("Last downloaded: never")
+
+
+@needs_python
+def test_code_left_running_in_the_first_cell_stops_when_the_notebook_under_it_is_left(page):
+    page.goto("")
+    first = page.locator("#intro")
+    set_code(page, first.get_by_role("textbox", name="Python, a cell to try"), "print('going')\nwhile True:\n    pass")
+    first.get_by_role("button", name="Run").click()
+    expect(first.locator(".output")).to_contain_text("going", timeout=PYTHON_START)
+    page.goto("#/new")
+    expect(page.locator(".starters")).to_be_visible()
+    page.goto("#/tour")
+    cell = page.locator("#cells .cell[data-kind='python']").first
+    set_code(page, cell.locator(".cm-content"), "6 * 7")
+    page.keyboard.press("Shift+Enter")
+    expect(cell.locator(".output")).to_have_text("42", timeout=10_000)
+    assert page.errors == []

@@ -22,26 +22,26 @@ def on_show(page):
 
 def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
-    expect(page.locator(".nb-name")).to_have_value("Tour")  # a first visit: the Tour
+    expect(page.locator(".nb-name:visible")).to_have_value("Tour")  # a first visit: the Tour
     expect(column(page).locator(".column-foot").get_by_role("button", name="Help")).to_have_attribute("data-here", "")
     page.goto("#/reference")
     page.goto("")
-    expect(page.locator(".nb-name")).to_have_value("Tour")  # and again, with nothing in My work yet
+    expect(page.locator(".nb-name:visible")).to_have_value("Tour")  # and again, with nothing in My work yet
     page.goto("#/new")
     expect(page.locator(".starters")).to_be_visible()
-    page.locator(".nb-name").fill("Mine")
+    page.locator(".nb-name:visible").fill("Mine")
     add_cell(page, "text", "kept")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.goto("#/tour")
-    expect(page.locator(".nb-name")).to_have_value("Tour")
+    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
     page.goto("")
-    expect(page.locator(".nb-name")).to_have_value("Mine")
+    expect(page.locator(".nb-name:visible")).to_have_value("Mine")
     assert page.errors == []
 
 
 def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     new_notebook(page)
-    page.locator(".nb-name").fill("Named")
+    page.locator(".nb-name:visible").fill("Named")
     new_notebook(page)
     expect(names(page)).to_have_count(2)
     expect(on_show(page)).to_have_text("Untitled notebook")
@@ -106,7 +106,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     mark = page.get_by_role("button", name="Where to go in dewcode")
     expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
     expect(mark).to_have_attribute("aria-expanded", "true")
-    expect(page.locator(".nb-name")).to_have_value("Tour")
+    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
     # Going to a notebook folds it, wherever that was chosen.
     add_menu(page, "New notebook")
     page.wait_for_selector(".starters")
@@ -135,7 +135,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     title = example.inner_text()
     example.click()
     expect(intro).to_be_hidden()
-    expect(page.locator(".nb-name")).to_have_value(title)  # the example has opened
+    expect(page.locator(".nb-name:visible")).to_have_value(title)  # the example has opened
     assert page.errors == []
 
 
@@ -144,7 +144,7 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     # what dewcode is stays folded above it.
     page.goto(f"#/start/{EXAMPLES[0]['file']}")
     wait_for_notebook(page)
-    expect(page.locator(".nb-name")).to_have_value(EXAMPLES[0]["title"])
+    expect(page.locator(".nb-name:visible")).to_have_value(EXAMPLES[0]["title"])
     expect(page.locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
     expect(page.locator("#intro")).to_be_hidden()
     expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
@@ -160,14 +160,14 @@ def test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_sho
     window = page.get_by_role("dialog", name="Start from an example")
     expect(window.get_by_role("link")).to_have_count(len(EXAMPLES))
     window.get_by_role("link", name=first["title"]).click()
-    expect(page.locator(".nb-name")).to_have_value(first["title"])
+    expect(page.locator(".nb-name:visible")).to_have_value(first["title"])
     expect(window).to_have_count(0)
     expect_inside(page, "Week 1", sorted([first["title"], "Notes"]))
     # Find offers each by name.
     page.keyboard.press("Control+k")
     page.get_by_role("combobox").fill(last["title"])
     page.get_by_role("group", name="Examples").get_by_role("option").first.click()
-    expect(page.locator(".nb-name")).to_have_value(last["title"])
+    expect(page.locator(".nb-name:visible")).to_have_value(last["title"])
     assert page.errors == []
 
 

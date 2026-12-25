@@ -32,7 +32,7 @@ def test_a_folder_holds_notebooks_and_new_ones_land_beside_the_one_on_show(page)
     add_menu(page, "New notebook")
     page.wait_for_function("h => location.hash.startsWith('#/n/') && location.hash !== h", arg=before)
     wait_for_notebook(page)
-    page.locator(".nb-name").fill("Lab 3")
+    page.locator(".nb-name:visible").fill("Lab 3")
     expect(item(page, "Lab 3")).to_be_visible()
     expect_inside(page, "Week 3", ["Lab 2", "Lab 3"])
     # Kept after a reload, folders first, then notebooks.
@@ -63,12 +63,12 @@ def test_renaming_in_place_refuses_a_name_already_in_the_folder(page):
     page.keyboard.type("Lab two")
     page.keyboard.press("Enter")
     expect(item(page, "Lab two")).to_be_visible()
-    expect(page.locator(".nb-name")).to_have_value("Lab two")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
     # The title can't take a name already there either; it is let go on leaving.
-    page.locator(".nb-name").fill("First")
-    expect(page.locator(".name-note")).to_be_visible()
-    page.locator(".nb-name").blur()
-    expect(page.locator(".nb-name")).to_have_value("Lab two")
+    page.locator(".nb-name:visible").fill("First")
+    expect(page.locator(".name-note:visible")).to_be_visible()
+    page.locator(".nb-name:visible").blur()
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
     assert page.errors == []
 
 
@@ -100,13 +100,13 @@ def test_deleting_goes_to_recently_deleted_with_undo_and_put_back(page):
     new_folder(page, "Week 3")
     notebook_here(page, "Week 3", "Lab")
     page.goto("#/")
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     # Deleting the folder takes the notebook on show with it; Undo brings both back.
     item(page, "Week 3").focus()
     page.keyboard.press("Delete")
     toast = page.locator(".toast")
     expect(toast).to_contain_text("Week 3")
-    expect(page.locator(".nb-name")).to_have_value("Keep")
+    expect(page.locator(".nb-name:visible")).to_have_value("Keep")
     toast.get_by_role("button", name="Undo").click()
     expect(item(page, "Week 3")).to_be_visible()
     # Deleted again, it waits in Recently deleted, whole.
@@ -162,7 +162,7 @@ def test_the_tree_answers_the_keyboard(page):
     page.keyboard.press("End")
     expect(item(page, "Alpha")).to_be_focused()
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name")).to_have_value("Alpha")
+    expect(page.locator(".nb-name:visible")).to_have_value("Alpha")
     item(page, "Alpha").focus()
     page.keyboard.press("w")  # type-ahead
     expect(item(page, "Week 3")).to_be_focused()
@@ -190,9 +190,9 @@ def test_adding_a_file_with_a_name_already_there_asks(page, tmp_path):
 
 def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
     new_notebook(page)
-    page.locator(".nb-name").fill("Lab")
+    page.locator(".nb-name:visible").fill("Lab")
     add_cell(page, "python", "rows = open('data.csv').read()")
-    page.wait_for_selector(".saved-note:text('Saved in ')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in ')")
     data = tmp_path / "data.csv"
     data.write_text("a\n1\n")
     add_files(page, [str(data)])
@@ -293,7 +293,7 @@ def test_python_and_my_work_hold_the_same_files(page, tmp_path):
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("Week three")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-where")).to_have_text("/work/Week three/")
+    expect(page.locator(".nb-where:visible")).to_have_text("/work/Week three/")
     assert python("print(os.getcwd(), sorted(os.listdir()))") == "/work/Week three ['Lab.ipynb', 'out']"
 
     # Kept: after a restart, Python starts from what was kept.

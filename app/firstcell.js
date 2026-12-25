@@ -104,6 +104,9 @@ export function firstCell({ onCarryOn }) {
   return {
     root,
     use(next) {
+      // The notebook may wait behind the next page, where this code would go
+      // on with nothing on show to stop it.
+      if (run) notebook?.engine.stop();
       if (notebook) run = null;
       notebook = next;
       if (!next) return;

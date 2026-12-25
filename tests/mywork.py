@@ -33,9 +33,9 @@ def row_menu(page, name, choice):
 
 def named_notebook(page, name):
     new_notebook(page)
-    page.locator(".nb-name").fill(name)
+    page.locator(".nb-name:visible").fill(name)
     expect(item(page, name)).to_be_visible()
-    page.wait_for_selector(".saved-note:text('Saved in ')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in ')")
 
 
 def new_folder(page, name, inside=None):
@@ -56,9 +56,9 @@ def notebook_here(page, folder, name):
     row_menu(page, folder, "New notebook here")
     page.wait_for_function("h => location.hash !== h && location.hash.startsWith('#/n/')", arg=before)
     wait_for_notebook(page)
-    page.locator(".nb-name").fill(name)
+    page.locator(".nb-name:visible").fill(name)
     expect(tree(page).locator("[aria-current=page] > .tree-row .tree-name")).to_have_text(name)
-    page.wait_for_selector(".saved-note:text('Saved in ')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in ')")
 
 
 def add_files(page, files, folder=None):
@@ -104,7 +104,7 @@ def give_files(page, *files):
 def lab(page, *files):
     """A notebook called Lab, with these files beside it."""
     new_notebook(page)
-    page.locator(".nb-name").fill("Lab")
+    page.locator(".nb-name:visible").fill("Lab")
     expect(item(page, "Lab")).to_be_visible()
     if files:
         give_files(page, *files)
