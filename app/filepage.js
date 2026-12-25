@@ -56,7 +56,7 @@ const VIEWS = {
 };
 
 const HINTS = {
-  py: "Write Python here. Shift+Enter runs the file.",
+  py: "Write Python here.",
   csv: "Write the headings on the first line, then a row on each line: name,mark",
   tsv: "Write the headings on the first line, then a row on each line, with a tab between cells.",
   json: "Write JSON here: {\"name\": \"Aoife\", \"mark\": 71}",

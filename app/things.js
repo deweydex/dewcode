@@ -5,7 +5,7 @@
 // then shows where the thing is now.
 
 import * as work from "./work.js";
-import { blankNotebook } from "./cells.js";
+import { blankNotebook, freshNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";
@@ -49,7 +49,7 @@ export async function newFile(folder) {
   if (answer !== "make") return null;
   const name = input.value.trim();
   const { item } = await work.run(() => (endingOf(name) === "ipynb"
-    ? work.tree.planNewNotebook(blankNotebook(name.slice(0, -6), [], folder))
+    ? work.tree.planNewNotebook(freshNotebook(name.slice(0, -6), folder))
     : work.tree.planNewFile(folder, work.tree.freeName(name, "file", folder), new Uint8Array())));
   return item;
 }

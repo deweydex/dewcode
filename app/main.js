@@ -23,7 +23,7 @@ import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
 import { getNotebook, getContent } from "./store.js";
-import { blankNotebook, newCell, newId } from "./cells.js";
+import { blankNotebook, freshNotebook, newCell, newId } from "./cells.js";
 import { isLive } from "./tree.js";
 import { planExample } from "./adding.js";
 import * as work from "./work.js";
@@ -234,7 +234,7 @@ function putAway({ forFile }) {
 
 async function makeNotebook() {
   await work.ready().catch(() => {});
-  const nb = blankNotebook(undefined, [], column.here());
+  const nb = freshNotebook(undefined, column.here());
   await work.saveNotebook(nb).catch(() => {});
   return nb.id;
 }
@@ -282,7 +282,7 @@ async function showNotebook(head, arg, visit) {
   if (typeof found === "string") { showNotFound(found); return; }
   if (found.mode === "own") work.markOpened(arg);
   column.show(visit.address, { shared: found.mode === "shared" ? { name: found.notebook.name } : null });
-  nowOnShow(openNotebook({ main, column, onCopy: makeOwnCopy, ...found }), visit);
+  nowOnShow(openNotebook({ main, column, examples, onCopy: makeOwnCopy, ...found }), visit);
 }
 
 // Back from a file to the notebook that waited behind it. What was typed in

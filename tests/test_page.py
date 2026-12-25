@@ -6,7 +6,7 @@ import json
 
 from conftest import ROOT
 from helpers import add_cell, new_notebook, wait_for_notebook
-from mywork import add_menu, expect_inside, named_notebook, new_folder, notebook_here, tree
+from mywork import add_menu, expect_inside, named_notebook, names, new_folder, notebook_here, tree
 from playwright.sync_api import expect
 
 EXAMPLES = json.loads((ROOT / "examples" / "index.json").read_text())
@@ -14,11 +14,6 @@ EXAMPLES = json.loads((ROOT / "examples" / "index.json").read_text())
 
 def column(page):
     return page.get_by_role("navigation", name="Notebooks and files")
-
-
-def names(page):
-    """The notebooks in My work, as the tree shows them."""
-    return tree(page).locator("[data-kind=notebook] > .tree-row .tree-name")
 
 
 def on_show(page):
@@ -33,7 +28,7 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
     expect(page.locator(".nb-name")).to_have_value("Tour")  # and again, with nothing in My work yet
     page.goto("#/new")
-    expect(page.locator(".empty-notebook")).to_be_visible()
+    expect(page.locator(".starters")).to_be_visible()
     page.locator(".nb-name").fill("Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
@@ -114,7 +109,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     expect(page.locator(".nb-name")).to_have_value("Tour")
     # Going to a notebook folds it, wherever that was chosen.
     add_menu(page, "New notebook")
-    page.wait_for_selector(".empty-notebook")
+    page.wait_for_selector(".starters")
     expect(intro).to_be_hidden()
     add_cell(page, "python", "x = 1")
     here = page.evaluate("location.hash")

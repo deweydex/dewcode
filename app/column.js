@@ -18,7 +18,7 @@ import { draggableEdge } from "./edge.js";
 import { copyText, el, icon, menu, download, toast, openKeys } from "./ui.js";
 import { DAY, ago, count } from "./words.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
-import { blankNotebook } from "./cells.js";
+import { freshNotebook } from "./cells.js";
 import { handInName } from "./formats.js";
 import { isLive } from "./tree.js";
 import { treeView } from "./treeview.js";
@@ -295,7 +295,7 @@ export function columnView({ root, toggle, examples = [] }) {
 
   async function newNotebook(folder) {
     if (folder === here() && !page.id) { openMade("#/new"); return; }
-    const nb = blankNotebook(undefined, [], folder);
+    const nb = freshNotebook(undefined, folder);
     await work.saveNotebook(nb);
     openMade(`#/n/${nb.id}`);
   }
@@ -385,6 +385,7 @@ export function columnView({ root, toggle, examples = [] }) {
     const last = Number(localStorage.getItem(ALL_KEY)) || 0;
     const since = work.tree.inside(null).map((i) => i.updated || 0).filter((t) => t > last);
     const stale = !inUse() && since.length > 0 && Date.now() - Math.min(...since) > 7 * DAY;
+    allLine.hidden = !work.tree.inside(null).length;   // nothing to download yet
     allLine.textContent = !stale ? `Last downloaded: ${ago(last)}` : last ? `Last downloaded: ${ago(last)}, changed since` : "Never downloaded, after a week of work";
     allButton.classList.toggle("stale", stale);
   }
