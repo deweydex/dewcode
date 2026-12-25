@@ -37,6 +37,7 @@ import types
 import dewcode_canvas as canvas
 import dewcode_modules as modules
 import dewcode_widgets as widgets
+from dewcode_hints import hint_for
 from pyodide.code import eval_code_async
 
 _emit = None          # emit(kind, json_text)            } what the page gives
@@ -561,56 +562,7 @@ def _report(exc: BaseException, sql: bool = False) -> None:
         )
         text = "".join(te.format()).rstrip()
     _send("error", {"ename": type(exc).__name__, "evalue": str(exc),
-                    "text": text, "hint": hint_for(exc)})
-
-
-def hint_for(exc: BaseException) -> str:
-    """One plain sentence for the errors students meet most often."""
-    message = str(exc)
-    if isinstance(exc, NameError):
-        name = getattr(exc, "name", None) or (message.split("'")[1] if "'" in message else "that name")
-        if _file:
-            return (f"Python doesn't know the name {name!r} yet. The line that makes it has to run "
-                    "before this one; otherwise check the spelling, capitals included.")
-        return (f"Python doesn't know the name {name!r} yet. If a cell above makes it, run that cell "
-                "first; otherwise check the spelling, capitals included.")
-    if isinstance(exc, IndentationError):
-        return ("The spaces at the start of a line don't line up. Lines in the same block need the "
-                "same indent, and a line ending in a colon needs an indented line after it.")
-    if isinstance(exc, SyntaxError) and (exc.text or "").lstrip().startswith(("%", "!")):
-        return ("That line is a command for Jupyter, not Python, and dewcode doesn't have it. "
-                "Take the line out, or put # in front of it.")
-    if isinstance(exc, SyntaxError):
-        return ("Python couldn't read this line. Look for a missing bracket, quote mark or colon, "
-                "on this line or the one before.")
-    if isinstance(exc, ModuleNotFoundError) and _missed:
-        return (f"dewcode has {_missed}, but couldn't fetch it. A library comes from the internet the first time "
-                "it is imported: check that this computer is online, then press Run again.")
-    if isinstance(exc, ModuleNotFoundError):
-        return ("Python found nothing of that name to import. A .py file of your own has to be in the same folder as "
-                f"{'this file' if _file else 'this notebook'}. A library can often be installed first: "
-                f"{'in the shell, ' if _file else ''}run  %pip install its-name")
-    if isinstance(exc, ValueError) and "pure Python 3 wheel" in message:
-        return ("That library can't be installed in a browser. Part of it is written in another language, "
-                "and nobody has made a version of it for the browser. It will need Python on a computer.")
-    if isinstance(exc, ValueError) and "Can't fetch metadata" in message:
-        return ("No library of that name could be found. Check the spelling, and that this computer is online: "
-                "the name to install can differ from the name to import.")
-    if isinstance(exc, ZeroDivisionError):
-        return "A number was divided by zero somewhere on this line."
-    if type(exc).__name__ == "TurtleGraphicsError" and message.startswith("bad color"):
-        return ("The turtle doesn't know that colour. Try a name such as 'teal' or 'orange', or a code such as "
-                "'#2a7f62' from Colours in the Reference.")
-    if isinstance(exc, KeyError) and type(exc).__module__ == "builtins":
-        return ("That key isn't there. For a pandas table, check the column's exact name with "
-                "df.columns; for a dictionary, with d.keys().")
-    if isinstance(exc, sqlite3.OperationalError) and "no such table" in message:
-        return "That table doesn't exist yet. Run the cell that makes it, or check the spelling."
-    if isinstance(exc, sqlite3.OperationalError) and "syntax error" in message:
-        return "SQL couldn't read the statement near the word it names. Check commas and quote marks."
-    if isinstance(exc, TypeError) and "not supported between" in message:
-        return "Those two values are different types; convert one first, for example with int() or str()."
-    return ""
+                    "text": text, "hint": hint_for(exc, in_file=bool(_file), missed=_missed)})
 
 
 # ---------------------------------------------------------------- the panel
