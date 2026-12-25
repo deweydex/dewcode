@@ -5,7 +5,7 @@ what was typed, not the names Python holds for the notebook left behind."""
 import re
 
 from conftest import needs_python
-from helpers import add_cell, output, press_in_page, run, set_code, wait_for_notebook
+from helpers import add_cell, output, press_in_page, run, set_code, shown, wait_for_notebook
 from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, title, tree, view, words
 from playwright.sync_api import expect
 from realfolder import STAND_IN, ipynb, look, start, wait_text, write
@@ -20,8 +20,8 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     page.wait_for_function("h => location.hash !== h", arg=before)
     wait_for_notebook(page)
     expect(page.locator(".nb-name:visible")).to_have_value("lab")
-    expect(page.locator(".cell[data-kind=python] .cm-content")).to_have_text("x = 1")
-    expect(page.locator(".cell[data-kind=text]")).to_contain_text("Notes")
+    expect(shown(page).locator(".cell[data-kind=python] .cm-content")).to_have_text("x = 1")
+    expect(shown(page).locator(".cell[data-kind=text]")).to_contain_text("Notes")
     expect(item(page, "lab.py")).to_be_visible()
     # Only a .py is offered it.
     item(page, "notes.txt").locator(":scope > .tree-row .column-more").click()
@@ -256,7 +256,7 @@ def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
     look(page)
     expect(title(page)).to_have_value("notes.txt")
     back(page)
-    expect(page.locator(".cell .cm-content")).to_have_text("x = 2")
+    expect(shown(page).locator(".cell .cm-content")).to_have_text("x = 2")
     assert page.errors == []
 
 
@@ -365,7 +365,7 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     page.get_by_role("button", name="More for this file").click()
     page.get_by_role("menuitem", name="Delete").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
-    expect(page.locator(".cell")).to_have_count(1)
+    expect(shown(page).locator(".cell")).to_have_count(1)
     # The notebook deleted while a file is open: the file stays, on its own.
     open_file(page, "b.txt")
     row_menu(page, "Lab", "Delete")
@@ -376,7 +376,7 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     page.get_by_role("button", name="Undo").click()
     item(page, "Lab").locator("a").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
-    expect(page.locator(".cell")).to_have_count(1)
+    expect(shown(page).locator(".cell")).to_have_count(1)
     assert page.errors == []
 
 

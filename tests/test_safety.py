@@ -19,7 +19,7 @@ import zipfile
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, wait_for_notebook
+from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook
 from mywork import item, lab, open_file
 from playwright.sync_api import expect
 
@@ -104,7 +104,7 @@ def test_files_beside_a_notebook_run_only_once_run_is_pressed(page):
     item(page, "Pack").wait_for()
     page.evaluate("async () => { const { tree } = await import('/app/work.js'); location.hash = `#/n/${tree.notebooks().find((n) => n.name === 'Handout').id}`; }")
     wait_for_notebook(page)
-    cell = page.locator(".cell[data-kind=python]").first
+    cell = shown(page).locator(".cell[data-kind=python]").first
     cell.locator(".cm-content").click()
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("import os\nos.getc")

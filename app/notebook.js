@@ -1,7 +1,7 @@
 // The notebook page: the cells, and its buttons beside its title; Download
 // or share is downloadwindow.js. main.js calls openNotebook() and later dispose().
 
-import { javaScriptIn } from "./javascript.js";
+import { startJavaScript } from "./javascript.js";
 import { insertAtCursor } from "./editor.js";
 import { KIND_FOR } from "./reference.js";
 import { headingsIn } from "./markdown.js";
@@ -164,7 +164,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const panel = sidePanel({ own: { python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   putOnShow(main, workbench);
-  const javaScript = javaScriptIn(workbench);
+  const javaScript = startJavaScript();
   const signInFile = runner.newSign();   // on the page of a file opened from here
   const bar = pageBar({ label: "This notebook", title, area, panel, column });
 

@@ -50,7 +50,7 @@ def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None 
         notebook.locator(".seam.always .add-more").click()
         page.get_by_role("menuitem", name=label[2:], exact=True).click()
     cell_id = notebook.locator(".cell").last.get_attribute("data-id")
-    cell = page.locator(f".cell[data-id='{cell_id}']")
+    cell = shown(page).locator(f".cell[data-id='{cell_id}']")
     editors = cell.locator(".cm-content")
     set_code(page, editors.nth(0), code)
     # A Web cell shows one part at a time: open each part's tab first.

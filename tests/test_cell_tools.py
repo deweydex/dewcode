@@ -3,44 +3,44 @@ the notebook's own menu, and the note on a small screen."""
 
 import json
 
-from helpers import add_cell, download_as, new_notebook, panel, run
+from helpers import add_cell, download_as, new_notebook, panel, run, shown
 from playwright.sync_api import expect
 
 
 def kinds(page):
-    return [c.get_attribute("data-kind") for c in page.locator(".cell").all()]
+    return [c.get_attribute("data-kind") for c in shown(page).locator(".cell").all()]
 
 
 def sources(page):
-    return [c.locator(".cm-content").first.inner_text() for c in page.locator(".cell").all()]
+    return [c.locator(".cm-content").first.inner_text() for c in shown(page).locator(".cell").all()]
 
 
 def test_a_cell_moves_by_dragging_its_grip_and_by_arrow_keys_on_it(page):
     new_notebook(page)
     for word in ("one", "two", "three"):
         add_cell(page, "javascript", word)
-    first = page.locator(".cell").first
+    first = shown(page).locator(".cell").first
     first.hover()
     grip = first.locator(".cell-grip").bounding_box()
-    last = page.locator(".cell").last.bounding_box()
+    last = shown(page).locator(".cell").last.bounding_box()
     page.mouse.move(grip["x"] + grip["width"] / 2, grip["y"] + grip["height"] / 2)
     page.mouse.down()
     page.mouse.move(grip["x"] + 4, last["y"] + last["height"] - 4, steps=10)
-    expect(page.locator(".seam.drop")).to_have_count(1)
+    expect(shown(page).locator(".seam.drop")).to_have_count(1)
     page.mouse.up()
     assert sources(page) == ["two", "three", "one"]
-    expect(page.locator(".seam.drop")).to_have_count(0)
+    expect(shown(page).locator(".seam.drop")).to_have_count(0)
 
     # The grip keeps focus, so the arrows can go on moving it.
-    expect(page.locator(".cell").last.locator(".cell-grip")).to_be_focused()
+    expect(shown(page).locator(".cell").last.locator(".cell-grip")).to_be_focused()
     page.keyboard.press("ArrowUp")
     page.keyboard.press("ArrowUp")
     assert sources(page) == ["one", "two", "three"]
-    expect(page.locator(".visually-hidden[aria-live]")).to_have_text("Moved to place 1 of 3.")
+    expect(shown(page).locator(".visually-hidden[aria-live]")).to_have_text("Moved to place 1 of 3.")
 
     # Escape puts a dragged cell back where it was.
-    page.locator(".cell").first.hover()
-    grip = page.locator(".cell").first.locator(".cell-grip").bounding_box()
+    shown(page).locator(".cell").first.hover()
+    grip = shown(page).locator(".cell").first.locator(".cell-grip").bounding_box()
     page.mouse.move(grip["x"] + 4, grip["y"] + 4)
     page.mouse.down()
     page.mouse.move(grip["x"] + 4, last["y"] + last["height"] - 4, steps=5)
@@ -58,7 +58,7 @@ def test_a_cells_kind_changes_from_its_margin_and_keeps_its_words(page):
     expect(page.get_by_role("menuitem", name="JavaScript, as now")).to_be_disabled()
     page.get_by_role("menuitem", name="Python").click()
     assert kinds(page) == ["python"]
-    cell = page.locator(".cell").first
+    cell = shown(page).locator(".cell").first
     assert cell.locator(".cm-content").inner_text() == "1 + 1"
     expect(cell.locator(".output")).to_be_empty()            # the old kind's output is gone
     expect(cell.locator(".cell-count")).to_have_text("")
@@ -83,7 +83,7 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
 
     page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.reload()
-    cell = page.locator(".cell").first
+    cell = shown(page).locator(".cell").first
     expect(cell.get_by_role("button", name="Show code (2 lines)")).to_be_visible()
 
     path = tmp_path / "hidden.ipynb"

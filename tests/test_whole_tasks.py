@@ -41,7 +41,7 @@ def another_computer(browser, site_url):
 
 def run_all(page, last):
     page.get_by_role("button", name="Run all").click()
-    expect(page.locator(".cell .cell-count").last).to_have_text(last, timeout=PYTHON_START)
+    expect(shown(page).locator(".cell .cell-count").last).to_have_text(last, timeout=PYTHON_START)
 
 
 @needs_python
@@ -70,7 +70,7 @@ def test_a_first_visit(page):
     page.goto("")
     wait_for_notebook(page)
     expect(page.get_by_role("textbox", name="Notebook name")).to_have_value("My first notebook")
-    assert [output(cell).strip() for cell in page.locator(".cell").all()] == ["Hello, Aoife", "5"]
+    assert [output(cell).strip() for cell in shown(page).locator(".cell").all()] == ["Hello, Aoife", "5"]
     assert page.errors == []
 
 
@@ -92,8 +92,8 @@ def test_a_class(page, browser, site_url, tmp_path):
     item(page, "Lab").locator(".tree-name").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     run_all(page, "[3]")
-    assert "67.5" in output(page.locator(".cell").nth(2))
-    answer = page.locator(".cell").nth(3)
+    assert "67.5" in output(shown(page).locator(".cell").nth(2))
+    answer = shown(page).locator(".cell").nth(3)
     set_code(page, answer.locator(".cm-content"), "max(marks)")
     run(page, answer)
     page.get_by_role("button", name="Download or share").click()
@@ -109,7 +109,7 @@ def test_a_class(page, browser, site_url, tmp_path):
         open_row(teacher, "Sam Okafor - Week 3 - Lab")
         item(teacher, "Lab").locator(".tree-name").click()
         expect(teacher.locator(".nb-name:visible")).to_have_value("Lab")
-        answer = teacher.locator(".cell").nth(3)
+        answer = shown(teacher).locator(".cell").nth(3)
         assert output(answer).strip() == "71"
         run_all(teacher, "[3]")
         assert output(answer).strip() == "71"
@@ -210,7 +210,7 @@ def test_two_computers(page, browser, site_url):
         carry(there, page)
     # Back at the first, where the notebook was left open.
     look(page)
-    expect(page.locator(".cell")).to_have_count(2)
-    expect(page.locator(".cell .output").last).to_contain_text("Bob,58")
+    expect(shown(page).locator(".cell")).to_have_count(2)
+    expect(shown(page).locator(".cell .output").last).to_contain_text("Bob,58")
     assert output(run(page, add_cell(page, "python", 'len(open("marks.csv").readlines())'))) == "2"
     assert page.errors == []

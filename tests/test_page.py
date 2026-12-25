@@ -5,7 +5,7 @@ needed. Folders, moving and deleting are in test_folders.py."""
 import json
 
 from conftest import ROOT
-from helpers import add_cell, new_notebook, wait_for_notebook
+from helpers import add_cell, new_notebook, shown, wait_for_notebook
 from mywork import add_menu, expect_inside, named_notebook, names, new_folder, notebook_here, tree
 from playwright.sync_api import expect
 
@@ -28,7 +28,7 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
     expect(page.locator(".nb-name:visible")).to_have_value("Tour")  # and again, with nothing in My work yet
     page.goto("#/new")
-    expect(page.locator(".starters")).to_be_visible()
+    expect(shown(page).locator(".starters")).to_be_visible()
     page.locator(".nb-name:visible").fill("Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
@@ -59,7 +59,7 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
     expect(headings).to_have_text(["Part 1", "Step 1a", "Part 2", "Step 2a", "Part 3", "Step 3a"])
 
     headings.nth(4).click()
-    target = page.locator(".cell-prose h1", has_text="Part 3")
+    target = shown(page).locator(".cell-prose h1", has_text="Part 3")
     expect(target).to_be_in_viewport()
     expect(column(page).locator("[aria-current=location]")).to_have_text("Part 3")
 
@@ -70,11 +70,11 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
         const look = () => { if (scrollY === last) { if (++still > 5) return done(true); } else { still = 0; last = scrollY; } requestAnimationFrame(look); };
         look();
     })""")
-    page.locator(".cell-prose h2", has_text="Step 1a").evaluate("h => h.scrollIntoView({ block: 'start' })")
+    shown(page).locator(".cell-prose h2", has_text="Step 1a").evaluate("h => h.scrollIntoView({ block: 'start' })")
     expect(column(page).locator("[aria-current=location]")).to_have_text("Step 1a")
 
     # Editing a heading changes the list.
-    page.locator(".cell[data-kind=text]").first.get_by_role("button", name="Edit").click()
+    shown(page).locator(".cell[data-kind=text]").first.get_by_role("button", name="Edit").click()
     page.keyboard.press("ControlOrMeta+Home")
     page.keyboard.press("End")
     page.keyboard.insert_text(" begins")
@@ -121,13 +121,13 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     mark.click()
     expect(intro).to_be_hidden()
     page.reload()
-    expect(page.locator(".cell")).to_have_count(1)
+    expect(shown(page).locator(".cell")).to_have_count(1)
     expect(intro).to_be_hidden()  # it stays folded once folded
 
     mark.click()
     expect(intro).to_be_visible()
     assert page.evaluate("location.hash") == here
-    expect(page.locator(".cell")).to_have_count(1)
+    expect(shown(page).locator(".cell")).to_have_count(1)
 
     # An example chosen from it folds it away, so the notebook is what shows.
     intro.get_by_role("button", name="start from an example").click()
@@ -145,7 +145,7 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     page.goto(f"#/start/{EXAMPLES[0]['file']}")
     wait_for_notebook(page)
     expect(page.locator(".nb-name:visible")).to_have_value(EXAMPLES[0]["title"])
-    expect(page.locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
+    expect(shown(page).locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
     expect(page.locator("#intro")).to_be_hidden()
     expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
     assert page.errors == []
