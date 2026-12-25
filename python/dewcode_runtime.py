@@ -45,7 +45,6 @@ _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
 _wait = None          # wait(ms) -> whether Stop ended it  } or None, where it can't
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
-_told = False         # whether the page was last told of a changed module
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
 _missed = ""          # libraries this cell imports that couldn't be fetched
@@ -409,34 +408,11 @@ async def install(*names: str) -> None:
 
 # ---------------------------------------------------------------- a changed module
 
-def tell_modules(what=None) -> None:
-    """Tell the page which imported modules have changed since Python read them,
-    and which of those `what` uses: a cell's code, or an interact() function.
-
-    Nothing is sent while nothing has changed, which is nearly always.
-    """
-    global _told
+def changed_modules() -> str:
+    """For the page, after a run: the files Python has an older copy of."""
     with contextlib.suppress(Exception):   # a slip in here must not cost a student their result
-        changed = modules.changed()
-        if changed or _told:
-            used = sorted(modules.used_by(what, user_ns) & changed.keys()) if what is not None else None
-            _send("modules", {"changed": changed, "used": used})
-        _told = bool(changed)
-
-
-@contextlib.contextmanager
-def _telling_modules(what):
-    """Told before the code runs, so that Stop is there for a long run on an old
-    version; and again after, since the code may have changed a file itself, or
-    read one again."""
-    tell_modules(what)
-    try:
-        yield
-    finally:
-        if isinstance(what, str):
-            with contextlib.suppress(Exception):
-                modules.remember(what, user_ns)
-        tell_modules(what)
+        return json.dumps(modules.changed())
+    return "[]"
 
 
 async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
@@ -449,7 +425,7 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     if not filename.startswith("<shell"):   # a line there goes on with the drawing
         canvas.begin()
     try:
-        with _telling_modules(code), _stop_allowed():
+        with _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
     except BaseException as exc:
         _show_pictures()
@@ -510,7 +486,7 @@ async def run_aside(code: str, filename: str) -> bool:
 def call_widget(widget_id: int, values_json: str) -> bool:
     """Run an interact() function again with its controls' new values."""
     try:
-        with _telling_modules(widgets.function_of(widget_id)), _stop_allowed():
+        with _stop_allowed():
             return widgets.call(widget_id, values_json)
     finally:
         _flush_stdout()

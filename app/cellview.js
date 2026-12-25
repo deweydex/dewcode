@@ -27,7 +27,6 @@ export function cellView(cell, acts) {
   const text = cell.kind === "text";
   const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id });
   const output = el("div", { class: "output", "aria-live": "polite" });
-  const notice = el("div", { class: "module-notice", "aria-live": "polite" });
   const state = runState(cell, root, { tip: "Clear what the cell showed", clear: acts.clear });
 
   // The grip, to the left of the cell: drag it, or Tab to it and use the arrows.
@@ -85,7 +84,7 @@ export function cellView(cell, acts) {
   const prose = text ? el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit", onpointerdown: acts.work,
     onkeydown: (e) => { if (e.key === "Enter" && e.target === prose) { e.preventDefault(); edit(); } } }) : null;
 
-  root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot, notice] : []), output, outputStub));
+  root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot] : []), output, outputStub));
   root.addEventListener("focusin", acts.work);
   // Right-click on a cell's corner, foot or margin, or the menu key there,
   // opens its ⋯. In code and output the browser's own menu stays, for copy
@@ -139,7 +138,7 @@ export function cellView(cell, acts) {
   state.show();
 
   return {
-    root, output, notice, foot, grip, editors, prose, moreButton, runButton, runMore, clearButton: state.clearButton,
+    root, output, foot, grip, editors, prose, moreButton, runButton, runMore, clearButton: state.clearButton,
     page: null,   // a Web cell's page, once it has run (webframe.js)
     isWritten, write, showHidden, showState: state.show,
     // A Web cell's part, brought to the front: 0 is its HTML, 1 its CSS and 2

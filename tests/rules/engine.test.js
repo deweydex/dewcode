@@ -41,9 +41,9 @@ test("a cell run before Python is ready runs once it is", async () => {
   workers[0].says({ type: "ready" });
   await soon();
   assert.equal(workers[0].ran[0].code, "1 + 1");
-  workers[0].says({ type: "done", id: workers[0].ran[0].id, ok: true, ms: 3 });
+  workers[0].says({ type: "done", id: workers[0].ran[0].id, ok: true, ms: 3, oldModules: [] });
   await soon();
-  assert.deepEqual(first.end, { ok: true, ms: 3 });
+  assert.deepEqual(first.end, { ok: true, ms: 3, oldModules: [] });
 });
 
 test("Stop, pressed while a cell waits for Python, takes the run back, and its code never runs", async () => {

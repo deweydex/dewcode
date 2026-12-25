@@ -144,7 +144,7 @@ function finished(msg, ok, started) {
   const vars = JSON.parse(runtime.variables());
   const { changes: changed, transfer } = changes();
   status("Python is ready", "ready");
-  post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars, changes: changed }, transfer);
+  post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
   currentId = null;
 }
 
@@ -293,7 +293,6 @@ const handlers = {
       try { step(s); } catch (err) { errors.push(`${s.op} ${s.path || s.from}: ${err.message || err}`); }
     }
     snapshot = scan();
-    runtime?.tell_modules();
     post({ type: "reply", ask: msg.ask, value: errors });
   },
 
