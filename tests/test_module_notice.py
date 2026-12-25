@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 import dewcode_modules as modules
-from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run
+from helpers import PYTHON_START, add_cell, new_notebook, output, restart_python, run, shown
 from mywork import add_files, item, move_to, named_notebook, new_folder, notebook_here, open_row, row_menu
 
 
@@ -231,7 +231,7 @@ def test_a_run_reads_no_file_that_is_as_it_was(nb, monkeypatch):
 # ---------------------------------------------------------------- on the page
 
 def notices(page):
-    return page.locator(".module-notice").filter(has=page.locator("p"))
+    return shown(page).locator(".module-notice").filter(has=page.locator("p"))
 
 
 def notice_of(cell):
@@ -274,7 +274,7 @@ def test_the_notice_is_where_a_module_was_used_last_and_its_button_puts_it_right
     expect(notices(page)).to_have_count(1)
     # Its button starts Python again and runs the cells down to this one, and no further.
     notice_of(second).get_by_role("button").click()
-    expect(second.locator(".output")).to_have_text("25", timeout=PYTHON_START)
+    expect(shown(second).locator(".output")).to_have_text("25", timeout=PYTHON_START)
     expect(notices(page)).to_have_count(0)
     expect(second.locator(".run-button")).to_be_focused()
     assert third.get_attribute("data-state") == "changed"

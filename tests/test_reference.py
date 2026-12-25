@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, open_settings, output, panel, run
+from helpers import PYTHON_START, add_cell, new_notebook, open_settings, output, panel, run, shown
 from playwright.sync_api import expect
 
 REFERENCE = Path(__file__).resolve().parent.parent / "reference"
@@ -152,13 +152,13 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     open_topic(page, "print()").get_by_role("button", name="Insert this example").click()
     editor = cell.locator(".cm-content")
     expect(editor).to_contain_text('x = 1name = "Aoife"print("Hello", name)', use_inner_text=False)
-    assert page.locator(".cell").count() == 1
+    assert shown(page).locator(".cell").count() == 1
 
     # A CSS example while a Python cell is current makes a Web cell below.
     page.locator(".ref-languages button", has_text="HTML & CSS").click()
     open_topic(page, "Colour and background").get_by_role("button", name="Insert this example").click()
-    expect(page.locator(".cell")).to_have_count(2)
-    web = page.locator(".cell").nth(1)
+    expect(shown(page).locator(".cell")).to_have_count(2)
+    web = shown(page).locator(".cell").nth(1)
     assert web.get_attribute("data-kind") == "web"
     expect(web.locator(".cell-kind")).to_have_text("Web")
     css = web.locator(".cm-content").nth(1)
@@ -172,7 +172,7 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     expect(page.locator(".colour-typed")).to_have_attribute("aria-invalid", "true")
     page.get_by_role("button", name="Insert the hex code").click()
     expect(css).to_contain_text("#008080")
-    expect(page.locator(".cell")).to_have_count(2)
+    expect(shown(page).locator(".cell")).to_have_count(2)
 
 
 def test_a_text_cell_opens_only_from_its_edit_button(page):

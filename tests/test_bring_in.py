@@ -9,7 +9,7 @@ import re
 import zipfile
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, wait_for_notebook
+from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook
 from mywork import (
     add_files,
     add_menu,
@@ -52,7 +52,7 @@ def test_a_notebook_added_over_an_unused_one_can_be_run(page, tmp_path):
     path.write_text(json.dumps({**NOTEBOOK, "cells": [{**NOTEBOOK["cells"][0], "source": ["print(6 * 7)"]}]}))
     add_files(page, [str(path)])
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
-    assert "42" in output(run(page, page.locator(".cell")))
+    assert "42" in output(run(page, shown(page).locator(".cell")))
 
 
 def test_one_notebook_added_opens_and_several_things_are_added_and_said(page, tmp_path):
