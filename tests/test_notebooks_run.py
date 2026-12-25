@@ -5,7 +5,7 @@ import json
 
 import pytest
 from conftest import ROOT, needs_python
-from helpers import PYTHON_START
+from helpers import PYTHON_START, shown
 
 EXAMPLES = [s["file"] for s in json.loads((ROOT / "examples" / "index.json").read_text())]
 
@@ -29,7 +29,7 @@ def run_everything(page):
         field.fill("1990")
         field.press("Enter")
     failures = []
-    for cell in page.locator(".cell:not([data-kind=text])").all():
+    for cell in shown(page).locator(".cell:not([data-kind=text])").all():
         if cell.locator(".error").count() or not cell.locator(".cell-count").inner_text():
             code = cell.locator(".cm-content").first.inner_text()[:60]
             failures.append(f"{code!r} -> {cell.locator('.output').inner_text()[:300]}")

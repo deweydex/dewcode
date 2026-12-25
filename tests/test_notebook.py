@@ -228,7 +228,7 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
     path.write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [ran]}))
     new_notebook(page)
     add_files(page, [str(path)])
-    cell = page.locator(".cell")
+    cell = shown(page).locator(".cell")
     expect(cell.locator(".output")).to_have_text("from last week")
     for press in ("Run", "Run all"):
         page.locator("#main, .bar").get_by_role("button", name=press, exact=True).first.click()
@@ -280,13 +280,19 @@ def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
     second = add_cell(page, "javascript", "n * 2")
     run(page, second, timeout=10000)
     assert output(second).strip() == "40"
-    snoop = add_cell(page, "javascript", "parent.document.title")
-    run(page, snoop, timeout=10000)
-    assert "Error" in output(snoop)
+    # Names dewcode uses itself, and window's, are the student's to use.
+    own = run(page, add_cell(page, "javascript", "var show = 1, send = 2;\nwindow.score = show + send;\nscore"), timeout=10000)
+    assert output(own).strip() == "3"
+    snoop = run(page, add_cell(page, "javascript", "document.title"), timeout=10000)
+    assert "Error" in output(snoop) and "JavaScript tab of a Web cell" in output(snoop)
+    storage = run(page, add_cell(page, "javascript", "new Promise((yes, no) => { const r = indexedDB.open('dewcode'); r.onsuccess = () => yes('opened'); r.onerror = no; })"), timeout=10000)
+    assert "Error" in output(storage) and "opened" not in output(storage)
 
 
 def test_stop_ends_a_javascript_cell_that_would_never_end(page):
-    new_notebook(page)
+    page.goto("#/tour")
+    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
+    new_notebook(page)   # with the Tour waiting behind it, JavaScript and all
     for endless in ("new Promise(() => {})", "while (true) {}"):
         run(page, add_cell(page, "javascript", "var n = 20"), timeout=10000)
         cell = add_cell(page, "javascript", f"console.log('begun');\n{endless}")
@@ -304,11 +310,11 @@ def test_run_all_misses_no_cell_when_one_is_deleted_meanwhile(page):
     for code in ("'one'", "new Promise((done) => setTimeout(() => done('two'), 2000))", "'three'", "'four'"):
         add_cell(page, "javascript", code)
     page.get_by_role("button", name="Run all").click()
-    first = page.locator(".cell").first
+    first = shown(page).locator(".cell").first
     expect(first.locator(".cell-count")).to_have_text("[1]")
     first.get_by_role("button", name="More for this cell").click()
     page.get_by_role("menuitem", name="Delete").click()
-    expect(page.locator(".cell .output")).to_have_text(["two", "three", "four"])
+    expect(shown(page).locator(".cell .output")).to_have_text(["two", "three", "four"])
 
 
 def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_path):
@@ -317,7 +323,7 @@ def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_p
     path.write_text(json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [ran]}))
     new_notebook(page)
     add_files(page, [str(path)])
-    cell = page.locator(".cell")
+    cell = shown(page).locator(".cell")
     expect(cell.locator(".cell-count")).to_have_text("[3]")
     cell.locator(".cm-content").click()
     page.keyboard.type("0")
@@ -350,7 +356,7 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     page.get_by_role("link", name="Open in dewcode to run it").click()
     page.wait_for_selector(".cell")
     expect(page.locator(".nb-name:visible")).to_have_value("Snapshot")
-    expect(page.locator(".cell")).to_have_count(3)
+    expect(shown(page).locator(".cell")).to_have_count(3)
     assert page.errors == []
 
 
@@ -395,7 +401,7 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
     expect(banner(page)).to_contain_text("This is your own copy now.")
     expect(item(page, "Shared one")).to_have_count(1)
     page.reload()
-    expect(page.locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
     # The same link again, as next week: it leads back to the copy.
     page.goto(link)
     expect(banner(page)).to_contain_text("You already have a copy")
@@ -419,7 +425,7 @@ def test_typing_in_a_shared_notebook_keeps_every_letter_and_the_cursor(page):
     expect(page.locator(".saved-note:visible")).to_have_text("Saving…")
     expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     page.reload()
-    expect(page.locator(".cell .cm-content")).to_contain_text("let week = 'typed as the copy was being made' // and after")
+    expect(shown(page).locator(".cell .cm-content")).to_contain_text("let week = 'typed as the copy was being made' // and after")
     expect(item(page, "Shared one")).to_have_count(1)
 
 
@@ -448,18 +454,22 @@ def test_a_shared_notebook_that_cannot_be_kept_says_so(page):
 
 @needs_python
 def test_an_address_asked_for_twice_opens_one_page(page):
+    page.goto("#/about")   # no notebook yet, so none waits behind this one
     link = shared_notebook(page)
     page.evaluate("(link) => { location.hash = '#/about'; location.hash = '#/tour'; location.hash = new URL(link).hash; }", link)
     expect(banner(page)).to_be_visible()
     page.wait_for_timeout(500)   # longer than a second page takes to open
     assert page.evaluate("[...document.querySelectorAll('.nb-name')].filter((name) => name.value === 'Shared one').length") == 1
     # A page left open and out of sight of dewcode would keep a Python of its
-    # own. The page before this one takes a moment to stop its Python.
+    # own: there is one for each page dewcode has, the Tour's too if it had
+    # opened. The page before this one takes a moment to stop its Python.
+    def one_for_each_page():
+        return sum(worker.url.endswith("engine/worker.js") for worker in page.workers) == page.locator(".workbench").count()
     for _ in range(50):
-        if len(page.workers) == page.locator(".workbench").count():
+        if one_for_each_page():
             break
         page.wait_for_timeout(100)
-    assert len(page.workers) == page.locator(".workbench").count()
+    assert one_for_each_page()
 
 
 def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
@@ -477,7 +487,7 @@ def test_a_cells_menu_moves_copies_adds_and_deletes_and_undo_brings_it_back(page
     new_notebook(page)
     add_cell(page, "python", "a = 1")
     add_cell(page, "python", "b = 2")
-    cells = page.locator(".cell")
+    cells = shown(page).locator(".cell")
 
     def choose(n, *words):
         cells.nth(n).get_by_role("button", name="More for this cell").click()
@@ -503,7 +513,7 @@ def test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_emp
     new_notebook(page)
     first = add_cell(page, "javascript", "1 + 1")
     add_cell(page, "javascript", "2 + 2")
-    cells = page.locator(".cell")
+    cells = shown(page).locator(".cell")
     first.locator(".cm-content").click()
     page.keyboard.press("Shift+Enter")
     expect(first.locator(".output")).to_have_text("2")

@@ -6,6 +6,7 @@ import json
 import re
 
 from conftest import ROOT
+from helpers import shown
 from playwright.sync_api import expect
 
 BUDGET = 5 * 1024 * 1024   # bytes, all the clips together
@@ -73,7 +74,7 @@ def test_a_feature_leads_to_its_place_in_the_tour_and_to_where_to_press(page):
     page.goto("#/features")
     sort = page.get_by_role("region", name="Put your work in folders")
     sort.get_by_role("link", name="Practise in the Tour").click()
-    expect(page.locator(".cell.current h2").first).to_have_text("Files and folders")
+    expect(shown(page).locator(".cell.current h2").first).to_have_text("Files and folders")
     page.goto("#/features")
     sort.get_by_role("button", name="Show me where to press").click()
     expect(page.get_by_role("menuitem", name="New folder")).to_be_focused()

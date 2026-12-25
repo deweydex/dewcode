@@ -17,7 +17,7 @@ from typing import ClassVar
 import pytest
 from conftest import PagesHandler, needs_python, serving
 from gather_site import fingerprint, gather
-from helpers import PYTHON_START, add_cell, new_notebook, run
+from helpers import PYTHON_START, add_cell, new_notebook, run, shown
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -255,7 +255,7 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
     expect(page.locator(".offline-slot")).to_contain_text("installed app")
     assert "browser" not in page.locator("main h2#where + ul").inner_text()
     page.goto("#/tour")
-    expect(page.locator(".cell").first).to_be_visible()
+    expect(shown(page).locator(".cell").first).to_be_visible()
     expect(page.locator("#cells")).to_contain_text("removing dewcode from this computer may remove them")
     assert "browser" not in page.locator("#cells").inner_text().replace("browser's menu", "")
 

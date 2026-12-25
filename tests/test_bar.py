@@ -12,7 +12,7 @@ from playwright.sync_api import expect
 UNDER_THE_TITLE = """() => {
   const words = (box) => { const { paddingLeft, borderLeftWidth } = getComputedStyle(box); return box.getBoundingClientRect().left + parseFloat(paddingLeft) + parseFloat(borderLeftWidth); };
   const inBar = document.querySelector(".bar-title");
-  return inBar && Math.abs(words(inBar) - words(document.querySelector(".nb-name"))) < 2;
+  return inBar && Math.abs(words(inBar) - words(document.querySelector(".workbench:not([hidden]) .nb-name"))) < 2;
 }"""
 
 

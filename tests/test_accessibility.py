@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, open_settings
+from helpers import PYTHON_START, add_cell, new_notebook, open_settings, shown
 from mywork import add_files, item, lab, open_file, picture, row_menu, view
 from playwright.sync_api import expect
 
@@ -139,10 +139,10 @@ EVERY_KIND = json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "ce
 def a_notebook(page):
     new_notebook(page)
     page.locator("input[aria-label='Add files']").set_input_files({"name": "Every kind.ipynb", "mimeType": "application/json", "buffer": EVERY_KIND})
-    expect(page.locator(".cell")).to_have_count(len(CELLS))
+    expect(shown(page).locator(".cell")).to_have_count(len(CELLS))
     yield "each kind of cell, not run"
     page.get_by_role("button", name="Run all").click()
-    expect(page.locator(".output .error")).to_be_visible(timeout=PYTHON_START)
+    expect(shown(page).locator(".output .error")).to_be_visible(timeout=PYTHON_START)
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     page.locator(".py-shell .cm-content").click()
     page.keyboard.type("1 / 0")
@@ -151,7 +151,7 @@ def a_notebook(page):
     yield "each kind of cell with its output, the names and the shell"
     open_settings(page)
     yield "Settings"
-    page.locator(".cell").first.get_by_role("button", name="Edit").click()
+    shown(page).locator(".cell").first.get_by_role("button", name="Edit").click()
     page.locator(".bar-panel").get_by_role("button", name="Reference").click()
     page.locator(".panel summary").first.click()
     yield "words being written, and the Reference beside them"
@@ -204,13 +204,13 @@ def test_a_notebook_is_made_run_and_downloaded_by_keyboard_alone(page):
     page.goto("")
     expect(page.locator("#intro .cm-content")).to_be_visible()
     find_and_do(page, "new notebook")
-    page.locator(".starters").wait_for()
+    shown(page).locator(".starters").wait_for()
     expect(page.locator("#cells .cm-content")).to_be_focused()  # ready to be written in
     page.keyboard.type("print(6 * 7)")
     page.keyboard.press("Escape")  # Tab alone indents
     tab_to(page, page.get_by_role("button", name="Run", exact=True))
     page.keyboard.press("Enter")
-    expect(page.locator(".cell .output")).to_contain_text("42", timeout=PYTHON_START)
+    expect(shown(page).locator(".cell .output")).to_contain_text("42", timeout=PYTHON_START)
     find_and_do(page, "download")
     page.get_by_role("dialog").wait_for()
     with page.expect_download() as download:
@@ -222,7 +222,7 @@ def test_a_cells_tools_show_on_hover_and_on_focus_and_tab_reaches_them(page):
     new_notebook(page)
     add_cell(page, "python", "x = 1")
     add_cell(page, "python", "y = 2")
-    cell = page.locator(".cell").first  # not the one being worked on
+    cell = shown(page).locator(".cell").first  # not the one being worked on
     tools = [cell.locator(".cell-grip"), cell.locator(".cell-kind"), cell.locator(".cell-more")]
     page.mouse.move(0, 0)
     page.emulate_media(reduced_motion="reduce")
@@ -247,7 +247,7 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     more = add_cell(page, "python", "x = 1").locator(".cell-more")
     add_cell(page, "text", "Some words")
     page.keyboard.press("Escape")  # finishes writing
-    expect(page.locator(".cell-prose")).to_be_focused()
+    expect(shown(page).locator(".cell-prose")).to_be_focused()
     # A menu, a window, Find and the panel each go back to where they were opened.
     for opened in ("Enter", "ControlOrMeta+k"):
         more.focus()
@@ -272,5 +272,5 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     page.keyboard.press("Enter")
     page.keyboard.press("ArrowUp")
     page.keyboard.press("Enter")
-    expect(page.locator(".cell")).to_have_count(1)
-    expect(page.locator(".cell .cell-more")).to_be_focused()
+    expect(shown(page).locator(".cell")).to_have_count(1)
+    expect(shown(page).locator(".cell .cell-more")).to_be_focused()

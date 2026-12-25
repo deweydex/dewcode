@@ -10,7 +10,7 @@ window, or stand in for OneDrive.
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code, wait_for_notebook
+from helpers import add_cell, new_notebook, output, run, set_code, shown, wait_for_notebook
 from mywork import item, named_notebook, new_folder, open_row, row_menu
 from playwright.sync_api import expect
 from realfolder import STAND_IN, files, ipynb, keep_in_folder, look, saved, start, wait_files, wait_text, window, write
@@ -48,7 +48,7 @@ def test_the_guide_the_copy_and_every_change_after_it(folder):
     wait_files(page, "Lab.ipynb", "Week 3/")
     item(page, "Lab").locator(".tree-row").first.drag_to(item(page, "Week 3").locator(".tree-row").first)
     wait_files(page, "Week 3/", "Week 3/Lab.ipynb")
-    page.get_by_label("Notebook name").fill("What is 2?")
+    page.get_by_role("textbox", name="Notebook name").fill("What is 2?")
     wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
     expect(item(page, "What is 2?")).to_be_visible()
     row_menu(page, "Week 3", "Delete")
@@ -213,7 +213,7 @@ def test_a_change_in_the_folder_shows_here(folder):
     open_row(page, "Week 4")
     expect(item(page, "data.csv")).to_be_visible()
     expect(item(page, "Lab one")).to_be_visible()
-    expect(page.get_by_label("Notebook name")).to_have_value("Lab one")
+    expect(page.get_by_role("textbox", name="Notebook name")).to_have_value("Lab one")
     assert page.evaluate("location.hash") == address
     # The line that says why it changed outlasts the folder's own "Saved in…".
     expect(page.locator("#main .saved-note")).to_contain_text("Changed somewhere else just now")
@@ -305,7 +305,7 @@ def test_a_first_save_offers_a_folder_once(folder):
     # It covers neither the cells nor the button it is about.
     page.set_viewport_size({"width": 1536, "height": 730})   # an HD laptop, as Windows sets it up
     box = notice.bounding_box()
-    assert box["x"] + box["width"] < page.locator(".cell").bounding_box()["x"]
+    assert box["x"] + box["width"] < shown(page).locator(".cell").bounding_box()["x"]
     assert box["y"] + box["height"] <= page.locator(".column-foot").get_by_role("button", name="Keep in a folder…").bounding_box()["y"]
     notice.get_by_role("button", name="Show me how").click()
     expect(window(page)).to_contain_text("Where to put the folder")
