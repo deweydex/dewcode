@@ -75,8 +75,9 @@ async function fetchNotebook(path) {
 const TOUR_IN_THE_APP = [
   ["Your notebooks are kept in this browser, on this computer. Another browser or computer won't have them, and clearing this browser's data for dewcode deletes them.",
     "Your notebooks are kept on this computer, inside dewcode. Another computer won't have them, and removing dewcode from this computer may remove them."],
-  ["dewcode can be installed as an app. It opens in a window of its own and works without the internet. In Chrome and Edge it isn't a second copy: the app and this page share the same notebooks. Safari gives the app notebooks of its own, so bring yours over with **Download all**. An installed dewcode also asks the browser to keep its storage, and Safari clears a site's storage after a week away unless it's installed.",
-    "This is dewcode installed as an app: it opens in a window of its own, works without the internet, and holds on to your notebooks when the disk runs short. To install it on another computer:"],
+  ["dewcode can be installed as an app. It opens in a window of its own and works without the internet.",
+    "This is dewcode installed as an app: it opens in a window of its own, works without the internet, and holds on to your notebooks when the disk runs short. To install dewcode on another computer:"],
+  ["\n\nInstalling also helps to keep your work safe: an installed dewcode asks the browser to keep its storage, and Safari clears a site's storage after a week away unless it's installed.", ""],
   ["dewcode's Python runs inside your browser, which is why there's nothing to install.", "dewcode's Python runs inside dewcode itself, which is why there's nothing else to install."],
   ["a browser page can't open one", "dewcode can't open one"],
   ["in this browser", "on this computer"],
