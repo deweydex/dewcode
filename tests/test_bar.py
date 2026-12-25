@@ -43,11 +43,13 @@ def test_the_bar_and_the_page_line_up_at_every_width(page):
     page.get_by_role("button", name="Show your notebooks and files").click()
     assert abs((right("#column") - left("#column")) - (right("#panel") - left("#panel"))) <= 1
     assert left(".bar-panel") >= left("#panel") and right(".bar-panel") <= right("#panel") + 1
+    widths = [round(b.bounding_box()["width"]) for b in page.locator(".bar-panel button").all()]
+    assert len(widths) == 3 and max(widths) - min(widths) <= 1
     page.locator(".bar-panel").get_by_role("button", name="Reference", exact=True).click()
 
     # A little too narrow to centre the page beside the column: folding the
     # column moves the page, and the title in the bar stays over the page's.
-    page.set_viewport_size({"width": 1600, "height": 900})
+    page.set_viewport_size({"width": 1740, "height": 900})
     page.evaluate("() => scrollTo(0, 400)")
     page.wait_for_function(UNDER_THE_TITLE)
     before = left(".bar-title")
@@ -55,10 +57,16 @@ def test_the_bar_and_the_page_line_up_at_every_width(page):
     page.wait_for_function(f"() => Math.abs(document.querySelector('.bar-title').getBoundingClientRect().left - {before}) > 10")
     page.wait_for_function(UNDER_THE_TITLE)
 
-    # Where the title starts further left, it keeps clear of the corner.
-    page.set_viewport_size({"width": 1440, "height": 900})
-    page.wait_for_timeout(300)
-    assert left(".bar-title") >= right(".bar-corner")
+    # Where the title starts further left, it keeps clear of the corner, and
+    # however long it is, the buttons after it keep clear of Find.
+    page.evaluate("() => scrollTo(0, 0)")
+    page.get_by_role("textbox", name="Notebook name").fill("A long name for a notebook, such as a project might have")
+    page.evaluate("() => scrollTo(0, 400)")
+    for width in (1536, 1440, 1366):
+        page.set_viewport_size({"width": width, "height": 730})
+        page.wait_for_timeout(300)
+        assert left(".bar-title") >= right(".bar-corner")
+        assert right(".bar-tools") <= left(".find")
 
     # Narrow: one line, of icons that say what they are.
     page.set_viewport_size({"width": 760, "height": 800})
