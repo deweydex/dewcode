@@ -31,7 +31,7 @@ export const OWNERS = [
 
 export const ACTIONS = [
   // This notebook: Run all in the bar, the rest in its ⋯ (the bar's and its row's).
-  { id: "run-all", word: "Run all", owner: "notebook", where: "The bar", place: { control: "run-all" },
+  { id: "run-all", word: "Run all", owner: "notebook", where: "Beside the title", place: { control: "run-all" },
     also: "run everything execute all run all cells runtime" },
   { id: "clear-all", word: "Clear all outputs", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 1 },
     also: "erase outputs remove results clean" },
@@ -74,12 +74,12 @@ export const ACTIONS = [
   { id: "file-delete", word: "Delete", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 3 }, danger: true,
     also: "remove trash bin erase" },
 
-  // Python: Stop in the bar while code runs, the rest in its chip.
-  { id: "stop", word: "Stop", owner: "python", where: "The bar, while code runs", place: { control: "stop" },
+  // Python: Stop in place of Run all while code runs, the rest in the panel.
+  { id: "stop", word: "Stop", owner: "python", where: "Beside the title, while code runs", place: { control: "stop" },
     also: "interrupt halt cancel break kill" },
-  { id: "restart", word: "Restart Python", owner: "python", where: "The Python chip in the bar", place: { menu: "python", group: 1 },
+  { id: "restart", word: "Restart Python", owner: "python", where: "Python, in the bar", place: { control: "restart" },
     also: "restart kernel reset frozen stuck hang reboot start again forget" },
-  { id: "restart-run-all", word: "Restart and run all", owner: "python", where: "The Python chip in the bar", place: { menu: "python", group: 1 },
+  { id: "restart-run-all", word: "Restart and run all", owner: "python", where: "Python, in the bar", place: { control: "restart-run-all" },
     also: "kernel run all fresh start again" },
 
   // This cell: the one being worked on. Run and its ▾ at its foot, the rest in its ⋯.
@@ -134,9 +134,9 @@ export const ACTIONS = [
     also: "backup back up everything save all keep zip export my work wiped lab computer" },
 
   // The panel on the right, opened from the bar's right end, over the panel.
-  { id: "variables", word: "Variables", owner: "panel", where: "The bar", place: { control: "variables" },
-    also: "names values inspector" },
-  { id: "shell", word: "Shell", owner: "panel", where: "Variables, in the bar, and under a .py file", place: { control: "shell" },
+  { id: "python", word: "Python", owner: "panel", where: "The bar", place: { control: "python" },
+    also: "variables names values inspector status ready" },
+  { id: "shell", word: "Shell", owner: "panel", where: "Python, in the bar, and under a .py file", place: { control: "shell" },
     also: "repl console prompt terminal interactive try a line of python thonny idle" },
   { id: "reference", word: "Reference", owner: "panel", where: "The bar", place: { control: "reference" },
     also: "docs documentation help syntax examples cheat sheet" },

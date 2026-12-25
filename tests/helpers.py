@@ -75,9 +75,14 @@ def output(cell) -> str:
 
 
 def restart_python(page):
-    """Restart Python from its chip in the bar."""
-    page.locator(".python-chip").click()
-    page.get_by_role("menuitem", name="Restart Python").click()
+    """Restart Python from its part of the panel, which is left as it was."""
+    button = page.locator(".bar-panel").get_by_role("button", name="Python", exact=True)
+    shut = button.get_attribute("aria-expanded") == "false"
+    if shut:
+        button.click()
+    page.get_by_role("button", name="Restart Python").click()
+    if shut:
+        button.click()
 
 
 def settings_button(page):

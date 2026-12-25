@@ -212,7 +212,7 @@ def test_a_very_long_file_shows_its_beginning_and_says_so(page):
 def test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_is_kept(page):
     lab(page, ("log.txt", b"start\n"))
     cell = add_cell(page, "python", "import time\nopen('log.txt', 'w').write('from code\\n')\ntime.sleep(3)")
-    page.locator(".python-chip", has_text=re.compile("^Python")).wait_for(timeout=180_000)
+    page.locator(".bar .status-dot[data-state=ready]").wait_for(timeout=180_000)
     cell.locator(".run-button").click()
     open_file(page, "log.txt")
     expect(words(page, "log.txt")).to_contain_text("start")
@@ -373,7 +373,7 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     expect(item(page, "Lab")).to_have_count(0)
     expect(title(page)).to_have_value("b.txt")
     expect(page.locator(".bar-back")).to_have_count(0)
-    expect(page.locator(".python-chip")).to_have_count(0)
+    expect(page.locator(".bar-panel .status-dot")).to_have_count(0)
     page.get_by_role("button", name="Undo").click()
     item(page, "Lab").locator("a").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")

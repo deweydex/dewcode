@@ -437,7 +437,7 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
 async def run_file(code: str, filename: str) -> bool:
     """Run a .py file from nothing, as anywhere else Python runs one: a value on
     a line of its own isn't shown, and __file__ is its path. Its names stay
-    after it, for the shell and Variables.
+    after it, for the shell and the list of variables.
     """
     _start_afresh()
     user_ns["__file__"] = os.path.join(_placed, filename)
@@ -604,7 +604,7 @@ def hint_for(exc: BaseException) -> str:
 # ---------------------------------------------------------------- the panel
 
 def variables() -> str:
-    """The student's names, for the Variables tab, as JSON."""
+    """The student's names, for the list in the panel, as JSON."""
     rows = []
     for name, value in list(user_ns.items()):
         if name.startswith("_") or name in ("db",) or isinstance(value, types.ModuleType):

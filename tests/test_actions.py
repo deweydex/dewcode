@@ -46,8 +46,7 @@ def test_find_does_an_action_or_shows_where_it_lives(page):
     results = find(page, "restart kernel")
     expect(option(results, "Restart Python")).to_have_attribute("aria-selected", "true")
     page.keyboard.press("Shift+Enter")
-    expect(page.locator(".menu [data-action=restart]")).to_be_focused()
-    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="Restart Python")).to_be_focused()
     # Enter does it.
     results = find(page, "duplicate")
     expect(results.locator(".find-action").first.locator(".find-detail")).to_have_text("This notebook's ⋯")

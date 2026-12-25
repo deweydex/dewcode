@@ -66,7 +66,7 @@ The code uses the words on the screen. To find the code behind something, search
 | My work | the student's folders, notebooks and files: one tree, which Python calls `/work` |
 | the bar | the row along the top, with the mark at its left |
 | the column | My work, on the left |
-| the panel | Variables, Reference and Settings, on the right |
+| the panel | Python (its state, the names and the shell), Reference and Settings, on the right |
 | the intro | what the mark opens, under the bar: on a first visit, a cell to try |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 | the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |

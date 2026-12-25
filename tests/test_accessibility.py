@@ -87,7 +87,7 @@ def my_work(page):
     page.get_by_role("button", name="Where to go in dewcode").click()
     yield "coming back, with the intro open"
     page.get_by_role("button", name="Where to go in dewcode").click()
-    page.locator(".bar").get_by_role("button", name="More for this notebook").click()
+    page.get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Download or share…").click()
     yield "Download or share"
     page.keyboard.press("Escape")
@@ -142,12 +142,12 @@ def a_notebook(page):
     yield "each kind of cell, not run"
     page.get_by_role("button", name="Run all").click()
     expect(page.locator(".output .error")).to_be_visible(timeout=PYTHON_START)
-    page.get_by_role("button", name="Variables").click()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     page.locator(".py-shell .cm-content").click()
     page.keyboard.type("1 / 0")
     page.keyboard.press("Enter")
     page.locator(".py-shell .error").wait_for()
-    yield "each kind of cell with its output, Variables and the shell"
+    yield "each kind of cell with its output, the names and the shell"
     open_settings(page)
     yield "Settings"
     page.locator(".cell").first.get_by_role("button", name="Edit").click()

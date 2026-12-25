@@ -26,8 +26,8 @@ def test_python_cells_share_names_until_python_starts_again(page):
     assert output(second).strip() == "42"     # the last line shows itself
     expect(page.locator("#cells .cell-count")).to_have_text(["[1]", "[2]"])
     run(page, add_cell(page, "python", "x = 100"))
-    page.locator(".python-chip").click()
-    page.get_by_role("menuitem", name="Restart and run all").click()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
+    page.get_by_role("button", name="Restart and run all").click()
     expect(page.locator("#cells .cell-count").last).to_have_text("[3]", timeout=PYTHON_START)
     expect(second.locator(".output")).to_have_text("42")     # x was 41 again, not 100
 
@@ -36,13 +36,13 @@ def test_python_cells_share_names_until_python_starts_again(page):
 def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ntotal = 41"))
-    # Under Variables, the student's own names, and not what they imported.
-    page.get_by_role("button", name="Variables", exact=True).click()
+    # In Python's panel, the student's own names, and not what they imported.
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     rows = page.locator(".var-table tr")
     expect(rows.filter(has_text="scores")).to_contain_text("3 rows, 1 column:")
     expect(rows.filter(has_text="total")).to_contain_text("41")
     assert "pd" not in [row.split()[0] for row in rows.all_inner_texts() if row.strip()]
-    page.get_by_role("button", name="Variables", exact=True).click()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     code = add_cell(page, "python", "").locator(".cm-content")
     offered = page.locator(".cm-tooltip-autocomplete li")
     code.click()
