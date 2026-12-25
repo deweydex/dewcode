@@ -75,7 +75,7 @@ export function firstCell({ onCarryOn }) {
   async function go() {
     if (run) return;
     const mine = run = {};
-    const given = () => run !== mine;  // another notebook has taken this one's place
+    const given = () => run !== mine;  // the notebook that was running this has been left
     say("waiting");
     if (!notebook) await new Promise((done) => waiters.push(done));
     const { engine } = notebook;
@@ -88,7 +88,7 @@ export function firstCell({ onCarryOn }) {
     const clear = () => { if (!shown) output.replaceChildren(); shown = true; };
     const slow = setTimeout(() => { mine.stop = () => engine.stop(); say("running"); }, SLOW);
     const { restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
-      onOutput: (o) => { clear(); notebook.draw(output, o); },
+      onOutput: (o) => { if (given()) return; clear(); notebook.draw(output, o); },
       onInput: (prompt, answer) => { clear(); askIn(output, prompt, (value) => { notebook.draw(output, { type: "stream", name: "stdout", text: `${prompt}${value}\n` }); answer(value); }); },
     });
     clearTimeout(slow);
