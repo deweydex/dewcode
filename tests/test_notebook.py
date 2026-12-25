@@ -213,7 +213,8 @@ def test_stop_ends_code_that_is_sleeping(page):
         expect(stop).to_be_hidden()
         assert "ignored" not in output(cell)
     # It is the same Python, and a sleep nobody stops is as long as it says.
-    set_code(page, cell.locator(".cm-content"), "began = time.time()\ntime.sleep(0.5)\nprint(kept, 0.5 <= time.time() - began < 0.9)")
+    # monotonic(), because the computer may put the clock behind time() right meanwhile.
+    set_code(page, cell.locator(".cm-content"), "began = time.monotonic()\ntime.sleep(0.5)\nprint(kept, 0.5 <= time.monotonic() - began < 0.9)")
     assert output(run(page, cell)).strip() == "7 True"
     assert page.errors == []
 

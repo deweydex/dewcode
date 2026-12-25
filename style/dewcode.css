@@ -1127,28 +1127,12 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .page-body td code { overflow-wrap: anywhere; }
 .about-page .ref-code { font-size: 0.86rem; }
 
-/* What dewcode can do: the words, and the clip beside them. */
-.about-page[data-page="features"] { max-width: 63rem; container-type: inline-size; }
-.clips-how { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 1rem; font-size: 0.95rem; }
-
-.clips-how input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
-.clips-offline { background: var(--accent-wash); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
-.clips-offline:empty { display: none; }
-.feature { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 0 1.8rem; padding: 1.2rem 0; border-top: 1px solid var(--rule); }
-.feature h3 { margin: 0 0 0.35rem; font-size: 1.12rem; line-height: 1.3; }
-.feature p { margin: 0 0 0.6rem; line-height: 1.5; }
-.feature-try { display: flex; flex-direction: column; align-items: start; gap: 0.25rem; font-size: 0.95rem; }
-.clip { position: relative; margin: 0; aspect-ratio: 700 / 440; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; background: var(--paper-sunk); align-self: start; }
-.clip img, .clip video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* The clips are filmed in the light theme: less of a glare on a dark page. */
-:root[data-theme="dark"] .clip :is(img, video) { filter: brightness(0.82); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clip :is(img, video) { filter: brightness(0.82); } }
-.clip p { padding: 1rem; color: var(--pencil); }
-.clip button { position: absolute; right: 0.5rem; bottom: 0.5rem; font-size: 0.85rem; padding: 0.25em 0.7em; background: var(--paper); }
-@container (max-width: 50rem) {
-  .feature { grid-template-columns: minmax(0, 1fr); }
-  .feature-try { flex-direction: row; flex-wrap: wrap; gap: 0.25rem 1.4rem; }
-}
+/* A short film beside the words it shows. Filmed in the light theme: less of a glare on a dark page. */
+.film { margin: 1rem 0 1.4rem; }
+.film video { display: block; width: 100%; height: auto; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper-sunk); }
+.film figcaption { font-size: 0.9rem; color: var(--pencil); margin-top: 0.4rem; max-width: 40rem; }
+:root[data-theme="dark"] .film video { filter: brightness(0.82); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .film video { filter: brightness(0.82); } }
 @media (max-width: 40rem) {
   .page-body > .links > li { grid-template-columns: 1fr; }
   .page-body table, .page-body tbody, .page-body tr, .page-body td, .page-body tbody th { display: block; border: 0; padding-right: 0; }
