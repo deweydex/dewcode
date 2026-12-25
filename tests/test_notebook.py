@@ -332,7 +332,8 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
 
 def shared_notebook(page):
     """A notebook called Shared one, opened from its link as somebody else would:
-    the notebook it was made from is deleted first. Returns the link."""
+    the notebook it was made from is deleted first. Deleting it opens the Tour,
+    which can be waiting behind, hidden. Returns the link."""
     new_notebook(page)
     page.locator(".nb-name:visible").fill("Shared one")
     add_cell(page, "javascript", "console.log('from a link')")
@@ -357,7 +358,7 @@ def test_looking_at_a_shared_notebook_keeps_nothing(page):
     shared_notebook(page)
     banner(page).get_by_role("button", name="Dismiss").click()
     expect(banner(page)).to_have_count(0)
-    assert "from a link" in page.locator(".cell .cm-content").inner_text()
+    assert "from a link" in shown(page).locator(".cell .cm-content").inner_text()
     page.wait_for_timeout(800)   # longer than a save waits
     assert "#/share/" in page.url
     expect(item(page, "Shared one")).to_have_count(0)
@@ -365,7 +366,7 @@ def test_looking_at_a_shared_notebook_keeps_nothing(page):
 
 def test_running_a_shared_notebook_makes_it_your_own(page):
     link = shared_notebook(page)
-    run(page, page.locator(".cell"))
+    run(page, shown(page).locator(".cell"))
     page.wait_for_url("**/#/n/*")
     expect(banner(page)).to_contain_text("This is your own copy now.")
     expect(item(page, "Shared one")).to_have_count(1)
@@ -383,13 +384,13 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
 def test_typing_in_a_shared_notebook_keeps_every_letter_and_the_cursor(page):
     shared_notebook(page)
     expect(page.locator(".saved-note:visible")).to_have_text("Not saved yet")
-    page.locator(".cell .cm-content").click()
+    shown(page).locator(".cell .cm-content").click()
     page.keyboard.press("ControlOrMeta+End")
-    top = page.locator(".cell").bounding_box()["y"]
+    top = shown(page).locator(".cell").bounding_box()["y"]
     page.keyboard.type("\nlet week = 'typed as the copy was being made'", delay=8)
     expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     expect(banner(page)).to_contain_text("This is your own copy now.")
-    assert page.locator(".cell").bounding_box()["y"] == top   # nothing moved under the typing
+    assert shown(page).locator(".cell").bounding_box()["y"] == top   # nothing moved under the typing
     page.keyboard.type(" // and after")
     expect(page.locator(".saved-note:visible")).to_have_text("Saving…")
     expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
@@ -415,10 +416,10 @@ def test_a_shared_notebook_that_cannot_be_kept_says_so(page):
     shared_notebook(page)
     banner(page).get_by_role("button", name="Dismiss").click()
     page.evaluate("""() => { IDBDatabase.prototype.transaction = function () { throw new Error("no room"); }; }""")
-    run(page, page.locator(".cell"))
+    run(page, shown(page).locator(".cell"))
     expect(banner(page)).to_contain_text("couldn't be saved to My work")
     expect(banner(page).get_by_role("button", name="Save as a file")).to_be_visible()
-    expect(page.locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
 
 
 @needs_python
@@ -427,13 +428,14 @@ def test_an_address_asked_for_twice_opens_one_page(page):
     page.evaluate("(link) => { location.hash = '#/about'; location.hash = '#/tour'; location.hash = new URL(link).hash; }", link)
     expect(banner(page)).to_be_visible()
     page.wait_for_timeout(500)   # longer than a second page takes to open
-    # A page left open behind the one on show would keep a Python of its own.
-    # The page before this one takes a moment to stop its Python.
+    assert page.evaluate("[...document.querySelectorAll('.nb-name')].filter((name) => name.value === 'Shared one').length") == 1
+    # A page left open and out of sight of dewcode would keep a Python of its
+    # own. The page before this one takes a moment to stop its Python.
     for _ in range(50):
-        if len(page.workers) == 1:
+        if len(page.workers) == page.locator(".workbench").count():
             break
         page.wait_for_timeout(100)
-    assert len(page.workers) == 1
+    assert len(page.workers) == page.locator(".workbench").count()
 
 
 def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
