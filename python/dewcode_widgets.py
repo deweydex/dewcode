@@ -388,12 +388,6 @@ class interactive:
         return ok
 
 
-def function_of(widget_id: int):
-    """The function a widget's controls run, or None once Python no longer has it."""
-    w = _registry.get(int(widget_id))
-    return w and w.f
-
-
 def call(widget_id: int, values_json: str) -> bool:
     """Run a widget's function with the values its controls now show."""
     global _target

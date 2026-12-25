@@ -9,14 +9,11 @@
 //   engine.restart();   // forget every name and table; Python that could not start tries again
 //   await engine.change(steps);   // the student changed the tree in the column
 //
-// A run gives { ok, ms }, and says so when it was cut short:
+// A run gives { ok, ms, oldModules }, the last being the files changed since
+// Python read them (python/dewcode_modules.py), and says so when it was cut short:
 //   restarted   Python was started again under it, or stopped by itself
 //   neverRan    it was stopped, or Python could not start, before its turn
 //               came. why: what to tell the student, if there is something.
-//
-// onModules(changed) hears which modules have changed since Python read them,
-// { name: { file, gone } }, as soon as that is known; a run's own onModules
-// hears which of them its code used.
 //
 // files() gives the student's work for Python to start with (app/work.js
 // pythonFiles); it is asked again at every start, so a restart begins from
@@ -37,13 +34,12 @@ export const couldNotStart = () => (navigator.onLine
 const NEVER_RAN = { ok: false, ms: 0, neverRan: true };
 
 export class Engine {
-  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {}, onModules = () => {} } = {}) {
+  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {} } = {}) {
     this.onStatus = onStatus;
     this.onVariables = onVariables;
     this.onRestart = onRestart;
     this.files = files;
     this.onChanges = onChanges;
-    this.onModules = onModules;
     this.worker = null;
     this.ready = null;        // start()'s promise, while Python is starting or has started
     this.starting = null;     // what settles it, until Python has started or failed to
@@ -151,11 +147,7 @@ export class Engine {
       case "done":
         if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
         this.onVariables(msg.vars || []);
-        this.finish(msg.id, { ok: msg.ok, ms: msg.ms });
-        return;
-      case "modules":
-        this.onModules(msg.changed);
-        this.runs.get(msg.id)?.handlers.onModules?.(msg.used || []);
+        this.finish(msg.id, { ok: msg.ok, ms: msg.ms, oldModules: msg.oldModules });
         return;
       case "input":
         this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));

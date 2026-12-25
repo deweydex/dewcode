@@ -13,7 +13,6 @@ import { cellView } from "./cellview.js";
 import { bytesOf, isLive } from "./tree.js";
 import * as work from "./work.js";
 import { codeRunner } from "./runner.js";
-import { moduleNotices } from "./modulenotice.js";
 import { webFrame } from "./webframe.js";
 import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
@@ -130,25 +129,18 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // ------------------------------------------------------------ Python
 
-  // Under a cell that used a module whose file has changed since.
-  const modules = moduleNotices({
-    places: () => nb.cells.filter((cell) => views.has(cell.id)).map((cell) => ({ cell, notice: views.get(cell.id).notice })),
-    restartAndRunTo,
-  });
-
   // Python starts with a copy of the student's work and runs code in this
   // notebook's folder; what a cell changes there is kept (app/work.js). The
   // Tour and a shared notebook have no folder: their code runs at the top.
   const runner = codeRunner({
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(engine, changes),
-    runButton: runAllButton, viewOf: (cell) => views.get(cell.id), again: () => restartAndRun(nb.cells), modules, here,
+    runButton: runAllButton, viewOf: (cell) => views.get(cell.id), again: () => restartAndRun(nb.cells), here,
     shell: { paths, note: "Type a line of Python to try something on the names your cells have made. Nothing typed here goes in the notebook." },
     own: ownIpynb,
     neverRan: () => { ipynbChanged = true; },
     changed: () => scheduleSave(),
     onRestart: () => {
-      modules.clear();
       ipynbChanged = false;
       // The numbers begin again, and what the cells show is from before.
       for (const cell of nb.cells) if (cell.count) { cell.stale = true; views.get(cell.id)?.showState(); }
@@ -385,7 +377,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       for (const child of [...cellsRoot.children]) if (!parts.includes(child)) child.remove();
       parts.forEach((part, i) => { if (cellsRoot.children[i] !== part) cellsRoot.insertBefore(part, cellsRoot.children[i] || null); });
       if (held?.isConnected && held !== document.activeElement) held.focus({ preventScroll: true });
-      modules.draw();
     };
     if (!nb.cells.length) {
       parts.push(el("div", { class: "empty-notebook" },
@@ -558,14 +549,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     javaScript.stop();
     await runner.restart();
     await runCells(cells);
-  }
-
-  // From the notice under a cell, whose button is about to go: the keyboard
-  // stays with the cell.
-  function restartAndRunTo(cell) {
-    const view = views.get(cell.id);
-    if (cell.hideCode) view.focusStub("hideCode"); else view.runButton.focus();
-    return restartAndRun(nb.cells.slice(0, nb.cells.indexOf(cell) + 1));
   }
 
   // What this notebook's page can do, for its menus, Find and Show me.

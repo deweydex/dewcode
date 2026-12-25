@@ -22,7 +22,6 @@
 // under(o, container)   anything more to go under an error
 // own()        the notebook's .ipynb for Python, if it needs it afresh, and
 // neverRan()   code was given it and never ran
-// modules      the notices of changed modules (app/modulenotice.js), or null
 // changed()    what is under a control of interact()'s is different
 // onRestart()  Python began again, so what cells show is from before
 // onStop()     Stop was pressed
@@ -43,7 +42,7 @@ const nothing = () => {};
 
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
-  under = () => null, own = () => null, neverRan = nothing, modules = null, changed = nothing, onRestart = nothing, onStop = nothing,
+  under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing,
   panel, insertExample,
 }) {
   let running = false;
@@ -57,10 +56,10 @@ export function codeRunner({
     onRestart: () => {
       controls.forget();
       runs = 0;
+      oldModules.remove();
       shell.restarted("Python started again. Names made before this are gone.");
       onRestart();
     },
-    onModules: (now) => modules?.changed(now),
   });
 
   // ------------------------------------------------------------ how Python is
@@ -139,6 +138,19 @@ export function codeRunner({
     return true;
   }
 
+  // Python reads a module's file once, so after a change to it the old version
+  // is at work, and Python never says. One line does, under whatever ran last,
+  // until Python restarts or the file is as it was.
+  const oldModules = el("p", { class: "note old-modules" });
+  function sayOldModules(cell, files = []) {
+    oldModules.remove();
+    if (!files.length) return;
+    const [has, it] = files.length === 1 ? ["has", "it"] : ["have", "them"];
+    oldModules.replaceChildren(...files.flatMap((file, i) => [i === 0 ? "" : i === files.length - 1 ? " and " : ", ", el("code", {}, file)]),
+      ` ${has} changed since Python read ${it}. Restart Python to use the new version: press Python, at the top right.`);
+    outputOf(cell)?.append(oldModules);
+  }
+
   function askInput(cell, prompt, answer) {
     askIn(outputOf(cell), prompt, (value) => {
       collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
@@ -149,11 +161,14 @@ export function codeRunner({
   const hears = (cell) => ({
     onOutput: (o) => collect(cell, o),
     onInput: (prompt, answer) => askInput(cell, prompt, answer),
-    onModules: (used) => modules?.used(cell, used),
   });
 
   const controls = interactControls({
-    call: (id, values, cell, onOutput) => engine.callWidget(id, values, { ...hears(cell), onOutput: (o) => { if (!drawn(o, cell)) onOutput(o); } }),
+    call: async (id, values, cell, onOutput) => {
+      const result = await engine.callWidget(id, values, { ...hears(cell), onOutput: (o) => { if (!drawn(o, cell)) onOutput(o); } });
+      sayOldModules(cell, result.oldModules);
+      return result;
+    },
     draw: showOutput,
     changed,
     onBusy: () => syncStop(),
@@ -195,6 +210,7 @@ export function codeRunner({
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
     else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
     viewOf(cell)?.showState();
+    sayOldModules(cell, result.oldModules);
     return result;
   }
 
@@ -204,9 +220,10 @@ export function codeRunner({
     running = true;
     syncStop();
     try {
-      const { neverRan: never, why } = await engine.run({ kind: "python", code, number: line.number, own: own(), shell: true }, hears(line));
+      const { neverRan: never, why, oldModules: old } = await engine.run({ kind: "python", code, number: line.number, own: own(), shell: true }, hears(line));
       if (never) neverRan();
       if (why) showOutput(line.output, { type: "note", text: why });
+      sayOldModules(line, old);
     } finally {
       linesRunning--;
       running = linesRunning > 0;
@@ -225,11 +242,8 @@ export function codeRunner({
     return engine.restart();
   }
 
-  // What Python still held for a cell: its controls, and the modules it used.
-  function letGo(cell) {
-    controls.forget(cell);
-    modules?.used(cell, []);
-  }
+  // What Python still held for a cell: its controls.
+  const letGo = (cell) => controls.forget(cell);
 
   function clear(cell) {
     letGo(cell);
