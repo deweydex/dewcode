@@ -9,7 +9,7 @@
 // The notebook the file was opened from waits behind this page with its
 // Python alive (rest() and wake() in notebook.js). What is typed here goes to
 // that Python at each save (work.save), so the next cell run there sees it. Its
-// Stop and its Python's chip are lent to this page's bar, but not to a .py
+// Stop and its Python are lent to this page's bar, but not to a .py
 // file's, which has its own.
 //
 // What is typed is never lost silently, and a file is never changed by being
@@ -56,7 +56,7 @@ const VIEWS = {
 };
 
 const HINTS = {
-  py: "Write Python here. Shift+Enter runs the file.",
+  py: "Write Python here.",
   csv: "Write the headings on the first line, then a row on each line: name,mark",
   tsv: "Write the headings on the first line, then a row on each line, with a tab between cells.",
   json: "Write JSON here: {\"name\": \"Aoife\", \"mark\": 71}",
@@ -95,7 +95,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const problemWith = (wanted) => work.tree.nameProblem(wanted, "file", work.tree.get(id)?.parent ?? null, id);
   title.input.addEventListener("input", () => title.sayProblem(problemWith(title.input.value)));
   title.input.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { title.input.value = name; title.sayProblem(null); title.input.blur(); }
+    if (e.key === "Escape") { title.setName(name); title.sayProblem(null); title.input.blur(); }
   });
   // A file is renamed once, when its title is left, not letter by letter: its
   // name is what other code finds it by, and that is asked about first.
@@ -104,7 +104,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     if (disposed) return;
     if (wanted !== name && !problemWith(wanted)) await column.rename(id, wanted);
     if (disposed) return;
-    title.input.value = name;
+    title.setName(name);
     title.sayProblem(null);
   });
 
@@ -115,8 +115,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   function drawBar() {
     backLink = from && el("a", { class: "bar-back", href: from.hash, "data-tip": `Back to ${from.name}, as you left it` }, el("span", { "aria-hidden": "true" }, "\u2039"), el("span", { class: "bar-back-name" }, from.name));
     const { runner } = program || {};
-    const tools = runner ? [program.barButton, runner.stopButton, runner.chip] : from?.tools || [];
-    bar.put([backLink, ...tools, moreButton].filter(Boolean), runner?.statusLine || from?.status);
+    bar.put({ back: backLink, tools: [program?.barButton, runner?.stopButton || from?.stop, moreButton], says: runner?.statusLine || from?.says });
   }
 
   function fileMenu(anchor) {
@@ -139,12 +138,14 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const area = el("div", { class: "notebook-area" }, page);
   const isProgram = (called) => languageOf(called) === "python";
   const program = !isProgram(name) ? null : programView({
-    id, name: () => name, text: () => text, save: () => keeper.flush(), move: column.move, handlers: () => doings.handlers(),
+    id, name: () => name, text: () => text, save: () => keeper.flush(), move: column.move,
     goToLine: (n, select) => { if (!editor) setView("text"); goToLine(n, select); },
   });
-  const panel = sidePanel({ own: program ? { variables: (box) => box.append(program.runner.names) } : {}, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null), column });
+  // The file's own Python, or that of the notebook it was opened from.
+  const python = program ? { root: program.runner.pane.root, sign: program.runner.newSign() } : from?.python;
+  const panel = sidePanel({ own: python ? { python } : {}, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
-  const bar = pageBar({ column, label: "This file", title, area, panel });
+  const bar = pageBar({ label: "This file", title, area, panel, column });
   // The notebook this was opened from stays where it is, hidden: taken out of
   // the page, its frames would lose what is in them.
   for (const other of [...main.children]) if (!other.hidden) other.remove();
@@ -264,7 +265,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
       const [was, before] = [languageOf(name), kindOf(name)];
       name = now.name;
       if (isProgram(name) !== !!program) { reopen(); return; }
-      if (document.activeElement !== title.input) title.input.value = name;
+      if (document.activeElement !== title.input) title.setName(name);
       document.title = `${name} · dewcode`;
       if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) {
         if (keeper.pending()) base = typed();
@@ -457,9 +458,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   drawBar();
   draw();
   bar.take({ onHeading: goToHeading });
-  const asked = column.takeAsked(id);
-  if (asked === "write") editor?.focus();
-  else if (asked === "settings") panel.open("settings");
+  if (column.takeAsked(id) === "write") editor?.focus();
 
   const doings = {
     handlers: () => {
@@ -470,28 +469,32 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
         "back-to-notebook": from ? { run: () => { location.hash = from.hash; }, word: () => `Back to ${from.name}` } : null,
         "file-as": !title.views.hidden ? { run: () => setView(other), word: () => (other === "text" ? "Show its text" : `Show as a ${other === "words" ? "page to read" : other}`) } : null,
         reference: { run: () => panel.open("reference") },
+        settings: { run: () => panel.open("settings") },
+        ...(panel.buttons.python && { python: { run: () => panel.open("python") } }),
         ...(program && {
           "run-file": { run: program.run, when: () => !program.runner.busy() },
           stop: { run: program.runner.stop, when: program.runner.busy },
           restart: { run: () => program.runner.restart() },
-          variables: { run: () => panel.open("variables") },
           shell: { run: () => program.runner.shell.focus() },
         }),
       };
     },
     openMenu(which) {
       if (which === "file") { fileMenu(moreButton); return true; }
-      if (which === "python" && program) { program.runner.openMenu(); return true; }
-      return which === "python" && from ? from.openMenu() : false;
+      return false;
     },
-    control: (which) => ({ "back-to-notebook": backLink, "file-as": title.views.querySelector("[aria-pressed=false]"), ...panel.buttons,
-      stop: program ? program.runner.stopButton : from?.stop, "run-file": program?.barButton, shell: program?.runner.shell.root.querySelector(".cm-content") })[which] || null,
+    control: (which) => {
+      if (which === "restart") panel.open("python");
+      return ({ "back-to-notebook": backLink, "file-as": title.views.querySelector("[aria-pressed=false]"), ...panel.buttons,
+      stop: program?.runner.stopButton || from?.stop, restart: (program?.runner.pane || from?.pane)?.restartButton, "run-file": program?.barButton, shell: program?.runner.shell.root.querySelector(".cm-content") })[which] || null;
+    },
   };
   const unprovide = provide("page", doings);
 
   if (unsaved) edited(); else look();
   return {
     file: { id },
+    openPanel: panel.open,
     openSetting: panel.openSetting,
     openReference: panel.openReference,
     goTo() {},
@@ -499,6 +502,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     notebookGone() {
       from = null;
       column.forgetFrom();
+      if (!program) panel.drop("python");
       drawBar();
       reading.dataset.code = "";
       showReading();

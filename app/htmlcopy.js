@@ -30,7 +30,7 @@ const STYLE = `
   --accent: #93a9ff; --mark: #e08a4c; --error: #ee7a82; --error-wash: #3a2330;
   --k-python: #8fa8ff; --k-text: #a4adc2; --k-sql: #6fd0bd; --k-javascript: #e0b75a; --k-web: #d49ae0; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.65 Literata, Georgia, "Times New Roman", serif; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 19px/1.65 Literata, Georgia, "Times New Roman", serif; }
 main { max-width: 52.5rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.25rem; border-bottom: 1px solid var(--rule); padding-bottom: 1rem; margin-bottom: 1.5rem; }
 header h1 { font-size: 1.9rem; letter-spacing: -0.02em; line-height: 1.25; margin: 0; flex: 1 1 auto; }
@@ -52,8 +52,6 @@ header p { margin: 0; color: var(--pencil); font-size: 0.85rem; }
 .prose p, .prose li, .prose blockquote { max-width: 34em; }
 .prose img { max-width: 100%; }
 .prose blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--pencil); }
-.prose table { border-collapse: collapse; font-size: 0.85rem; }
-.prose th, .prose td { border-bottom: 1px solid var(--rule); padding: 0.25rem 0.7rem 0.25rem 0; text-align: left; }
 .prose pre { background: var(--sunk); border-radius: 6px; padding: 0.6rem 0.8rem; overflow-x: auto; }
 .prose code { background: var(--sunk); padding: 0.05em 0.3em; border-radius: 4px; }
 .prose pre code { background: none; padding: 0; font-size: 1em; }
@@ -65,8 +63,11 @@ pre.code { background: var(--sunk); border: 1px solid color-mix(in srgb, var(--r
 .output { margin-top: 0.4rem; font-size: 0.92em; overflow-x: auto; }
 .output pre { white-space: pre-wrap; word-break: break-word; margin: 0 0 0.3rem; line-height: 1.5; }
 .output img { max-width: 100%; background: #fff; border-radius: 4px; }
-.output table { border-collapse: collapse; font-size: 0.85rem; }
-.output th, .output td { border-bottom: 1px solid var(--rule); padding: 0.25rem 0.7rem 0.25rem 0; text-align: left; }
+.prose table, .output table { border-collapse: collapse; border: 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.prose :is(th, td), .output :is(th, td) { border: 0; border-bottom: 1px solid var(--rule); padding: 0.35rem 1.5rem 0.35rem 0; text-align: left; }
+.output table.dataframe th { text-align: left !important; }
+.prose thead th, .output thead th { border-bottom-color: var(--pencil); }
+.output tbody th { font-weight: 400; color: var(--pencil); }
 .error { background: var(--error-wash); border-left: 3px solid var(--error); padding: 0.4rem 0.7rem; border-radius: 4px; }
 .note, .hidden { color: var(--pencil); font-size: 0.85rem; font-style: italic; }
 .hidden { margin: 0; padding: 0.2rem 0; }

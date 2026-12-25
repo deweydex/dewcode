@@ -6,7 +6,7 @@ import json
 
 from conftest import ROOT
 from helpers import add_cell, new_notebook, wait_for_notebook
-from mywork import add_menu, expect_inside, named_notebook, new_folder, notebook_here, tree
+from mywork import add_menu, expect_inside, named_notebook, names, new_folder, notebook_here, tree
 from playwright.sync_api import expect
 
 EXAMPLES = json.loads((ROOT / "examples" / "index.json").read_text())
@@ -14,11 +14,6 @@ EXAMPLES = json.loads((ROOT / "examples" / "index.json").read_text())
 
 def column(page):
     return page.get_by_role("navigation", name="Notebooks and files")
-
-
-def names(page):
-    """The notebooks in My work, as the tree shows them."""
-    return tree(page).locator("[data-kind=notebook] > .tree-row .tree-name")
 
 
 def on_show(page):
@@ -33,7 +28,7 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
     expect(page.locator(".nb-name")).to_have_value("Tour")  # and again, with nothing in My work yet
     page.goto("#/new")
-    expect(page.locator(".empty-notebook")).to_be_visible()
+    expect(page.locator(".starters")).to_be_visible()
     page.locator(".nb-name").fill("Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
@@ -114,7 +109,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     expect(page.locator(".nb-name")).to_have_value("Tour")
     # Going to a notebook folds it, wherever that was chosen.
     add_menu(page, "New notebook")
-    page.wait_for_selector(".empty-notebook")
+    page.wait_for_selector(".starters")
     expect(intro).to_be_hidden()
     add_cell(page, "python", "x = 1")
     here = page.evaluate("location.hash")
@@ -150,6 +145,7 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     page.goto(f"#/start/{EXAMPLES[0]['file']}")
     wait_for_notebook(page)
     expect(page.locator(".nb-name")).to_have_value(EXAMPLES[0]["title"])
+    expect(page.locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
     expect(page.locator("#intro")).to_be_hidden()
     expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
     assert page.errors == []
@@ -229,8 +225,8 @@ def test_the_page_is_set_in_characters(page):
     add_cell(page, "text", "A paragraph long enough to fill more than one line of the page. " * 4)
     page.keyboard.press("Escape")
     add_cell(page, "javascript", "1 + 1")
-    for size in (18, 22):
-        page.evaluate("s => localStorage.setItem('dewcode:settings', JSON.stringify({ textSize: s, version: 3 }))", size)
+    for size, numbers in ((18, True), (22, True), (18, False)):
+        page.evaluate("([s, n]) => localStorage.setItem('dewcode:settings', JSON.stringify({ textSize: s, lineNumbers: n }))", [size, numbers])
         page.reload()
         page.wait_for_selector(".cell-prose p")
         page.evaluate("document.fonts.ready")
@@ -246,7 +242,7 @@ def test_every_font_loads_and_keeps_the_bar_on_screen(page):
     add_cell(page, "text", "# A heading long enough to reach the kind at the top right of its cell")
     page.keyboard.press("Escape")
     fonts = {"lexend": "Lexend", "dyslexic": "OpenDyslexic", "atkinson": "Atkinson Next", "serif": "Literata"}
-    page.locator(".bar-settings button").click()
+    page.locator(".bar-panel [data-panel=settings]").click()
     for value, family in fonts.items():
         page.get_by_label("Font", exact=True).select_option(value)
         assert page.evaluate("f => document.fonts.load(`700 20px '${f}'`).then(l => l.length)", family) == 1, family

@@ -21,6 +21,19 @@ export function settingsPanel(rerender) {
     input.addEventListener("input", () => { out.textContent = `${input.value}${unit}`; updateSettings({ [key]: Number(input.value) }); });
     return el("div", { class: "setting" }, el("span", {}, label, " ", out), input);
   };
+  // A slider over choices that go from least to most, each with a name.
+  const steps = (key, options, label) => {
+    const at = options.findIndex(([value]) => value === s[key]);
+    const input = el("input", { type: "range", min: 0, max: options.length - 1, step: 1, value: at, "aria-label": label, "aria-valuetext": options[at][1] });
+    const out = el("output", {}, options[at][1]);
+    input.addEventListener("input", () => {
+      const [value, name] = options[input.value];
+      out.textContent = name;
+      input.setAttribute("aria-valuetext", name);
+      updateSettings({ [key]: value });
+    });
+    return el("div", { class: "setting" }, el("span", {}, label, " ", out), input);
+  };
   const toggle = (key, label) => {
     const input = el("input", { type: "checkbox", "aria-label": label });
     input.checked = !!s[key];
@@ -61,30 +74,28 @@ export function settingsPanel(rerender) {
     el("h3", {}, "Page"),
     segmented("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], "Theme"),
     swatches(),
-    select("font", [["serif", "Literata, a serif (default)"], ["atkinson", "Atkinson Hyperlegible"], ["lexend", "Lexend"], ["dyslexic", "OpenDyslexic"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
+    select("font", [["serif", "Literata"], ["atkinson", "Atkinson Hyperlegible"], ["lexend", "Lexend"], ["dyslexic", "OpenDyslexic"], ["system", "This computer's"], ["mono", "Monospace"]], "Font"),
     segmented("contrast", [["normal", "Normal"], ["high", "High"]], "Contrast"),
     range("textSize", 16, 24, 1, "Text size", "px"),
-    select("columns", [[60, "60 characters"], [72, "72 characters"], [80, "80 characters (default)"], [88, "88 characters"], [100, "100 characters"]], "Line length"),
-    el("p", { class: "setting-note" }, "The longest line of code before it wraps. Paragraphs of writing stop at about seven eighths of it."),
-    el("h3", {}, "Editor"),
+    el("h3", {}, "Code"),
     codeScale(),
-    segmented("spacing", [["compact", "Compact"], ["cozy", "Cozy"], ["relaxed", "Relaxed"]], "Spacing"),
+    range("lineSpacing", 1.2, 2, 0.1, "Line spacing", ""),
     segmented("cursor", [["thin", "Thin"], ["medium", "Medium"], ["thick", "Thick"]], "Cursor"),
     toggle("lineNumbers", "Line numbers"),
-    toggle("activeLine", "Highlight the current line"),
+    toggle("activeLine", "Highlight current line"),
     el("h3", {}, "Cells"),
-    select("borders", [["none", "None"], ["faint", "Faint (default)"], ["clear", "Clear"], ["strong", "Strong"], ["highest", "Highest contrast"]], "Borders round code"),
-    select("kindColours", [["standard", "A colour for each (default)"], ["safe", "Colour-blind safe"], ["one", "One colour"], ["off", "No colour"]], "Kinds of cell"),
-    el("p", { class: "setting-note" }, "Each kind of cell is named at its top right; the colour is a second sign. Colour-blind safe uses colours told apart with any colour vision."),
-    toggle("cornerLabels", "Name the kind on every cell, not only the one you're in"),
-    toggle("runWord", "The word Run on every cell, not only the one you're in"),
-    toggle("runNumber", "Beside Run: the order each cell ran in"),
-    toggle("runTimes", "Beside Run: how long it took"),
-    toggle("runWhen", "Beside Run: the time it ran"),
-    segmented("webView", [["tabs", "Tabs"], ["split", "Side by side"]], "A Web cell's parts"),
+    range("columns", 60, 100, 4, "Cell width", ""),
+    steps("borders", [["none", "None"], ["faint", "Faint"], ["clear", "Clear"], ["strong", "Strong"], ["highest", "Strongest"]], "Borders around code"),
+    select("kindColours", [["standard", "One for each type"], ["safe", "Colour-blind safe"], ["one", "The same for all"], ["off", "None"]], "Cell colours"),
+    toggle("cornerLabels", "Cell type labels"),
+    toggle("runWord", "Run labels"),
+    toggle("runNumber", "Cell run order"),
+    toggle("runTimes", "Cell run time"),
+    toggle("runWhen", "Time of last run"),
+    segmented("webView", [["tabs", "Tabs"], ["split", "Side by side"]], "Web cells"),
     el("h3", {}, "Handing in"),
-    text("yourName", "Your name, for files you hand in"),
-    el("p", { class: "setting-note" }, "Put at the front of a download's name, so a teacher's pile reads Sam Okafor - Week 3 - Lab.zip."),
+    text("yourName", "Your name"),
+    el("p", { class: "setting-note" }, "Goes first in the name of each file you download: Sam Okafor - Week 3 - Lab.zip."),
     el("div", { class: "panel-actions" }, el("button", { type: "button", onclick: () => { resetSettings(); rerender(); } }, "Reset all settings")));
   return wrap;
 }

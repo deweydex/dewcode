@@ -37,6 +37,7 @@ def test_runs_row_says_whether_a_cell_ran_changed_or_failed(page):
     good.get_by_role("button", name="Clear").click()
     expect(good.locator(".output")).to_be_empty()
     expect(good.get_by_role("button", name="Clear")).to_be_hidden()
+    expect(good.locator(".run-button")).to_be_focused()   # Clear has gone, so the keyboard is given a place
 
 
 def test_the_arrow_beside_run_runs_the_cells_above(page):
@@ -72,12 +73,18 @@ def test_a_setting_applies_at_once_and_is_there_next_time(page):
     open_settings(page)
     page.locator(".segmented[aria-label=Theme] button", has_text="Dark").click()
     page.get_by_role("button", name="Heather").click()
-    page.get_by_label("Borders round code").select_option("highest")
-    page.get_by_label("Kinds of cell").select_option("safe")
-    page.get_by_label("The word Run on every cell, not only the one you're in").check()
+    page.get_by_label("Borders around code").fill("4")
+    page.get_by_label("Line spacing").fill("2")
+    page.get_by_label("Cell colours").select_option("safe")
+    page.get_by_label("Run labels").check()
     chosen = {"data-theme": "dark", "data-accent": "heather", "data-borders": "highest", "data-kinds": "safe", "data-run-word": "on"}
     for name, value in chosen.items():
         expect(root).to_have_attribute(name, value)
+    spacing = """() => {
+      const style = getComputedStyle(document.querySelector('.cm-scroller'));
+      return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+    }"""
+    assert abs(page.evaluate(spacing) - 2) < 0.05
     page.reload()
     for name, value in chosen.items():
         expect(root).to_have_attribute(name, value)

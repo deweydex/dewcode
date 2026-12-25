@@ -13,7 +13,7 @@ from realfolder import STAND_IN, ipynb, look, start, wait_text, write
 
 def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     page.goto("#/new")
-    page.wait_for_selector(".empty-notebook")
+    page.wait_for_selector(".starters")
     give_files(page, ("lab.py", b"# %%\nx = 1\n\n# %% [markdown]\n# ## Notes\n"), ("notes.txt", b"hello"))
     before = page.evaluate("location.hash")
     row_menu(page, "lab.py", "Open as a notebook")
@@ -98,7 +98,7 @@ def test_the_notebook_left_for_a_file_keeps_its_python_and_sees_the_edit_at_once
     assert "41" in output(run(page, add_cell(page, "python", "kept")))
     # Another notebook is another Python: this one is over.
     page.goto("#/new")
-    page.wait_for_selector(".empty-notebook")
+    page.wait_for_selector(".starters")
     expect(page.locator(".workbench")).to_have_count(1)
     assert page.errors == []
 
@@ -212,7 +212,7 @@ def test_a_very_long_file_shows_its_beginning_and_says_so(page):
 def test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_is_kept(page):
     lab(page, ("log.txt", b"start\n"))
     cell = add_cell(page, "python", "import time\nopen('log.txt', 'w').write('from code\\n')\ntime.sleep(3)")
-    page.locator(".python-chip", has_text=re.compile("^Python")).wait_for(timeout=180_000)
+    page.locator(".bar .status-dot[data-state=ready]").wait_for(timeout=180_000)
     cell.locator(".run-button").click()
     open_file(page, "log.txt")
     expect(words(page, "log.txt")).to_contain_text("start")
@@ -363,6 +363,9 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     add_cell(page, "python", "x = 1")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     open_file(page, "a.txt")
+    # The way back is beside the folder's path, and not over it.
+    back, path = page.locator(".bar-back").bounding_box(), page.locator(".nb-where:visible code").bounding_box()
+    assert back["x"] + back["width"] <= path["x"] and abs(back["y"] - path["y"]) < 12
     page.get_by_role("button", name="More for this file").click()
     page.get_by_role("menuitem", name="Delete").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
@@ -373,7 +376,7 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     expect(item(page, "Lab")).to_have_count(0)
     expect(title(page)).to_have_value("b.txt")
     expect(page.locator(".bar-back")).to_have_count(0)
-    expect(page.locator(".python-chip")).to_have_count(0)
+    expect(page.locator(".bar-panel .status-dot")).to_have_count(0)
     page.get_by_role("button", name="Undo").click()
     item(page, "Lab").locator("a").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
@@ -385,7 +388,7 @@ def test_the_reference_puts_an_example_in_the_file(page):
     lab(page, ("tools.py", b"x = 1\n"), ("notes.txt", b"words"))
     open_file(page, "tools.py")
     page.get_by_role("button", name="Reference").click()
-    panel = page.get_by_role("tabpanel")
+    panel = page.locator("#panel")
     panel.locator("summary", has_text="f-strings").first.click()
     panel.get_by_role("button", name="Insert this example").locator("visible=true").first.click()
     expect(words(page, "tools.py")).to_contain_text('f"')

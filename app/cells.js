@@ -23,6 +23,12 @@ export function blankNotebook(name = "Untitled notebook", cells = [], parent = n
   return { id: newId(), parent, name, updated: Date.now(), cells };
 }
 
+// A new notebook of a student's: one Python cell, ready to be written in.
+export const freshNotebook = (name, parent) => blankNotebook(name, [newCell("python")], parent);
+
+// Nothing has been written in it, and nothing has come of running it.
+export const isBlank = (cell) => ![cell.source, cell.css, cell.js].some((part) => part?.trim()) && !cell.outputs.length;
+
 export function newCell(kind, source = "", extra = {}) {
   return { id: newId(), kind, source, outputs: [], ...extra };
 }

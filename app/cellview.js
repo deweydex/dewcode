@@ -10,9 +10,9 @@ import { count } from "./words.js";
 import { el, icon, toast } from "./ui.js";
 
 const HINTS = {
-  python: "Write Python here. Shift+Enter runs it and moves on.",
-  sql: "Write SQL here. Shift+Enter runs it and moves on.",
-  javascript: "Write JavaScript here. Shift+Enter runs it and moves on.",
+  python: "Write Python here.",
+  sql: "Write SQL here.",
+  javascript: "Write JavaScript here.",
   text: "Write notes here. # makes a heading, **two stars** make bold, $x^2$ is maths, and a picture can be pasted in.",
 };
 
@@ -173,7 +173,9 @@ export function runState(cell, root, { tip, clear, numbered = true }) {
     said.className = `run-state ${state}`;
     root.dataset.state = state;
     root.classList.toggle("failed", cell.ok === false);
+    const cleared = document.activeElement === clearButton;
     clearButton.hidden = !(cell.outputs?.length || cell.count);
+    if (cleared && clearButton.hidden) root.querySelector(".run-button").focus();   // Clear has gone, and the keyboard was on it
     if (!number) return;
     number.textContent = cell.count ? `[${cell.count}]` : "";
     number.classList.toggle("stale", !!cell.stale);

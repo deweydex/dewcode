@@ -31,7 +31,12 @@ def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None 
     """Add a cell of this kind at the end, type code into it, and return it."""
     label = {"python": "+ Python", "text": "+ Text", "sql": "+ SQL", "javascript": "+ JavaScript", "web": "+ Web"}[kind]
     page.wait_for_selector(".empty-notebook, .seam.always .add")  # the notebook has drawn
-    if page.locator(".empty-notebook").count():
+    if page.locator(".starters").count():
+        # A new notebook begins with an empty Python cell: that is the one to use.
+        if kind != "python":
+            page.locator(".cell .cell-kind").click()
+            page.get_by_role("menuitem", name=label[2:], exact=True).click()
+    elif page.locator(".empty-notebook").count():
         page.locator(".empty-notebook button", has_text=label).click()
     elif page.locator(".seam.always .add", has_text=label).count():
         page.locator(".seam.always .add", has_text=label).click()
@@ -75,18 +80,29 @@ def output(cell) -> str:
 
 
 def restart_python(page):
-    """Restart Python from its chip in the bar."""
-    page.locator(".python-chip").click()
-    page.get_by_role("menuitem", name="Restart Python").click()
+    """Restart Python from its part of the panel, which is left as it was."""
+    button = page.locator(".bar-panel").get_by_role("button", name="Python", exact=True)
+    shut = button.get_attribute("aria-expanded") == "false"
+    if shut:
+        button.click()
+    page.get_by_role("button", name="Restart Python").click()
+    if shut:
+        button.click()
 
 
 def settings_button(page):
     """Settings, at the bar's right end."""
-    return page.locator(".bar-settings").get_by_role("button", name="Settings")
+    return page.locator(".bar-panel").get_by_role("button", name="Settings")
 
 
 def open_settings(page):
     settings_button(page).click()
+    expect(panel(page, "Settings")).to_be_visible()
+
+
+def panel(page, part):
+    """The panel on the right, while it shows this part."""
+    return page.get_by_role("complementary", name=part, exact=True)
 
 
 def download_as(page, form, file_name=None):

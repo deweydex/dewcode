@@ -20,8 +20,8 @@ import { el, icon } from "./ui.js";
 // id: the file. name() and text(): what they are now. save(): a promise, of the
 // text in My work, where this file's own code finds it. move: puts a file where
 // the code looked for it (app/missing.js). goToLine(n): to line n of the text,
-// counted from 0. handlers(): what the page can do.
-export function programView({ id, name, text, save, move, goToLine, handlers }) {
+// counted from 0.
+export function programView({ id, name, text, save, move, goToLine }) {
   // It runs as a cell does, though what it showed isn't kept with the file.
   const file = { kind: "python", get source() { return text(); }, outputs: [] };
   let ran = null;   // the text as it was when it last ran
@@ -47,10 +47,10 @@ export function programView({ id, name, text, save, move, goToLine, handlers }) 
   const runner = codeRunner({
     files: () => work.pythonFiles(id),
     onChanges: (changes) => work.fromPython(engine, changes),
-    runButton: barButton, viewOf: () => ({ output, root: cell, showState: state.show }), handlers,
+    runButton: barButton, viewOf: () => ({ output, root: cell, showState: state.show }),
     here: () => ({ name: name(), folder: folder(), move }),
     under: (o, container) => (container === output && o.type === "error" ? lineButton(o.text) : null),
-    shell: { paths, note: "Type a line of Python to try something on the names the file has made. Nothing typed here goes in the file." },
+    shell: { paths, apart: true, note: "Type a line of Python to try something on the names the file has made. Nothing typed here goes in the file." },
     onRestart: () => { if (file.count) { file.stale = true; state.show(); } },
   });
   const { engine, shell } = runner;

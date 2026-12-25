@@ -5,7 +5,7 @@
 // then shows where the thing is now.
 
 import * as work from "./work.js";
-import { blankNotebook } from "./cells.js";
+import { blankNotebook, freshNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";
@@ -49,7 +49,7 @@ export async function newFile(folder) {
   if (answer !== "make") return null;
   const name = input.value.trim();
   const { item } = await work.run(() => (endingOf(name) === "ipynb"
-    ? work.tree.planNewNotebook(blankNotebook(name.slice(0, -6), [], folder))
+    ? work.tree.planNewNotebook(freshNotebook(name.slice(0, -6), folder))
     : work.tree.planNewFile(folder, work.tree.freeName(name, "file", folder), new Uint8Array())));
   return item;
 }
@@ -174,16 +174,17 @@ export async function chooseFolder(id) {
     ...work.tree.childrenOf(folder?.id ?? null).filter((child) => child.kind === "folder" && child.id !== id).flatMap((child) => optionsIn(child, depth + 1))];
   const list = el("ul", { class: "move-list", role: "radiogroup", "aria-labelledby": "ask-title" }, ...optionsIn(null, 0));
   const chosen = () => list.querySelector("input:checked");
+  const first = list.querySelector("input:not([disabled])");
   const answer = await ask({
     title: `Move ${item.name} to…`,
-    body: [list],
+    body: [list, first ? "" : el("p", {}, "There is no other folder yet. To make one, press + by My work and choose New folder.")],
     buttons: [{ label: "Move", value: "move", when: () => !!chosen() }, { label: "Cancel", value: "no" }],
     onOpen: (dialog) => {
-      const button = dialog.querySelector(".dialog-actions button");
+      const [button, cancel] = dialog.querySelectorAll(".dialog-actions button");
       button.disabled = true;
       list.addEventListener("change", () => { button.disabled = false; });
       list.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); button.click(); } });
-      list.querySelector("input:not([disabled])")?.focus();
+      (first || cancel).focus();
     },
   });
   return answer === "move" ? chosen().value || null : undefined;

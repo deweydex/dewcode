@@ -12,7 +12,7 @@ const META_KEY = "dewcode";
 const FENCE_LANG = { sql: "sql", javascript: "javascript", web: "html" };
 const PY_HEADER = "# dewcode export";
 // The line that starts a cell in a .py, its kind in brackets when not Python.
-export const PY_MARKER = /^# %%(?:\s*\[(\w+)\])?/;
+const PY_MARKER = /^# %%(?:\s*\[(\w+)\])?/;
 
 const lines = (text) => {
   const parts = text.split("\n");
@@ -214,7 +214,7 @@ export function fromIpynb(json, fallbackName = "Imported notebook") {
 
 // One cell as its part of the .py, a line each: the # %% line, then its code,
 // or its words commented out.
-export function cellAsPy(cell) {
+function cellAsPy(cell) {
   // Words that start with %% would read as a # %% line, so they go in as #%%.
   const commented = (text) => text.split("\n").map((l) => (l.startsWith("%%") ? `#${l}` : l ? `# ${l}` : "#"));
   if (cell.kind === "python") return ["# %%", ...cell.source.split("\n")];

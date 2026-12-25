@@ -29,9 +29,9 @@ export const OWNERS = [
   ["help", "Help"],
 ];
 
-export const ACTIONS = [
-  // This notebook: Run all in the bar, the rest in its ⋯ (the bar's and its row's).
-  { id: "run-all", word: "Run all", owner: "notebook", where: "The bar", place: { control: "run-all" },
+const ACTIONS = [
+  // This notebook: Run all beside its title, the rest in its ⋯ (there and in its row).
+  { id: "run-all", word: "Run all", owner: "notebook", where: "Beside the title", place: { control: "run-all" },
     also: "run everything execute all run all cells runtime" },
   { id: "clear-all", word: "Clear all outputs", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 1 },
     also: "erase outputs remove results clean" },
@@ -52,10 +52,10 @@ export const ACTIONS = [
   { id: "delete", word: "Delete", owner: "notebook", where: "This notebook's ⋯", place: { menu: "notebook", group: 4 }, danger: true,
     also: "remove trash bin erase" },
 
-  // This file: one that isn't a notebook. Its row's menu, and the bar's ⋯ while it is open.
-  { id: "back-to-notebook", word: "Back to the notebook", owner: "file", where: "The bar", place: { control: "back-to-notebook" },
+  // This file: one that isn't a notebook. Its row's menu, and the ⋯ beside its name while it is open.
+  { id: "back-to-notebook", word: "Back to the notebook", owner: "file", where: "Over the file's name", place: { control: "back-to-notebook" },
     also: "return close file go back notebook" },
-  { id: "run-file", word: "Run", owner: "file", where: "The bar, and under a .py file", place: { control: "run-file" }, key: "Shift+Enter",
+  { id: "run-file", word: "Run", owner: "file", where: "Beside the name, and under a .py file", place: { control: "run-file" }, key: "Shift+Enter",
     also: "run file execute script program python py thonny idle" },
   { id: "file-as", word: "Show its text", owner: "file", where: "By the file's name", place: { control: "file-as" },
     also: "table text view source picture page switch" },
@@ -74,12 +74,12 @@ export const ACTIONS = [
   { id: "file-delete", word: "Delete", owner: "file", where: "This file's ⋯", place: { menu: "file", group: 3 }, danger: true,
     also: "remove trash bin erase" },
 
-  // Python: Stop in the bar while code runs, the rest in its chip.
-  { id: "stop", word: "Stop", owner: "python", where: "The bar, while code runs", place: { control: "stop" },
+  // Python: Stop in place of Run all while code runs, the rest in the panel.
+  { id: "stop", word: "Stop", owner: "python", where: "Beside the title, while code runs", place: { control: "stop" },
     also: "interrupt halt cancel break kill" },
-  { id: "restart", word: "Restart Python", owner: "python", where: "The Python chip in the bar", place: { menu: "python", group: 1 },
+  { id: "restart", word: "Restart Python", owner: "python", where: "Python, at the top right", place: { control: "restart" },
     also: "restart kernel reset frozen stuck hang reboot start again forget" },
-  { id: "restart-run-all", word: "Restart and run all", owner: "python", where: "The Python chip in the bar", place: { menu: "python", group: 1 },
+  { id: "restart-run-all", word: "Restart and run all", owner: "python", where: "Python, at the top right", place: { control: "restart-run-all" },
     also: "kernel run all fresh start again" },
 
   // This cell: the one being worked on. Run and its ▾ at its foot, the rest in its ⋯.
@@ -133,14 +133,14 @@ export const ACTIONS = [
   { id: "download-all", word: "Download all", owner: "work", where: "The foot of the column", place: { control: "download-all" },
     also: "backup back up everything save all keep zip export my work wiped lab computer" },
 
-  // The panel on the right, opened from the bar's right end, over the panel.
-  { id: "variables", word: "Variables", owner: "panel", where: "The bar", place: { control: "variables" },
-    also: "names values inspector" },
-  { id: "shell", word: "Shell", owner: "panel", where: "Variables, in the bar, and under a .py file", place: { control: "shell" },
+  // The panel on the right, opened from the buttons above it.
+  { id: "python", word: "Python", owner: "panel", where: "The top right", place: { control: "python" },
+    also: "variables names values inspector status ready" },
+  { id: "shell", word: "Shell", owner: "panel", where: "Python, at the top right, and under a .py file", place: { control: "shell" },
     also: "repl console prompt terminal interactive try a line of python thonny idle" },
-  { id: "reference", word: "Reference", owner: "panel", where: "The bar", place: { control: "reference" },
+  { id: "reference", word: "Reference", owner: "panel", where: "The top right", place: { control: "reference" },
     also: "docs documentation help syntax examples cheat sheet" },
-  { id: "settings", word: "Settings", owner: "panel", where: "The bar's right end", place: { control: "settings" },
+  { id: "settings", word: "Settings", owner: "panel", where: "The top right", place: { control: "settings" },
     also: "preferences options appearance theme dark font size look" },
 
   // Help: a small menu at the column's foot, and dewcode's own rows beside it.
@@ -148,7 +148,7 @@ export const ACTIONS = [
     also: "help tutorial guide how start learn" },
   { id: "keys", word: "Keys", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 1 },
     also: "shortcuts keyboard hotkeys keys" },
-  { id: "find", word: "Find", owner: "help", where: "The bar", place: { menu: "help", group: 1 }, key: `${MOD}K`,
+  { id: "find", word: "Find", owner: "help", where: "Beside the title", place: { menu: "help", group: 1 }, key: `${MOD}K`,
     also: "search look for command palette" },
   { id: "feedback", word: "Give feedback", owner: "help", where: "The foot of the column", place: { control: "feedback" },
     also: "bug report problem suggest github issue" },

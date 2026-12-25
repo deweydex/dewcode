@@ -14,7 +14,7 @@ def shell(page):
     """A notebook with one cell run, and the shell open beside it."""
     new_notebook(page)
     run(page, add_cell(page, "python", "names = ['Aoife', 'Bo']"))
-    page.get_by_role("button", name="Variables", exact=True).click()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     return page.locator(".py-shell")
 
 
@@ -89,3 +89,36 @@ def test_python_starting_again_is_said_in_the_shell(page, shell):
     expect(shell).to_contain_text("Python started again")
     enter(page, "names")
     expect(answers(shell).last).to_contain_text("NameError", timeout=PYTHON_START)
+
+
+def test_the_shell_is_as_tall_as_it_was_dragged_to(page, shell):
+    edge = page.get_by_role("separator", name="Shell height")
+    before = shell.bounding_box()["height"]
+    box = edge.bounding_box()
+    page.mouse.move(box["x"] + 50, box["y"] + 5)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 50, box["y"] - 75)
+    page.mouse.up()
+    dragged = shell.bounding_box()["height"]
+    assert abs(dragged - before - 80) <= 2
+    edge.focus()
+    page.keyboard.press("ArrowDown")
+    assert abs(shell.bounding_box()["height"] - dragged + 16) <= 1
+    page.reload()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
+    assert abs(shell.bounding_box()["height"] - dragged + 16) <= 1
+    assert page.errors == []
+
+
+def test_a_file_opened_from_the_notebook_shows_the_notebooks_python(page, shell):
+    column = page.locator("#column")
+    run(page, add_cell(page, "python", "open('a.txt', 'w').write('words');"))
+    column.get_by_role("link", name="a.txt").click()
+    python = page.locator(".bar-panel").get_by_role("button", name="Python", exact=True)
+    python.click()
+    expect(page.locator(".var-table:visible")).to_contain_text("names")
+    expect(page.get_by_role("button", name="Restart and run all")).to_have_count(0)
+    page.locator(".bar-back").click()
+    expect(page.locator(".var-table:visible")).to_contain_text("names")
+    expect(page.get_by_role("button", name="Restart and run all")).to_be_visible()
+    assert page.errors == []

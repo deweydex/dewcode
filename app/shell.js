@@ -1,6 +1,6 @@
 // The shell: one line of Python after another, on the names the page's code has
 // made, with each answer above the next line. Nothing typed here goes in the
-// notebook or the file. It is under the names in a notebook's panel, and under
+// notebook or the file. It is under the names in a notebook's panel (app/pythonpane.js), and under
 // a .py file.
 //
 //   const shell = shellView({ run, ready, note, complete, paths });
@@ -24,7 +24,7 @@ export function shellView({ run, ready, note: words, complete, paths }) {
 
   const prompt = () => el("span", { class: "shell-prompt", "aria-hidden": "true" }, ">>>");
   const note = el("p", { class: "panel-note" }, words);
-  const log = el("div", { class: "shell-log", role: "log", "aria-label": "Lines run in the shell" });
+  const log = el("div", { class: "shell-log", role: "log", tabindex: "0", "aria-label": "Lines run in the shell" });
   const clearButton = el("button", { type: "button", class: "quiet", hidden: "", "aria-label": "Clear the shell", onclick: () => {
     log.replaceChildren();
     tidy();
@@ -46,7 +46,10 @@ export function shellView({ run, ready, note: words, complete, paths }) {
     note.hidden = some;
     clearButton.hidden = !some;
   }
-  const toEnd = () => root.lastElementChild.scrollIntoView({ block: "nearest" });
+  function toEnd() {
+    log.scrollTop = log.scrollHeight;
+    root.lastElementChild.scrollIntoView({ block: "nearest" });
+  }
 
   // Gives true: the key has been dealt with.
   function enter() {

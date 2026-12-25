@@ -22,8 +22,8 @@ def shows(page):
 
 def run_file(page):
     """Press Run, and wait until the file has run. Gives what it showed."""
-    page.locator(".bar .run-all").click()
-    expect(page.locator(".bar .run-all")).to_be_visible(timeout=PYTHON_START)
+    page.locator(".run-all:visible").click()
+    expect(page.locator(".run-all:visible")).to_be_visible(timeout=PYTHON_START)
     return output(program(page))
 
 
@@ -50,7 +50,7 @@ def test_a_file_runs_with_the_files_beside_it_and_the_shell_has_its_names(ages):
     page = ages
     assert run_file(page).strip() == "[20, 25]"   # and not the last line's value
     expect(program(page).locator(".run-state")).to_contain_text("ms")
-    page.get_by_role("button", name="Variables", exact=True).click()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     expect(page.locator(".var-table")).to_contain_text("ages")
     enter(page, "max(ages)")
     expect(page.locator(".py-shell .output")).to_have_text(["24"], timeout=PYTHON_START)
@@ -127,11 +127,11 @@ def test_the_notebook_behind_keeps_its_names_and_each_sees_what_the_other_writes
 def test_a_file_renamed_to_py_can_run_and_one_renamed_from_it_can_t(page):
     lab(page, ("notes.txt", b"print('ran')"))
     open_file(page, "notes.txt")
-    expect(page.locator(".bar .run-all")).to_have_count(0)
+    expect(page.locator(".run-all:visible")).to_have_count(0)
     title(page).fill("notes.py")
     page.keyboard.press("Enter")
     assert run_file(page).strip() == "ran"
     title(page).fill("notes.txt")
     page.keyboard.press("Enter")
-    expect(page.locator(".bar .run-all")).to_have_count(0)
+    expect(page.locator(".run-all:visible")).to_have_count(0)
     expect(words(page, "notes.txt")).to_have_text("print('ran')")

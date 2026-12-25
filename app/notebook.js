@@ -1,4 +1,4 @@
-// The notebook page: the cells and its buttons in the bar; Download
+// The notebook page: the cells, and its buttons beside its title; Download
 // or share is downloadwindow.js. main.js calls openNotebook() and later dispose().
 
 import { javaScriptIn } from "./javascript.js";
@@ -8,7 +8,7 @@ import { headingsIn } from "./markdown.js";
 import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
-import { KINDS, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
+import { KINDS, isBlank, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
 import { cellView } from "./cellview.js";
 import { bytesOf, isLive } from "./tree.js";
 import * as work from "./work.js";
@@ -25,6 +25,7 @@ import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
 import { shareBanner } from "./sharebanner.js";
+import { starters } from "./starters.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
@@ -34,9 +35,10 @@ import { menuFrom, provide, wordOf } from "./actions.js";
 // is in My work now, and this page goes on as that notebook's. earlier: the
 // copy My work already has of a shared notebook.
 // column: the column on the left (column.js), which this fills with headings.
+// examples: the ones to offer under a notebook with nothing in it.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column, examples }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -84,7 +86,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   });
   title.input.addEventListener("blur", () => {
     if (!problemWith(typedName())) return;
-    title.input.value = nb.name;
+    title.setName(nb.name);
     title.sayProblem(null);
   });
   // Kept in a folder on the computer, it is saved once it is there.
@@ -98,7 +100,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     title.where.textContent = runsAt();
     if (item.name !== savedName) {
       savedName = nb.name = item.name;
-      if (document.activeElement !== title.input) title.input.value = item.name;
+      if (document.activeElement !== title.input) title.setName(item.name);
       if (!resting) sayName();
     }
     look();
@@ -108,7 +110,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     column.setName(nb.name);
   }
 
-  // ------------------------------------------------------------ the notebook's buttons, in the bar
+  // ------------------------------------------------------------ the notebook's buttons, beside its title
 
   // Run all becomes Stop while anything runs, and Run all again after.
   const runAllButton = el("button", { type: "button", class: "run-all", "data-tip": "Run every cell, top to bottom", onclick: () => runCells(nb.cells) }, icon("run-all"), wordOf("run-all"));
@@ -118,17 +120,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   const cellsRoot = el("div", { class: "notebook", id: "cells" });
   const area = el("div", { class: "notebook-area" }, cellsRoot);
-  // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { variables: (box) => box.append(runner.names, runner.shell.root) }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, column });
-  const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
-  main.replaceChildren(workbench);
-  const javaScript = javaScriptIn(workbench);
-  const bar = pageBar({ column, label: "This notebook", title, area, panel });
-
   // The bar, the column and the browser's tab are this notebook's while it is
   // on show, and again when it comes back from a file (wake, below).
   function takeBar() {
-    bar.put([runAllButton, runner.stopButton, runner.chip, moreButton], runner.statusLine);
+    bar.put({ tools: [runAllButton, runner.stopButton, moreButton], says: runner.statusLine });
     bar.take({ onHeading: goToHeading, onDownload: () => openDownload() });
     sayName();
   }
@@ -147,7 +142,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const runner = codeRunner({
     files: () => work.pythonFiles(own ? nb.id : null),
     onChanges: (changes) => work.fromPython(engine, changes),
-    runButton: runAllButton, viewOf: (cell) => views.get(cell.id), handlers: () => notebookHandlers(), modules, here,
+    runButton: runAllButton, viewOf: (cell) => views.get(cell.id), again: () => restartAndRun(nb.cells), modules, here,
     shell: { paths, note: "Type a line of Python to try something on the names your cells have made. Nothing typed here goes in the notebook." },
     own: ownIpynb,
     neverRan: () => { ipynbChanged = true; },
@@ -164,6 +159,14 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   work.usePython(engine, own ? { notebook: nb } : {});
   runner.showStatus("Starting Python…", "busy");
   engine.start();
+
+  // The Reference opens on the language of the cell being worked on.
+  const panel = sidePanel({ own: { python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
+  const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
+  main.replaceChildren(workbench);
+  const javaScript = javaScriptIn(workbench);
+  const signInFile = runner.newSign();   // on the page of a file opened from here
+  const bar = pageBar({ label: "This notebook", title, area, panel, column });
 
   // Over the cells: what becomes of changes in a notebook that isn't the student's.
   let above = null;
@@ -220,7 +223,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     own = true;
     savedName = nb.name;
     if (!disposed) {
-      if (document.activeElement !== title.input) title.input.value = nb.name;
+      if (document.activeElement !== title.input) title.setName(nb.name);
       banner.kept();
       onKept(nb);
       if (!resting) { takeBar(); scheduleOutline(); }
@@ -313,6 +316,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   function edited(cell) {
+    if (startersHere.isConnected !== untouched()) layout();
     if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
     if (cell.kind === "text") scheduleOutline();
     scheduleSave();
@@ -363,6 +367,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return s;
   }
 
+  // A notebook with nothing in it yet but the cell it began with.
+  const untouched = () => own && nb.cells.length === 1 && isBlank(nb.cells[0]);
+  const startersHere = starters(examples);
+
   function layout() {
     const parts = [title.block];
     if (above) parts.push(above);
@@ -389,6 +397,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       parts.push(root);
     });
     if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
+    if (untouched()) parts.push(startersHere);
     draw();
     scheduleOutline();
   }
@@ -569,9 +578,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       stop: { run: () => runner.stop(), when: () => busy },
       restart: { run: () => runner.restart() },
       "restart-run-all": { run: () => restartAndRun(nb.cells), when: () => !resting },
-      variables: { run: () => panel.open("variables") },
-      shell: { run: () => { panel.open("variables"); runner.shell.focus(); } },
+      python: { run: () => panel.open("python") },
+      shell: { run: () => { panel.open("python"); runner.shell.focus(); } },
       reference: { run: () => panel.open("reference") },
+      settings: { run: () => panel.open("settings") },
     };
   }
 
@@ -605,7 +615,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     };
   }
 
-  // The bar's ⋯: the notebook's row menu, with what acts on the whole
+  // The ⋯ by the title: the notebook's row menu, with what acts on the whole
   // notebook above it. With the column folded it also carries the column's
   // foot: Help's Tour and Keys, and Give feedback. (Settings is in the bar.)
   function notebookMenu(anchor) {
@@ -693,7 +703,6 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     handlers: () => ({ ...notebookHandlers(), ...(current ? cellHandlers(current) : {}) }),
     openMenu(name) {
       if (name === "notebook") { notebookMenu(moreButton); return true; }
-      if (name === "python") { runner.openMenu(); return true; }
       const view = current && views.get(current.id);
       if (!view) return false;
       view.root.scrollIntoView({ block: "nearest" });
@@ -703,7 +712,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     },
     control(name) {
       const view = current && views.get(current.id);
-      return { "run-all": runAllButton, stop: runner.stopButton, ...panel.buttons, shell: panel.buttons.variables,
+      if (name.startsWith("restart")) panel.open("python");
+      return { "run-all": runAllButton, stop: runner.stopButton, ...panel.buttons, shell: panel.buttons.python, restart: runner.pane.restartButton, "restart-run-all": runner.pane.againButton,
         "run-cell": view?.runButton, clear: view?.clearButton }[name] || null;
     },
   };
@@ -714,15 +724,16 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // Asked for from the column before this page was up.
   function doAsked() {
-    const asked = column.takeAsked(nb.id);
-    if (asked === "settings") setTimeout(() => panel.open("settings"), 0);
-    else if (asked === "download") setTimeout(() => openDownload(), 0);
+    if (column.takeAsked(nb.id) === "download") setTimeout(() => openDownload(), 0);
   }
   doAsked();
 
   layout();
   takeBar();
   if (nb.cells.length) setCurrent(nb.cells[0]);
+  // A new notebook that was asked for opens ready to be typed in. As dewcode
+  // opens, nobody has pressed anything, and the keyboard starts at the top.
+  if (untouched() && navigator.userActivation?.hasBeenActive) focusCell(nb.cells[0]);
 
   // For Find: a heading, or a line of a cell, scrolled to, with the caret there.
   function goTo({ heading, cell: id, line }) {
@@ -745,6 +756,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   return {
     notebook: nb,
     engine,
+    openPanel: panel.open,
     openSetting: panel.openSetting,
     openReference: panel.openReference,
     goTo,
@@ -757,7 +769,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     // A file opened from the column shows in this page's place. The notebook
     // isn't left: it waits, hidden, with its Python alive, its outputs and
     // its place, and comes back as it was. While it waits, its Stop and its
-    // Python's chip are in the file's bar (lent()), and Python hears of every
+    // Python are on the file's page (lent()), and Python hears of every
     // change to the file (app/work.js).
     rest() {
       at = window.scrollY;
@@ -765,6 +777,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       unprovide();
       resting = true;
       panel.rest();
+      runner.pane.againButton.hidden = true;   // it would run cells out of sight
       keeper.flush();
       workbench.hidden = true;
     },
@@ -773,6 +786,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       for (const other of [...main.children]) if (other !== workbench) other.remove();
       workbench.hidden = false;
       panel.wake();
+      runner.pane.againButton.hidden = false;
       takeBar();
       unprovide = provide("page", doings);
       column.setHeadings(outlineNow().map(({ level, text }) => ({ level, text })));
@@ -781,10 +795,11 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       window.scrollTo(0, at);
       doAsked();
     },
-    lent: () => ({ name: nb.name, folder: folderHere(), tools: [runner.stopButton, runner.chip], status: runner.statusLine, handlers: () => {
-      const { stop, restart: again } = notebookHandlers();
-      return { stop, restart: again };
-    }, openMenu: () => { runner.openMenu(); return true; }, stop: runner.stopButton }),
+    lent: () => ({ name: nb.name, folder: folderHere(), stop: runner.stopButton, says: runner.statusLine, pane: runner.pane, python: { root: runner.pane.root, sign: signInFile },
+      handlers: () => {
+        const { stop, restart } = notebookHandlers();
+        return { stop, restart };
+      } }),
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -793,7 +808,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a
       // notebook doesn't make it the newest.
-      if (own && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
+      if (own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(nb.name)) {
         keeper.stop();
         work.forget(nb.id).catch(() => {});
       } else keeper.flush();

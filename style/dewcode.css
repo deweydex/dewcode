@@ -56,7 +56,7 @@
 
   --font-body: "Literata", Georgia, serif;
   --font-code: "Atkinson Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
-  --text-size: 18px;
+  --text-size: 19px;
   /* The page is set in characters. A line of code holds --columns of them
      (80 unless a reader chooses otherwise); a paragraph of prose holds seven
      eighths as many, about 70, the comfortable measure for reading. Code is
@@ -70,9 +70,11 @@
   --prose-char: 0.45em;      /* Literata: an average character of English */
   --prose: calc(var(--columns) * 0.875 * var(--prose-char));
   --line: 1.65;              /* a serif wants a little more air */
+  /* The room line numbers take: two figures, and a little on each side. */
+  --numbers: calc(2 * var(--mono-advance) * var(--code-size) + 0.7rem);
   /* The width of a notebook's cells: the columns of code, plus the editor's
-     padding (0.75rem a side) and border. */
-  --measure: calc(var(--columns) * var(--mono-advance) * var(--code-size) + 1.5rem + 4px);
+     padding (0.75rem a side), its border and its line numbers. */
+  --measure: calc(var(--columns) * var(--mono-advance) * var(--code-size) + 1.5rem + 4px + var(--numbers));
   --gutter: 2rem;            /* room to breathe left of the cells, where the grip shows */
   --radius: 6px;
   --cursor-width: 2px;
@@ -82,7 +84,7 @@
 /* Some browsers place letters on whole pixels, so a column of code is its
    width rounded up; the measure allows for that, so 80 characters still fit. */
 @supports (width: round(up, 1.5px, 1px)) {
-  :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px); }
+  :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px + var(--numbers)); }
 }
 
 :root[data-theme="dark"] {
@@ -126,14 +128,13 @@
   :root[data-contrast="high"]:not([data-theme]) { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --mark-ink: #7a3c14; }
 }
 
-:root[data-spacing="compact"] { --code-line: 1.35; }
-:root[data-spacing="relaxed"] { --code-line: 1.75; }
+:root[data-line-numbers="off"] { --numbers: 0rem; }
 :root[data-cursor="medium"] { --cursor-width: 3px; }
 :root[data-cursor="thick"] { --cursor-width: 5px; }
 :root[data-font="atkinson"] { --font-body: "Atkinson Next", system-ui, sans-serif; --line: 1.55; --prose-char: 0.4em; }
 :root[data-font="lexend"] { --font-body: "Lexend", system-ui, sans-serif; --line: 1.6; --prose-char: 0.46em; }
 :root[data-font="dyslexic"] { --font-body: "OpenDyslexic", system-ui, sans-serif; --line: 1.7; --prose-char: 0.68em; }
-:root[data-font="dyslexic"] :is(.bar, .view-switch, .panel-head, .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
+:root[data-font="dyslexic"] :is(.bar, .view-switch, .segmented, .cell-corner, select) { font-family: "OpenDyslexic Small", system-ui, sans-serif; }
 :root[data-font="dyslexic"] :is(.nb-name, .cell-prose h1) { font-size: 1.6rem; }
 :root[data-font="mono"] { --font-body: var(--font-code); --line: 1.55; --prose-char: 0.632em; }
 :root[data-font="system"] { --font-body: system-ui, sans-serif; --line: 1.55; --prose-char: 0.44em; }
@@ -177,20 +178,32 @@ button, .button { white-space: nowrap; }
 
 /* ---------- The bar ---------- */
 
-/* The one bar: the column's button, the mark (which opens what dewcode is),
- * the notebook's name and buttons, and the panel's button at the far end.
+/* The one bar: the mark (which opens what dewcode is), the column's button,
+ * the page's title, buttons and Find once the page's own have gone up out of
+ * sight, and the panel's buttons at the far end. app/pagetop.js says when.
  * Its height is measured into --bar (main.js), for everything that sticks under it. */
 :root { --bar: 3.25rem; }
 .bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.45rem 0.9rem 0.45rem 0.6rem; min-height: 3.25rem;
   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--paper); z-index: 20;
 }
-/* The corner: the column's button and the mark, the same size and in the same
- * place whether the column is open or folded. On a wide window it is as wide
- * as the column, so the column hangs from it. */
-.bar-corner { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; }
+/* At the top of a page there is no bar to see: only the mark and the panel's
+ * buttons, over what they open, with the page level with them. The bar is still
+ * there, over the page, so what is under it must take the pointer. The folder's
+ * path, level with the panel's buttons, stops short of them. */
+.bar.clear { background: none; border-bottom-color: transparent; pointer-events: none; }
+.bar.clear :is(button, a) { pointer-events: auto; }
 @media (min-width: 64rem) {
-  .bar-corner { width: calc(min(var(--column-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0; border-right: 1px solid var(--rule); }
+  .stage:has(> .intro[hidden]) .workbench { margin-top: calc(-1 * var(--bar)); }
+  .stage:has(> .intro[hidden]) .notebook { padding-top: 1.3rem; }
+  .stage:has(> .intro[hidden]) .nb-where { max-width: 60%; }
+}
+/* The corner: the mark, and the column's button at the column's own edge, the
+ * same size and in the same place whether the column is open or folded. On a
+ * wide window it is as wide as the column, so the column hangs from it. */
+.bar-corner { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.2rem; flex: none; }
+@media (min-width: 64rem) {
+  .bar-corner { width: calc(min(var(--column-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0.4rem 0.45rem 0; border-right: 1px solid var(--rule); }
   body.column-folded .bar-corner { border-right-color: transparent; }
 }
 .column-toggle { padding: 0.4em; }
@@ -201,40 +214,43 @@ button, .button { white-space: nowrap; }
 }
 .wordmark:hover { border-color: transparent; background: var(--bar-hover); }
 .wordmark[aria-expanded="true"] { background: var(--accent-wash); border-color: transparent; }
-.bar-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
-.bar-end { display: flex; align-items: center; gap: 0.25rem; }
-.bar-end:empty { display: none; }
+.bar-page { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
 .bar-install { display: contents; }
-/* The bar's right end: the panel's buttons and Settings. On a wide window it
+/* The bar's right end: the buttons that open the panel. On a wide window it
  * is as wide as the panel, its left edge over the panel's, as the corner is
  * over the column; so its buttons don't move as the panel opens, and a
  * hairline joins the panel's edge while it is open. */
 .bar-panel { display: flex; align-items: center; gap: 0.25rem; flex: none; }
 @media (min-width: 64rem) {
   .bar-panel {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.2rem;
     width: calc(min(var(--panel-width), 60vw) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
-    border-left: 1px solid transparent; justify-content: space-between;
+    border-left: 1px solid transparent;
   }
-  /* Three words in the panel's width: a little less padding than elsewhere. */
-  .bar-panel .panel-button { padding-inline: 0.3rem; }
+  /* A third of the panel each, and each always in its own third, on a page
+   * that has no Python and on one that has Settings alone. */
+  .bar-panel .panel-button { grid-row: 1; justify-content: center; padding-inline: 0.2rem; }
+  .bar-panel [data-panel="python"] { grid-column: 1; }
+  .bar-panel [data-panel="reference"] { grid-column: 2; }
+  .bar-panel [data-panel="settings"] { grid-column: 3; }
   :root:has(.panel:not([hidden])) .bar-panel { border-left-color: var(--rule); }
 }
 /* Where that leaves too little for the notebook's own buttons, only as wide
  * as its words, and Settings gives up its word for its gear. */
 @media (min-width: 64rem) and (max-width: 71.99rem) {
-  .bar-panel { width: auto; gap: 0; padding-left: 0; }
-  .bar-slot { gap: 0.3rem; }
+  .bar-panel { display: flex; width: auto; gap: 0; padding-left: 0; }
+  .bar-page { gap: 0.3rem; }
 }
-/* Variables, Reference and Settings: each opens its part of the panel on the right. */
+/* Python, Reference and Settings: each opens its part of the panel on the right. */
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
 .panel-button .icon { width: 1.15rem; height: 1.15rem; }
 .panel-button[aria-expanded="true"] { color: var(--ink); background: var(--accent-wash); border-color: transparent; }
 /* The bar speaks one way: no boxes, the same height, a wash under the
  * pointer. Run all alone is tinted, as the one thing the bar is for; Stop,
- * in its place while code runs, takes the error's colour. How Python is
- * sits beside them. */
+ * in its place while code runs, takes the error's colour. They are the same
+ * by the title as in the bar. */
 :root { --bar-hover: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
-.bar button { min-height: 2.1rem; }
+.bar button, .bar-tools > button { min-height: 2.1rem; }
 .bar button.quiet:hover, .bar-tools > button:hover { border-color: transparent; background: var(--bar-hover); color: var(--ink); }
 .bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 .bar-tools > button { border-color: transparent; color: var(--pencil); }
@@ -245,41 +261,49 @@ button, .button { white-space: nowrap; }
 :root[data-contrast="high"] .bar-tools > .run-all { border-color: var(--accent); }
 :root[data-contrast="high"] .bar-tools > .stop { border-color: var(--error); }
 .page-name { font-weight: 700; }
-/* On a wide window the bar stays one line: Python's status gives way (it
- * ends in …) rather than wrapping and pushing the page down. */
+/* On a wide window the bar stays one line: the title gives way (it ends
+ * in …) rather than wrapping, or running under Find. */
 @media (min-width: 64rem) {
-  .bar, .bar-slot { flex-wrap: nowrap; }
-  .bar-tools { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .bar, .bar-page { flex-wrap: nowrap; }
+  .bar-tools { flex: none; flex-wrap: nowrap; }
+  .bar-page .python-says { max-width: 9rem; }
   .bar-tools > button { flex: none; }
-  .bar-tools > .python-chip { flex: 0 1 auto; min-width: 3.6rem; }
 }
-/* On a narrower window the bar keeps to one line: Settings, then Variables
+/* On a narrower window the bar keeps to one line: Settings, then Python
  * and Reference, keep their icons, and their words become their tips. */
 @media (max-width: 71.99rem) {
   /* Settings goes to its gear first, its word its tip. */
-  .bar-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .bar-settings .panel-button { padding: 0.4em; }
+  .bar-panel [data-panel="settings"] .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bar-panel [data-panel="settings"] { padding: 0.4em; }
 }
 @media (max-width: 63.99rem) {
-  .bar, .bar-slot, .bar-tools { flex-wrap: nowrap; }
+  .bar, .bar-page, .bar-tools { flex-wrap: nowrap; }
   .bar { gap: 0.3rem; }
 }
 @media (max-width: 51.99rem) {
   .bar .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bar .panel-button { padding-inline: 0.45em; }
-  .bar-slot { gap: 0.3rem; }
+  .bar-page { gap: 0.3rem; }
 }
 @media (max-width: 30rem) {
   .bar { flex-wrap: wrap; }
-  .bar-slot { order: 3; flex-basis: 100%; }
+  .bar-page { order: 3; flex-basis: 100%; }
   .bar-panel { margin-left: auto; }
 }
-/* Find: a field at the bar's far end, before the panel's buttons, opened
- * from anywhere with Ctrl K. Its results hang under it in one box, grouped,
+/* Find, opened from anywhere with Ctrl K: beside the title, a button whose
+ * field opens over the title; in the bar, a field before the panel's buttons.
+ * Its results hang under it in one box, grouped,
  * each with where it is at the right. On a narrower window the field folds
  * to its magnifier, and opens over the bar. */
 .find { position: relative; flex: none; display: flex; align-items: center; }
 .find-opener { display: none; padding: 0.4em; color: var(--pencil); }
+.find-word { display: none; }
+.nb-tools .find-opener { display: inline-flex; min-height: 2.1rem; padding-inline: 0.7em; }
+.nb-tools .find-opener:hover { border-color: transparent; background: var(--bar-hover); }
+.nb-tools .find-word { display: inline; }
+.nb-tools .find-box { display: none; }
+.nb-tools .find.open .find-opener { visibility: hidden; }
+.nb-tools .find.open .find-box { display: flex; position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 22rem; z-index: 41; }
 .find-opener .icon, .find-box .icon { width: 1.05rem; height: 1.05rem; }
 .find-box {
   display: flex; align-items: center; gap: 0.4rem; width: 12.5rem; padding: 0 0.55rem; min-height: 2.1rem;
@@ -309,23 +333,27 @@ button, .button { white-space: nowrap; }
 .find-answer { align-items: flex-start; }
 .find-answer .find-label { white-space: normal; }
 .find-answer .find-detail { color: var(--accent); font-weight: 700; }
-@media (max-width: 83.99rem) { .find-box { width: 9.6rem; } }
-@media (max-width: 79.99rem) {
+@media (max-width: 104rem) { .find-box { width: 9.6rem; } }
+@media (max-width: 87.99rem) {
   .find-opener { display: inline-flex; }
   .find-box { display: none; }
   .find.open .find-opener { visibility: hidden; }
   .find.open .find-box { display: flex; position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: min(22rem, 80vw); z-index: 41; box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 12%, transparent); }
 }
 
-/* Python's chip: its dot, its state in words while busy ("Python" once
- * ready), and ▾ for Restart Python and Restart and run all. */
-.python-chip { display: inline-flex; align-items: center; gap: 0.45em; border-color: transparent; color: var(--pencil); font-size: 0.9rem; max-width: 16rem; }
-.python-chip:hover { border-color: transparent; background: var(--bar-hover); color: var(--ink); }
-.python-chip .chip-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.python-chip .chip-caret { font-size: 0.8em; }
-.python-chip .status-dot { flex: none; }
-.python-chip:has(.status-dot[data-state="error"]) { color: var(--error); }
-@media (max-width: 67.99rem) { .python-chip { max-width: 9rem; } }
+/* What Python is busy with, or what went wrong with it, beside Run all, and
+ * not at all once it is ready. It waits a moment, so that quick code doesn't
+ * make it flicker. By the title it is on the left of the buttons, which stay
+ * where they are; in the bar, which starts from the title, on their right. */
+.python-says { box-sizing: border-box; color: var(--pencil); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 18rem; margin: 0 0.6rem; }
+.python-says[data-state="busy"] { animation: says 0.4s step-end; }
+.python-says[data-state="error"] { color: var(--error); }
+.python-says:is([data-state="ready"], [data-state="none"]) { position: absolute; width: 1px; height: 1px; margin: 0; clip: rect(0 0 0 0); }
+.nb-tools .bar-tools > .python-says { order: -1; }
+@keyframes says { from { opacity: 0; } to { opacity: 1; } }
+/* The title in the bar, once the page's own is out of sight. */
+.bar-title.bar-title { flex: 0 1 auto; min-width: 4rem; display: block; overflow: hidden; text-overflow: ellipsis; font-size: 1.1rem; font-weight: 700; color: var(--ink); padding: 0 0.3em; margin-left: calc(-0.3em - 1px); }
+.panel-button .status-dot { margin: 0 0.1rem; }
 .menu .menu-note { margin: 0.3rem 0.7rem 0.35rem; font-size: 0.85rem; color: var(--pencil); max-width: 16rem; }
 .menu .menu-key { margin-left: auto; padding-left: 1.2rem; font-size: 0.75rem; color: var(--pencil); border: none; background: none; }
 .find-keycap { flex: none; font-size: 0.72rem; color: var(--pencil); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 0.35em; }
@@ -337,13 +365,17 @@ button, .button { white-space: nowrap; }
 .column-foot-row[data-here] { color: var(--ink); background: var(--accent-wash); }
 
 /* The notebook's name, as the page's title, with where it is kept under it. */
-.nb-head { margin: 0 0 0.4rem var(--gutter); display: flex; align-items: center; gap: 1.25rem; }
-.nb-title { flex: 1; min-width: 0; }
+.nb-head { margin: 0 0 0.4rem var(--gutter); }
+.nb-line { display: flex; align-items: center; gap: 1.25rem; }
+.nb-line h1 { flex: 1; min-width: 0; font-size: inherit; margin: 0; }
+.nb-tools { flex: none; min-width: 0; display: flex; align-items: center; gap: 0.25rem; }
+/* In this order: what Python says, Find, Run all, ⋯. */
+.nb-tools > .bar-tools { display: contents; }
+.nb-tools .bar-tools > * { order: 1; }
 .view-switch { flex: none; }
 .view-switch button { padding: 0.3em 0.85em; }
-.nb-title h1 { font-size: inherit; }
 .nb-name {
-  font: inherit; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink);
+  font: inherit; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; color: var(--ink);
   border: 1px solid transparent; border-radius: var(--radius); background: transparent;
   padding: 0.05em 0.25em; margin-left: -0.25em; width: calc(100% + 0.5em); text-overflow: ellipsis;
 }
@@ -363,9 +395,9 @@ button, .button { white-space: nowrap; }
   background: var(--accent-wash); color: var(--accent); font-weight: 700; text-decoration: none; flex: none;
 }
 .bar-back > [aria-hidden] { font-size: 1.25em; line-height: 1; margin-top: -0.12em; }
+/* Over the title it is a line of words high, beside the folder. */
+.nb-where .bar-back { min-height: 0; padding-block: 0.1em; margin-right: 0.7em; vertical-align: middle; }
 .bar-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
-/* With no Variables beside it, Reference stays by Settings, where it was. */
-.bar-end:has(> :only-child) { margin-left: auto; }
 :root[data-contrast="high"] .bar-back { outline: 1px solid var(--accent); }
 .file-body { margin: 0.9rem 0 0 var(--gutter); }
 .file-body .cell-editor .cm-editor { min-height: 8rem; }
@@ -422,7 +454,7 @@ button, .button { white-space: nowrap; }
 .status-dot[data-state="error"] { background: var(--error); }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-.notebook {
+.notebook, .intro-inner {
   /* The cells sit centred in the window, so the column and the panel open
      beside them and nothing moves. Where the column leaves no room for that,
      they go only as far right as it needs; where both sides leave too little,
@@ -430,7 +462,10 @@ button, .button { white-space: nowrap; }
   --side: 0.75rem;
   --page: calc(var(--measure) + var(--gutter) + 2 * var(--side));
   --centred: calc((100vw - var(--measure)) / 2 - var(--left) - var(--side) - var(--gutter));
-  max-width: var(--page); margin: 0 0 0 max(0px, min(var(--centred), 100% - var(--page))); padding: 1.5rem var(--side) 40vh;
+  max-width: var(--page); margin: 0 0 0 max(0px, min(var(--centred), 100% - var(--page)));
+}
+.notebook {
+  padding: 1.5rem var(--side) 40vh;
   position: relative; min-height: calc(100vh - var(--bar));
 }
 .read-only-note {
@@ -484,6 +519,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
 .cell:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
 .cell[data-kind="text"]:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
+/* Read, not written in, it has no line of code there. */
+.cell[data-kind="text"]:has(.cell-prose:not([hidden])) .cell-corner { --behind: var(--paper); }
 /* A Web cell has its tabs there, not code. */
 .cell[data-kind="web"] .cell-corner::before { display: none; }
 .cell-corner button { border: 0; background: none; border-radius: 5px; padding: 0.15em 0.4em; font-size: 0.75rem; line-height: 1.3; }
@@ -577,8 +614,14 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-prose code { background: var(--paper-sunk); padding: 0.05em 0.3em; border-radius: 4px; }
 .cell-prose pre { background: var(--paper-sunk); padding: 0.6rem 0.8rem; border-radius: var(--radius); overflow-x: auto; }
 .cell-prose pre code { background: none; padding: 0; }
-.cell-prose table, .output table { border-collapse: collapse; font-size: 0.85rem; }
-.cell-prose th, .cell-prose td, .output th, .output td { border-bottom: 1px solid var(--rule); padding: 0.25rem 0.7rem 0.25rem 0; text-align: left; }
+/* One hairline under each row, a stronger one under the headings. A pandas
+ * table asks for a box round every cell, and has its headings on the right
+ * written onto them (app/sanitize.js), hence the !important; an HTML copy has the same rules (app/htmlcopy.js). */
+.cell-prose table, .output table { border-collapse: collapse; border: 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.cell-prose :is(th, td), .output :is(th, td) { border: 0; border-bottom: 1px solid var(--rule); padding: 0.35rem 1.5rem 0.35rem 0; text-align: left; }
+.output table.dataframe th { text-align: left !important; }
+.cell-prose thead th, .output thead th { border-bottom-color: var(--rule-strong); }
+.output tbody th { font-weight: 400; color: var(--pencil); }
 .cell-prose blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
 .cell-prose img { max-width: 100%; }
 /* Maths: a formula wider than the column scrolls on its own, not the page. */
@@ -714,6 +757,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-content { padding: 0.55rem 0 !important; caret-color: var(--ink); }
 .cm-line { padding: 0 0.75rem !important; }
 .cm-cursor { border-left-width: var(--cursor-width) !important; border-left-color: var(--ink) !important; }
+.cm-lineNumbers .cm-gutterElement { min-width: var(--numbers) !important; padding: 0 0.2rem 0 0.4rem !important; }
 .cm-gutters { background: transparent !important; border: none !important; color: var(--pencil) !important; }
 .cm-activeLine { background: color-mix(in srgb, var(--accent-wash) 55%, transparent) !important; }
 .cm-activeLineGutter { background: transparent !important; color: var(--ink) !important; }
@@ -735,37 +779,44 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   flex: none; border-left: 1px solid var(--rule); background: var(--paper);
   position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto; display: flex; flex-direction: column;
 }
-/* The same height as the column's Notebooks row, so the two line up under the bar. */
-.panel-head, .panel-head [role="tablist"] { display: flex; align-items: stretch; }
-.panel-head { min-height: 3rem; border-bottom: 1px solid var(--rule); padding: 0 0.25rem 0 0.5rem; position: sticky; top: 0; background: var(--paper); z-index: 1; }
-.panel [role="tab"] {
-  border: none; border-radius: 0; border-bottom: 3px solid transparent; padding: 0.2rem 0.55rem 0; color: var(--pencil); font-size: 0.85rem;
-}
-.panel .close { align-self: center; }
-.panel [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
-.panel [role="tab"]:hover { color: var(--ink); }
-.panel .close { margin-left: auto; }
-.panel [role="tabpanel"] { padding: 0.9rem 1rem 2rem; font-size: 0.88rem; }
-.panel h3 { font-size: 0.82rem; color: var(--pencil); font-weight: 700; margin: 1.2rem 0 0.4rem; }
-.panel h3:first-child { margin-top: 0; }
+.panel:focus { outline: none; }
+.panel-part { padding: 0.9rem 1rem 2rem; font-size: 0.95rem; }
+.panel h3 { font-size: 0.9rem; color: var(--pencil); font-weight: 700; margin: 1.2rem 0 0.4rem; }
+.panel h3:first-child, .panel h2 + h3 { margin-top: 0; }
+.setting output { color: var(--pencil); margin-left: 0.3em; }
 .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
-.setting select, .setting input[type="range"] { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.2em 0.3em; accent-color: var(--accent); }
-.setting-note { font-size: 0.78rem; color: var(--pencil); margin: 0.3rem 0 0.2rem; }
+.setting select, .setting input[type="range"] { font: inherit; font-size: 0.92rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.2em 0.3em; accent-color: var(--accent); }
+.setting-note { font-size: 0.85rem; color: var(--pencil); margin: 0.3rem 0 0.2rem; }
 .segmented { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius); overflow: hidden; }
-.segmented button { border: none; border-radius: 0; padding: 0.3em 0.6em; font-size: 0.8rem; }
+.segmented button { border: none; border-radius: 0; padding: 0.3em 0.6em; font-size: 0.88rem; }
 .segmented button + button { border-left: 1px solid var(--rule-strong); }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .var-table { width: 100%; border-collapse: collapse; }
 .var-table td { padding: 0.35rem 0.4rem 0.35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-.var-table td:first-child { font-family: var(--font-code); font-size: 0.82rem; font-weight: 700; }
-.var-table .type { color: var(--pencil); font-size: 0.78rem; white-space: nowrap; }
-.var-table .value { font-family: var(--font-code); font-size: 0.78rem; word-break: break-word; }
+.var-table td:first-child { font-family: var(--font-code); font-size: 0.9rem; font-weight: 700; }
+.var-table .type { color: var(--pencil); font-size: 0.85rem; white-space: nowrap; }
+.var-table .value { font-family: var(--font-code); font-size: 0.85rem; word-break: break-word; }
 /* The shell, under the names: its line stays at the panel's foot, in sight
  * however long the lists above it grow. */
 .py-shell { margin-top: 1.4rem; }
+/* Python's part of the panel (app/pythonpane.js) fills it, and the names and
+ * the shell scroll each in their own room, the shell's line at the foot. */
+.panel:has(.python-pane) { overflow: hidden; }
+.panel-part:has(.python-pane) { flex: 1; min-height: 0; padding-bottom: 1rem; }
+.python-pane { display: flex; flex-direction: column; height: 100%; }
+.python-head { padding-bottom: 0.8rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--rule); }
+.python-status { margin: 0 0 0.6rem; }
+.python-again { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; }
+.python-again button { font-size: 0.88rem; justify-content: center; padding-inline: 0.3em; }
+.python-names { flex: 1; min-height: 4rem; overflow-y: auto; }
+.pane-title { margin: 0 0 0.4rem; font-size: 0.9rem; font-weight: 700; color: var(--pencil); }
+.python-pane .py-shell { flex: none; height: var(--shell-height, 45%); max-height: 75%; margin: 0; display: flex; flex-direction: column; }
+.python-pane .shell-head { border: none; padding-top: 0; }
+.python-pane .shell-log { min-height: 0; overflow-y: auto; }
+.python-pane .shell-line { flex: none; position: static; margin-top: auto; max-height: 60%; overflow-y: auto; }
 .shell-head { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 0.7rem; }
-.shell-head h2 { margin: 0; font-size: 0.82rem; font-weight: 700; color: var(--pencil); }
-.shell-head button { font-size: 0.8rem; padding: 0.1em 0.5em; }
+.shell-head h2 { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--pencil); }
+.shell-head button { font-size: 0.88rem; padding: 0.1em 0.5em; }
 .shell-said, .shell-line { display: flex; gap: 0.5rem; font-family: var(--font-code); font-size: var(--code-size); line-height: var(--code-line); }
 .shell-said { margin-top: 0.5rem; }
 .shell-said pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
@@ -778,7 +829,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .shell-host .cm-line { padding: 0 !important; }
 .shell-host .cm-activeLine { background: none !important; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
-.panel-note { color: var(--pencil); font-size: 0.82rem; }
+.panel-note { color: var(--pencil); font-size: 0.9rem; }
 
 @media (max-width: 60rem) {
   .panel { position: fixed; right: 0; top: var(--bar); z-index: 30; box-shadow: -1px 0 0 var(--rule); }
@@ -854,7 +905,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .module-notice, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -928,7 +979,8 @@ main:focus { outline: none; }
    a width the reader drags to is kept in pixels. */
 :root { --panel-width: 20rem; }
 .panel { width: var(--panel-width); max-width: 60vw; }
-/* The edge a column is dragged by (app/edge.js), over its border. */
+/* The edges parts are dragged by (app/edge.js): a column's, over its border,
+ * and the shell's, across the panel. */
 .column-edge {
   flex: none; width: 9px; position: sticky; top: var(--bar); height: calc(100vh - var(--bar));
   cursor: col-resize; z-index: 31; touch-action: none; display: flex; justify-content: center;
@@ -936,6 +988,10 @@ main:focus { outline: none; }
 .column-edge::after { content: ""; width: 3px; height: 100%; background: transparent; transition: background 120ms; }
 .column-edge:hover::after, .column-edge:focus-visible::after, .column-edge.dragging::after { background: var(--accent); }
 .column-edge:focus-visible { outline: none; }
+.row-edge { flex: none; height: 11px; margin: 0.4rem 0 0.2rem; cursor: row-resize; touch-action: none; display: flex; align-items: center; }
+.row-edge::after { content: ""; flex: 1; height: 1px; background: var(--rule); transition: background 120ms, height 120ms; }
+.row-edge:hover::after, .row-edge:focus-visible::after, .row-edge.dragging::after { background: var(--accent); height: 3px; }
+.row-edge:focus-visible { outline: none; }
 .column-handle { margin-left: -9px; }
 .panel-handle { margin-right: -9px; }
 .panel-handle + .panel { border-left-color: var(--rule); }
@@ -967,11 +1023,13 @@ main:focus { outline: none; }
 /* In the panel it fills the panel; on its own page it is one column. */
 .reference-panel { padding-top: 0.7rem !important; }
 .reference { display: flex; flex-direction: column; gap: 0.6rem; }
+/* The four languages on one line of the panel. */
+.panel .ref-languages button { flex: 1 1 auto; justify-content: center; font-size: 0.85rem; padding-inline: 0.35em; }
 .ref-languages { align-self: flex-start; flex-wrap: wrap; }
 .ref-find { position: relative; }
 .ref-find .icon { position: absolute; left: 0.55rem; top: 50%; translate: 0 -50%; width: 0.95rem; height: 0.95rem; color: var(--pencil); pointer-events: none; }
 .ref-search {
-  width: 100%; font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--paper);
+  width: 100%; font: inherit; font-size: 0.95rem; color: var(--ink); background: var(--paper);
   border: 1px solid var(--rule-strong); border-radius: var(--radius); padding: 0.4em 0.6em 0.4em 2em;
 }
 .ref-search:focus-visible { border-color: var(--accent); }
@@ -987,11 +1045,11 @@ main:focus { outline: none; }
  * every topic's name on a line of its own, which opens to the topic. */
 .ref-section { padding: 0.15rem 0 0.35rem; }
 .panel .ref-section h3, .reference .ref-section h3 {
-  margin: 0.7rem 0 0.15rem; font-size: 0.78rem; font-weight: 700; color: var(--pencil); letter-spacing: 0.01em;
+  margin: 0.7rem 0 0.15rem; font-size: 0.85rem; font-weight: 700; color: var(--pencil); letter-spacing: 0.01em;
 }
-.reference .ref-named h3 { font-size: 0.92rem; color: var(--ink); }
+.reference .ref-named h3 { font-size: 0.98rem; color: var(--ink); }
 .reference .ref-also { border-top: 1px solid var(--rule); margin-top: 0.4rem; }
-.ref-section-intro { font-size: 0.85rem; color: var(--pencil); margin-bottom: 0.2rem; }
+.ref-section-intro { font-size: 0.92rem; color: var(--pencil); margin-bottom: 0.2rem; }
 
 .ref-entry > summary {
   list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.45rem; padding: 0.22rem 0.1rem;
@@ -1004,24 +1062,24 @@ main:focus { outline: none; }
 }
 .ref-entry[open] > summary::before { rotate: 45deg; }
 .ref-entry > summary:hover h4 { color: var(--accent); }
-.ref-entry h4 { margin: 0; font-size: 0.9rem; font-weight: 400; flex: 1; min-width: 0; }
+.ref-entry h4 { margin: 0; font-size: 0.95rem; font-weight: 400; flex: 1; min-width: 0; }
 .ref-entry[open] h4 { font-weight: 700; }
 /* The section's name shows only among the topics found elsewhere. */
-.ref-where { display: none; font-size: 0.75rem; color: var(--pencil); flex: none; }
+.ref-where { display: none; font-size: 0.82rem; color: var(--pencil); flex: none; }
 .ref-also .ref-where { display: inline; }
 .ref-entry-body { padding: 0.1rem 0 0.8rem 0.85rem; }
 @media (prefers-reduced-motion: reduce) { .ref-entry > summary::before { transition: none; } }
 .ref-example { margin: 0.45rem 0 0; }
 .ref-code {
   margin: 0; background: var(--paper-sunk); border: 1px solid var(--rule); border-radius: var(--radius) var(--radius) 0 0;
-  padding: 0.5rem 0.65rem; font-family: var(--font-code); font-size: 0.82rem; line-height: 1.5;
+  padding: 0.5rem 0.65rem; font-family: var(--font-code); font-size: 0.9rem; line-height: 1.5;
   white-space: pre-wrap; word-break: break-word; tab-size: 4;
 }
 .ref-tools {
   display: flex; align-items: center; gap: 0.25rem; border: 1px solid var(--rule); border-top: 0;
   border-radius: 0 0 var(--radius) var(--radius); padding: 0.15rem 0.25rem 0.15rem 0.65rem;
 }
-.ref-lang { margin-right: auto; font-size: 0.72rem; color: var(--pencil); }
+.ref-lang { margin-right: auto; font-size: 0.8rem; color: var(--pencil); }
 button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 
 /* ---------- The pages about dewcode: one frame (app/pages.js) ---------- */
@@ -1118,7 +1176,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-self: stretch; }
 .column {
   flex: none; width: var(--column-width); max-width: 50vw; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto;
-  border-right: 1px solid var(--rule); padding: 0 0.55rem 0 0.65rem; font-size: 0.88rem; background: var(--paper);
+  border-right: 1px solid var(--rule); padding: 0 0.55rem 0 0.65rem; font-size: 0.95rem; background: var(--paper);
   display: flex; flex-direction: column;
 }
 /* Tour, Keys and Give feedback, at the column's foot. */
@@ -1136,7 +1194,7 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 /* Download all: its word, and under it when it last happened, in rust once
    there are week-old changes it does not have. */
 .column-foot-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.column-foot-note { font-size: 0.75rem; color: var(--pencil); white-space: normal; }
+.column-foot-note { font-size: 0.82rem; color: var(--pencil); white-space: normal; }
 .download-all { align-items: flex-start; }
 .download-all .icon { margin-top: 0.15rem; }
 .download-all.stale .column-foot-note { color: var(--mark-ink); }
@@ -1162,12 +1220,12 @@ button.small { font-size: 0.75rem; padding: 0.2em 0.55em; }
 .install-notice p { font-size: 0.86rem; color: var(--ink); }
 /* The My work row is as tall as the panel's tabs, so the two line up. */
 .column-head { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding-left: 0.5rem; border-radius: var(--radius); }
-.column-head h2 { font-size: 0.8rem; font-weight: 700; color: var(--pencil); }
+.column-head h2 { font-size: 0.88rem; font-weight: 700; color: var(--pencil); }
 .column-head .work-root { font-family: var(--font-code); font-weight: 400; margin-left: 0.3em; }
 .column-add { padding: 0.3em; }
 .column-add .icon { width: 1rem; height: 1rem; }
-.column-sub { color: var(--pencil); font-size: 0.75rem; white-space: nowrap; }
-.column-empty { color: var(--pencil); font-size: 0.82rem; padding: 0.3rem 0.5rem; }
+.column-sub { color: var(--pencil); font-size: 0.82rem; white-space: nowrap; }
+.column-empty { color: var(--pencil); font-size: 0.9rem; padding: 0.3rem 0.5rem; }
 
 /* My work in a folder on the computer (app/folderwindow.js): which folder, under the
    heading; what in it isn't shown, under the tree; and the window that sets
@@ -1190,13 +1248,13 @@ dialog.keep h3 { font-size: 0.95rem; margin: 1rem 0 0.35rem; }
 dialog.keep ul, dialog.keep ol { margin: 0 0 0.75rem; padding-left: 1.3rem; }
 dialog.keep li { margin: 0.3rem 0; }
 dialog.keep progress { width: 100%; accent-color: var(--accent); }
-.keep-note { color: var(--pencil); font-size: 0.85rem; }
+.keep-note { color: var(--pencil); font-size: 0.92rem; }
 .keep-said { font-weight: 600; font-size: 0.9rem; }
 .keep-said:empty { display: none; }
 
 /* Recent: the three notebooks opened last, each with the folder it is in. */
 .recent { border-bottom: 1px solid var(--rule); padding: 0.3rem 0 0.5rem; }
-.column-subhead { font-size: 0.75rem; font-weight: 700; color: var(--pencil); padding: 0.5rem 0.5rem 0.2rem; margin: 0; }
+.column-subhead { font-size: 0.82rem; font-weight: 700; color: var(--pencil); padding: 0.5rem 0.5rem 0.2rem; margin: 0; }
 .recent-list { list-style: none; margin: 0; padding: 0; }
 .recent-list a { display: flex; align-items: center; gap: 0.45em; padding: 0.3rem 0.5rem; color: var(--ink); text-decoration: none; border-radius: var(--radius); }
 .recent-list a:hover { background: var(--paper-sunk); }
@@ -1222,12 +1280,12 @@ dialog.keep progress { width: 100%; accent-color: var(--accent); }
 [aria-expanded="true"] > .tree-row .twisty .icon { transform: rotate(90deg); }
 .tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; }
 a.tree-name { cursor: pointer; }
-.tree-item.kind-file > .tree-row .tree-name { font-family: var(--font-code); font-size: 0.8rem; }
+.tree-item.kind-file > .tree-row .tree-name { font-family: var(--font-code); font-size: 0.88rem; }
 .tree-item.kind-deleted > .tree-row .tree-name { color: var(--pencil); }
-.tree-empty { color: var(--pencil); font-size: 0.8rem; margin: 0; padding: 0.15rem 0.5rem 0.35rem calc(1.4rem + var(--level, 0) * 0.85rem); }
+.tree-empty { color: var(--pencil); font-size: 0.88rem; margin: 0; padding: 0.15rem 0.5rem 0.35rem calc(1.4rem + var(--level, 0) * 0.85rem); }
 .tree-rename { flex: 1; min-width: 0; font: inherit; padding: 0.1rem 0.3rem; border: 1px solid var(--accent); border-radius: 4px; background: var(--paper); color: var(--ink); }
 .tree-rename[aria-invalid="true"] { border-color: var(--error); }
-.tree-error { color: var(--error); font-size: 0.78rem; margin: 0 0 0.3rem calc(1.4rem + (var(--level, 1) - 1) * 0.85rem); }
+.tree-error { color: var(--error); font-size: 0.85rem; margin: 0 0 0.3rem calc(1.4rem + (var(--level, 1) - 1) * 0.85rem); }
 .tree-error:empty { display: none; }
 .drop-target { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--accent); }
 .column-download, .column-put-back { padding: 0.25em; color: var(--pencil); flex: none; }
@@ -1265,13 +1323,13 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 }
 .tree-headings [role="treeitem"] {
   display: block; white-space: normal; border-radius: 0 4px 4px 0; cursor: pointer;
-  padding: 0.22rem 0.5rem 0.22rem 0.7rem; font-size: 0.82rem; color: var(--pencil); position: relative;
+  padding: 0.22rem 0.5rem 0.22rem 0.7rem; font-size: 0.9rem; color: var(--pencil); position: relative;
 }
 .tree-headings [role="treeitem"]:hover { color: var(--ink); background: var(--paper-sunk); }
 .tree-headings [role="treeitem"]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .tree-headings .level-1 { color: var(--ink); font-weight: 600; }
 .tree-headings .level-2 { padding-left: 1.2rem; }
-.tree-headings .level-3 { padding-left: 1.8rem; font-size: 0.78rem; }
+.tree-headings .level-3 { padding-left: 1.8rem; font-size: 0.85rem; }
 .tree-headings [aria-current="location"] { color: var(--ink); }
 .tree-headings [aria-current="location"]::before {
   content: ""; position: absolute; left: -3px; top: 0.15rem; bottom: 0.15rem; width: 4.5px; border-radius: 3px; background: var(--accent);
@@ -1289,67 +1347,63 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 /* ---------- The intro, under the bar, opened from the mark ---------- */
 
 .intro { container-type: inline-size; position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
-.intro-inner { --page: calc(var(--measure) + var(--gutter) + 2.5rem); max-width: var(--page); margin: 0 auto 0 max(0px, calc((100% - var(--page)) / 3)); padding: 1.6rem 1.25rem 0 calc(var(--gutter) + 1.25rem); }
-.intro-fold { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.4em; }
-.intro a, .intro .link-button { text-decoration: none; }
-.intro a:hover, .intro .link-button:hover, .intro .byline a { text-decoration: underline; }
-.intro-title:focus, .wants h2:focus { outline: none; }
+/* As wide as the cells under it, starting where they do (.notebook). */
+.intro-inner { padding: 0 var(--side) 0 calc(var(--gutter) + var(--side)); }
+.intro-fold { position: absolute; top: 0.5rem; right: 0.6rem; padding: 0.4em; z-index: 1; }
 
-/* A first visit: a cell to try, and what someone might want beside it. */
-.intro-first { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 2.2rem; }
-.intro-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 0 1.6rem; margin-bottom: 1.1rem; }
-.intro-title { display: inline-flex; align-items: flex-start; font-size: 2.7rem; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; margin: 0; }
-.intro-title .drop-mark.braces { width: 0.56em; height: 0.71em; margin-left: 0.08em; margin-top: 0.06em; }
-.intro-title .drop-mark.braces path + path { stroke: var(--paper-sunk) !important; }
-.intro .lede { font-size: 1.05rem; line-height: 1.4; margin: 0.2rem 0 0; }
-.intro-do { margin: 0 0 0.55rem; line-height: 1.4; text-wrap: balance; }
-.first-cell .first-code { position: relative; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
-.first-cell .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; min-height: calc(2 * var(--code-line) * var(--code-size) + 1rem); }
-.first-kind { position: absolute; top: 0.35rem; right: 0.6rem; font-weight: 700; font-size: 0.75rem; color: color-mix(in srgb, var(--k-python) var(--tint), var(--ink)); }
-/* Room for the longest thing the words say, and for one line of output, so
-   that nothing below moves while Python starts. */
-.first-cell .cell-foot { flex-wrap: nowrap; min-height: 2.6rem; line-height: 1.35; margin-top: 0.45rem; }
-.first-run { min-width: 5rem; justify-content: center; font-size: 0.9rem; }
-.first-cell .cell-count:empty { display: none; }
-.first-output, .first-output:empty { display: block; min-height: calc(var(--code-line) * var(--code-size) + 0.65rem); margin-bottom: 0.6rem; }
-.first-cell > button { font-size: 0.92rem; }
-/* The way down to the Tour, in the room under the cell. The arrow moves for
-   under five seconds and then rests, and moves again under the mouse. */
-.intro-first > section { display: flex; flex-direction: column; align-items: stretch; }
-.intro .intro-down { display: flex; align-items: center; gap: 0.7rem; margin-top: auto; padding: 0.9rem 0 0.3rem; text-align: left; font-weight: 700; font-size: 0.95rem; }
-.down-arrow { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1.5px solid currentColor; border-radius: 50%; }
-.down-arrow .icon { width: 1.2rem; height: 1.2rem; animation: down 1.4s ease-in-out 0.5s 3; }
-.intro-down:hover .icon { animation: down-again 1.4s ease-in-out infinite; }
+/* Where to go: one line of links. */
+.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.5rem; }
+.ways :is(a, .link-button) { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1rem; text-decoration: none; }
+.ways :is(a, .link-button):hover { text-decoration: underline; }
+.intro-back { padding-block: 0.8rem; }
+
+/* A first visit: some Python to try, and what it draws beside it. */
+.intro-first { padding-block: 1.8rem 1.1rem; }
+.intro-title { font-size: 2.3rem; line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; margin: 0 0 1.1rem; }
+.intro-title:focus { outline: none; }
+.first-cell { display: grid; grid-template: "code output" 1fr "foot foot" auto / minmax(0, 1fr) 18.5rem; gap: 0.9rem 1.6rem; }
+.first-code { grid-area: code; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
+.first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; min-height: calc(12 * var(--code-line) * var(--code-size) + 1rem); }
+/* The line to change is marked, until the cursor goes to another. */
+.first-cell[data-state="ready"] .first-code .cm-activeLine { background: color-mix(in srgb, var(--mark) 24%, transparent) !important; }
+.first-foot { grid-area: foot; display: flex; align-items: center; gap: 1rem; }
+.first-run { min-width: 6rem; padding: 0.6em 1.1em; justify-content: center; font-size: 1rem; }
+.first-words { margin: 0; line-height: 1.4; }
+.first-foot .link-button { margin-left: auto; text-align: right; text-decoration: none; }
+.first-output { grid-area: output; display: grid; align-content: center; max-height: 24rem; margin: 0; overflow: auto; }
+.first-output img { background: none; }
+.intro-first .ways { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--rule-strong); }
+/* The way down to the Tour, when the Tour is the page below. The arrow moves
+   for under five seconds and then rests, and moves again under the mouse. */
+.ways .down-arrow { display: none; width: 1.1rem; height: 1.1rem; }
+.ways .below .down-arrow { display: block; animation: down 1.4s ease-in-out 0.5s 3; }
+.ways .below:hover .down-arrow { animation: down-again 1.4s ease-in-out infinite; }
 @keyframes down { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
 /* The same, under another name: an animation starts again only if its name changes. */
 @keyframes down-again { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
-.intro-facts { grid-column: 1 / -1; margin: 1.1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--rule-strong); color: var(--pencil); font-size: 0.88rem; line-height: 1.5; }
-
-/* What someone might want, in their words: "I want to", then the rest of it. */
-.wants h2 { font-size: 1.12rem; font-weight: 400; color: var(--pencil); line-height: 1.5; margin: 0; }
-.wants ul { list-style: none; margin: 0; padding: 0; }
-.wants a, .wants .link-button { font-weight: 700; }
-.wants li { line-height: 1.5; padding: 0.24rem 0; }
-.intro-first .wants { border-left: 1px solid var(--rule-strong); padding-left: 1.2rem; align-self: start; }
-.intro-first .wants h2 { margin-bottom: 0.3rem; }
-/* Coming back: the same words in two columns, read down one and then the other. */
-.intro-back .wants { display: grid; grid-template-columns: 6.6rem 1fr; padding-right: 2rem; }
-.intro-back .wants h2 { padding: 0.36rem 0; }
-.intro-back .wants ul { columns: 2; column-gap: 2.4rem; }
-.intro-back .wants li { break-inside: avoid; border-bottom: 1px solid var(--rule); padding: 0.36rem 0; font-size: 1.12rem; }
-
-.intro-foot { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding-top: 0.8rem; padding-bottom: 1.2rem; font-size: 0.88rem; }
-.intro-foot .byline { margin-left: auto; color: var(--pencil); }
 
 /* The intro's own width, which the column takes from. */
 @container (max-width: 46rem) {
   .intro-inner { padding-left: 1.25rem; }
-  .intro-first { grid-template-columns: minmax(0, 1fr); }
-  .intro-first .wants { border-left: 0; border-top: 1px solid var(--rule-strong); padding: 0.8rem 0 0; margin-top: 1.1rem; }
-  .intro-back .wants { grid-template-columns: 1fr; padding-right: 0; }
-  .intro-back .wants ul { columns: 1; }
-  .intro-foot .byline { margin-left: 0; }
+  .first-cell { grid-template: "code" auto "foot" auto "output" auto / minmax(0, 1fr); }
+  .first-output { min-height: 0; justify-content: center; }
 }
+
+/* ---------- Under a notebook with nothing in it: examples to start from ---------- */
+
+.starters { margin: 2.6rem 0 0 var(--gutter); }
+.starters h2 { font-size: 1.15rem; margin: 0 0 0.9rem; }
+.starters ul { list-style: none; margin: 0 0 1.2rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.6rem; }
+.starters li a { display: block; text-decoration: none; }
+.starter-drawing { display: block; border-radius: var(--radius); background: var(--paper-sunk); border: 1px solid transparent; }
+.starters li a:hover .starter-drawing { border-color: var(--accent); }
+.starter-drawing svg { display: block; width: 100%; height: auto; }
+.starter-drawing .warm { fill: var(--mark); }
+.starter-drawing .cool { fill: var(--accent); }
+.starter-drawing .strong { fill: var(--pencil); }
+.starter-drawing .faint { fill: var(--rule-strong); }
+.starter-title { display: block; margin-top: 0.6rem; font-weight: 700; }
+.starter-about { display: block; color: var(--pencil); font-size: 0.92rem; line-height: 1.4; }
 
 /* dewcode's own tooltips (tips.js). */
 .tip {

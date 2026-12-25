@@ -1,13 +1,14 @@
-// The top of a notebook's page and of a file's: the title, and the bar while
-// the page is on show.
+// The top of a notebook's page and of a file's: the title with the page's
+// buttons beside it, and the bar while the page is on show.
 
 import { installBarButton } from "./install.js";
 import { el } from "./ui.js";
 
-// The title: the folder the page's file is in, its name in a box to change,
-// what is wrong with a name typed there, whether it is saved, and room for
-// the ways to look at it, if viewsLabel names them. When a name typed is taken
-// up is the page's to say.
+// The title: the folder the page's file is in; its name, in a box to change;
+// what is wrong with a name typed there; and whether it is saved. Beside the
+// name there is room for the ways to look at a file, if viewsLabel names them,
+// and for the page's buttons (pageBar, below). The page says when a name that
+// was typed is taken up.
 export function titleBlock({ name, label, whereTip, viewsLabel = null }) {
   const where = el("code", { "data-tip": whereTip });
   const input = el("input", { class: "nb-name", value: name, "aria-label": label, spellcheck: "false" });
@@ -15,9 +16,16 @@ export function titleBlock({ name, label, whereTip, viewsLabel = null }) {
   const saved = el("p", { class: "saved-note", "aria-live": "polite" });
   const views = viewsLabel && el("div", { class: "segmented view-switch", role: "group", "aria-label": viewsLabel });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
-  return {
-    where, input, saved, views,
-    block: el("header", { class: "nb-head" }, el("div", { class: "nb-title" }, el("p", { class: "nb-where" }, where), el("h1", {}, input), note, saved), views),
+  input.addEventListener("input", () => title.onName(input.value));
+  const tools = el("span", { class: "nb-tools" });
+  const whereLine = el("p", { class: "nb-where" }, where);
+  const line = el("div", { class: "nb-line" }, el("h1", {}, input), views, tools);
+  const title = {
+    where, whereLine, input, saved, views, tools, line,
+    block: el("header", { class: "nb-head" }, whereLine, line, note, saved),
+    // The page has another name now.
+    setName(now) { input.value = now; title.onName(now); },
+    onName() {},   // the bar's, which shows the name too
     // Why what is typed can't be the name, said under it; null once it can.
     sayProblem(problem) {
       note.hidden = !problem;
@@ -25,64 +33,137 @@ export function titleBlock({ name, label, whereTip, viewsLabel = null }) {
       if (problem) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
     },
   };
+  return title;
 }
 
-// The bar: the page's own buttons and Python's status on the left, the
-// panel's buttons on the right, and what the column asks of the page. On a
-// wide window the page's buttons start where its title does, over what they
-// act on, and follow it as the column and the panel open and shut.
-export function pageBar({ column, label, title, area, panel }) {
-  const tools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": label });
-  // The bar's places, in order. Install is outside the panel's width.
-  const [slot, install, end] = ["slot", "install", "end"].map((place) => document.getElementById(`bar-${place}`));
-  let taken = false;
+// The places in the bar that change with the page: "page" holds the page's
+// title and buttons, "install" the button that installs dewcode, and "panel"
+// the buttons that open the panel.
+export const barPlace = (name) => document.getElementById(`bar-${name}`);
 
-  function measure() {
-    if (!taken) return;
-    // The title's words, not its box, which reaches a little to their left.
-    const style = getComputedStyle(title.input);
-    const edge = title.input.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
-    const shift = wide.matches ? edge - slot.getBoundingClientRect().left : 0;
-    tools.style.marginLeft = shift > 1 ? `${Math.round(shift)}px` : "";
-  }
+// The bar while a notebook's page or a file's is on show. It takes one of
+// three shapes, as the page is scrolled:
+//
+//   "clear"  At the top of a page on a wide window there is no bar to see: the
+//            mark is over the column and the panel's buttons are over the
+//            panel. The title has the page's buttons and Find beside it, and the
+//            way back to a notebook, where there is one, over it.
+//   "plain"  The same, but with the intro open above the page, or on a narrow
+//            window: the bar shows, with Find in it.
+//   "full"   The title has gone up out of sight: the bar shows, with the title,
+//            the page's buttons and Find in it, starting where the title does.
+//
+//   const bar = pageBar({ label, title, area, panel, column });
+//   bar.put({ tools: [runAll, more], says: runner.statusLine });
+//   bar.take({ onHeading });   // the page is on show
+//   bar.leave();               // another page is
+//
+// title   what titleBlock() gave
+// area    what the page is in, whose width moves the title
+// panel   what sidePanel() gave
+// column  the column on the left, which asks things of the page on show
+export function pageBar({ label, title, area, panel, column }) {
+  const bar = document.querySelector(".bar");
+  const find = document.querySelector(".find")   // by the title, or in the bar;
+  const intro = document.getElementById("intro");
   const wide = window.matchMedia("(min-width: 64rem)");
-  wide.addEventListener("change", measure);
-  const resized = new ResizeObserver(() => requestAnimationFrame(measure));
-  resized.observe(area);
-  document.fonts?.ready.then(measure);
+  const tools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": label });
+  const titleInBar = el("button", { type: "button", class: "quiet bar-title", "data-tip": "Back to the top", onclick: () => toTop() });
+  let back = null;    // the way back to the notebook a file was opened from
+  let shape = null;   // as above, or null while another page is on show
 
-  const bar = {
-    // The page's buttons, and the line that says how Python is.
-    put(buttons, status = null) {
-      tools.replaceChildren(...buttons);
-      slot.replaceChildren(...[tools, status].filter(Boolean));
+  // The shape changes a little before the title is quite gone, so that the
+  // title doesn't run into the panel's buttons.
+  const ALMOST_GONE = 14;
+  function shapeNow() {
+    const gone = title.line.getBoundingClientRect().bottom - ALMOST_GONE <= bar.getBoundingClientRect().bottom;
+    return gone ? "full" : wide.matches && intro.hidden ? "clear" : "plain";
+  }
+
+  function arrange(now) {
+    shape = now;
+    bar.classList.toggle("clear", shape === "clear");
+    keepingFocus(() => {
+      if (shape !== "clear") findInBar();
+      title.tools.replaceChildren(...{ clear: [find, tools], plain: [tools], full: [] }[shape]);
+      barPlace("page").replaceChildren(...(shape === "full" ? [back, titleInBar, tools].filter(Boolean) : []));
+      if (back && shape !== "full") title.whereLine.prepend(back);
+    });
+    lineUp();
+  }
+  const follow = () => { if (shape && shapeNow() !== shape) arrange(shapeNow()); };
+
+  // What has the keyboard keeps it as it is moved.
+  function keepingFocus(move) {
+    const held = document.activeElement;
+    move();
+    if (held !== document.activeElement && held.isConnected) held.focus({ preventScroll: true });
+  }
+  function findInBar() { if (find.parentElement !== bar) barPlace("install").before(find); }
+
+  // On a wide window what is in the bar starts where the title does: at its
+  // words, and not its box, which reaches a little to their left.
+  function lineUp() {
+    if (!shape) return;
+    const { paddingLeft, borderLeftWidth } = getComputedStyle(title.input);
+    const words = title.input.getBoundingClientRect().left + parseFloat(paddingLeft) + parseFloat(borderLeftWidth);
+    const place = barPlace("page");
+    const shift = wide.matches ? Math.round(words - place.getBoundingClientRect().left) : 0;
+    place.style.paddingLeft = shift > 0 ? `${shift}px` : "";
+  }
+
+  function toTop() {
+    window.scrollTo({ top: 0 });
+    follow();
+    title.input.focus({ preventScroll: true });
+  }
+
+  const refit = () => { lineUp(); follow(); };
+  const resized = new ResizeObserver(() => requestAnimationFrame(refit));
+  resized.observe(area);
+  resized.observe(intro);   // opened or folded above the page
+  wide.addEventListener("change", refit);
+  window.addEventListener("scroll", follow, { passive: true });
+  document.fonts?.ready.then(lineUp);
+  title.onName = (name) => { titleInBar.textContent = name; };
+  title.onName(title.input.value);
+
+  return {
+    // The page's buttons; the line that says how Python is; and the way back.
+    put({ tools: buttons, says = null, back: link = null }) {
+      tools.replaceChildren(...[...buttons, says].filter(Boolean));
+      back?.remove();
+      back = link;
+      if (shape) arrange(shape);
     },
     // The page is on show. onHeading(i) goes to a heading the column lists;
     // onDownload opens Download or share, on a page that has it.
     take({ onHeading, onDownload = null }) {
-      taken = true;
-      install.replaceChildren(installBarButton());
-      end.replaceChildren(...Object.values(panel.buttons));
-      Object.assign(column, { onHeading, onDownload, onSettings: () => panel.openHere("settings") });
-      measure();
+      barPlace("install").replaceChildren(installBarButton());
+      barPlace("panel").replaceChildren(...Object.values(panel.buttons));
+      Object.assign(column, { onHeading, onDownload });
+      arrange(shapeNow());
     },
+    // Another page is to be on show. Find stays in the bar for it, still with
+    // the keyboard if it had it.
     leave() {
-      if (!taken) return;
-      taken = false;
+      if (!shape) return;
       // A dialog or menu left open would sit over the next page and block it.
       for (const dialog of document.querySelectorAll("dialog")) { dialog.close(); dialog.remove(); }
       document.querySelector(".menu")?.remove();
-      tools.style.marginLeft = "";
-      Object.assign(column, { onHeading: null, onDownload: null, onSettings: null });
-      column.settingsShown(false);
-      end.replaceChildren();
-      install.replaceChildren();
+      shape = null;
+      bar.classList.remove("clear");
+      keepingFocus(findInBar);
+      title.tools.replaceChildren();
+      for (const name of ["page", "install", "panel"]) barPlace(name).replaceChildren();
+      barPlace("page").style.paddingLeft = "";
+      Object.assign(column, { onHeading: null, onDownload: null });
     },
     dispose() {
-      bar.leave();
+      this.leave();
       resized.disconnect();
-      wide.removeEventListener("change", measure);
+      wide.removeEventListener("change", refit);
+      window.removeEventListener("scroll", follow);
     },
   };
-  return bar;
 }

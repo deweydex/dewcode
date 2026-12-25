@@ -87,7 +87,7 @@ def my_work(page):
     page.get_by_role("button", name="Where to go in dewcode").click()
     yield "coming back, with the intro open"
     page.get_by_role("button", name="Where to go in dewcode").click()
-    page.locator(".bar").get_by_role("button", name="More for this notebook").click()
+    page.get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Download or share…").click()
     yield "Download or share"
     page.keyboard.press("Escape")
@@ -99,6 +99,7 @@ def my_work(page):
         page.get_by_role("dialog", name=window).wait_for()
         yield f"the window {window}"
         page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
     find = page.get_by_role("combobox", name="Find a notebook")
     for typed in ("", "lab", "zzzz"):
         find.fill(typed)
@@ -142,16 +143,16 @@ def a_notebook(page):
     yield "each kind of cell, not run"
     page.get_by_role("button", name="Run all").click()
     expect(page.locator(".output .error")).to_be_visible(timeout=PYTHON_START)
-    page.get_by_role("button", name="Variables").click()
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     page.locator(".py-shell .cm-content").click()
     page.keyboard.type("1 / 0")
     page.keyboard.press("Enter")
     page.locator(".py-shell .error").wait_for()
-    yield "each kind of cell with its output, Variables and the shell"
+    yield "each kind of cell with its output, the names and the shell"
     open_settings(page)
     yield "Settings"
     page.locator(".cell").first.get_by_role("button", name="Edit").click()
-    page.get_by_role("tab", name="Reference").click()
+    page.locator(".bar-panel").get_by_role("button", name="Reference").click()
     page.locator(".panel summary").first.click()
     yield "words being written, and the Reference beside them"
     page.get_by_role("button", name="More for this cell").first.click()
@@ -195,10 +196,8 @@ def test_a_notebook_is_made_run_and_downloaded_by_keyboard_alone(page):
     page.goto("")
     expect(page.locator("#intro .cm-content")).to_be_visible()
     find_and_do(page, "new notebook")
-    page.locator(".empty-notebook").wait_for()
-    expect(page.locator("#main")).to_be_focused()  # the keyboard goes to the page that opened
-    tab_to(page, page.get_by_role("button", name="+ Python"))
-    page.keyboard.press("Enter")
+    page.locator(".starters").wait_for()
+    expect(page.locator("#cells .cm-content")).to_be_focused()  # ready to be written in
     page.keyboard.type("print(6 * 7)")
     page.keyboard.press("Escape")  # Tab alone indents
     tab_to(page, page.get_by_role("button", name="Run", exact=True))
@@ -255,8 +254,10 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     settings = page.locator(".bar").get_by_role("button", name="Settings")
     settings.focus()
     page.keyboard.press("Enter")
-    tab_to(page, page.get_by_role("button", name="Close the panel"))
-    page.keyboard.press("Enter")
+    expect(page.locator("#panel")).to_be_focused()
+    tab_to(page, page.get_by_label("Font", exact=True))
+    page.keyboard.press("Escape")
+    expect(page.locator("#panel")).to_be_hidden()
     expect(settings).to_be_focused()
     # What was pressed goes with the cell, and the next cell is there.
     more.focus()

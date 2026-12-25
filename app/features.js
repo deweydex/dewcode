@@ -16,7 +16,7 @@ const SIZE = [700, 440];
 
 // try: a section of the Tour by its heading, an action to be shown where it
 // lives (Show me), or an example by its file.
-export const FEATURES = [
+const FEATURES = [
   { id: "write", title: "Writing and running code", features: [
     { id: "run", title: "Run a cell", words: "A cell is a box for code. Type some code, then press Run or Shift+Enter, and the answer appears under the cell. The number beside Run goes up by 1 each time you run a cell.", tour: "Changing a cell" },
     { id: "input", title: "Answer a question from your code", words: "Your code can ask a question with input(). When the code runs, a box appears under the cell. Type an answer and press Enter, and the code carries on.", tour: "Typing an answer: input()" },
@@ -27,7 +27,7 @@ export const FEATURES = [
   { id: "see", title: "Seeing your results", features: [
     { id: "plots", title: "Draw a chart", words: "You can draw charts with matplotlib, a Python library. A library is code that other people have written for you to use, and you can import matplotlib without installing anything. The chart appears under the cell.", tour: "Plots", start: "chart-from-a-table.ipynb" },
     { id: "slider", title: "Change a chart with a slider", words: "Write @interact() on the line above a function (a piece of code with a name), with a range such as (1, 8). A slider appears under the cell. Move the slider, and the chart is drawn again with the new number.", tour: "Explore with a slider: interact()", start: "explore-with-a-slider.ipynb" },
-    { id: "variables", title: "See the names in your code", words: "A variable is a name that holds a value. Press Variables at the top of the page to see every variable your code has made, and the value of each. The list is updated each time you run a cell. Under the list is a shell, where you can type one line of Python and see the answer straight away.", tour: "The panels on the right", show: "variables" },
+    { id: "variables", title: "See the names in your code", words: "A variable is a name that holds a value. Press Python at the top of the page to see every variable your code has made, and the value of each. The list is updated each time you run a cell. Under the list is a shell, where you can type one line of Python and see the answer straight away.", tour: "The panels on the right", show: "python" },
   ] },
   { id: "more", title: "Using other languages, and writing notes", features: [
     { id: "sql", title: "Ask questions about a table with SQL", words: "SQL is a language for asking questions about tables of data. In the clip, one SQL cell makes a table, and another asks a question about the table. The answer appears under the cell.", tour: "SQL", start: "ask-a-table.ipynb" },

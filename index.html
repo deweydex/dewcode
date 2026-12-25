@@ -92,15 +92,12 @@
 <a class="skip-link" href="#main">Skip to the page</a>
 <header class="bar">
   <span class="bar-corner">
-    <button type="button" class="quiet column-toggle" aria-controls="column" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
     <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="Where to go in dewcode" data-tip="Where to go in dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
+    <button type="button" class="quiet column-toggle" aria-controls="column" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
   </span>
-  <span id="bar-slot" class="bar-slot"></span>
+  <span id="bar-page" class="bar-page"></span>
   <span id="bar-install" class="bar-install"></span>
-  <span class="bar-panel">
-    <span id="bar-end" class="bar-end"></span>
-    <span id="bar-settings" class="bar-settings"></span>
-  </span>
+  <span id="bar-panel" class="bar-panel"></span>
 </header>
 <div class="shell">
   <nav id="column" class="column"></nav>
@@ -122,34 +119,14 @@
 <template id="intro-template">
   <button type="button" class="quiet intro-fold" aria-label="Close" data-tip="Close" aria-controls="intro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   <div class="intro-inner intro-first">
-    <div class="intro-head">
-      <h1 class="intro-title" id="intro-title" tabindex="-1">dewcode</h1>
-      <p class="lede">A place to write, run and explore code.</p>
-    </div>
-    <section aria-label="A cell to try">
-      <p class="intro-do">Change <b>Sam</b> to your own name, then press <b>Run</b>.</p>
-      <div class="first-cell"></div>
-      <button type="button" class="link-button intro-down"><span class="down-arrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m0 0-5.5-5.5M12 18l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Scroll down to take the Tour of dewcode</span></button>
-    </section>
-    <nav class="wants" aria-labelledby="wants-first">
-      <h2 id="wants-first">I want to</h2>
-      <ul></ul>
-    </nav>
-    <p class="intro-facts">dewcode is free. You don't need to sign up or install anything. Your work is saved <span data-in="tab">in the browser</span><span data-in="app">on the computer</span> you are using.</p>
+    <h1 class="intro-title" id="intro-title" tabindex="-1">Hello. Here is some Python to try.</h1>
+    <div class="first-cell"></div>
+    <nav class="ways" aria-label="Other ways to start"></nav>
   </div>
-  <div class="intro-inner intro-back">
-    <nav class="wants" aria-labelledby="wants-title">
-      <h2 id="wants-title" tabindex="-1">I want to</h2>
-      <ul></ul>
-    </nav>
-  </div>
-  <div class="intro-inner intro-foot">
-    <button type="button" class="link-button intro-install">Install dewcode</button>
-    <a href="#/about">About dewcode</a>
-    <button type="button" class="link-button intro-feedback">Give feedback</button>
-    <span class="byline">dewcode is made by <a data-link="author">Joshua Aaron</a></span>
-  </div>
+  <nav class="intro-inner ways intro-back" aria-label="Where to go"></nav>
 </template>
+
+<template id="down-arrow-template"><svg class="icon down-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m0 0-5.5-5.5M12 18l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
 
 <template id="teach-template">
   <h2 id="stores">What dewcode stores, and where</h2>
@@ -184,7 +161,7 @@
     <li><b>Running a service worker</b>, a script that keeps a copy of dewcode in the browser. Without a service worker, <code>input()</code> can't wait for a student's answer, and the Stop button has to restart Python.</li>
   </ul>
   <h3>How to check a computer</h3>
-  <p>Open dewcode in a browser that has never opened dewcode before. The page starts with a cell holding two lines of code. Press <b>Run</b>. When <code>Hello, Sam</code> appears, Python is working.</p>
+  <p>Open dewcode in a browser that has never opened dewcode before. The page starts with some Python and the flower that the code draws. Change <b>7</b> to <b>5</b> and press <b>Run</b>. When the flower has five petals, Python is working, and so are the libraries dewcode downloads.</p>
   <h3>Browsers and screens</h3>
   <p>dewcode is tested in Chromium, the browser that Chrome and Edge are built from, and has not been tested in Safari or Firefox. The pages are designed for a laptop screen or larger.</p>
 
