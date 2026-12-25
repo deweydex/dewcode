@@ -10,7 +10,7 @@ window, or stand in for OneDrive.
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code, shown, wait_for_notebook
+from helpers import add_cell, new_notebook, output, rename_here, run, set_code, shown, wait_for_notebook
 from mywork import item, named_notebook, new_folder, open_row, row_menu
 from playwright.sync_api import expect
 from realfolder import STAND_IN, files, ipynb, keep_in_folder, look, saved, start, wait_files, wait_text, window, write
@@ -48,7 +48,7 @@ def test_the_guide_the_copy_and_every_change_after_it(folder):
     wait_files(page, "Lab.ipynb", "Week 3/")
     item(page, "Lab").locator(".tree-row").first.drag_to(item(page, "Week 3").locator(".tree-row").first)
     wait_files(page, "Week 3/", "Week 3/Lab.ipynb")
-    page.get_by_role("textbox", name="Notebook name").fill("What is 2?")
+    rename_here(page, "What is 2?")
     wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
     expect(item(page, "What is 2?")).to_be_visible()
     row_menu(page, "Week 3", "Delete")

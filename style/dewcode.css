@@ -215,7 +215,6 @@ button, .button { white-space: nowrap; }
 .wordmark:hover { border-color: transparent; background: var(--bar-hover); }
 .wordmark[aria-expanded="true"] { background: var(--accent-wash); border-color: transparent; }
 .bar-page { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
-.bar-install { display: contents; }
 /* The bar's right end: the buttons that open the panel. On a wide window it
  * is as wide as the panel, its left edge over the panel's, as the corner is
  * over the column; so its buttons don't move as the panel opens, and a
@@ -569,10 +568,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .run-meta:empty { display: none; }
 .cell-count { font-family: var(--font-code); }
 :root[data-run-number="off"] .cell-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.run-state.changed, .run-state.failed { display: inline-flex; align-items: baseline; gap: 0.35em; }
-.run-state.changed { color: var(--mark-ink); }
+.run-state.changed, .run-state.forgotten, .run-state.failed { display: inline-flex; align-items: baseline; gap: 0.35em; }
+.run-state.changed, .run-state.forgotten { color: var(--mark-ink); }
 .run-state.failed { color: var(--error); font-weight: 700; }
-.run-state.changed::before, .run-state.failed::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; align-self: center; }
+.run-state.changed::before, .run-state.forgotten::before, .run-state.failed::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; align-self: center; }
 .run-state.none { font-style: italic; }
 .run-hint { display: none; }
 .cell.current[data-state="none"] .run-hint { display: inline; }
@@ -844,6 +843,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .menu hr { border: none; border-top: 1px solid var(--rule); margin: 0.2rem 0; }
 /* A menu item with a second line: Copy path shows the path it copies. */
 .menu .menu-two { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; min-width: 0; max-width: 22rem; text-align: left; }
+.menu .menu-note { color: var(--pencil); font-size: 0.85em; }
 .menu .menu-path { font-family: var(--font-code); font-size: 0.8em; color: var(--pencil); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 dialog {

@@ -2,9 +2,11 @@
 sees under /work. Moving, renaming and deleting there keeps work, and code
 runs in its notebook's folder."""
 
+import zipfile
+
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, restart_python, run, wait_for_notebook
+from helpers import add_cell, new_notebook, output, rename_here, restart_python, run, wait_for_notebook
 from mywork import (
     add_files,
     add_menu,
@@ -32,7 +34,7 @@ def test_a_folder_holds_notebooks_and_new_ones_land_beside_the_one_on_show(page)
     add_menu(page, "New notebook")
     page.wait_for_function("h => location.hash.startsWith('#/n/') && location.hash !== h", arg=before)
     wait_for_notebook(page)
-    page.locator(".nb-name:visible").fill("Lab 3")
+    rename_here(page, "Lab 3")
     expect(item(page, "Lab 3")).to_be_visible()
     expect_inside(page, "Week 3", ["Lab 2", "Lab 3"])
     # Kept after a reload, folders first, then notebooks.
@@ -69,6 +71,48 @@ def test_renaming_in_place_refuses_a_name_already_in_the_folder(page):
     expect(page.locator(".name-note:visible")).to_be_visible()
     page.locator(".nb-name:visible").blur()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
+    # And an empty title gives way to the last name.
+    page.locator(".nb-name:visible").fill("  ")
+    page.locator(".nb-name:visible").blur()
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
+    expect(page.locator(".name-note:visible")).to_have_count(0)
+    expect(item(page, "Lab two")).to_be_visible()
+    assert page.errors == []
+
+
+def test_a_new_title_that_breaks_a_path_is_asked_about(page):
+    named_notebook(page, "Marks")
+    named_notebook(page, "Report")
+    add_cell(page, "python", "words = open('Marks.ipynb').read()")
+    page.wait_for_selector(".saved-note:visible:text('Saved in ')")
+    item(page, "Marks").locator(".tree-name").click()
+    title = page.locator(".nb-name:visible")
+    expect(title).to_have_value("Marks")
+    warning = page.get_by_role("dialog", name="This will break a path in your code")
+    for answer, name in (("Cancel", "Marks"), ("Rename anyway", "Results")):
+        rename_here(page, "Results")
+        expect(warning).to_contain_text("Report finds Marks.ipynb")
+        warning.get_by_role("button", name=answer).click()
+        expect(title).to_have_value(name)
+        expect(item(page, name)).to_be_visible()
+    # Kept, with nothing else changed.
+    page.reload()
+    expect(title).to_have_value("Results")
+    assert page.errors == []
+
+
+def test_a_folder_downloads_from_its_own_menu(page):
+    named_notebook(page, "Lab")
+    new_folder(page, "Week 3")
+    row_menu(page, "Week 3", "Download (.zip)")
+    expect(page.locator(".toast")).to_contain_text("Week 3 is empty")
+    new_folder(page, "data", inside="Week 3")
+    notebook_here(page, "Week 3", "Lab 3")
+    with page.expect_download() as download:
+        row_menu(page, "Week 3", "Download (.zip)")
+    assert download.value.suggested_filename == "Week 3.zip"
+    with zipfile.ZipFile(download.value.path()) as inside:
+        assert sorted(inside.namelist()) == ["Week 3/Lab 3.ipynb", "Week 3/data/"]
     assert page.errors == []
 
 
@@ -190,7 +234,7 @@ def test_adding_a_file_with_a_name_already_there_asks(page, tmp_path):
 
 def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Lab")
+    rename_here(page, "Lab")
     add_cell(page, "python", "rows = open('data.csv').read()")
     page.wait_for_selector(".saved-note:visible:text('Saved in ')")
     data = tmp_path / "data.csv"

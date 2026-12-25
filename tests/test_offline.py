@@ -195,8 +195,6 @@ def test_installing_is_offered_until_dewcode_is_installed(page):
     page.add_init_script("navigator.getInstalledRelatedApps = async () => JSON.parse(localStorage.getItem('test-apps') || '[]')")
     page.goto("")
     row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
-    bar = page.get_by_role("button", name="Install", exact=True)
-    expect(bar).to_be_hidden()
     # With no offer from the browser, the row says how to install in this one.
     row.click()
     steps = page.get_by_role("dialog", name="Install dewcode")
@@ -210,10 +208,10 @@ def test_installing_is_offered_until_dewcode_is_installed(page):
       offer.userChoice = Promise.resolve({ outcome: "accepted" });
       window.dispatchEvent(offer);
     }""")
-    expect(bar).to_be_visible()
-    bar.click()
+    row.click()
     page.wait_for_function("window.prompted === true")
-    expect(bar).to_be_hidden()  # an offer is good for one prompt
+    row.click()   # an offer is good for one prompt: after it, the steps again
+    expect(steps).to_be_visible()
     page.goto("#/about")
     expect(page.locator(".offline-slot")).to_contain_text("To install")
 
@@ -231,18 +229,6 @@ def test_installing_is_offered_until_dewcode_is_installed(page):
     expect(row).to_be_hidden()
     page.goto("#/about")
     expect(page.locator(".offline-slot")).to_contain_text("dewcode is installed on this computer")
-
-
-def test_a_notebook_left_takes_its_install_button_with_it(page):
-    for _ in range(4):
-        new_notebook(page)
-    # Every one of them the browser still holds, on the page or not.
-    browser = page.context.new_cdp_session(page)
-    kind = browser.send("Runtime.evaluate", {"expression": "HTMLButtonElement.prototype"})["result"]["objectId"]
-    held = browser.send("Runtime.queryObjects", {"prototypeObjectId": kind})["objects"]["objectId"]
-    count = browser.send("Runtime.callFunctionOn", {"objectId": held, "returnByValue": True,
-        "functionDeclaration": "function () { return this.filter((b) => b.classList.contains('install-bar')).length; }"})
-    assert count["result"]["value"] == 1
 
 
 def test_in_the_installed_app_the_work_is_on_this_computer(page):

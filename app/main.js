@@ -393,7 +393,7 @@ window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") ap
 await loadExamples();
 column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
-bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("install"));
+bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("panel"));
 // Where there is a panel, the page itself opens Settings.
 provide("no panel", { handlers: () => (open ? {} : { settings: { run: openSettings } }), control: () => settingsElsewhere });
 window.addEventListener("hashchange", async () => {

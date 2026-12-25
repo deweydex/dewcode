@@ -1,7 +1,7 @@
-// Installing dewcode as an app, offered in three places: a row at the foot
-// of the column (until it's installed), a button in the bar (while the
-// browser offers to install), and, where the browser can't keep work in a
-// folder (app/folderwindow.js), one notice after a student's first notebook saves.
+// Installing dewcode as an app, offered until it is installed, in three places:
+// a row at the foot of the column; About (app/about.js); and, where the browser
+// can't keep work in a folder (app/folderwindow.js), one notice after a
+// student's first notebook saves.
 // Where the browser makes no offer (Safari, or Chrome that hasn't decided
 // yet), Install shows the steps for this browser instead.
 
@@ -69,20 +69,6 @@ export function installRow() {
   onOfflineChange(show);
   show();
   return row;
-}
-
-// The button in the bar, only while the browser offers to install: one, which
-// each page puts in its bar.
-let barButton = null;
-export const installBarButton = () => (barButton ||= makeBarButton());
-function makeBarButton() {
-  const button = el("button", { type: "button", class: "quiet panel-button install-bar", "data-tip": "Install dewcode as an app" },
-    icon("install"), "Install");
-  button.addEventListener("click", () => startInstall(button));
-  const show = () => { button.hidden = hasApp() || !installOffer(); };
-  onOfflineChange(show);
-  show();
-  return button;
 }
 
 // A question asked once, at the foot of the column, where the button for the

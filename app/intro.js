@@ -11,7 +11,6 @@
 
 import { el, menu } from "./ui.js";
 import { perform, wordOf } from "./actions.js";
-import { startInstall, worthOffering } from "./install.js";
 import { canUseFolder, inUse } from "./folder.js";
 import * as work from "./work.js";
 import { firstCell } from "./firstcell.js";
@@ -32,7 +31,6 @@ function more(anchor) {
     ...PAGES.map(page),
     null,
     canUseFolder() && !inUse() ? [wordOf("keep-folder"), () => perform("keep-folder")] : false,
-    worthOffering() ? ["Install dewcode", () => startInstall(anchor)] : false,
     [wordOf("feedback"), () => perform("feedback")],
   ].filter((item) => item !== false), { align: "left" });
 }

@@ -1,14 +1,15 @@
 // What a notebook is: { id, parent, name, updated, cells }, and what a cell
 // is. Every cell has { id, kind, source, outputs }. A run leaves on it count
 // (its place in the order they ran), ms, at (when), ok (false for an error)
-// and stale (its code has changed since). A Web cell's source is its HTML,
+// stale (its code has changed since) and forgotten (Python has started again
+// since, and has none of its names). A Web cell's source is its HTML,
 // beside css and js. A text cell's attachments hold its pictures. hideCode and
 // hideOutput fold those parts away.
 
 export const KINDS = {
-  python: { label: "Python", a: "a", runs: true },
+  python: { label: "Python", a: "a", runs: true, inPython: true },
   text: { label: "Text", a: "a", runs: false },
-  sql: { label: "SQL", a: "an", runs: true },
+  sql: { label: "SQL", a: "an", runs: true, inPython: true },
   javascript: { label: "JavaScript", a: "a", runs: true },
   web: { label: "Web", a: "a", runs: true },
 };
@@ -34,8 +35,8 @@ export function newCell(kind, source = "", extra = {}) {
 }
 
 // What a run leaves on a cell: as it is before one, and as it is now.
-export const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false });
-export const resultOf = ({ outputs, count, ms, ok, stale }) => ({ outputs, count, ms, ok, stale });
+export const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false, forgotten: false });
+export const resultOf = ({ outputs, count, ms, ok, stale, forgotten }) => ({ outputs, count, ms, ok, stale, forgotten });
 
 // A text cell's pictures that its words still name, or null if none: a
 // picture whose words were deleted is left behind when the notebook is saved
