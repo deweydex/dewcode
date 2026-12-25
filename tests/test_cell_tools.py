@@ -81,7 +81,7 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
     expect(cell.get_by_role("button", name="Show code (2 lines)")).to_be_visible()
     expect(cell.get_by_role("button", name="Show output")).to_be_visible()
 
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.reload()
     cell = page.locator(".cell").first
     expect(cell.get_by_role("button", name="Show code (2 lines)")).to_be_visible()

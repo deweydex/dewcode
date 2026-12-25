@@ -99,7 +99,7 @@ def keep_in_folder(page):
 
 
 def saved(page):
-    expect(page.locator(".saved-note")).to_have_text("Saved in your dewcode folder", timeout=10_000)
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in your dewcode folder", timeout=10_000)
 
 
 def start(page, name="Lab"):

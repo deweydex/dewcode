@@ -236,7 +236,7 @@ def test_a_page_downloaded_as_separate_files_opens_with_no_dewcode(lab, tmp_path
 
 def test_a_hand_in_and_a_page_to_read_hold_the_pages_files(lab, tmp_path):
     add_cell(lab, "web", HTML)
-    lab.wait_for_selector(".saved-note:text('Saved in this browser')")
+    lab.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     path = tmp_path / "hand-in.zip"
     download_as(lab, "and the files it uses (.zip)").save_as(path)
     with zipfile.ZipFile(path) as z:

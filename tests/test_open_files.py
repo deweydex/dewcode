@@ -19,7 +19,7 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     row_menu(page, "lab.py", "Open as a notebook")
     page.wait_for_function("h => location.hash !== h", arg=before)
     wait_for_notebook(page)
-    expect(page.locator(".nb-name")).to_have_value("lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("lab")
     expect(page.locator(".cell[data-kind=python] .cm-content")).to_have_text("x = 1")
     expect(page.locator(".cell[data-kind=text]")).to_contain_text("Notes")
     expect(item(page, "lab.py")).to_be_visible()
@@ -96,10 +96,6 @@ def test_the_notebook_left_for_a_file_keeps_its_python_and_sees_the_edit_at_once
     back(page)
     expect(loop.locator(".output")).to_contain_text("Stopped")
     assert "41" in output(run(page, add_cell(page, "python", "kept")))
-    # Another notebook is another Python: this one is over.
-    page.goto("#/new")
-    page.wait_for_selector(".starters")
-    expect(page.locator(".workbench")).to_have_count(1)
     assert page.errors == []
 
 
@@ -361,7 +357,7 @@ def test_the_keyboard_the_column_and_find_open_a_file(page):
 def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     lab(page, ("a.txt", b"a"), ("b.txt", b"b"))
     add_cell(page, "python", "x = 1")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     open_file(page, "a.txt")
     # The way back is beside the folder's path, and not over it.
     back, path = page.locator(".bar-back").bounding_box(), page.locator(".nb-where:visible code").bounding_box()

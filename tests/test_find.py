@@ -4,7 +4,7 @@ and lines, settings, the Reference, the Tour and Recently deleted."""
 
 import re
 
-from helpers import add_cell, panel
+from helpers import add_cell, panel, shown
 from mywork import find, item, lab_beside_week_2, named_notebook, option, row_menu
 from playwright.sync_api import expect
 
@@ -16,7 +16,7 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     results = find(page, "start")
     expect(option(results, "Start").locator(".find-detail")).to_have_text("My work")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name")).to_have_value("Start")
+    expect(page.locator(".nb-name:visible")).to_have_value("Start")
     # A file comes with its folder; Enter opens it.
     results = find(page, "marks")
     file = option(results, "marks.csv")
@@ -31,7 +31,7 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     expect(line.locator(".find-detail")).to_have_text("Lab, cell 1")
     page.keyboard.press("Enter")
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")
-    editor = page.locator(".cell").first.locator(".cm-content")
+    editor = shown(page).locator(".cell").first.locator(".cm-content")
     expect(editor).to_be_focused()
     assert page.evaluate("getSelection().toString()") == "total = 42"
     # Escape clears what was typed, then closes.

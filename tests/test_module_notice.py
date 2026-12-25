@@ -335,7 +335,7 @@ def test_a_module_deleted_or_moved_after_import_says_where_it_is_and_offers_no_r
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("Week three")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-where")).to_have_text("/work/Week three/")
+    expect(page.locator(".nb-where:visible")).to_have_text("/work/Week three/")
     run(page, cell)
     expect(notices(page)).to_have_count(0)
     assert page.errors == []
