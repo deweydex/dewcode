@@ -23,12 +23,14 @@ import importlib.util
 import io
 import json
 import linecache
+import operator
 import os
 import random
 import re
 import shlex
 import sqlite3
 import sys
+import time
 import traceback
 import types
 
@@ -41,6 +43,7 @@ _emit = None          # emit(kind, json_text)            } what the page gives
 _read_input = None    # read_input(prompt) -> str | None   } setup(), before
 _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
+_wait = None          # wait(ms) -> whether Stop ended it  } or None, where it can't
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _told = False         # whether the page was last told of a changed module
 _placed = None        # the folder code runs in, first on sys.path
@@ -59,12 +62,15 @@ db.set_progress_handler(lambda: 0, 100_000)
 user_ns["db"] = db
 
 
-def setup(emit, read_input, stoppable) -> None:
-    global _emit, _read_input, _stoppable
+def setup(emit, read_input, stoppable, wait=None) -> None:
+    global _emit, _read_input, _stoppable, _wait
     _first_path[:] = sys.path
     _emit = emit
     _read_input = read_input
     _stoppable = stoppable
+    _wait = wait
+    if wait is not None:
+        time.sleep = _sleep
     builtins.input = _input
     builtins.display = display
     _install_ipython()
@@ -309,10 +315,11 @@ def _show_pictures() -> None:
     canvas.show()
 
 
-# ---------------------------------------------------------------- input()
+# ---------------------------------------------------------------- input() and time.sleep()
 
 def _input(prompt: str = "") -> str:
     _flush_stdout()
+    canvas.keep_up()
     answer = _read_input(str(prompt))
     if answer is None:
         raise RuntimeError(
@@ -323,6 +330,20 @@ def _input(prompt: str = "") -> str:
     if answer == "\x03":
         raise KeyboardInterrupt
     return str(answer)
+
+
+def _sleep(seconds, /) -> None:
+    """time.sleep(). Pyodide's own hands the wait to the browser, and a Stop
+    pressed meanwhile is taken by what tidies up after the wait: Python calls
+    it an exception ignored, and the student's code runs on."""
+    if not isinstance(seconds, float):
+        seconds = operator.index(seconds)   # which says what Python's says, of a str
+    if not seconds >= 0:
+        raise ValueError("sleep length must be non-negative")
+    _flush_stdout()
+    canvas.keep_up()
+    if _wait(seconds * 1000):
+        raise KeyboardInterrupt
 
 
 def _flush_stdout() -> None:

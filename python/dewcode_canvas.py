@@ -79,6 +79,13 @@ def begin() -> None:
         turtle._rest()
 
 
+def keep_up() -> None:
+    """The code is about to wait: what it has drawn is to be seen, unless
+    tracer(0) keeps it for update()."""
+    if now.every:
+        now.send()
+
+
 def show() -> None:
     """Show the drawing under the code that made it, if there is more of it than last time."""
     if now.shown == len(now.pieces):

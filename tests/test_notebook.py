@@ -12,6 +12,7 @@ from helpers import (
     output,
     restart_python,
     run,
+    set_code,
     shown,
 )
 from mywork import add_files, item, row_menu, tree
@@ -192,6 +193,29 @@ def test_a_running_cell_prints_asks_and_stops(page):
         expect(loop.locator(".cell-count")).not_to_have_text("", timeout=15_000)
     # Python still has its names.
     assert "still here" in output(run(page, add_cell(page, "python", "kept")))
+
+
+@needs_python
+def test_stop_ends_code_that_is_sleeping(page):
+    new_notebook(page)
+    run(page, add_cell(page, "python", "import time\nkept = 7"))
+    stop = page.get_by_role("button", name="Stop")
+    cell = add_cell(page, "python", "")
+    # One long sleep, one short sleep after another, and a sleep inside a try.
+    for code in ("time.sleep(60)", "while True:\n    print('.', end='')\n    time.sleep(0.02)",
+                 "while True:\n    try:\n        time.sleep(0.5)\n    except Exception:\n        pass"):
+        set_code(page, cell.locator(".cm-content"), "print('begun')\n" + code)
+        cell.locator(".run-button").click()
+        expect(cell.locator(".output")).to_contain_text("begun")   # printed before the wait is over
+        page.wait_for_timeout(300)
+        stop.click()
+        expect(cell.locator(".output .error")).to_have_text("Stopped.", timeout=1500)
+        expect(stop).to_be_hidden()
+        assert "ignored" not in output(cell)
+    # It is the same Python, and a sleep nobody stops is as long as it says.
+    set_code(page, cell.locator(".cm-content"), "began = time.time()\ntime.sleep(0.5)\nprint(kept, 0.5 <= time.time() - began < 0.9)")
+    assert output(run(page, cell)).strip() == "7 True"
+    assert page.errors == []
 
 
 @needs_python

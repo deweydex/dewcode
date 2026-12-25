@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 import dewcode_runtime as runtime  # noqa: E402
 
+pythons_sleep = time.sleep
 PNG = b"\x89PNG\r\n\x1a\n rest"
 
 
@@ -78,6 +79,56 @@ def py(tmp_path, monkeypatch):
     runtime.user_ns.update(before)
     for (table,) in runtime.db.execute("select name from sqlite_master where type = 'table'").fetchall():
         runtime.db.execute(f"drop table {table}")
+
+
+@pytest.fixture
+def waits(py, monkeypatch):
+    """How long the page was asked to wait, in ms, by a page that can. Stop is
+    pressed in the wait whose place is waits.stop."""
+    monkeypatch.setattr(time, "sleep", pythons_sleep)   # put back at the end, after setup()
+
+    class Waits(list):
+        stop = None
+
+        def __call__(self, ms):
+            self.append(ms)
+            return len(self) - 1 == self.stop
+    it = Waits()
+    runtime.setup(lambda kind, text: py.sent.append((kind, json.loads(text))), py.answer, lambda on: None, it)
+    return it
+
+
+# ---------------------------------------------------------------- waiting
+
+def test_stop_ends_a_sleep_and_the_code_after_it_does_not_run(py, waits):
+    waits.stop = 2
+    assert not py.run("from time import sleep\nfor n in range(9):\n    print(n, end=' ')\n    sleep(0.5)")
+    assert waits == [500, 500, 500] and runtime.user_ns["n"] == 2
+    assert py.error["ename"] == "KeyboardInterrupt" and py.error["text"].startswith("Stopped.")
+
+
+def test_what_is_printed_and_drawn_is_shown_before_the_wait(py, waits):
+    seen = []
+    runtime._wait = lambda ms: seen.append([kind for kind, _ in py.sent])
+    py.run("import time\nfrom turtle import *\nspeed(0)\nfor n in range(300):\n    forward(1)\ntime.sleep(1)")
+    assert sum(len(what["pieces"]) for what in py.told("draw")) == len(runtime.canvas.now.pieces)
+    assert seen[0].count("draw") == len(py.told("draw")), "a piece was still waiting"
+    seen.clear()
+    py.run("tracer(0)\nforward(1)\ntime.sleep(1)")   # kept for update(), as anywhere else
+    assert "draw" not in seen[0]
+
+
+def test_sleep_refuses_what_pythons_own_refuses(py, waits):
+    for wrong in ("'2'", "None", "-1", "-0.5", "[1]", "float('nan')"):
+        with pytest.raises((TypeError, ValueError)) as theirs:
+            pythons_sleep(eval(wrong))
+        assert not py.run(f"import time\ntime.sleep({wrong})")
+        assert py.error["ename"] == theirs.type.__name__, wrong
+        if "nan" not in wrong:
+            assert py.error["evalue"] == str(theirs.value), wrong
+        assert "dewcode_runtime" not in py.error["text"]
+    py.run("time.sleep(0); time.sleep(True); time.sleep(2)")
+    assert waits == [0, 1000, 2000]
 
 
 # ---------------------------------------------------------------- what a cell shows
