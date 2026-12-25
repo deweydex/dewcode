@@ -187,7 +187,7 @@ function howItRan({ kind, ms, at }) {
   const { runTimes, runWhen } = loadSettings();
   return [
     runTimes && ms != null && kind !== "web" && (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`),
-    runWhen && at && `at ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+    runWhen && at && `at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
   ].filter(Boolean).join(", ");
 }
 

@@ -76,8 +76,8 @@ def test_a_setting_applies_at_once_and_is_there_next_time(page):
     page.get_by_label("Borders around code").fill("4")
     page.get_by_label("Line spacing").fill("2")
     page.get_by_label("Cell colours").select_option("safe")
-    page.get_by_label("Run labels").check()
-    chosen = {"data-theme": "dark", "data-accent": "heather", "data-borders": "highest", "data-kinds": "safe", "data-run-word": "on"}
+    page.get_by_label("Run labels").uncheck()
+    chosen = {"data-theme": "dark", "data-accent": "heather", "data-borders": "highest", "data-kinds": "safe", "data-run-word": "off"}
     for name, value in chosen.items():
         expect(root).to_have_attribute(name, value)
     spacing = """() => {
