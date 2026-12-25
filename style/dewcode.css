@@ -223,25 +223,30 @@ button, .button { white-space: nowrap; }
 .bar-panel { display: flex; align-items: center; gap: 0.25rem; flex: none; }
 @media (min-width: 64rem) {
   .bar-panel {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.2rem;
+    display: grid; grid-template-columns: 5fr 5fr 6fr auto; gap: 0.2rem;
     width: calc(min(var(--panel-width), 60vw) - 0.9rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0 0.45rem 0.5rem;
     border-left: 1px solid transparent;
   }
-  /* A third of the panel each, and each always in its own third, on a page
-   * that has no Python and on one that has Settings alone. */
+  /* A share of the panel each, as long as its word, beside Settings and its
+   * gear; and each always in its own place, on a page that has no Python and
+   * on one that has Settings alone. */
   .bar-panel .panel-button { grid-row: 1; justify-content: center; padding-inline: 0.2rem; }
-  .bar-panel [data-panel="python"] { grid-column: 1; }
-  .bar-panel [data-panel="reference"] { grid-column: 2; }
-  .bar-panel [data-panel="settings"] { grid-column: 3; }
-  :root:has(.panel:not([hidden])) .bar-panel { border-left-color: var(--rule); }
+  .bar-panel [data-panel="canvas"] { grid-column: 1; }
+  .bar-panel [data-panel="python"] { grid-column: 2; }
+  .bar-panel [data-panel="reference"] { grid-column: 3; }
+  .bar-panel [data-panel="settings"] { grid-column: 4; }
+  :root:has(#panel:not([hidden], [data-part="canvas"])) .bar-panel { border-left-color: var(--rule); }
 }
 /* Where that leaves too little for the notebook's own buttons, only as wide
- * as its words, and Settings gives up its word for its gear. */
+ * as its words. */
 @media (min-width: 64rem) and (max-width: 71.99rem) {
   .bar-panel { display: flex; width: auto; gap: 0; padding-left: 0; }
   .bar-page { gap: 0.3rem; }
 }
-/* Python, Reference and Settings: each opens its part of the panel on the right. */
+/* Canvas, Python, Reference and Settings: each opens its part of the panel on
+ * the right. Settings goes by its gear, its word its tip. */
+.bar-panel [data-panel="settings"] { padding: 0.4em; }
+.bar-panel [data-panel="settings"] .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
 .panel-button .icon { width: 1.15rem; height: 1.15rem; }
 .panel-button[aria-expanded="true"] { color: var(--ink); background: var(--accent-wash); border-color: transparent; }
@@ -269,13 +274,8 @@ button, .button { white-space: nowrap; }
   .bar-page .python-says { max-width: 9rem; }
   .bar-tools > button { flex: none; }
 }
-/* On a narrower window the bar keeps to one line: Settings, then Python
- * and Reference, keep their icons, and their words become their tips. */
-@media (max-width: 71.99rem) {
-  /* Settings goes to its gear first, its word its tip. */
-  .bar-panel [data-panel="settings"] .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .bar-panel [data-panel="settings"] { padding: 0.4em; }
-}
+/* On a narrower window the bar keeps to one line: its buttons keep their
+ * icons, and their words become their tips. */
 @media (max-width: 63.99rem) {
   .bar, .bar-page, .bar-tools { flex-wrap: nowrap; }
   .bar { gap: 0.3rem; }
@@ -972,6 +972,30 @@ main:focus { outline: none; }
 .swatches { display: flex; gap: 0.35rem; }
 .swatch { width: 1.6rem; height: 1.6rem; border-radius: 50%; padding: 0; border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--rule-strong); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+
+/* ---------- The canvas ---------- */
+
+/* It fills the panel, which is wider while it shows: whatever the column and
+ * sixty characters of code leave, and never less than for the other parts.
+ * --canvas-width is the width a reader has dragged it to. */
+:is(.panel, .panel-handle)[data-part="canvas"] {
+  --panel-width: var(--canvas-width, clamp(20rem, 100vw - var(--left) - 60 * var(--mono-advance) * var(--code-size) - var(--numbers) - var(--gutter) - 3rem, 40vw));
+}
+.panel-part:has(.canvas-pane) { flex: 1; min-height: 0; padding: 0; }
+.panel:has(.canvas-pane) { overflow: hidden; }
+.canvas-pane { position: relative; height: 100%; }
+/* Wider than the bar's buttons, so its edge goes along its top, and not up
+ * between them and the page; once the page has scrolled the bar has a line there. */
+:root:has(.bar.clear) .panel[data-part="canvas"] { border-top: 1px solid var(--rule); }
+.canvas-pane canvas { display: block; width: 100%; height: 100%; background: #fff; }
+.canvas-button { position: absolute; bottom: 0.9rem; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.88rem; background: var(--paper); white-space: nowrap; }
+.canvas-button[hidden] { display: none; }
+.canvas-empty { padding: 0.9rem 1rem; max-width: 30rem; }
+.canvas-empty p { margin: 0 0 0.8rem; }
+.canvas-empty .ref-code { border-radius: var(--radius); }
+.canvas-try { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin: 0.7rem 0 1rem; color: var(--pencil); font-size: 0.9rem; }
+/* The picture under the cell keeps its place while the turtle draws it here. */
+.output .being-drawn { visibility: hidden; }
 
 /* ---------- The panel's edge, for changing its width ---------- */
 

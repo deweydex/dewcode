@@ -158,6 +158,14 @@ def a_notebook(page):
     page.get_by_role("button", name="More for this cell").first.click()
     yield "a cell's menu"
     page.keyboard.press("Escape")
+    canvas = page.locator(".bar-panel").get_by_role("button", name="Canvas")
+    canvas.click()
+    yield "a canvas with nothing drawn on it"
+    page.locator("#panel").get_by_role("button", name="Insert").click()
+    page.keyboard.press("Control+Enter")
+    page.locator(".canvas-button").wait_for(timeout=PYTHON_START)
+    page.locator(".canvas-button").click()
+    yield "a turtle's drawing"
     add_files(page, [{"name": "ages.py", "mimeType": "text/x-python", "buffer": b"print(ages)"}])
     page.get_by_role("tree").get_by_text("ages.py").click()
     page.locator(".file-cell .run-button").click()

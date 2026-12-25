@@ -5,7 +5,7 @@
  * stays responsive while a cell works and Stop can interrupt it.
  *
  * Messages in:  init, run, widget, change, complete
- * Messages out: status, stream, display, note, error, input, modules, done, reply, fatal
+ * Messages out: status, stream, display, note, error, draw, input, modules, done, reply, fatal
  *
  * The student's work is copied in at init, under /work (app/work.js), and
  * held in memory. Code runs in the notebook's or the file's folder, which is first on
@@ -19,7 +19,7 @@
  * input() and Stop need memory shared with the page (SharedArrayBuffer), which
  * browsers give only to a cross-origin-isolated page. When the page is not
  * isolated, init carries no buffers: Stop then ends this worker and starts a
- * new one, and input() explains why it cannot wait.
+ * new one, input() explains why it cannot wait, and time.sleep() is Pyodide's.
  */
 
 /* global loadPyodide */
@@ -180,6 +180,16 @@ function readInput(prompt) {
   return new TextDecoder().decode(inputBytes.slice(0, length));
 }
 
+// Wait this many ms, for time.sleep(). Gives whether Stop was pressed for this
+// run, just before the wait or during it: the page wakes this as it wakes
+// input(), and Python's own look at Stop's flag is not needed.
+function sleep(ms) {
+  Atomics.store(inputFlag, 0, 0);
+  const stopped = Atomics.load(stopFor, 0) === currentId || Atomics.wait(inputFlag, 0, 0, ms) !== "timed-out";
+  if (stopped) interrupt[0] = 0;
+  return stopped;
+}
+
 // Stop reaches Python only while a cell's own code runs (dewcode_runtime turns
 // it on and off). A Stop pressed for this run before its code began is kept;
 // one meant for an earlier run is dropped.
@@ -225,7 +235,7 @@ const handlers = {
     // student's can be found: one called numbers.py would be taken for Python's.
     pyodide.runPython("import sys; sys.path.remove(''); sys.path.insert(0, '/home/pyodide')");
     runtime = pyodide.pyimport("dewcode_runtime");
-    runtime.setup(emit, readInput, stoppable);
+    runtime.setup(emit, readInput, stoppable, inputFlag && interrupt ? sleep : undefined);
 
     // The student's work, in memory, from the page.
     const work = msg.work || { entries: [], cwd: WORK, readonly: null };
