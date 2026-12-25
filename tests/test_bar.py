@@ -1,9 +1,9 @@
 """The bar: the column's button at the column's edge, the panel's buttons over
-the panel, and the page's title and buttons once the page's own have scrolled
-out of sight, starting where the title does. The cells sit centred, still as
-the column and the panel open; on a narrow window the bar keeps to one line,
-its icons named by their tips. And a long line of code fades under its cell's
-kind."""
+the panel, and nothing else at the top of a page; then the page's title,
+buttons and Find once they have scrolled out of sight, starting where the title
+does. The cells sit centred, still as the column and the panel open; on a narrow
+window the bar keeps to one line, its icons named by their tips. And a long line
+of code fades under its cell's kind."""
 
 from helpers import add_cell, new_notebook
 from playwright.sync_api import expect
@@ -92,11 +92,23 @@ def test_the_title_and_run_all_are_in_the_bar_once_the_page_has_scrolled_past_th
     expect(in_bar).to_have_count(0)
     more, cells = page.get_by_role("button", name="More for this notebook").bounding_box(), code.bounding_box()
     assert abs(more["x"] + more["width"] - cells["x"] - cells["width"]) <= 4
+    # There is no bar to see there: the title is level with the panel's
+    # buttons, clear of them, and Find is beside Run all, opening on its key.
+    bar, find = page.locator(".bar"), page.get_by_role("combobox", name="Find a notebook")
+    expect(bar).to_have_css("border-bottom-color", "rgba(0, 0, 0, 0)")
+    assert title.bounding_box()["y"] < bar.bounding_box()["height"]
+    expect(page.locator(".nb-line .find")).to_be_visible()
+    page.keyboard.press("Control+k")
+    expect(find).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(find).to_be_hidden()
     # Further down: in the bar, the same buttons, the keyboard still on the one it was on.
     run_all.focus()
     page.evaluate("() => scrollTo(0, 500)")
     expect(in_bar).to_be_visible()
     expect(page.locator(".bar .run-all")).to_be_focused()
+    expect(page.locator(".bar .find")).to_be_visible()
+    expect(bar).not_to_have_css("border-bottom-color", "rgba(0, 0, 0, 0)")
     page.keyboard.press("Tab")
     page.keyboard.press("Enter")
     expect(page.get_by_role("menuitem", name="Clear all outputs")).to_be_visible()
@@ -105,6 +117,11 @@ def test_the_title_and_run_all_are_in_the_bar_once_the_page_has_scrolled_past_th
     in_bar.click()
     expect(title).to_be_focused()
     expect(page.locator(".bar .run-all")).to_have_count(0)
+    # With the intro open above the page, the bar is there and keeps Find.
+    page.get_by_role("button", name="Where to go in dewcode").click()
+    expect(page.locator(".bar .find")).to_be_visible()
+    page.get_by_role("button", name="Where to go in dewcode").click()
+    expect(page.locator(".nb-line .find")).to_be_visible()
     assert page.errors == []
 
 

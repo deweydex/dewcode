@@ -37,6 +37,7 @@ def test_runs_row_says_whether_a_cell_ran_changed_or_failed(page):
     good.get_by_role("button", name="Clear").click()
     expect(good.locator(".output")).to_be_empty()
     expect(good.get_by_role("button", name="Clear")).to_be_hidden()
+    expect(good.locator(".run-button")).to_be_focused()   # Clear has gone, so the keyboard is given a place
 
 
 def test_the_arrow_beside_run_runs_the_cells_above(page):

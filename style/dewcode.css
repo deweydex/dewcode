@@ -179,17 +179,28 @@ button, .button { white-space: nowrap; }
 /* ---------- The bar ---------- */
 
 /* The one bar: the mark (which opens what dewcode is), the column's button,
- * the page's title and buttons once the page's own have gone up out of sight,
- * and the panel's buttons at the far end.
+ * the page's title, buttons and Find once the page's own have gone up out of
+ * sight, and the panel's buttons at the far end. app/pagetop.js says when.
  * Its height is measured into --bar (main.js), for everything that sticks under it. */
 :root { --bar: 3.25rem; }
 .bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.45rem 0.9rem 0.45rem 0.6rem; min-height: 3.25rem;
   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--paper); z-index: 20;
 }
-/* The corner: the mark, and the column's button at the column's own edge, the same size and in the same
- * place whether the column is open or folded. On a wide window it is as wide
- * as the column, so the column hangs from it. */
+/* At the top of a page there is no bar to see: only the mark and the panel's
+ * buttons, over what they open, with the page level with them. The bar is still
+ * there, over the page, so what is under it must take the pointer. The folder's
+ * path, level with the panel's buttons, stops short of them. */
+.bar.clear { background: none; border-bottom-color: transparent; pointer-events: none; }
+.bar.clear :is(button, a) { pointer-events: auto; }
+@media (min-width: 64rem) {
+  .stage:has(> .intro[hidden]) .workbench { margin-top: calc(-1 * var(--bar)); }
+  .stage:has(> .intro[hidden]) .notebook { padding-top: 1.3rem; }
+  .stage:has(> .intro[hidden]) .nb-where { max-width: 60%; }
+}
+/* The corner: the mark, and the column's button at the column's own edge, the
+ * same size and in the same place whether the column is open or folded. On a
+ * wide window it is as wide as the column, so the column hangs from it. */
 .bar-corner { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.2rem; flex: none; }
 @media (min-width: 64rem) {
   .bar-corner { width: calc(min(var(--column-width), 50vw) - 0.6rem); align-self: stretch; margin: -0.45rem 0; padding: 0.45rem 0.4rem 0.45rem 0; border-right: 1px solid var(--rule); }
@@ -203,11 +214,9 @@ button, .button { white-space: nowrap; }
 }
 .wordmark:hover { border-color: transparent; background: var(--bar-hover); }
 .wordmark[aria-expanded="true"] { background: var(--accent-wash); border-color: transparent; }
-.bar-slot { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
-.bar-end { display: flex; align-items: center; gap: 0.25rem; }
-.bar-end:empty { display: none; }
+.bar-page { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
 .bar-install { display: contents; }
-/* The bar's right end: the panel's buttons and Settings. On a wide window it
+/* The bar's right end: the buttons that open the panel. On a wide window it
  * is as wide as the panel, its left edge over the panel's, as the corner is
  * over the column; so its buttons don't move as the panel opens, and a
  * hairline joins the panel's edge while it is open. */
@@ -220,17 +229,17 @@ button, .button { white-space: nowrap; }
   }
   /* A third of the panel each, and each always in its own third, on a page
    * that has no Python and on one that has Settings alone. */
-  .bar-end, .bar-settings { display: contents; }
-  .bar-panel .panel-button { grid-row: 1; grid-column: 3; justify-content: center; padding-inline: 0.2rem; }
+  .bar-panel .panel-button { grid-row: 1; justify-content: center; padding-inline: 0.2rem; }
   .bar-panel [data-panel="python"] { grid-column: 1; }
   .bar-panel [data-panel="reference"] { grid-column: 2; }
+  .bar-panel [data-panel="settings"] { grid-column: 3; }
   :root:has(.panel:not([hidden])) .bar-panel { border-left-color: var(--rule); }
 }
 /* Where that leaves too little for the notebook's own buttons, only as wide
  * as its words, and Settings gives up its word for its gear. */
 @media (min-width: 64rem) and (max-width: 71.99rem) {
   .bar-panel { display: flex; width: auto; gap: 0; padding-left: 0; }
-  .bar-slot { gap: 0.3rem; }
+  .bar-page { gap: 0.3rem; }
 }
 /* Python, Reference and Settings: each opens its part of the panel on the right. */
 .panel-button { display: inline-flex; align-items: center; gap: 0.4em; color: var(--pencil); }
@@ -255,38 +264,46 @@ button, .button { white-space: nowrap; }
 /* On a wide window the bar stays one line: the title gives way (it ends
  * in …) rather than wrapping, or running under Find. */
 @media (min-width: 64rem) {
-  .bar, .bar-slot { flex-wrap: nowrap; }
+  .bar, .bar-page { flex-wrap: nowrap; }
   .bar-tools { flex: none; flex-wrap: nowrap; }
-  .bar-slot .python-says { max-width: 9rem; }
+  .bar-page .python-says { max-width: 9rem; }
   .bar-tools > button { flex: none; }
 }
 /* On a narrower window the bar keeps to one line: Settings, then Python
  * and Reference, keep their icons, and their words become their tips. */
 @media (max-width: 71.99rem) {
   /* Settings goes to its gear first, its word its tip. */
-  .bar-settings .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .bar-settings .panel-button { padding: 0.4em; }
+  .bar-panel [data-panel="settings"] .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bar-panel [data-panel="settings"] { padding: 0.4em; }
 }
 @media (max-width: 63.99rem) {
-  .bar, .bar-slot, .bar-tools { flex-wrap: nowrap; }
+  .bar, .bar-page, .bar-tools { flex-wrap: nowrap; }
   .bar { gap: 0.3rem; }
 }
 @media (max-width: 51.99rem) {
   .bar .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bar .panel-button { padding-inline: 0.45em; }
-  .bar-slot { gap: 0.3rem; }
+  .bar-page { gap: 0.3rem; }
 }
 @media (max-width: 30rem) {
   .bar { flex-wrap: wrap; }
-  .bar-slot { order: 3; flex-basis: 100%; }
+  .bar-page { order: 3; flex-basis: 100%; }
   .bar-panel { margin-left: auto; }
 }
-/* Find: a field at the bar's far end, before the panel's buttons, opened
- * from anywhere with Ctrl K. Its results hang under it in one box, grouped,
+/* Find, opened from anywhere with Ctrl K: beside the title, a button whose
+ * field opens over the title; in the bar, a field before the panel's buttons.
+ * Its results hang under it in one box, grouped,
  * each with where it is at the right. On a narrower window the field folds
  * to its magnifier, and opens over the bar. */
 .find { position: relative; flex: none; display: flex; align-items: center; }
 .find-opener { display: none; padding: 0.4em; color: var(--pencil); }
+.find-word { display: none; }
+.nb-tools .find-opener { display: inline-flex; min-height: 2.1rem; padding-inline: 0.7em; }
+.nb-tools .find-opener:hover { border-color: transparent; background: var(--bar-hover); }
+.nb-tools .find-word { display: inline; }
+.nb-tools .find-box { display: none; }
+.nb-tools .find.open .find-opener { visibility: hidden; }
+.nb-tools .find.open .find-box { display: flex; position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 22rem; z-index: 41; }
 .find-opener .icon, .find-box .icon { width: 1.05rem; height: 1.05rem; }
 .find-box {
   display: flex; align-items: center; gap: 0.4rem; width: 12.5rem; padding: 0 0.55rem; min-height: 2.1rem;
@@ -332,7 +349,7 @@ button, .button { white-space: nowrap; }
 .python-says[data-state="busy"] { animation: says 0.4s step-end; }
 .python-says[data-state="error"] { color: var(--error); }
 .python-says:is([data-state="ready"], [data-state="none"]) { position: absolute; width: 1px; height: 1px; margin: 0; clip: rect(0 0 0 0); }
-.nb-tools .python-says { order: -1; }
+.nb-tools .bar-tools > .python-says { order: -1; }
 @keyframes says { from { opacity: 0; } to { opacity: 1; } }
 /* The title in the bar, once the page's own is out of sight. */
 .bar-title.bar-title { flex: 0 1 auto; min-width: 4rem; display: block; overflow: hidden; text-overflow: ellipsis; font-size: 1.1rem; font-weight: 700; color: var(--ink); padding: 0 0.3em; margin-left: calc(-0.3em - 1px); }
@@ -351,7 +368,10 @@ button, .button { white-space: nowrap; }
 .nb-head { margin: 0 0 0.4rem var(--gutter); }
 .nb-line { display: flex; align-items: center; gap: 1.25rem; }
 .nb-line h1 { flex: 1; min-width: 0; font-size: inherit; margin: 0; }
-.nb-tools { flex: none; min-width: 0; }
+.nb-tools { flex: none; min-width: 0; display: flex; align-items: center; gap: 0.25rem; }
+/* In this order: what Python says, Find, Run all, ⋯. */
+.nb-tools > .bar-tools { display: contents; }
+.nb-tools .bar-tools > * { order: 1; }
 .view-switch { flex: none; }
 .view-switch button { padding: 0.3em 0.85em; }
 .nb-name {
@@ -375,6 +395,8 @@ button, .button { white-space: nowrap; }
   background: var(--accent-wash); color: var(--accent); font-weight: 700; text-decoration: none; flex: none;
 }
 .bar-back > [aria-hidden] { font-size: 1.25em; line-height: 1; margin-top: -0.12em; }
+/* Over the title it is a line of words high, beside the folder. */
+.nb-where .bar-back { min-height: 0; padding-block: 0.1em; margin-right: 0.7em; vertical-align: middle; }
 .bar-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
 :root[data-contrast="high"] .bar-back { outline: 1px solid var(--accent); }
 .file-body { margin: 0.9rem 0 0 var(--gutter); }

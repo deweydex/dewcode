@@ -16,7 +16,7 @@ const SIZE = [700, 440];
 
 // try: a section of the Tour by its heading, an action to be shown where it
 // lives (Show me), or an example by its file.
-export const FEATURES = [
+const FEATURES = [
   { id: "write", title: "Writing and running code", features: [
     { id: "run", title: "Run a cell", words: "A cell is a box for code. Type some code, then press Run or Shift+Enter, and the answer appears under the cell. The number beside Run goes up by 1 each time you run a cell.", tour: "Changing a cell" },
     { id: "input", title: "Answer a question from your code", words: "Your code can ask a question with input(). When the code runs, a box appears under the cell. Type an answer and press Enter, and the code carries on.", tour: "Typing an answer: input()" },

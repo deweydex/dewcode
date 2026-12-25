@@ -111,12 +111,6 @@ export function columnView({ root, toggle, examples = [] }) {
   const helpButton = footRow("tour", el("span", {}, "Help"), { "aria-haspopup": "menu", onclick: () => menu(helpButton, menuFrom("help", helpHandlers()), { align: "left" }) });
   const feedbackButton = footRow("flag", el("span", {}, "Give feedback"), { "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => giveFeedback(feedbackButton) });
 
-  // Settings, at the bar's right end over the panel it opens, opens the panel
-  // at Settings, so a change shows on the notebook as it is made.
-  const settingsButton = el("button", { type: "button", class: "quiet panel-button", "aria-controls": "panel", "aria-expanded": "false", "data-panel": "settings", "data-word-tip": "",
-    onclick: () => openSettings("press") }, icon("settings"), el("span", { class: "bar-word" }, wordOf("settings")));
-  document.getElementById("bar-settings")?.replaceChildren(settingsButton);
-
   root.setAttribute("aria-label", "Notebooks and files");
   root.replaceChildren(view.shownTree, recentBox, workHead, inFolder, view.tree, notShown,
     el("div", { class: "column-foot" }, keepButton, allButton, helpButton, installRow(), feedbackButton));
@@ -214,13 +208,7 @@ export function columnView({ root, toggle, examples = [] }) {
     };
   }
 
-  // From a page with no notebook, Settings opens the newest notebook first.
-  let asked = null;   // what the next page to open should do: { what: "settings", "download" or "write", id }
-  // how: "press" for its button, which shuts Settings again, or "open".
-  function openSettings(how) {
-    if (column.onSettings) column.onSettings(how);
-    else { asked = { what: "settings" }; location.hash = "#/"; }
-  }
+  let asked = null;   // what the next page to open should do: { what: "download" or "write", id }
 
   // What a notebook's row menu and the bar's ⋯ share: the same words, in the same order.
   function notebookHandlers(id) {
@@ -457,10 +445,9 @@ export function columnView({ root, toggle, examples = [] }) {
 
   const column = {
     // What the page on show does when a heading is chosen, and when Download or
-    // share and Settings are pressed. Each page sets its own.
+    // share is pressed. Each page sets its own.
     onHeading: null,
     onDownload: null,
-    onSettings: null,
     // A new page: its address and, as above, a shared notebook's name or the
     // notebook a file was opened from.
     show(route, { shared = null, from = null } = {}) {
@@ -489,11 +476,10 @@ export function columnView({ root, toggle, examples = [] }) {
       ...menuFrom("help", helpHandlers()).filter((i) => i?.id !== "find"),
       { id: "feedback", label: wordOf("feedback"), run: () => giveFeedback(anchor) },
     ],
-    settingsShown: (on) => settingsButton.setAttribute("aria-expanded", String(on)),
     // What a page should do once it is up, if it was opened for that: show
-    // "settings", show Download or share… ("download"), or be ready to "write" in.
+    // Download or share… ("download"), or be ready to "write" in.
     takeAsked(id) {
-      if (!asked || (asked.id && asked.id !== id)) return null;
+      if (asked?.id !== id) return null;
       const { what } = asked;
       asked = null;
       return what;
@@ -506,7 +492,6 @@ export function columnView({ root, toggle, examples = [] }) {
     handlers: () => ({
       ...addHandlers(here()),
       ...helpHandlers(),
-      settings: { run: () => openSettings("open") },
       feedback: { run: () => { fold(false); giveFeedback(feedbackButton); } },
       "download-all": { run: () => downloadAll() },
       start: { run: () => wordmark()?.click() },
@@ -522,7 +507,7 @@ export function columnView({ root, toggle, examples = [] }) {
     control(name) {
       if (name === "start") return wordmark();
       fold(false);
-      return { settings: settingsButton, feedback: feedbackButton, "download-all": allButton, "keep-folder": keepButton }[name] || null;
+      return { feedback: feedbackButton, "download-all": allButton, "keep-folder": keepButton }[name] || null;
     },
   });
   return column;

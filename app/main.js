@@ -34,6 +34,9 @@ import { columnView } from "./column.js";
 import { introView } from "./intro.js";
 import { PAGES, frame, goToSection, words } from "./pages.js";
 import { aboutPage } from "./about.js";
+import { provide } from "./actions.js";
+import { barPlace } from "./pagetop.js";
+import { panelButton } from "./panel.js";
 import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
@@ -44,8 +47,6 @@ import { lendNotice } from "./telling.js";
 import { earlierCopy, rememberCopy } from "./sharebanner.js";
 
 const main = document.getElementById("main");
-const barMiddle = document.getElementById("bar-slot");
-const barEnd = document.getElementById("bar-end");
 let open = null;      // the page on show: a notebook's or a file's
 let resting = null;   // while a file is on show, the notebook it was opened from: { page, hash, id, name }
 let examples = [];
@@ -117,6 +118,15 @@ async function carryOn(code) {
   go(`#/n/${nb.id}`, () => document.querySelector("#cells .cm-content")?.focus());
 }
 
+// The bar of a page with no panel: its name, and Settings, which opens over
+// the newest notebook so that a change shows as it is made.
+const settingsElsewhere = panelButton("settings", () => openSettings());
+function plainBar(name = "") {
+  barPlace("page").replaceChildren(el("span", { class: "page-name" }, name));
+  barPlace("panel").replaceChildren(settingsElsewhere);
+}
+function openSettings() { go("#/", (page) => page.openPanel("settings")); }
+
 function letRestGo() {
   resting?.page.dispose();
   resting = null;
@@ -124,8 +134,7 @@ function letRestGo() {
 
 function showNotFound(text) {
   letRestGo();
-  barMiddle.replaceChildren();
-  barEnd.replaceChildren();
+  plainBar();
   column.show(location.hash);
   main.replaceChildren(el("div", { class: "page prose" }, el("h1", {}, "Not here"), el("p", {}, text), el("p", {}, el("a", { href: "#/" }, "Back to your newest notebook"))));
 }
@@ -134,8 +143,7 @@ function showNotFound(text) {
 // sections if the address names one.
 function renderPage(id, section, { title, lede, body, sections }) {
   if (main.firstElementChild?.dataset.page !== id) {
-    barMiddle.replaceChildren(el("span", { class: "page-name" }, title));
-    barEnd.replaceChildren();
+    plainBar(title);
     column.show(`#/${id}`);
     document.title = `${title} · dewcode`;
     const made = body();
@@ -165,122 +173,160 @@ async function newest() {
   return list.length ? `#/n/${list[0].id}` : "#/tour";
 }
 
+// One change of address, and the page it leads to. Opening a page waits on
+// storage and the network, and by then the reader may be on the way somewhere
+// else, or the same address may have been asked for again: only the last visit
+// goes on, so that one page is open and not two.
+let visits = 0;
+function newVisit() {
+  const number = ++visits;
+  const address = location.hash;
+  return { address, goesOn: () => number === visits && location.hash === address };
+}
+
+// An address that only leads to another, a notebook's own.
+function leadTo(visit, address) {
+  if (visit.goesOn()) location.replace(address);
+}
+
 async function route() {
-  const hash = location.hash.replace(/^#\/?/, "");
-  const [head, ...rest] = hash.split("/");
-  if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
+  const visit = newVisit();
+  const [head, ...rest] = visit.address.replace(/^#\/?/, "").split("/");
   const arg = rest.join("/");
-  // A notebook left for a file isn't over: it waits behind the file, so its
-  // names and outputs are there when the student comes back. Losing them for a
-  // look at a file would teach students not to look. Only one waits, as each
-  // holds a Python of its own.
-  let saved = null;
-  if (open?.rest && head === "f") {
-    const lent = open.lent();
-    open.rest();
-    resting = { page: open, hash: shownAt, id: open.own() ? open.notebook.id : null, name: lent.name };
-  } else saved = open?.dispose();
+  if (main.firstElementChild?.dataset.page !== head) { leavePage?.(); leavePage = null; }
+  const saved = putAway({ forFile: head === "f" });
+  window.scrollTo(0, 0);
+
+  if (head === "") { leadTo(visit, await newest()); return; }
+  if (head === "new") { leadTo(visit, `#/n/${await makeNotebook()}`); return; }
+  if (head === "start") {
+    const example = examples.find((s) => s.file === arg);
+    if (example) leadTo(visit, `#/n/${await copyExample(example)}`);
+    else showNotFound("That example isn't one of dewcode's.");
+    return;
+  }
+  const page = PAGES.find((p) => p.id === head);
+  if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
+  if (head === "f") { await showFile(arg, visit, saved); return; }
+  document.body.classList.add("on-notebook");
+  if (resting?.hash === visit.address) await comeBack(visit, saved);
+  else await showNotebook(head, arg, visit);
+}
+
+// The page on show steps aside for the next. A notebook left for a file isn't
+// over: it waits behind the file, so its names and outputs are there when the
+// student comes back. Losing them for a look at a file would teach students
+// not to look. Only one waits, as each holds a Python of its own. Gives a
+// promise, once a file that was being written in is saved.
+function putAway({ forFile }) {
+  const leaving = open;
   open = null;
   intro.notebook(null);
   document.body.classList.remove("on-notebook");
-  window.scrollTo(0, 0);
+  if (!forFile || !leaving?.rest) return leaving?.dispose();
+  const { name } = leaving.lent();
+  leaving.rest();
+  resting = { page: leaving, hash: shownAt, id: leaving.own() ? leaving.notebook.id : null, name };
+  return null;
+}
 
-  // Several addresses wait on storage, then move on to a notebook's own
-  // address; if the reader has gone somewhere else meanwhile, their choice stands.
-  const here = location.hash;
-  const toNewest = async () => { const to = await newest(); if (location.hash === here) location.replace(to); };
-  if (head === "") { await toNewest(); return; }
-  const page = PAGES.find((p) => p.id === head);
-  if (page) { letRestGo(); renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
-  if (head === "new") {
-    await work.ready().catch(() => {});
-    const nb = blankNotebook(undefined, [], column.here());
-    await work.saveNotebook(nb).catch(() => {});
-    if (location.hash === here) location.replace(`#/n/${nb.id}`);
-    return;
-  }
-  if (head === "start") {
-    const entry = examples.find((s) => s.file === arg);
-    if (!entry) { showNotFound("That example isn't one of dewcode's."); return; }
-    const { notebook: nb, files } = await fetchNotebook(`examples/${entry.file}`);
-    nb.name = entry.title;
-    await work.ready();
-    if (files.length) await work.run(() => planExample(work.tree, nb, files));
-    else await work.saveNotebook(Object.assign(nb, { parent: column.here() }));
-    if (location.hash === here) location.replace(`#/n/${nb.id}`);
-    return;
-  }
-  if (head === "f") { await showFile(arg, here, saved); return; }
-  document.body.classList.add("on-notebook");
-  if (resting?.hash === here) {
-    // Back from a file. What was typed in it is saved first, so that the next
-    // cell run here has it.
-    await saved;
-    if (location.hash !== here || !resting) return;
-    column.show(here, { shared: head === "share" ? { name: resting.name } : null });
-    open = resting.page;
-    resting = null;
-    shownAt = here;
-    if (head === "n") work.markOpened(arg);
-    open.wake();
-    intro.notebook(open);
-    doPending(here);
-    return;
-  }
-  letRestGo();
-  keepForOffline({ python: true });
-  let nb = null;
-  let mode = "own";
-  let unsaved = null;
-  let earlier = null;
-  if (head === "n") {
-    unsaved = await left(arg);
-    nb = unsaved || await getNotebook(arg).catch(() => null);
-    if (!nb) { showNotFound(installed() ? "There's no notebook at this address on this computer." : "There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in."); return; }
-    work.markOpened(arg);
-  } else if (head === "tour") {
-    ({ notebook: nb } = await fetchNotebook("notebooks/tour.ipynb"));
+// ---------------------------------------------------------------- a new notebook
+
+async function makeNotebook() {
+  await work.ready().catch(() => {});
+  const nb = blankNotebook(undefined, [], column.here());
+  await work.saveNotebook(nb).catch(() => {});
+  return nb.id;
+}
+
+async function copyExample({ file, title }) {
+  const { notebook: nb, files } = await fetchNotebook(`examples/${file}`);
+  nb.name = title;
+  await work.ready();
+  if (files.length) await work.run(() => planExample(work.tree, nb, files));
+  else await work.saveNotebook(Object.assign(nb, { parent: column.here() }));
+  return nb.id;
+}
+
+// ---------------------------------------------------------------- a notebook's page
+
+// The notebook an address names, by what the address starts with, and how it
+// is to be opened (openNotebook in notebook.js says what each is). Or, where
+// there is none, the words that say so.
+const NOTEBOOK_AT = {
+  async n(id) {
+    const unsaved = await left(id);
+    const nb = unsaved || await getNotebook(id).catch(() => null);
+    if (nb) return { notebook: nb, mode: "own", unsaved: !!unsaved };
+    return installed() ? "There's no notebook at this address on this computer." : "There's no notebook at this address in this browser. Notebooks are kept in the browser they were made in.";
+  },
+  async tour() {
+    const { notebook: nb } = await fetchNotebook("notebooks/tour.ipynb");
     if (installed()) inTheApp(nb);
     nb.name = "Tour";
-    mode = "tour";
-  } else if (head === "share") {
-    try { nb = await fromShareCode(arg); } catch { showNotFound("This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."); return; }
-    mode = "shared";
+    return { notebook: nb, mode: "tour" };
+  },
+  async share(code) {
+    let nb;
+    try { nb = await fromShareCode(code); } catch { return "This share link is damaged or cut short. Ask for the link again, or for the .ipynb file."; }
     await work.ready().catch(() => {});
-    earlier = earlierCopy(arg);
-  } else {
-    showNotFound("dewcode has no page at this address.");
-    return;
-  }
-  if (location.hash !== here) return;  // moved on while it loaded
-  column.show(here, { shared: mode === "shared" ? { name: nb.name } : null });
-  open = openNotebook({ main, notebook: nb, mode, unsaved: !!unsaved, column, earlier, onCopy: makeOwnCopy, onKept: (kept) => nowOwn(kept, arg) });
-  intro.notebook(open);
-  shownAt = here;
-  doPending(here);
+    return { notebook: nb, mode: "shared", earlier: earlierCopy(code), onKept: (kept) => nowOwn(kept, code) };
+  },
+};
+
+async function showNotebook(head, arg, visit) {
+  letRestGo();
+  keepForOffline({ python: true });
+  const found = Object.hasOwn(NOTEBOOK_AT, head) ? await NOTEBOOK_AT[head](arg) : "dewcode has no page at this address.";
+  if (!visit.goesOn()) return;
+  if (typeof found === "string") { showNotFound(found); return; }
+  if (found.mode === "own") work.markOpened(arg);
+  column.show(visit.address, { shared: found.mode === "shared" ? { name: found.notebook.name } : null });
+  nowOnShow(openNotebook({ main, column, onCopy: makeOwnCopy, ...found }), visit);
 }
 
-async function showFile(id, here, saved) {
+// Back from a file to the notebook that waited behind it. What was typed in
+// the file is saved first, so that the next cell run here has it.
+async function comeBack(visit, saved) {
+  await saved;
+  if (!visit.goesOn() || !resting) return;
+  const { page, id, name } = resting;
+  resting = null;
+  column.show(visit.address, { shared: visit.address.startsWith("#/share/") ? { name } : null });
+  if (id) work.markOpened(id);
+  page.wake();
+  nowOnShow(page, visit);
+}
+
+function nowOnShow(page, visit) {
+  open = page;
+  shownAt = visit.address;
+  if (page.notebook) intro.notebook(page);
+  doPending(visit.address);
+}
+
+// ---------------------------------------------------------------- a file's page
+
+// saved: a promise from the file before this one, if it was being typed in.
+async function showFile(id, visit, saved) {
   await work.ready().catch(() => {});
-  await saved;   // the file before this one, if it was being typed in
+  await saved;
+  if (!visit.goesOn()) return;
   const item = work.tree.get(id);
-  if (location.hash !== here) return;
-  if (item?.kind === "notebook" && isLive(item)) { location.replace(`#/n/${id}`); return; }
+  if (item?.kind === "notebook" && isLive(item)) { leadTo(visit, `#/n/${id}`); return; }
   const unsaved = await left(id);
   const bytes = unsaved?.bytes || (isLive(item) ? await getContent(id).catch(() => null) : null);
-  if (location.hash !== here) return;
+  if (!visit.goesOn()) return;
   if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   const from = resting && { id: resting.id, hash: resting.hash, ...resting.page.lent() };
-  column.show(here, { from });
-  open = openFile({ main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from, reopen: () => {
-    if (location.hash !== here) return;
-    const kept = open.dispose();
-    open = null;
-    showFile(id, here, kept);
-  } });
-  shownAt = here;
-  doPending(here);
+  column.show(visit.address, { from });
+  nowOnShow(openFile({
+    main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from,
+    reopen: () => { if (visit.goesOn()) showFile(id, visit, putAway({ forFile: true })); },
+  }), visit);
 }
+
+// ---------------------------------------------------------------- something to do on a page once it is open
 
 function doPending(here) {
   if (pending && (pending.hash === here || pending.hash === "#/")) {
@@ -327,7 +373,9 @@ window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") ap
 await loadExamples();
 column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
-bar.insertBefore(findView({ column, current: () => open, go, examples }), document.getElementById("bar-install"));
+bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("install"));
+// Where there is a panel, the page itself opens Settings.
+provide("no panel", { handlers: () => (open ? {} : { settings: { run: openSettings } }), control: () => settingsElsewhere });
 window.addEventListener("hashchange", async () => {
   await route();
   // The button that was pressed may be gone with the page it was on. The

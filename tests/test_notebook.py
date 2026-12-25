@@ -377,6 +377,20 @@ def test_a_shared_notebook_that_cannot_be_kept_says_so(page):
 
 
 @needs_python
+def test_an_address_asked_for_twice_opens_one_page(page):
+    link = shared_notebook(page)
+    page.evaluate("(link) => { location.hash = '#/about'; location.hash = '#/tour'; location.hash = new URL(link).hash; }", link)
+    expect(banner(page)).to_be_visible()
+    page.wait_for_timeout(500)   # longer than a second page takes to open
+    # A page left open behind the one on show would keep a Python of its own.
+    # The page before this one takes a moment to stop its Python.
+    for _ in range(50):
+        if len(page.workers) == 1:
+            break
+        page.wait_for_timeout(100)
+    assert len(page.workers) == 1
+
+
 def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
     shared_notebook(page)
     first = add_cell(page, "python", "kept = 41")

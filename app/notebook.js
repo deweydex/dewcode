@@ -159,12 +159,12 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   engine.start();
 
   // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, column });
+  const panel = sidePanel({ own: { python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   main.replaceChildren(workbench);
   const javaScript = javaScriptIn(workbench);
   const signInFile = runner.newSign();   // on the page of a file opened from here
-  const bar = pageBar({ column, label: "This notebook", title, area, panel });
+  const bar = pageBar({ label: "This notebook", title, area, panel, column });
 
   // Over the cells: what becomes of changes in a notebook that isn't the student's.
   let above = null;
@@ -573,6 +573,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       python: { run: () => panel.open("python") },
       shell: { run: () => { panel.open("python"); runner.shell.focus(); } },
       reference: { run: () => panel.open("reference") },
+      settings: { run: () => panel.open("settings") },
     };
   }
 
@@ -715,9 +716,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // Asked for from the column before this page was up.
   function doAsked() {
-    const asked = column.takeAsked(nb.id);
-    if (asked === "settings") setTimeout(() => panel.open("settings"), 0);
-    else if (asked === "download") setTimeout(() => openDownload(), 0);
+    if (column.takeAsked(nb.id) === "download") setTimeout(() => openDownload(), 0);
   }
   doAsked();
 
@@ -746,6 +745,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   return {
     notebook: nb,
     engine,
+    openPanel: panel.open,
     openSetting: panel.openSetting,
     openReference: panel.openReference,
     goTo,
@@ -786,8 +786,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     },
     lent: () => ({ name: nb.name, folder: folderHere(), stop: runner.stopButton, says: runner.statusLine, pane: runner.pane, python: { root: runner.pane.root, sign: signInFile },
       handlers: () => {
-        const { stop, restart: again } = notebookHandlers();
-        return { stop, restart: again };
+        const { stop, restart } = notebookHandlers();
+        return { stop, restart };
       } }),
     dispose() {
       if (disposed) return;

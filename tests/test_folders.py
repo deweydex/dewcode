@@ -300,3 +300,11 @@ def test_python_and_my_work_hold_the_same_files(page, tmp_path):
     restart_python(page)
     assert python("import os\nprint(open('out/result.txt').read(), os.path.exists('helper.py'))") == "done False"
     assert page.errors == []
+
+
+def test_with_no_other_folder_move_says_how_to_make_one(page):
+    named_notebook(page, "Lab")
+    row_menu(page, "Lab", "Move to…")
+    window = page.get_by_role("dialog", name="Move Lab to…")
+    expect(window).to_contain_text("There is no other folder yet.")
+    expect(window.get_by_role("button", name="Cancel")).to_be_focused()

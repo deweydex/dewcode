@@ -143,9 +143,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   });
   // The file's own Python, or that of the notebook it was opened from.
   const python = program ? { root: program.runner.pane.root, sign: program.runner.newSign() } : from?.python;
-  const panel = sidePanel({ own: python ? { python } : {}, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null), column });
+  const panel = sidePanel({ own: python ? { python } : {}, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
-  const bar = pageBar({ column, label: "This file", title, area, panel });
+  const bar = pageBar({ label: "This file", title, area, panel, column });
   // The notebook this was opened from stays where it is, hidden: taken out of
   // the page, its frames would lose what is in them.
   for (const other of [...main.children]) if (!other.hidden) other.remove();
@@ -458,9 +458,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   drawBar();
   draw();
   bar.take({ onHeading: goToHeading });
-  const asked = column.takeAsked(id);
-  if (asked === "write") editor?.focus();
-  else if (asked === "settings") panel.open("settings");
+  if (column.takeAsked(id) === "write") editor?.focus();
 
   const doings = {
     handlers: () => {
@@ -471,6 +469,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
         "back-to-notebook": from ? { run: () => { location.hash = from.hash; }, word: () => `Back to ${from.name}` } : null,
         "file-as": !title.views.hidden ? { run: () => setView(other), word: () => (other === "text" ? "Show its text" : `Show as a ${other === "words" ? "page to read" : other}`) } : null,
         reference: { run: () => panel.open("reference") },
+        settings: { run: () => panel.open("settings") },
         ...(panel.buttons.python && { python: { run: () => panel.open("python") } }),
         ...(program && {
           "run-file": { run: program.run, when: () => !program.runner.busy() },
@@ -495,6 +494,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   if (unsaved) edited(); else look();
   return {
     file: { id },
+    openPanel: panel.open,
     openSetting: panel.openSetting,
     openReference: panel.openReference,
     goTo() {},
@@ -503,7 +503,6 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
       from = null;
       column.forgetFrom();
       if (!program) panel.drop("python");
-      bar.panelChanged();
       drawBar();
       reading.dataset.code = "";
       showReading();
