@@ -150,6 +150,7 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     page.goto(f"#/start/{EXAMPLES[0]['file']}")
     wait_for_notebook(page)
     expect(page.locator(".nb-name")).to_have_value(EXAMPLES[0]["title"])
+    expect(page.locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
     expect(page.locator("#intro")).to_be_hidden()
     expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
     assert page.errors == []

@@ -99,6 +99,7 @@ def my_work(page):
         page.get_by_role("dialog", name=window).wait_for()
         yield f"the window {window}"
         page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
     find = page.get_by_role("combobox", name="Find a notebook")
     for typed in ("", "lab", "zzzz"):
         find.fill(typed)

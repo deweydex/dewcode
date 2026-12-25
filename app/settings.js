@@ -15,7 +15,7 @@ const DEFAULTS = {
   accent: "ink",          // ink | sea | moss | heather | rust | slate (style/dewcode.css)
   font: "serif",          // serif (Literata) | atkinson | lexend | dyslexic | system | mono
   contrast: "normal",     // normal | high
-  textSize: 18,           // px, 16-24
+  textSize: 19,           // px, 16-24
   columns: 80,            // how wide a cell is, in characters of code, 60-100; prose follows at seven eighths
   codeScale: 0.85,        // code size as a share of the text size, 0.7-1.1
   lineSpacing: 1.5,       // between lines of code, 1.2-2
