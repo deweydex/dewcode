@@ -2,7 +2,7 @@ line-length = 120
 target-version = "py313"
 # The Tour and the examples use names dewcode provides (db, display),
 # which a linter can't know about; the browser tests run every cell instead.
-extend-exclude = ["*.ipynb", "vendor-src/node_modules", "pyodide-local"]
+extend-exclude = ["*.ipynb", "vendor-src/node_modules", "pyodide-local", "python/stdlib"]
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "RUF"]

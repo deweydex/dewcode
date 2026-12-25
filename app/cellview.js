@@ -158,7 +158,7 @@ export function cellView(cell, acts) {
 }
 
 // The words beside Run, and Clear: the order the cell ran in, then how long it
-// took and when, or that it changed since it ran, failed, or hasn't run. The
+// took and when, or that it is running, changed since it ran, failed, or hasn't run. The
 // state is always in words as well as colour. A .py file has them too
 // (program.js), without a number.
 export function runState(cell, root, { tip, clear, numbered = true }) {
@@ -166,9 +166,11 @@ export function runState(cell, root, { tip, clear, numbered = true }) {
   const said = el("span", { class: "run-state" });
   const clearButton = button("quiet cell-clear", { hidden: "", "data-tip": tip, onclick: clear }, "Clear");
 
-  function show() {
-    const state = !KINDS[cell.kind].runs ? "" : cell.stale && cell.count ? "changed" : cell.ok === false ? "failed" : cell.count ? "ran" : "none";
-    said.textContent = { "": "", changed: "Changed since it ran", failed: "Failed", none: cell.outputs?.length ? "" : "Not run yet", ran: howItRan(cell) }[state];
+  let running = false;
+  function show(now = running) {
+    running = now;
+    const state = running ? "running" : !KINDS[cell.kind].runs ? "" : cell.stale && cell.count ? "changed" : cell.ok === false ? "failed" : cell.count ? "ran" : "none";
+    said.textContent = { "": "", running: "Running", changed: "Changed since it ran", failed: "Failed", none: cell.outputs?.length ? "" : "Not run yet", ran: howItRan(cell) }[state];
     said.className = `run-state ${state}`;
     root.dataset.state = state;
     root.classList.toggle("failed", cell.ok === false);

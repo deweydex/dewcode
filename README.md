@@ -39,6 +39,8 @@ the examples and the Reference (`notebooks/`, `examples/`, `reference/`) are
 under [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt), and the code in their
 cells under [MIT-0](LICENSES/MIT-0.txt), so it can be copied anywhere without
 conditions. Part of `sw.js` is adapted from coi-serviceworker, under
-[its MIT licence](LICENSES/MIT-coi-serviceworker.txt). The libraries and fonts
+[its MIT licence](LICENSES/MIT-coi-serviceworker.txt). The turtle in
+`python/stdlib` is Python's, under the notice at its top and
+[Python's licence](LICENSES/PSF-2.0.txt). The libraries and fonts
 dewcode carries keep their own licences, in [vendor/NOTICES.md](vendor/NOTICES.md)
 and beside each font in [style/fonts/](style/fonts/).

@@ -47,7 +47,10 @@ Every file begins with a few lines on what it is for. Read those first.
   loads any package it imports, then runs it among the names all the cells
   share. What it prints, shows or fails at comes back as messages, and
   `outputs.js` draws each as it arrives. What a turtle draws goes to the canvas
-  (`canvaspane.js`) a piece at a time, and its finished picture under the cell.
+  (`canvaspane.js`) a frame at a time, and its finished picture under the cell.
+  Stop, the answer to `input()`, and the keys and clicks a turtle listens for go
+  the other way through memory the page and the worker share, since a message
+  would wait until the code had ended.
   If the code wrote or deleted files, the worker says which, and `work.js` puts
   them in My work.
 - **A file is moved.** The column asks `tree.js` for a plan: what would change,
@@ -101,6 +104,11 @@ DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest tests/test_folders.py
 ```
 
 Without `DEWCODE_PYODIDE_DIR`, the tests that run Python in the page are skipped.
+
+The turtle is Python's own `turtle.py`, unchanged, on a window that dewcode has in
+`tkinter`'s place. `tools/ask_tkinter.py` runs small programs in tkinter's real
+window and keeps what was on it, and `test_turtle.py` checks that dewcode's holds
+the same. If a program draws something else here, add it there.
 
 See a new test fail before you trust it: break the thing it checks, and run it.
 Steps that tests share, such as adding a cell or a folder, are in `helpers.py`,

@@ -1,105 +1,105 @@
-// A turtle's drawing: how much of it is in sight, how fast it goes, and what
-// can still be seen of it.
+// A drawing on the canvas: what is on it, how much of it is in sight, and
+// playing it again.
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { facing, follower, newDrawing, partOf, scalesOf } from "../../app/drawing.js";
+import { boxOf, newDrawing, standsAt, timesOf } from "../../app/drawing.js";
 
-const turtle = { do: "look", who: 0, at: [0, 0], heading: 0, shown: true, shape: [[0, 0], [-9, 5], [-7, 0], [-9, -5]] };
-const line = (from, to, ms = 100, who = 0) => ({ do: "line", who, from, to, width: 1, colour: "black", ms });
+// Items as Python sends them. Down is more, so these are turned over from the turtle's own.
+const line = (...at) => ({ kind: "line", at, fill: "black", width: 0 });
+const turtleAt = (x, y) => ({ kind: "polygon", at: [x, y, x - 9, y - 5, x - 7, y, x - 9, y + 5], fill: "black", outline: "black", width: 1 });
+const words = (anchor, ...lines) => ({ kind: "text", at: [0, 0], lines, anchor, fill: "black", font: { name: "Arial", size: 20 }, wide: 700 });
 
-function drawingOf(...pieces) {
+function drawingOf(...items) {
   const drawing = newDrawing();
-  drawing.add(pieces);
+  drawing.take({ items: items.map((item, n) => [n, 1, item]) });
   return drawing;
 }
-// Where a place is in a room 600 by 400 px, from its middle, up being more.
+const order = (drawing) => [...drawing.items.keys()];
+// Where a place of the turtle's is in a room, from its middle, up being more.
 const seenAt = ({ x, y, scale }, place) => [(place[0] - x) * scale, (place[1] - y) * scale];
 
 test("twice as far looks twice as far, from 0, 0 in the middle, while there is room", () => {
-  for (const far of [10, 100, 200, 280]) assert.deepEqual(drawingOf(turtle, line([0, 0], [far, 0])).view(600, 400), { x: 0, y: 0, scale: 1 });
-  assert.deepEqual(drawingOf(turtle).view(600, 400), drawingOf().view(600, 400));
+  for (const far of [10, 100, 200, 280]) assert.deepEqual(drawingOf(turtleAt(0, 0), line(0, 0, far, 0)).view(600, 400), { x: 0, y: 0, scale: 1 });
+  assert.deepEqual(newDrawing().view(600, 400), { x: 0, y: 0, scale: 1 });
 });
 
-test("a drawing with no room for that is in sight all the same, its middle in the middle", () => {
-  for (const [from, to] of [[[0, 0], [3000, 0]], [[0, 0], [-40, 900]], [[0, 0], [500, 300]]]) {
-    const view = drawingOf(line(from, to)).view(600, 400);
-    const [a, b] = [seenAt(view, from), seenAt(view, to)];
-    for (const [x, y] of [a, b]) assert.ok(Math.abs(x) <= 300 && Math.abs(y) <= 200, `${x}, ${y}`);
-    assert.ok(Math.abs(a[0] + b[0]) < 1e-9 && Math.abs(a[1] + b[1]) < 1e-9);
+test("a drawing with no room for that is in sight all the same", () => {
+  for (const [x, y] of [[3000, 0], [-40, 900], [500, 300], [-310, -20]]) {
+    const view = drawingOf(line(0, 0, x, -y)).view(600, 400);
+    for (const place of [[0, 0], [x, y]]) {
+      const [across, up] = seenAt(view, place);
+      assert.ok(Math.abs(across) <= 300 + 1e-9 && Math.abs(up) <= 200 + 1e-9, `${place}: ${across}, ${up}`);
+    }
     assert.ok(view.scale <= 1);
   }
-  assert.equal(drawingOf(line([0, 0], [500, 300])).view(600, 400).scale, 1);   // moving over is enough
+  assert.equal(drawingOf(line(0, 0, 500, 300)).view(600, 400).scale, 1);   // moving over is enough
 });
 
-test("a dot, a stamp and words are in sight too, and a turtle while it is shown", () => {
-  const dot = { do: "dot", who: 0, at: [0, 0], size: 800, colour: "red" };
-  const words = { do: "write", who: 0, at: [0, 0], words: "…", wide: 700, size: 20, align: "right" };
-  assert.equal(drawingOf(dot).view(600, 400).scale, 0.5);
-  assert.equal(drawingOf(words).view(700, 400).x, -350);
-  const away = { do: "move", who: 0, from: [0, 0], to: [900, 0], ms: 1 };
-  assert.ok(drawingOf(turtle, away).view(600, 400).x > 400);
-  assert.equal(drawingOf({ ...turtle, shown: false }, away).view(600, 400).x, 0);
+test("the view moves no more than a drawing needs, so that it doesn't jump as the turtle goes", () => {
+  const drawing = drawingOf(line(0, 0, 290, 0));
+  let was = drawing.view(600, 400);
+  for (let far = 291; far < 2000; far++) {
+    drawing.take({ items: [[1, 1, line(0, 0, far, -far / 2)]] });
+    const now = drawing.view(600, 400);
+    assert.ok(Math.abs(now.x - was.x) <= 1 && Math.abs(now.y - was.y) <= 1 && was.scale - now.scale < 0.01, `at ${far}: ${JSON.stringify([was, now])}`);
+    was = now;
+  }
+  // What is rubbed out leaves its room.
+  drawing.take({ gone: [0, 1] });
+  assert.deepEqual([drawing.view(600, 400), drawing.items.size], [was, 0]);
+});
+
+test("a dot, words and a picture are in sight too, and not what can't be seen", () => {
+  assert.equal(drawingOf({ ...line(0, 0, 0, 0), width: 800 }).view(600, 400).scale, 0.5);
+  assert.deepEqual(["sw", "s", "se"].map((anchor) => boxOf(words(anchor, "…"))[0]), [0, -350, -700]);
+  assert.deepEqual(boxOf({ kind: "image", at: [10, 0], image: { data: "", size: [40, 20] } }), [-10, -10, 30, 10]);
+  for (const unseen of [{ ...line(0, 0, 900, 0), fill: "" }, { kind: "image", at: [900, 0], image: null }]) assert.equal(drawingOf(unseen).view(600, 400).x, 0);
+});
+
+test("the last line of some writing stands a little over its place, and the others above it", () => {
+  const [first, last] = [0, 1].map((n) => standsAt(words("sw", "one", "two"), n));
+  assert.ok(first < last && last < 0 && last > -20);
+  assert.ok(boxOf(words("sw", "one", "two"))[1] < first - 14, "with room for the letters");
 });
 
 test("a size the code asked for is kept to, the middle in the middle", () => {
-  const view = drawingOf({ do: "window", who: null, size: [600, 400] }, line([0, 0], [3000, 0])).view(600, 400);
-  assert.deepEqual(view, { x: 0, y: 0, scale: 1 });
+  const drawing = drawingOf(line(0, 0, 3000, 0));
+  drawing.take({ size: [600, 400] });
+  assert.deepEqual(drawing.view(600, 400), { x: 0, y: 0, scale: 1 });
 });
-
-const world = (...at) => ({ do: "world", who: null, at, size: [700, 700] });
 
 test("the canvas goes from and to the numbers the code chose, however far the turtle went", () => {
-  const graph = drawingOf(world(0, -1, 360, 1), line([0, 0], [5000, 1])).view(350, 700, world(0, -1, 360, 1));
-  assert.deepEqual(graph, { x: 350, y: 0, scale: 0.5 });
-  assert.deepEqual(scalesOf(world(0, -1, 360, 1)), [700 / 360, 350]);
-  assert.deepEqual(scalesOf(null), [1, 1]);
-  // Down can be more, as on a screen.
-  assert.deepEqual(drawingOf().view(700, 700, world(0, 100, 100, 0)), { x: 350, y: -350, scale: 1 });
-  const now = follower();
-  now.take(world(0, 0, 9, 9), 0);
-  assert.deepEqual(now.world.at, [0, 0, 9, 9]);
-  now.take({ do: "world", who: null, at: null, size: [700, 700] }, 1);
-  assert.equal(now.world, null);
+  const drawing = drawingOf(line(0, 0, 5000, -1));
+  drawing.take({ world: [0, -340, 680, 340], steps: [680 / 360, 340] });
+  assert.deepEqual(drawing.view(340, 700), { x: 340, y: 0, scale: 0.5 });
+  drawing.take({ world: null, steps: [1, 1] });
+  assert.ok(drawing.view(340, 700).x > 2000);
 });
 
-test("a turtle is seen to face the way it walks, where across and up are not alike", () => {
-  assert.equal(facing(370, [2, 2]), 370);
-  assert.ok(Math.abs(facing(45, [1, Math.sqrt(3)]) - 60) < 1e-9);
-  assert.ok(Math.abs(facing(90, [1, -1]) + 90) < 1e-9);
+test("what has changed goes where it was, on top or underneath", () => {
+  const drawing = drawingOf(line(0, 0, 1, 0), line(0, 0, 2, 0), turtleAt(0, 0));
+  drawing.take({ items: [[1, 0, line(0, 0, 5, 0)]] });
+  assert.deepEqual([order(drawing), drawing.items.get(1).at[2]], [[0, 1, 2], 5]);
+  drawing.take({ items: [[0, 1, line(0, 0, 9, 0)], [3, 1, turtleAt(9, 9)], [4, -1, turtleAt(0, 0)]], gone: [2] });
+  assert.deepEqual(order(drawing), [4, 1, 0, 3]);
+  // And what Python says of the canvas stays until it says otherwise.
+  drawing.take({ paper: "navy" });
+  drawing.take({ waits: true });
+  assert.deepEqual([drawing.paper, drawing.waits, drawing.hears], ["navy", true, null]);
 });
 
 test("a drawing that is nowhere in sight is known to be", () => {
   const near = { x: 1000, y: 0, scale: 10 };   // 970 to 1030 across, and 20 up and down
-  assert.ok(!drawingOf(line([0, 0], [900, 0])).isIn(near, 600, 400));
-  assert.ok(!drawingOf(line([0, 90], [2000, 90])).isIn(near, 600, 400));
-  assert.ok(drawingOf(line([0, 0], [1000, 0])).isIn(near, 600, 400));
-  assert.ok(drawingOf().isIn(near, 600, 400));
-  // The turtle only passed through.
-  assert.ok(!drawingOf(turtle, { do: "move", who: 0, from: [0, 0], to: [2000, 0], ms: 1 }, line([2000, 0], [2000, 50])).isIn(near, 600, 400));
-  assert.ok(drawingOf(world(0, 0, 10, 10), line([0, 0], [10, 0])).isIn({ x: 690, y: 0, scale: 10 }, 600, 400));
+  assert.ok(!drawingOf(line(0, 0, 900, 0)).isIn(near, 600, 400));
+  assert.ok(!drawingOf(line(0, -90, 2000, -90)).isIn(near, 600, 400));
+  assert.ok(drawingOf(line(0, 0, 1000, 0)).isIn(near, 600, 400));
+  assert.ok(drawingOf(line(1000, -15, 1000, -90)).isIn(near, 600, 400), "15 up");
+  assert.ok(newDrawing().isIn(near, 600, 400), "with nothing on it, there is nowhere better to look");
 });
 
-test("a long drawing takes a few seconds, unless the code sets its pace", () => {
-  const steps = Array.from({ length: 1000 }, () => line([0, 0], [1, 1], 500));
-  assert.equal(500_000 / drawingOf(...steps).pace(), 6000);
-  assert.equal(drawingOf(steps[0]).pace(), 1);
-  assert.equal(drawingOf({ do: "pace", who: null }, ...steps).pace(), 1);
-  assert.deepEqual([drawingOf(line([0, 0], [1, 1], 0)).moves(), drawingOf(steps[0]).moves()], [false, true]);
-});
-
-test("rubbing out takes one turtle's lines, or everyone's", () => {
-  const pieces = [turtle, { ...turtle, who: 1 }, line([0, 0], [9, 0]), line([0, 0], [0, 9], 1, 1), { do: "clear", who: 0 }, line([9, 0], [9, 9])];
-  const now = follower();
-  pieces.forEach((piece, n) => now.take(piece, n));
-  assert.deepEqual([2, 3, 5].map((n) => now.canBeSeen(pieces[n], n)), [false, true, true]);
-  assert.deepEqual([now.turtles.get(0).at, now.turtles.get(1).at], [[9, 9], [0, 9]]);
-  now.take({ do: "clear", who: null }, 6);
-  assert.deepEqual([3, 5].map((n) => now.canBeSeen(pieces[n], n)), [false, false]);
-  assert.equal(now.turtles.size, 0);
-});
-
-test("half way through a step, the turtle is half way there", () => {
-  assert.deepEqual(partOf(line([0, 0], [10, -20]), 0.5).to, [5, -10]);
-  assert.equal(partOf({ do: "turn", who: 0, from: 350, to: 440 }, 0.5).to, 395);
+test("a drawing is played again at its own pace, but for its long waits", () => {
+  const frames = [500, 510, 530, 90_000, 90_010].map((at) => ({ at }));
+  assert.deepEqual(timesOf(frames), [0, 10, 30, 2030, 2040]);
+  assert.deepEqual(timesOf([]), []);
 });

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, open_settings, shown
+from helpers import PYTHON_START, add_cell, new_notebook, open_settings, run, shown
 from mywork import add_files, item, lab, open_file, picture, row_menu, view
 from playwright.sync_api import expect
 
@@ -166,6 +166,14 @@ def a_notebook(page):
     page.locator(".canvas-button").wait_for(timeout=PYTHON_START)
     page.locator(".canvas-button").click()
     yield "a turtle's drawing"
+    run(page, add_cell(page, "python", "import turtle\nturtle.onkey(turtle.bye, 'q')\nturtle.listen()"))
+    yield "a note under code that ends too soon to hear a key"
+    add_cell(page, "python", "import turtle\nturtle.onkey(turtle.bye, 'q')\nturtle.listen()\nturtle.done()")
+    page.keyboard.press("Control+Enter")
+    expect(page.locator(".canvas-says")).to_have_text("Listening for keys")
+    yield "a turtle that listens for keys"
+    page.keyboard.press("q")
+    expect(page.locator(".canvas-says")).to_have_text("")
     add_files(page, [{"name": "ages.py", "mimeType": "text/x-python", "buffer": b"print(ages)"}])
     page.get_by_role("tree").get_by_text("ages.py").click()
     page.locator(".file-cell .run-button").click()

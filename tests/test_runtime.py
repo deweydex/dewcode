@@ -111,11 +111,10 @@ def test_what_is_printed_and_drawn_is_shown_before_the_wait(py, waits):
     seen = []
     runtime._wait = lambda ms: seen.append([kind for kind, _ in py.sent])
     py.run("import time\nfrom turtle import *\nspeed(0)\nfor n in range(300):\n    forward(1)\ntime.sleep(1)")
-    assert sum(len(what["pieces"]) for what in py.told("draw")) == len(runtime.canvas.now.pieces)
-    assert seen[0].count("draw") == len(py.told("draw")), "a piece was still waiting"
+    assert seen[-1].count("draw") == len(py.told("draw")) > 100, "some of it was still waiting"
     seen.clear()
     py.run("tracer(0)\nforward(1)\ntime.sleep(1)")   # kept for update(), as anywhere else
-    assert "draw" not in seen[0]
+    assert "draw" not in seen[-1]
 
 
 def test_sleep_refuses_what_pythons_own_refuses(py, waits):

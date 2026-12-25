@@ -296,6 +296,9 @@ RULES = [
     (Exception, r"^bad color",   # the turtle's
      "The turtle doesn't know that colour. Try a name such as 'teal' or 'orange', or a code such as "
      "'#2a7f62' from Colours in the Reference."),
+    (Exception, r"^bad event type or keysym",
+     "The turtle doesn't know a key of that name. The names of keys begin with a capital, as in 'Up', 'Left' and "
+     "'Return', all but 'space'. A letter or a digit is its own name."),
     (ZeroDivisionError, "", "A number was divided by zero somewhere on this line."),
     (RecursionError, "", "A function went on calling itself and never stopped. It needs a case in which it returns without calling itself."),
 

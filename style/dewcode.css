@@ -985,9 +985,11 @@ main:focus { outline: none; }
 :root:has(.bar.clear) .panel[data-part="canvas"] { border-top: 1px solid var(--rule); }
 .canvas-pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; touch-action: none; }
 .canvas-pane canvas:active { cursor: grabbing; }
+.canvas-pane canvas.hears-clicks { cursor: pointer; }
 .canvas-foot { display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.4rem 0.7rem; border-top: 1px solid var(--rule); font-size: 0.88rem; }
 .canvas-foot button { font-size: inherit; }
 .canvas-button { display: inline-flex; align-items: center; gap: 0.4em; }
+.canvas-says { color: var(--pencil); line-height: 1.2; }   /* two lines of it fit the foot */
 .canvas-tools { display: flex; align-items: center; margin-left: auto; }
 .canvas-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; min-height: 2rem; padding: 0.2em 0.4em; }
 .canvas-tools button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
@@ -996,8 +998,6 @@ main:focus { outline: none; }
 .canvas-empty p { margin: 0 0 0.8rem; }
 .canvas-empty .ref-code { border-radius: var(--radius); }
 .canvas-try { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin: 0.7rem 0 1rem; color: var(--pencil); font-size: 0.9rem; }
-/* The picture under the cell keeps its place while the turtle draws it here. */
-.output .being-drawn { visibility: hidden; }
 
 /* ---------- The panel's edge, for changing its width ---------- */
 

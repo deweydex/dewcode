@@ -39,12 +39,25 @@ sooner, and holds about 115 MB where numpy, pandas and matplotlib would make it
 320. The first Run that imports one waits for it. The three are fetched in the
 background all the same, so the wait is short and they work offline.
 
-**The turtle is Python's in its words, and dewcode's underneath.** Python's own
-opens a window, which a browser hasn't got, so Pyodide leaves it out. A program
-written here draws the same anywhere else, and what is left out says so by name:
-keys, clicks and timers most of all. Each cell starts a new drawing, as it does a
-new chart, so a cell run twice draws once. *What would change it:* a turtle in
-Pyodide, or a class that wants to write games with it.
+**The turtle is Python's own, and only its window is dewcode's.** `turtle.py` opens
+a window with `tkinter`, which a browser hasn't got, so Pyodide leaves both out.
+dewcode has `turtle.py` as Python has it, not a line changed, and gives it a small
+window in tkinter's place (`python/dewcode_window.py`). A turtle rewritten for the
+browser, as other sites have and dewcode had, is always missing something, and a
+student can't tell whether their code is wrong or the turtle is. With Python's own,
+what draws here draws the same anywhere else, and the errors are the same too.
+*What would change it:* a tkinter that works in Pyodide.
+
+**The code waits for the turtle.** It does in a window of Python's, so what the
+code prints and asks comes in step with the drawing, and keys, clicks and timers
+work. A long drawing takes as long as it does anywhere, and **Skip to the end**
+has it go on without waiting. Nobody waits for a turtle that is out of sight.
+
+**A cell starts a new drawing, and ends.** A cell run twice draws once, as with a
+chart. `done()` keeps a window open until it is closed, and here the canvas is
+open anyway: with nothing to listen for, the cell is finished, and the next can
+run. With a key, a click or a timer to wait for, it goes on until Stop, which is
+how such a program ends and not a failure.
 
 **One of the turtle's steps is one px, until a drawing has no room.** That is so in
 a window of Python's, and a student who doubles a number sees twice the size.

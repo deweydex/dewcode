@@ -6,6 +6,8 @@
 //   await engine.callWidget(widgetId, values, { onOutput });   // an interact() control changed
 //   await engine.runFile({ code, filename }, { onOutput, onInput });   // a .py file, with none of the names there were
 //   engine.stop();      // interrupt, or start Python again if it cannot be interrupted
+//   engine.tell(event); // a key or a click, for code that has asked to hear of them
+//   engine.hurry(true); // the turtle is to walk without waiting between its steps
 //   engine.restart();   // forget every name and table; Python that could not start tries again
 //   await engine.change(steps);   // the student changed the tree in the column
 //
@@ -23,13 +25,25 @@
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
 const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
-const PYTHON_URLS = ["dewcode_canvas.py", "turtle.py", "dewcode_widgets.py", "dewcode_modules.py", "dewcode_hints.py", "dewcode_runtime.py"]
+const PYTHON_URLS = ["dewcode_colours.py", "dewcode_window.py", "dewcode_canvas.py", "stdlib/turtle.py", "dewcode_widgets.py", "dewcode_modules.py", "dewcode_hints.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 // What a student is told when Python could not start.
 export const couldNotStart = () => (navigator.onLine
   ? `Python could not start. Press Run to try again. If it keeps happening, your network may be blocking ${new URL(PYODIDE_URL).host}, where Python comes from.`
   : "Your computer is offline, and Python needs the internet to start for the first time. Connect to the internet, then press Run.");
+
+// Memory that the page and the worker both hold, laid out as engine/worker.js
+// has it, which says what it is for: numbers, the answer to input(), and the
+// events told to the code.
+const [BELL, STOP_FOR, HURRY_FOR, ANSWERED, TOLD, TAKEN] = [0, 1, 2, 3, 4, 5];
+const [ANSWER_BYTES, EVENTS, EVENT_BYTES] = [64 * 1024, 256, 64];
+const SHARED_BYTES = 24 + ANSWER_BYTES + EVENTS * EVENT_BYTES;
+const sharedWith = (buffer) => ({
+  numbers: new Int32Array(buffer, 0, 6),
+  answer: new Uint8Array(buffer, 24, ANSWER_BYTES),
+  events: new Uint8Array(buffer, 24 + ANSWER_BYTES, EVENTS * EVENT_BYTES),
+});
 
 const NEVER_RAN = { ok: false, ms: 0, neverRan: true };
 
@@ -49,6 +63,7 @@ export class Engine {
     this.asks = new Map();
     this.nextId = 1;
     this.isolated = self.crossOriginIsolated === true;
+    this.shared = null;
   }
 
   // Gives null once Python is ready, or why it could not start, in words for
@@ -62,10 +77,8 @@ export class Engine {
       if (this.starting) this.failed(why); else this.died(why);
     };
     if (this.isolated) {
-      // Byte 0 is Python's Stop flag; the number at byte 4 says which run
-      // Stop was pressed for.
-      this.interruptBuffer = new SharedArrayBuffer(8);
-      this.inputBuffer = new SharedArrayBuffer(8 + 64 * 1024);
+      this.interruptBuffer = new SharedArrayBuffer(1);   // Python's own flag for Stop
+      this.shared = sharedWith(new SharedArrayBuffer(SHARED_BYTES));
     }
     this.ready = new Promise((resolve) => { this.starting = resolve; });
     // init is sent once the student's work has been read; changes from the
@@ -75,7 +88,7 @@ export class Engine {
       const transfer = (work?.entries || []).filter((e) => e.bytes).map((e) => e.bytes.buffer);
       worker.postMessage({
         type: "init", indexURL: PYODIDE_URL, preload: PRELOADED, pythonURLs: PYTHON_URLS,
-        interruptBuffer: this.interruptBuffer, inputBuffer: this.inputBuffer, work,
+        interruptBuffer: this.interruptBuffer, sharedBuffer: this.shared?.numbers.buffer, work,
       }, transfer);
     });
     return this.ready;
@@ -192,12 +205,41 @@ export class Engine {
   }
 
   answer(text) {
-    const flag = new Int32Array(this.inputBuffer, 0, 2);
-    const bytes = new TextEncoder().encode(text).slice(0, 64 * 1024);
-    new Uint8Array(this.inputBuffer, 8).set(bytes);
-    flag[1] = bytes.length;
-    Atomics.store(flag, 0, 1);
-    Atomics.notify(flag, 0);
+    const { numbers, answer } = this.shared;
+    const bytes = new TextEncoder().encode(text).slice(0, answer.length);
+    answer.set(bytes);
+    Atomics.store(numbers, ANSWERED, bytes.length + 1);
+    this.ring();
+  }
+
+  // Something the reader did that the code running has asked to hear of:
+  // [what, x, y, which] (app/canvaspane.js). Python takes them in when it next
+  // looks, or at once if it is waiting for one. One too many is dropped.
+  tell(event) {
+    if (!this.shared) return;
+    const { numbers, events } = this.shared;
+    const told = numbers[TOLD];
+    const bytes = new TextEncoder().encode(JSON.stringify(event));
+    if (told - Atomics.load(numbers, TAKEN) >= EVENTS || bytes.length >= EVENT_BYTES) return;
+    events.set([bytes.length, ...bytes], (told % EVENTS) * EVENT_BYTES);
+    Atomics.store(numbers, TOLD, told + 1);
+    this.ring();
+  }
+
+  // Whether the turtle is to take its steps without waiting between them:
+  // nobody is watching, or the reader has skipped ahead. Gives whether it can.
+  hurry(on) {
+    if (!this.shared) return false;
+    const [running = 0] = this.runs.keys();
+    Atomics.store(this.shared.numbers, HURRY_FOR, on ? running : 0);
+    return true;
+  }
+
+  // Wakes Python, if it is waiting for anything.
+  ring() {
+    const { numbers } = this.shared;
+    Atomics.add(numbers, BELL, 1);
+    Atomics.notify(numbers, BELL);
   }
 
   // Stop the running cell. Python keeps its names when it can be interrupted;
@@ -210,8 +252,8 @@ export class Engine {
     }
     if (this.isolated) {
       const [running] = this.runs.keys();
-      const stopFlag = new Uint8Array(this.interruptBuffer, 0, 1);
-      new Int32Array(this.interruptBuffer, 4, 1)[0] = running;
+      const stopFlag = new Uint8Array(this.interruptBuffer);
+      Atomics.store(this.shared.numbers, STOP_FOR, running);
       stopFlag[0] = 2; // SIGINT
       // Python can take the flag in its own workings around the cell's code
       // and carry on, so ask again until that run has ended.
@@ -219,8 +261,7 @@ export class Engine {
       this.stopTimer = setInterval(() => {
         if (this.runs.has(running)) stopFlag[0] = 2; else clearInterval(this.stopTimer);
       }, 200);
-      const flag = new Int32Array(this.inputBuffer, 0, 2);
-      if (Atomics.load(flag, 0) === 0) { Atomics.store(flag, 0, 2); Atomics.notify(flag, 0); }
+      this.ring();
       return;
     }
     this.restart("Stopped. Python had to start again, so the names your code had made are gone.");
