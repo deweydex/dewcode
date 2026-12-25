@@ -30,7 +30,7 @@ def test_python_cells_share_names_until_python_starts_again(page):
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     page.get_by_role("button", name="Restart and run all").click()
     expect(page.locator("#cells .cell-count").last).to_have_text("[3]", timeout=PYTHON_START)
-    expect(shown(second).locator(".output")).to_have_text("42")     # x was 41 again, not 100
+    expect(second.locator(".output")).to_have_text("42")     # x was 41 again, not 100
 
 
 @needs_python
@@ -325,10 +325,10 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     page.goto(path.as_uri())
     expect(page.get_by_role("heading", name="Snapshot")).to_be_visible()
     expect(page.get_by_role("heading", name="Results")).to_be_visible()
-    expect(shown(page).locator(".cell[data-kind=javascript] .output")).to_have_text("5")
-    expect(shown(page).locator(".cell[data-kind=javascript] .tok-keyword").first).to_have_text("var")
-    expect(shown(page).locator(".cell .kind")).to_have_text(["Text", "JavaScript", "Web"])
-    assert shown(page).locator(".cell[data-kind=web] iframe").get_attribute("sandbox") == ""
+    expect(page.locator(".cell[data-kind=javascript] .output")).to_have_text("5")
+    expect(page.locator(".cell[data-kind=javascript] .tok-keyword").first).to_have_text("var")
+    expect(page.locator(".cell .kind")).to_have_text(["Text", "JavaScript", "Web"])
+    assert page.locator(".cell[data-kind=web] iframe").get_attribute("sandbox") == ""
     page.get_by_role("link", name="Open in dewcode to run it").click()
     page.wait_for_selector(".cell")
     expect(page.locator(".nb-name:visible")).to_have_value("Snapshot")

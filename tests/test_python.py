@@ -50,7 +50,7 @@ print("six")
 7""")
     second = add_cell(page, "python", "print('eight')")
     page.get_by_role("button", name="Run all").click()
-    expect(shown(second).locator(".output")).to_have_text("eight", timeout=PYTHON_START)
+    expect(second.locator(".output")).to_have_text("eight", timeout=PYTHON_START)
     words = output(first).split()
     assert [w for w in words if w.strip("'") in ("one", "two", "three", "four", "five", "six", "7")] == ["one", "two", "three", "four", "'five'", "six", "7"]
 
