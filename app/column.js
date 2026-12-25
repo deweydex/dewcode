@@ -202,7 +202,6 @@ export function columnView({ root, toggle, examples = [] }) {
       tour: { run: () => { location.hash = "#/tour"; } },
       keys: { run: () => openKeys() },
       find: { run: () => document.querySelector(".find")?.focusField?.() },
-      features: { run: () => { location.hash = "#/features"; } },
       teach: { run: () => { location.hash = "#/teach"; } },
       about: { run: () => { location.hash = "#/about"; } },
     };

@@ -62,7 +62,7 @@ def pages_about_dewcode(page):
     page.goto("")
     expect(page.locator("#intro .cm-content")).to_be_visible()
     yield "a first visit, with the Tour under it"
-    for name in ("features", "teach", "about", "reference"):
+    for name in ("teach", "about", "reference"):
         page.goto(f"#/{name}")
         page.locator(f"[data-page={name}] h2").first.wait_for()
         yield name

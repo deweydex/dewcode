@@ -279,3 +279,15 @@ def test_give_feedback_offers_three_doors_and_closes_with_escape(page):
     page.get_by_role("menuitem", name="Give feedback").click()
     expect(box).to_be_visible()
     assert page.errors == []
+
+
+def test_the_films_on_teach_with_dewcode_play_when_asked(page):
+    page.goto("#/teach")
+    films = page.locator(".film video")
+    names = films.evaluate_all("(all) => all.flatMap((film) => [film.getAttribute('src'), film.getAttribute('poster')])")
+    assert sorted(names) == sorted(f"clips/{file.name}" for file in (ROOT / "clips").iterdir()), "run: python tools/record_clips.py"
+    for film in films.all():
+        assert film.evaluate("(film) => film.paused")
+        film.evaluate("(film) => film.play()")   # fails if the film can't be played
+        assert film.evaluate("(film) => film.videoWidth / film.videoHeight === film.width / film.height")
+    assert page.errors == []

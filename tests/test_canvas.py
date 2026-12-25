@@ -157,7 +157,7 @@ def test_a_drawing_left_part_way_is_finished_on_coming_back(page):
     cell.locator(".run-button").click()
     expect(play(page)).to_have_text("Skip to the end", timeout=180_000)
     notebook = page.evaluate("location.hash")
-    page.goto("#/features")
+    page.goto("#/teach")
     expect(page.locator(".about-page")).to_be_visible()
     page.wait_for_timeout(300)
     page.goto(notebook)
