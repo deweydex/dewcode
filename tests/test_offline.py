@@ -183,7 +183,7 @@ def test_dewcode_works_offline_after_one_visit_and_python_after_one_notebook(pag
     cell.locator(".output").evaluate("el => el.replaceChildren()")
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_have_text("3", timeout=PYTHON_START)
-    for address, seen in (("#/reference", ".ref-section"), ("#/tour", ".cell")):
+    for address, seen in (("#/reference", ".ref-section:visible"), ("#/tour", ".cell:visible")):
         pages.goto(address)
         expect(pages.locator(seen).first).to_be_visible()
     pages.goto("#/about")
@@ -249,7 +249,7 @@ def test_in_the_installed_app_the_work_is_on_this_computer(page):
     # The app's own window: nothing in it says "browser".
     page.add_init_script("Object.defineProperty(navigator, 'standalone', { value: true })")
     new_notebook(page)
-    expect(page.locator(".saved-note")).to_have_text("Saved on this computer")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved on this computer")
     expect(page.locator(".column-foot").get_by_role("button", name="Install dewcode")).to_be_hidden()
     page.goto("#/about")
     expect(page.locator(".offline-slot")).to_contain_text("installed app")
@@ -273,5 +273,5 @@ def test_a_first_save_offers_install_once(page):
     notice.get_by_role("button", name="Not now").click()
     expect(notice).to_have_count(0)
     add_cell(page, "text", "More notes")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     expect(notice).to_have_count(0)

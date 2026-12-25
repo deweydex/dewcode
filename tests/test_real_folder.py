@@ -54,7 +54,7 @@ def test_the_guide_the_copy_and_every_change_after_it(folder):
     row_menu(page, "Week 3", "Delete")
     wait_files(page)
     # Nothing is left, so the Tour shows: no notebook is made to fill the gap.
-    expect(page.locator(".nb-name")).to_have_value("Tour")
+    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
     assert files(page) == []
     page.get_by_role("button", name="Undo").click()
     wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
@@ -145,7 +145,7 @@ def test_a_file_open_elsewhere_is_written_deleted_or_moved_once_it_is_closed(fol
     expect(line).to_contain_text("marks.csv is still in your dewcode folder", timeout=10_000)
     set_code(page, page.locator("#cells .cm-content").first, "x = 2")
     # Saved, and not said to be in the folder until it is.
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder", timeout=10_000)
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser, not yet in your dewcode folder", timeout=10_000)
     expect(line).to_contain_text("So too for 1 more")
     assert files(page) == ["Lab.ipynb", "marks.csv"]
     page.evaluate("letGo()")
@@ -238,7 +238,7 @@ def test_out_of_reach_the_work_goes_on_and_both_changes_are_kept(folder):
     page.evaluate("localStorage.setItem('test-lapsed', '1')")
     page.reload()
     wait_for_notebook(page)
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser, not yet in your dewcode folder")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser, not yet in your dewcode folder")
     set_code(page, page.locator("#cells .cm-content").first, "x = 'here'")
     page.wait_for_timeout(900)
     assert "here" not in page.evaluate("disk.read('Lab.ipynb')")
@@ -265,7 +265,7 @@ def test_changing_and_stopping_leave_the_files_alone(folder):
     page.locator(".column-foot").get_by_role("button", name="Your folder…").click()
     window(page).get_by_role("button", name="Stop using it").click()
     window(page).get_by_role("button", name="Stop using it").click()
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     named_notebook(page, "After")
     page.wait_for_timeout(700)
     assert files(page, "second") == ["Lab.ipynb"]

@@ -26,7 +26,7 @@ import * as work from "./work.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu } from "./ui.js";
 import { count, number, sizeWords } from "./words.js";
-import { pageBar, titleBlock } from "./pagetop.js";
+import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { bytesToBase64 } from "./formats.js";
 import { saver } from "./saver.js";
@@ -146,10 +146,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const panel = sidePanel({ own: python ? { python } : {}, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
   const bar = pageBar({ label: "This file", title, area, panel, column });
-  // The notebook this was opened from stays where it is, hidden: taken out of
-  // the page, its frames would lose what is in them.
-  for (const other of [...main.children]) if (!other.hidden) other.remove();
-  main.append(workbench);
+  putOnShow(main, workbench);
 
   function draw() {
     editor?.destroy();

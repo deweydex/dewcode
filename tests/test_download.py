@@ -21,7 +21,7 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     lab_beside_week_2(page, tmp_path)
     add_cell(page, "python", 'import pandas as pd\nmarks = pd.read_csv("../Week 2/marks.csv")')
     add_cell(page, "python", 'notes = open("notes.txt").read()\nmarks.to_csv("cleaned.csv")')
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     dialog = window(page)
     expect(dialog.get_by_role("radio", name="Lab and the files it uses (.zip)")).to_be_checked()
     files = dialog.locator(".download-files li")
@@ -58,7 +58,7 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
 def test_the_likeliest_form_is_offered_first_and_a_choice_is_kept(page, tmp_path):
     lab_beside_week_2(page, tmp_path)
     add_cell(page, "python", "print('no files here')")
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     dialog = window(page)
     # No files, so alone. Only the forms that apply are offered, with a line
     # for someone asked for a .zip.
@@ -83,7 +83,7 @@ def test_the_likeliest_form_is_offered_first_and_a_choice_is_kept(page, tmp_path
     assert download_as(page, "The whole of Week 3 (.zip)").suggested_filename == "Week 3.zip"
     # From another notebook's row, it opens at that notebook.
     row_menu(page, "Start", "Download or share…")
-    expect(page.locator(".nb-name")).to_have_value("Start")
+    expect(page.locator(".nb-name:visible")).to_have_value("Start")
     expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
     assert page.errors == []
 
@@ -92,7 +92,7 @@ def test_on_a_laptop_the_download_button_is_in_sight_and_stays_put(page, tmp_pat
     page.set_viewport_size({"width": 1366, "height": 650})
     lab_beside_week_2(page, tmp_path)
     add_cell(page, "python", 'marks = open("../Week 2/marks.csv").read()\nopen("notes.txt")')
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     dialog = window(page)
     button = dialog.get_by_role("button", name="Download", exact=True)
     expect(button).to_be_in_viewport(ratio=1)

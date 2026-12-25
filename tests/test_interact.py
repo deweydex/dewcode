@@ -3,7 +3,7 @@
 import json
 
 from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, output, restart_python, run
+from helpers import add_cell, download_as, new_notebook, output, restart_python, run, shown
 from playwright.sync_api import expect
 
 
@@ -91,7 +91,7 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     expect(cell.locator(".widget-note")).to_be_visible()
     expect(cell.get_by_label("n", exact=True)).to_be_disabled()
 
-    page.wait_for_selector(".saved-note:text('Saved in this browser')")
+    page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.reload()
     cell = page.locator(".cell").first
     expect(cell.locator(".widget-output")).to_have_text("90")
@@ -108,7 +108,8 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     assert outputs[1]["data"]["text/plain"] == "50"
     # ...and the controls travel beside them, so the copy opens here with them.
     page.locator("#add-files").set_input_files(str(path))
-    cell = page.locator(".cell").first
+    expect(page.locator(".nb-name:visible")).to_have_value("copy")
+    cell = shown(page).locator(".cell").first
     expect(cell.locator(".widget-output")).to_have_text("50")
     expect(cell.get_by_label("n", exact=True)).to_be_disabled()
     expect(cell.locator(".widget-note")).to_be_visible()

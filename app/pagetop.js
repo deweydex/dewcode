@@ -36,6 +36,15 @@ export function titleBlock({ name, label, whereTip, viewsLabel = null }) {
   return title;
 }
 
+// Puts a page on show in main, in place of the one before it. A notebook that
+// waits (rest() in notebook.js) stays where it is, hidden: taken out of the
+// page, its frames would lose what is in them.
+export function putOnShow(main, page) {
+  for (const other of [...main.children]) if (other !== page && !other.hidden) other.remove();
+  if (page.parentElement !== main) main.append(page);
+  page.hidden = false;
+}
+
 // The places in the bar that change with the page: "page" holds the page's
 // title and buttons, "install" the button that installs dewcode, and "panel"
 // the buttons that open the panel.

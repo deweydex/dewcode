@@ -51,7 +51,7 @@ def test_a_notebook_added_over_an_unused_one_can_be_run(page, tmp_path):
     path = tmp_path / "Lab.ipynb"
     path.write_text(json.dumps({**NOTEBOOK, "cells": [{**NOTEBOOK["cells"][0], "source": ["print(6 * 7)"]}]}))
     add_files(page, [str(path)])
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     assert "42" in output(run(page, page.locator(".cell")))
 
 
@@ -63,10 +63,10 @@ def test_one_notebook_added_opens_and_several_things_are_added_and_said(page, tm
     add_files(page, [notebook_file(tmp_path / "Sam Okafor - Week 3 - Lab (1).ipynb", name="Lab")])
     page.wait_for_function("h => location.hash !== h", arg=before)
     wait_for_notebook(page)
-    expect(page.locator(".nb-name")).to_have_value("Lab")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
     # A file renamed on the computer keeps its new name.
     add_files(page, [notebook_file(tmp_path / "Lab final.ipynb", name="Lab")])
-    expect(page.locator(".nb-name")).to_have_value("Lab final")
+    expect(page.locator(".nb-name:visible")).to_have_value("Lab final")
     # Several things at once: the page stays, and a notice says what came, a
     # file that only looks like a notebook included.
     here = page.evaluate("location.hash")
@@ -173,9 +173,9 @@ def test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts(pa
         page.locator(".download-all").click()
     expect(line).to_have_text("Last downloaded: today")
     expect(page.locator(".download-all")).not_to_have_class(re.compile(r"\bstale\b"))
-    page.locator(".nb-name").fill("Start again")
+    page.locator(".nb-name:visible").fill("Start again")
     expect(item(page, "Start again")).to_be_visible()
-    expect(page.locator(".saved-note")).to_have_text("Saved in this browser")
+    expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     page.clock.fast_forward(8 * 24 * 60 * 60 * 1000)
     page.reload()
     expect(line).to_have_text("Last downloaded: 8 days ago, changed since")

@@ -223,7 +223,7 @@ def test_a_cells_tools_show_on_hover_and_on_focus_and_tab_reaches_them(page):
     for tool in tools:
         expect(tool).to_have_css("opacity", "1")
     page.mouse.move(0, 0)
-    page.locator(".nb-name").focus()
+    page.locator(".nb-name:visible").focus()
     for tool in tools:
         tab_to(page, tool)
         expect(tool).to_have_css("opacity", "1")
