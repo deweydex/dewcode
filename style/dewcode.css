@@ -552,14 +552,13 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .run-group { display: inline-flex; align-items: stretch; }
 .run-button {
   display: inline-flex; align-items: center; gap: 0.35em; font: inherit; font-weight: 700;
-  color: color-mix(in srgb, var(--accent) 70%, var(--paper)); background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 0.2em 0.35em;
+  color: var(--accent); background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 0.2em 0.35em;
 }
 .run-button .icon { width: 1.25rem; height: 1.25rem; }
 .run-button .icon path { fill: none; stroke-width: 1.6; }
 .run-button:hover { color: var(--accent); background: var(--paper-sunk); }
-.cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-:root[data-run-word="on"] .cell:not(.current) .run-button { color: var(--accent); }
-:root[data-run-word="on"] .cell:not(.current) .run-word { position: static; width: auto; height: auto; clip: auto; }
+:root[data-run-word="off"] .cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-run-word="off"] .cell:not(.current) .run-button:not(:hover) { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); }
 .page-waits .run-button, .cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
 .page-waits .run-button .icon, .cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
 .page-waits .run-button .icon path, .cell.current .run-button .icon path { fill: currentColor; }
