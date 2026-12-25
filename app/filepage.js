@@ -140,10 +140,11 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const program = !isProgram(name) ? null : programView({
     id, name: () => name, text: () => text, save: () => keeper.flush(), move: column.move,
     goToLine: (n, select) => { if (!editor) setView("text"); goToLine(n, select); },
+    panel: () => panel, insertExample,
   });
   // The file's own Python, or that of the notebook it was opened from.
   const python = program ? { root: program.runner.pane.root, sign: program.runner.newSign() } : from?.python;
-  const panel = sidePanel({ own: python ? { python } : {}, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
+  const panel = sidePanel({ own: { ...(program && { canvas: { root: program.runner.canvas.root } }), ...(python && { python }) }, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
   const bar = pageBar({ label: "This file", title, area, panel, column });
   putOnShow(main, workbench);

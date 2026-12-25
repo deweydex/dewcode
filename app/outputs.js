@@ -29,7 +29,7 @@ export function renderDisplay(data, { prose = "cell-prose", still = false } = {}
   for (const mime of ["image/png", "image/jpeg"]) {
     if (data[mime]) return el("img", { src: `data:${mime};base64,${data[mime].replace(/\s/g, "")}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 80)}` : "A picture from the cell" });
   }
-  if (data["image/svg+xml"]) return el("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: "A drawing from the cell" });
+  if (data["image/svg+xml"]) return el("img", { src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(data["image/svg+xml"])))}`, alt: data["text/plain"] ? `Picture: ${data["text/plain"].slice(0, 160)}` : "A drawing from the cell" });
   const words = data["text/markdown"] || (data["text/latex"] && latexAsMarkdown(data["text/latex"]));
   if (!words) return el("pre", { class: "result" }, data["text/plain"] ?? "");
   const written = el("div", { class: `rich ${prose}` }, renderMarkdown(words));
@@ -38,8 +38,9 @@ export function renderDisplay(data, { prose = "cell-prose", still = false } = {}
 }
 
 // Keeps an output, joining a run of print() text into one, as Jupyter does.
-// Gives what is to be drawn: the output without the run and controls it was for.
-export function keepOutput(outputs, { id: _id, widget: _widget, ...o }) {
+// Gives what is to be drawn: the output without the run and controls it was
+// for, or that a turtle drew it.
+export function keepOutput(outputs, { id: _id, widget: _widget, drawing: _drawing, ...o }) {
   const last = outputs.at(-1);
   if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
   else outputs.push(o);

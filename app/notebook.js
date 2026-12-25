@@ -154,6 +154,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       for (const cell of nb.cells) if (cell.count) { cell.stale = true; views.get(cell.id)?.showState(); }
     },
     onStop: () => { stopAll = true; javaScript.stop(); },
+    panel: () => panel, insertExample,
   });
   const { engine } = runner;
   work.usePython(engine, own ? { notebook: nb } : {});
@@ -161,7 +162,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   engine.start();
 
   // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
+  const panel = sidePanel({ own: { canvas: { root: runner.canvas.root }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   putOnShow(main, workbench);
   const javaScript = startJavaScript();

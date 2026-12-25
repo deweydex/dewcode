@@ -28,7 +28,7 @@ The code is in four layers. Each uses only the ones before it.
 
 | Layer | What it knows | Files in `app/` |
 |---|---|---|
-| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `zip` `words` `config` |
+| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `drawing` `zip` `words` `config` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
 | **Running** | Code: Python's worker, and the closed-off frame for JavaScript | `engine` `javascript`, with `engine/worker.js` and `python/` |
 | **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
@@ -46,8 +46,10 @@ Every file begins with a few lines on what it is for. Read those first.
   share, sends the code to the page's own worker. The worker
   loads any package it imports, then runs it among the names all the cells
   share. What it prints, shows or fails at comes back as messages, and
-  `outputs.js` draws each as it arrives. If the code wrote or deleted files, the
-  worker says which, and `work.js` puts them in My work.
+  `outputs.js` draws each as it arrives. What a turtle draws goes to the canvas
+  (`canvaspane.js`) a piece at a time, and its finished picture under the cell.
+  If the code wrote or deleted files, the worker says which, and `work.js` puts
+  them in My work.
 - **A file is moved.** The column asks `tree.js` for a plan: what would change,
   and which paths in the student's code would no longer find their file. If any
   would not, the student is asked. `work.js` then carries the plan out in the
@@ -66,7 +68,8 @@ The code uses the words on the screen. To find the code behind something, search
 | My work | the student's folders, notebooks and files: one tree, which Python calls `/work` |
 | the bar | the row along the top, with the mark at its left |
 | the column | My work, on the left |
-| the panel | Python (its state, the names and the shell), Reference and Settings, on the right |
+| the panel | the Canvas, Python (its state, the names and the shell), Reference and Settings, on the right |
+| the canvas | where a turtle draws, in the panel. The finished picture goes under the cell too, and is what the notebook keeps |
 | the intro | what the mark opens, above the page: on a first visit, some Python to try and what it draws; after that, a line of links |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 | the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |
@@ -84,7 +87,7 @@ hold it.
 | Kind | Where | What it needs |
 |---|---|---|
 | A rule | `tests/rules/` | Node. All of them take a second |
-| Python's own | `tests/test_runtime.py`, `test_widgets.py`, `test_jupyter.py` | Python |
+| Python's own | `tests/test_runtime.py`, `test_turtle.py`, `test_widgets.py`, `test_jupyter.py` | Python |
 | A page | the other `tests/test_*.py` | a browser. A file takes about a minute |
 
 ```bash

@@ -445,6 +445,94 @@ print(pets.groupby("kind")["age"].mean())
 pets.sort_values("age", ascending=False)
 ```
 
+## Drawing with a turtle
+
+A turtle walks where your code tells it to, and its pen leaves a line behind. The drawing appears in the **Canvas**, on the right.
+
+### A shape
+`forward()` walks and `left()` turns, in degrees. A square turns four times by 90. What would you change for a triangle?
+```python
+import turtle
+
+for side in range(4):
+    turtle.forward(100)
+    turtle.left(90)
+```
+
+### Colour and a wider pen
+`color()` takes a name such as `"teal"` or a code such as `"#2a7f62"`, and `pensize()` makes the line wider.
+```python
+import turtle
+
+turtle.color("teal")
+turtle.pensize(6)
+turtle.circle(80)
+```
+
+### A filled shape
+The turtle fills what it draws between `begin_fill()` and `end_fill()`. With two colours, the first is for the line and the second is for the inside.
+```python
+import turtle
+
+turtle.color("orangered", "gold")
+turtle.begin_fill()
+for point in range(5):
+    turtle.forward(180)
+    turtle.right(144)
+turtle.end_fill()
+```
+
+### Moving without a line
+`penup()` lifts the pen and `pendown()` puts it back. `goto()` walks to a place: the middle is `0, 0`, more `x` is to the right, and more `y` is up.
+```python
+import turtle
+
+for x in range(-100, 101, 50):
+    turtle.penup()
+    turtle.goto(x, 0)
+    turtle.pendown()
+    turtle.circle(20)
+```
+
+### Dots and words
+`dot()` leaves a round dot, and `write()` writes words where the turtle is.
+```python
+import turtle
+
+turtle.hideturtle()
+turtle.dot(40, "gold")
+turtle.penup()
+turtle.goto(0, 40)
+turtle.write("The sun", align="center", font=("Arial", 16, "bold"))
+```
+
+### How fast to draw
+`speed()` goes from 1, slow, to 10, fast. `speed(0)` shows the drawing at once.
+```python
+import turtle
+
+turtle.speed(10)
+for step in range(60):
+    turtle.forward(step * 3)
+    turtle.left(91)
+```
+
+### More than one turtle
+`turtle.Turtle()` makes another turtle, with a pen of its own.
+```python
+import turtle
+
+ann = turtle.Turtle()
+ben = turtle.Turtle()
+ann.color("royalblue")
+ben.color("tomato")
+for step in range(36):
+    ann.forward(10)
+    ann.left(10)
+    ben.forward(10)
+    ben.right(10)
+```
+
 ## Charts with matplotlib
 
 ### A line chart

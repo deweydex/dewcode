@@ -1,6 +1,7 @@
 // The panel on the right of a notebook's page and a file's: what the page has
-// of its own (Python, app/pythonpane.js), then the Reference and Settings; the
-// edge it is made wider by; and the buttons in the bar that open it.
+// of its own (the canvas, app/canvaspane.js, and Python, app/pythonpane.js),
+// then the Reference and Settings; the edge it is made wider by; and the
+// buttons in the bar that open it.
 //
 //   const panel = sidePanel({ own: { python: { root, sign } }, language, insert });
 //   workbench.append(area, panel.handle, panel.aside);
@@ -24,7 +25,7 @@ export function panelButton(id, onclick, sign = null) {
   return el("button", {
     type: "button", class: "quiet panel-button", "aria-expanded": "false", "aria-controls": "panel",
     "data-panel": id, "data-word-tip": "", onclick,
-  }, sign || icon({ reference: "book", settings: "settings" }[id]), el("span", { class: "bar-word" }, wordOf(id)));
+  }, sign || icon({ canvas: "canvas", reference: "book", settings: "settings" }[id]), el("span", { class: "bar-word" }, wordOf(id)));
 }
 
 export function sidePanel({ own = {}, language, insert }) {
@@ -36,9 +37,10 @@ export function sidePanel({ own = {}, language, insert }) {
   };
   let active = Object.keys(parts)[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
+  const putAway = new Set();   // the parts the reader has shut, or left to watch Python's
 
   const aside = el("aside", { class: "panel", id: "panel", hidden: "", tabindex: "-1" });
-  const handle = draggableEdge(aside, { side: "left", setting: "panelWidth", least: 256, most: 0.6, label: "Panel width", tip: "Drag to change the panel's width" });
+  const handle = draggableEdge(aside, { side: "left", setting: () => (active === "canvas" ? "canvasWidth" : "panelWidth"), least: 256, most: 0.6, label: "Panel width", tip: "Drag to change the panel's width" });
   const shows = (id) => !aside.hidden && active === id;
 
   // A button for each part. The one whose part is open stays pressed;
@@ -46,14 +48,26 @@ export function sidePanel({ own = {}, language, insert }) {
   const buttons = Object.fromEntries(Object.keys(parts).map((id) => [id, panelButton(id, () => press(id), own[id]?.sign)]));
 
   function setOpen(on) {
+    if (!on) putAway.add(active);
     aside.hidden = !on;
+    for (const edge of [aside, handle]) edge.dataset.part = active;
     handle.hidden = !on;
     showPressed();
     draw();
   }
   function open(id) {
+    // Something is looked up in the Reference and Settings, and then left. The
+    // names and the shell are watched while code runs.
+    if (!aside.hidden && active !== id && id === "python") putAway.add(active);
+    putAway.delete(id);
     active = id;
     setOpen(true);
+  }
+  // Opened by what the student's code does, as Python's turtle opens a window.
+  // The keyboard stays where it is; and a part they have put away stays away,
+  // as it does on a narrow window, where the panel would cover the code.
+  function offer(id) {
+    if (!resting && !shows(id) && !putAway.has(id) && !matchMedia("(max-width: 60rem)").matches) open(id);
   }
   // Opened by its button: the panel comes after every cell in the Tab order,
   // so the keyboard is taken there.
@@ -99,7 +113,7 @@ export function sidePanel({ own = {}, language, insert }) {
   }
 
   return {
-    aside, handle, buttons, open,
+    aside, handle, buttons, open, offer,
     // The page no longer has this part.
     drop(id) {
       if (shows(id)) setOpen(false);

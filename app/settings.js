@@ -32,6 +32,7 @@ const DEFAULTS = {
   webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
   columnWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
   panelWidth: null,    // and the panel's
+  canvasWidth: null,   // and the panel's while it shows the canvas, which wants more room
   shellHeight: null,   // and the shell's height in it
   yourName: "",           // put at the front of files handed in: Sam Okafor - Week 3 - Lab.zip
   downloadForm: null,       // the form last chosen in Download or share, chosen first next time
@@ -74,6 +75,7 @@ function lookOf(s) {
     "--columns": String(s.columns),
     "--column-width": s.columnWidth ? `${s.columnWidth}px` : null,
     "--panel-width": s.panelWidth ? `${s.panelWidth}px` : null,
+    "--canvas-width": s.canvasWidth ? `${s.canvasWidth}px` : null,
     "--shell-height": s.shellHeight ? `${s.shellHeight}px` : null,
   };
 }

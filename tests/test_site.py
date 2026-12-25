@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from conftest import ROOT
+from conftest import KEPT, ROOT
 from playwright.sync_api import expect
 
 
@@ -39,6 +39,16 @@ def test_every_address_outside_dewcode_is_named_in_config_only():
         text = path.read_text()
         for host in ("github.com/deweydex", "deweydex.github.io", "cdn.jsdelivr.net"):
             assert host not in text, f"{path.name} names {host}; put it in app/config.js"
+
+
+def test_no_file_has_a_name_that_blockers_stop():
+    """dewcode doesn't start without all of its files, and a blocker of adverts
+    or trackers stops a file for its name alone. Pausing the blocker on dewcode
+    may not help: the service worker does the fetching, and it is in no tab.
+    These are the kinds of name that lists such as EasyPrivacy stop, not all of them."""
+    stopped = re.compile(r"page-?views?\b|page-?track|track(er|ing)\b|analytics|telemetry|beacon|fingerprint|adverts?\b|\bads?\b|popup|popunder", re.I)
+    assert stopped.search("app/pageview.js")
+    assert [name for name in KEPT if stopped.search(name)] == []
 
 
 def test_teach_with_dewcode_says_what_the_code_does():
