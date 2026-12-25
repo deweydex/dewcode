@@ -1,4 +1,4 @@
-// Find: one field in the bar, opened from anywhere with Ctrl K (⌘K on a
+// Find: one field, by the title or in the bar (app/pagetop.js), opened from anywhere with Ctrl K (⌘K on a
 // Mac). It finds the student's notebooks, folders and files, each with its
 // folder written as a path; the headings and lines of their notebooks; the
 // examples; settings; the Reference's topics; the Tour's sections; what is in Recently
@@ -105,7 +105,7 @@ export function findView({ column, current, go, examples = [] }) {
     type: "text", class: "find-input", role: "combobox", "aria-expanded": "false", "aria-controls": "find-results", "aria-autocomplete": "list",
     "aria-label": "Find a notebook, file, heading or setting", placeholder: "Find", autocomplete: "off", spellcheck: "false",
   });
-  const opener = el("button", { type: "button", class: "quiet find-opener", "aria-label": "Find", "data-tip": "Find", "data-key": KEY }, icon("search"));
+  const opener = el("button", { type: "button", class: "quiet find-opener", "aria-label": "Find", "data-tip": "Find", "data-key": KEY }, icon("search"), el("span", { class: "find-word" }, "Find"));
   const list = el("div", { class: "find-results", id: "find-results", role: "listbox", "aria-label": "Results", hidden: "" });
   const said = el("p", { class: "find-said", "aria-live": "polite" });
   const root = el("div", { class: "find", role: "search" }, opener, el("span", { class: "find-box" }, icon("search"), input, el("kbd", { class: "find-key", "aria-hidden": "true" }, KEY)), list, said);

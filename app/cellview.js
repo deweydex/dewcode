@@ -173,7 +173,9 @@ export function runState(cell, root, { tip, clear, numbered = true }) {
     said.className = `run-state ${state}`;
     root.dataset.state = state;
     root.classList.toggle("failed", cell.ok === false);
+    const cleared = document.activeElement === clearButton;
     clearButton.hidden = !(cell.outputs?.length || cell.count);
+    if (cleared && clearButton.hidden) root.querySelector(".run-button").focus();   // Clear has gone, and the keyboard was on it
     if (!number) return;
     number.textContent = cell.count ? `[${cell.count}]` : "";
     number.classList.toggle("stale", !!cell.stale);

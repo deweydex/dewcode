@@ -87,7 +87,7 @@ def restart_python(page):
 
 def settings_button(page):
     """Settings, at the bar's right end."""
-    return page.locator(".bar-settings").get_by_role("button", name="Settings")
+    return page.locator(".bar-panel").get_by_role("button", name="Settings")
 
 
 def open_settings(page):

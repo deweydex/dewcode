@@ -363,6 +363,9 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     add_cell(page, "python", "x = 1")
     page.wait_for_selector(".saved-note:text('Saved in this browser')")
     open_file(page, "a.txt")
+    # The way back is beside the folder's path, and not over it.
+    back, path = page.locator(".bar-back").bounding_box(), page.locator(".nb-where:visible code").bounding_box()
+    assert back["x"] + back["width"] <= path["x"] and abs(back["y"] - path["y"]) < 12
     page.get_by_role("button", name="More for this file").click()
     page.get_by_role("menuitem", name="Delete").click()
     expect(page.locator(".nb-name:visible")).to_have_value("Lab")

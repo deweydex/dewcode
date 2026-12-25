@@ -247,7 +247,7 @@ def test_every_font_loads_and_keeps_the_bar_on_screen(page):
     add_cell(page, "text", "# A heading long enough to reach the kind at the top right of its cell")
     page.keyboard.press("Escape")
     fonts = {"lexend": "Lexend", "dyslexic": "OpenDyslexic", "atkinson": "Atkinson Next", "serif": "Literata"}
-    page.locator(".bar-settings button").click()
+    page.locator(".bar-panel [data-panel=settings]").click()
     for value, family in fonts.items():
         page.get_by_label("Font", exact=True).select_option(value)
         assert page.evaluate("f => document.fonts.load(`700 20px '${f}'`).then(l => l.length)", family) == 1, family
