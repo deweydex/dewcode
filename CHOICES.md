@@ -46,6 +46,11 @@ keys, clicks and timers most of all. Each cell starts a new drawing, as it does 
 new chart, so a cell run twice draws once. *What would change it:* a turtle in
 Pyodide, or a class that wants to write games with it.
 
+**One of the turtle's steps is one px, until a drawing has no room.** That is so in
+a window of Python's, and a student who doubles a number sees twice the size.
+Every drawing used to be made to fit, and a square of 400 steps looked the same as
+one of 800. The squares behind it count the steps, and can be put away.
+
 **Jupyter's file format, and a real page for Web cells.** A notebook opens in
 Jupyter, Colab and VS Code, and a Web cell can become ordinary files.
 

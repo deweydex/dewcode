@@ -199,7 +199,8 @@ class Turtle:
     def _go(self, x, y, **more):
         self._join()
         was, self._at = self._at, (float(x), float(y))
-        ms = self._ms(math.dist(was, self._at) / (3 * 1.1 ** self._speed * self._speed)) if self._speed else 0
+        across, up = canvas.now.scales
+        ms = self._ms(math.hypot((self._at[0] - was[0]) * across, (self._at[1] - was[1]) * up) / (3 * 1.1 ** self._speed * self._speed)) if self._speed else 0
         if self._down:
             self._add("line", **{"from": was, "to": self._at}, colour=self._css(self._pen), width=self._width, ms=ms, **more)
         else:
@@ -217,8 +218,10 @@ class Turtle:
     def _points(self):
         """The turtle's shape, where it now is."""
         wide, long, _ = self._stretch
-        c, s = math.cos(math.radians(self._facing)), math.sin(math.radians(self._facing))
-        return [(self._at[0] + x * long * c - y * wide * s, self._at[1] + x * long * s + y * wide * c) for x, y in _SHAPES[self._shape]]
+        across, up = canvas.now.scales   # it is as large as ever, whatever numbers the canvas goes from and to
+        turn = math.radians(canvas.facing(self._facing, (across, up)))
+        c, s = math.cos(turn), math.sin(turn)
+        return [(self._at[0] + (x * long * c - y * wide * s) / across, self._at[1] + (x * long * s + y * wide * c) / up) for x, y in _SHAPES[self._shape]]
 
     def _walk(self, distance, **more):
         turn = math.radians(self._facing)
@@ -419,11 +422,12 @@ class Turtle:
         size = abs(points) * 4 / 3   # a font's size is given in points, and there are 96 px to an inch
         lines = str(arg).split("\n")
         wide = [round(0.55 * size * len(line), 1) for line in lines]
+        across, up = canvas.now.scales
         for n, line in enumerate(reversed(lines)):
-            self._add("write", at=(self._at[0], self._at[1] + size * (0.22 + 1.15 * n)), words=line, align=align.lower(), wide=wide[-1 - n],
+            self._add("write", at=(self._at[0], self._at[1] + size * (0.22 + 1.15 * n) / up), words=line, align=align.lower(), wide=wide[-1 - n],
                       font=str(name), size=size, bold="bold" in kind, italic="italic" in kind, colour=self._css(self._pen))
         if move:
-            self._go(self._at[0] + max(wide) * {"left": 1, "center": 0.5, "right": 0}[align.lower()], self._at[1])
+            self._go(self._at[0] + max(wide) * {"left": 1, "center": 0.5, "right": 0}[align.lower()] / across, self._at[1])
 
     def clear(self):
         """Rub out what this turtle has drawn."""
@@ -521,13 +525,28 @@ class _Screen:
             self._most = cmode
 
     def mode(self, mode=None):
-        """"standard", or "logo", where a turtle starts facing up and angles go to the right."""
+        """"standard"; "logo", where a turtle starts facing up and angles go to the right; or "world", for setworldcoordinates()."""
         if mode is None:
-            return self._mode
-        if mode.lower() not in ("standard", "logo"):
-            raise TurtleGraphicsError(f"dewcode's turtle has no mode named {mode}")
-        self._mode = mode.lower()
+            return "world" if canvas.now.world else self._mode
+        if mode.lower() not in ("standard", "logo", "world"):
+            raise TurtleGraphicsError(f"No turtle-graphics-mode {mode}")
+        if mode.lower() == "world":
+            self._mode = "standard"   # as far as angles go
+            wide, high = self.window_width() / 2, self.window_height() / 2
+            canvas.now.show_world((-wide, -high, wide, high))
+        else:
+            self._mode = mode.lower()
+            if canvas.now.world:
+                canvas.now.show_world(None)
         self.resetscreen()
+
+    def setworldcoordinates(self, llx, lly, urx, ury):
+        """Choose the numbers the canvas goes from and to: left, bottom, right, top."""
+        if llx == urx or lly == ury:
+            raise TurtleGraphicsError("The canvas has to go from one number to another, across and up")
+        if not canvas.now.world:
+            self.mode("world")
+        canvas.now.show_world((llx, lly, urx, ury))
 
     def setup(self, width=0.5, height=0.75, startx=None, starty=None):
         """How large the canvas is, in the turtle's steps."""
@@ -546,11 +565,11 @@ class _Screen:
 
     def window_width(self):
         """How wide the canvas is."""
-        return canvas.now.window[0] if canvas.now.window else 960
+        return canvas.now.window[0] if canvas.now.window else canvas.SIDE
 
     def window_height(self):
         """How high the canvas is."""
-        return canvas.now.window[1] if canvas.now.window else 810
+        return canvas.now.window[1] if canvas.now.window else canvas.SIDE
 
     def title(self, titlestring):
         """The drawing's name, which a screen reader says."""
@@ -644,7 +663,7 @@ _LEFT_OUT = {
     **dict.fromkeys(("addshape", "register_shape", "getshapes", "begin_poly", "end_poly", "get_poly", "get_shapepoly", "Shape"), "The shapes here are turtle, arrow, circle, square, triangle and classic."),
     **dict.fromkeys(("tilt", "tiltangle", "shearfactor", "shapetransform", "resizemode"), "shapesize() makes the turtle larger or smaller."),
     **dict.fromkeys(("pen",), "Use pencolor(), pensize(), penup() and pendown()."),
-    **dict.fromkeys(("bgpic", "setworldcoordinates", "getcanvas"), "There is a canvas here, and no window."),
+    **dict.fromkeys(("bgpic", "getcanvas"), "There is a canvas here, and no window."),
 }
 
 

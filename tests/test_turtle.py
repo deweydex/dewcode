@@ -85,6 +85,27 @@ def test_it_goes_where_pythons_turtle_goes(ours, pythons, mode):
         canvas.begin()
 
 
+def test_its_shape_is_where_pythons_would_be_whatever_the_canvas_goes_from_and_to(ours, pythons):
+    for world in ((-1, -1, 1, 1), (0, -1, 360, 1), (0, 600, 800, 0), (-5, 0, 5, 40)):
+        ours.setworldcoordinates(*world)
+        assert ours.mode() == "world"
+        t = ours.Turtle("turtle")
+        t.goto(0.5, 0.25)
+        for heading in (0, 30, 90, 200, 315):
+            t.setheading(heading)
+            across, up = canvas.now.scales
+            turn = math.radians(heading)
+            screen = types.SimpleNamespace(xscale=across, yscale=up)
+            theirs = types.SimpleNamespace(screen=screen, _position=(0.5, 0.25), _orient=(math.cos(turn), math.sin(turn)))
+            # Python's own shapes face up, and ours along.
+            shape = [(-y, x) for x, y in ours._SHAPES["turtle"]]
+            for mine, his in zip(t._points(), pythons.RawTurtle._polytrafo(theirs, shape), strict=True):
+                assert mine == pytest.approx(his)
+        ours.mode("standard")
+    with pytest.raises(ours.TurtleGraphicsError, match="from one number to another"):
+        ours.setworldcoordinates(0, 0, 0, 5)
+
+
 def test_every_name_of_pythons_turtle_is_here_or_says_why_not(ours, pythons):
     window = {"ScrolledCanvas", "TurtleScreen", "RawTurtle", "RawPen", "write_docstringdict"}   # for making a window with tkinter
     assert set(pythons.__all__) - window <= set(ours.__all__)
@@ -214,6 +235,22 @@ def test_the_picture_is_as_large_as_the_drawing_or_the_size_asked_for(py):   # n
     assert size("setup(400, 200)\nforward(3000)") == ([360, 180], "-200 -100 400 200")
     assert size("bgcolor('navy')\ntitle('Night')\ndot(100)")[0] == [124, 124]
     assert py.shown[0]["text/plain"].startswith("Night. ") and 'fill="navy"' in py.shown[0]["image/svg+xml"]
+
+
+def test_the_code_chooses_the_numbers_the_canvas_goes_from_and_to(py):   # noqa: F811
+    py.run("from turtle import *\nforward(100)\nsetworldcoordinates(0, -1, 360, 1)\npensize(3)\ngoto(180, 1)\ngoto(360, 0)\ndot(8)\nsaid = mode(), position()")
+    svg, words = picture(py)
+    assert words == "A turtle drawing: 2 lines, 1 dot", "what was there before is rubbed out, as in Python's"
+    assert svg.get("viewBox") == "0 -350 700 700" and [svg.get("width"), svg.get("height")] == ["360", "360"]
+    line, dot = inside(svg, "path")[0], inside(svg, "circle")[0]
+    assert line.get("d") == "M0 0L350 -350L700 0" and line.get("stroke-width") == "3" and dot.get("r") == "4"
+    assert runtime.user_ns["said"] == ("world", (360, 0))
+    # Asked again, what is drawn already is seen from there too, and nothing is rubbed out.
+    py.run("from turtle import *\nsetworldcoordinates(-10, -10, 10, 10)\nforward(5)\nsetworldcoordinates(0, 0, 10, 10)")
+    assert inside(picture(py)[0], "path")[0].get("d") == "M0 0L350 0"
+    # The next drawing goes by steps again.
+    py.run("from turtle import *\nforward(5)\nsaid = mode()")
+    assert inside(picture(py)[0], "path")[0].get("d") == "M0 0L5 0" and runtime.user_ns["said"] == "standard"
 
 
 def test_the_pace_is_the_students_once_they_say(py):   # noqa: F811

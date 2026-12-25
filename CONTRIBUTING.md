@@ -70,6 +70,7 @@ The code uses the words on the screen. To find the code behind something, search
 | the column | My work, on the left |
 | the panel | the Canvas, Python (its state, the names and the shell), Reference and Settings, on the right |
 | the canvas | where a turtle draws, in the panel. The finished picture goes under the cell too, and is what the notebook keeps |
+| the squares | the lines and numbers behind a drawing on the canvas, which count the turtle's steps |
 | the intro | what the mark opens, above the page: on a first visit, some Python to try and what it draws; after that, a line of links |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 | the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |
