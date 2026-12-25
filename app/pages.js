@@ -11,7 +11,6 @@ import { LINKS, PYODIDE_URL } from "./config.js";
 import { installed } from "./offline.js";
 
 export const PAGES = [
-  { id: "features", name: "What dewcode can do" },
   { id: "reference", name: "Reference" },
   { id: "teach", name: "Teach with dewcode" },
   { id: "about", name: "About dewcode" },

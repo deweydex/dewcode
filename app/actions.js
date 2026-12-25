@@ -154,8 +154,6 @@ const ACTIONS = [
     also: "search look for command palette" },
   { id: "feedback", word: "Give feedback", owner: "help", where: "The foot of the column", place: { control: "feedback" },
     also: "bug report problem suggest github issue" },
-  { id: "features", word: "What dewcode can do", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },
-    also: "features what can it do demo video clips gifs walkthrough showcase" },
   { id: "teach", word: "Teach with dewcode", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },
     also: "teacher school class network allow firewall hand in shared computers it department" },
   { id: "about", word: "About dewcode", owner: "help", where: "Help, at the foot of the column", place: { menu: "help", group: 2 },

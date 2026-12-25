@@ -1,35 +1,32 @@
-"""Record the short clips on dewcode's features page (#/features), from the
-real app, so they can be made again whenever its look or its words change:
+"""Record the four short films on Teach with dewcode (#/teach), from the real
+app, so they can be made again whenever its look or its words change:
 
     DEWCODE_PYODIDE_DIR=/path/to/pyodide python tools/record_clips.py
-    ... python tools/record_clips.py plots find      some of them
+    ... python tools/record_clips.py share errors    some of them
     ... python tools/record_clips.py --sheet out/    also a PNG of each clip's
                                                      frames, to look over at once
 
 It needs what the browser tests need (Playwright, its Chromium, a local
 Pyodide; without one Python comes from the network) and ffmpeg. Each clip
-becomes three files in clips/: name.webm, name.mp4 for a browser that can't
-play the first, and name.webp, the still that shows until it plays. (A GIF of
-one clip came to 182 KB, where the .webm is 38.) Nothing
-else has to be updated: the page (app/features.js) names its clips by id, and
-a test checks that the files are there and under budget. Look at the sheets
-before you commit.
+becomes two files in clips/: name.webm, and name.webp, the still that shows
+until it plays. The page, a template in index.html, names them. Look at the
+sheets before you commit.
 
 How it works. A clip is a stop-motion film: the script moves the pointer or
 presses a key, photographs the page, and says how long the picture stays. So
 waiting for Python to start isn't in the film, a slow computer makes the same
 film as a fast one, and two recordings differ only where a reader wouldn't
-look, such as 8 ms or 9 ms beside Run. The pointer and the keys pressed are
-drawn on the page, above everything, because a headless browser has no pointer
-of its own to photograph.
+look, such as the time beside Run. The pointer and the keys pressed are drawn
+on the page, above everything, because a headless browser has no pointer of
+its own to photograph.
 
-Adding a clip: write a function below under @clip("its-id"), with the id its
-entry has in app/features.js. Set the scene first (that part isn't filmed),
-then `take = film(page, ...)`, then act through take: click, type, press,
-drag, look. take.still() keeps the picture just taken as the still, so choose
-the one that explains the most. Keep to 4 to 8 seconds; the script says how
-long each came out. Find controls by the name a screen reader hears, as the
-tests do, so that a clip breaks only when what it shows has gone.
+Adding a clip: write a function below under @clip("its-name"). Set the scene
+first (that part isn't filmed), then `take = film(page, ...)`, then act through
+take: click, type, press, drag, look. take.still() keeps the picture just taken
+as the still, so choose the one that explains the most. Keep to 4 to 8 seconds;
+the script says how long each came out. Find controls by the name a screen
+reader hears, as the tests do, so that a clip breaks only when what it shows
+has gone.
 """
 
 from __future__ import annotations
@@ -52,9 +49,9 @@ from helpers import wait_for_notebook  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT = ROOT / "clips"
-WINDOW = (1180, 760)      # the browser window, wide enough for the column and the panel
-FRAME = (700, 440)        # what a clip shows of it, in CSS pixels: about the size the page shows it at
-SHARP = 1.5               # pixels in the film per CSS pixel, so text stays clear on a sharp screen
+WINDOW = (1280, 800)      # the browser window, wide enough for the column and the panel
+FRAME = (880, 552)        # what a clip shows of it, in CSS pixels: a whole cell, or a whole window of dewcode's
+SHARP = 1.25              # pixels in the film per CSS pixel, so text stays clear on a sharp screen
 RATE = 20                 # frames a second, while something moves
 # Narrower cells (a setting any reader has) fit a whole cell in the frame.
 SETTINGS = {"columns": 60}
@@ -143,17 +140,15 @@ class Take:
         box = target.bounding_box()
         return (box["x"] + (box["width"] / 2 if dx is None else dx), box["y"] + (box["height"] / 2 if dy is None else dy))
 
-    def move(self, target, seconds=0.5, dx=None, dy=None, each=None):
+    def move(self, target, seconds=0.5, dx=None, dy=None):
         """Bring the pointer to a control, or a place, as a hand would:
-        quickly, then slowing. each() is called at every step."""
+        quickly, then slowing."""
         start, end = self.pointer, self.at(target, dx, dy)
         steps = max(1, round(seconds * RATE))
         for i in range(1, steps + 1):
             ease = 1 - (1 - i / steps) ** 3
             self.pointer = (start[0] + (end[0] - start[0]) * ease, start[1] + (end[1] - start[1]) * ease)
             self.page.mouse.move(*self.pointer)
-            if each:
-                each()
             self.look()
 
     def press_down(self):
@@ -184,12 +179,11 @@ class Take:
             self.look(1 / rate)
         self.pictures[-1][1] += then
 
-    def press(self, keys, then=0.4, wait=None, times=1):
+    def press(self, keys, then=0.4, wait=None):
         """Press a key, or keys held together, and show them as keycaps."""
         self.pressed = keys.replace("ControlOrMeta", "Ctrl").replace("Arrow", "").split("+")
         self.look(0.35)
-        for _ in range(times):
-            self.page.keyboard.press(keys)
+        self.page.keyboard.press(keys)
         self.settle(wait)
         self.look(0.35)
         self.pressed = None
@@ -243,9 +237,6 @@ SEED = """async (tree) => {
 
 
 FILMS = "title,year,rating\nSong of the Sea,2014,8.0\nWolfwalkers,2020,8.0\nThe Breadwinner,2017,7.7\nThe Secret of Kells,2009,7.6\n"
-FILMS_SQL = """CREATE TABLE films (title TEXT, year INTEGER, rating REAL);
-INSERT INTO films VALUES ('Song of the Sea', 2014, 8.0), ('Wolfwalkers', 2020, 8.0),
-  ('The Breadwinner', 2017, 7.7), ('The Secret of Kells', 2009, 7.6);"""
 
 
 def folder(name, inside=None):
@@ -264,14 +255,14 @@ def open_work(page, *tree, python=True):
     """Put these in My work, in order (a folder before what it holds), and
     open the last, a notebook."""
     page.goto("#/tour")
-    page.wait_for_selector(".cell")
+    page.wait_for_selector(".cell:visible")
     made = page.evaluate(SEED, list(tree))
     last = tree[-1]
     page.goto(f"#/n/{made['/'.join(p for p in (last['in'], last['name']) if p)]}")
     wait_for_notebook(page)
-    page.wait_for_selector(".cell")
+    page.wait_for_selector(".cell:visible")
     if python:
-        page.wait_for_selector(".python-chip .status-dot[data-state=ready]", timeout=180_000)
+        page.wait_for_selector(".bar .status-dot[data-state=ready]", timeout=180_000)
 
 
 def fold_column(page):
@@ -280,7 +271,7 @@ def fold_column(page):
 
 
 def cell(page, n):
-    return page.locator(".cell").nth(n)
+    return page.locator(".cell:visible").nth(n)
 
 
 def caret_at_end(page, c):
@@ -296,13 +287,6 @@ def ran(page, c):
         page.wait_for_function("([el, b]) => { const t = el.querySelector('.cell-count').textContent; return t && t !== b; }", arg=[c.element_handle(), before], timeout=120_000)
         page.wait_for_timeout(150)
     return wait
-
-
-def idle(page):
-    """Until Python has nothing left to do, a control's change included."""
-    page.wait_for_timeout(120)
-    page.wait_for_selector(".python-chip .status-dot[data-state=ready]", timeout=60_000)
-    page.wait_for_timeout(120)
 
 
 def word(c, text):
@@ -327,84 +311,6 @@ def corner(target, left=56, top=16):
 
 # ---------------------------------------------------------------- the clips
 
-# Write code and run it
-
-
-@clip("run")
-def run_a_cell(page):
-    open_work(page, notebook("First steps", ["python", 'name = "Aoife"\n']))
-    fold_column(page)
-    caret_at_end(page, cell(page, 0))
-    take = film(page, *corner(page.locator(".nb-name"), left=44, top=44))
-    take.look(0.5)
-    take.type('print("Hello,", name)')
-    take.press("Shift+Enter", wait=ran(page, cell(page, 0)), then=2)
-    take.still()
-    return take
-
-
-@clip("input")
-def answer_a_question(page):
-    open_work(page, notebook("Ages", ["python", 'name = input("What is your name? ")\nage = int(input("How old are you? "))\nprint(name, "will be", age + 10, "in ten years.")']))
-    fold_column(page)
-    c = cell(page, 0)
-    caret_at_end(page, c)
-    box = c.locator(".output input")
-    take = film(page, *corner(c, left=20, top=40))
-    take.look(0.6)
-    take.click(c.locator(".run-button"), wait=lambda: box.wait_for(timeout=60_000), then=0.5)
-    take.type("Niamh", rate=9)
-    take.press("Enter", wait=lambda: page.wait_for_timeout(400), then=0.2)
-    take.type("16", rate=6)
-    take.still()
-    take.press("Enter", wait=ran(page, c), then=1.8)
-    return take
-
-
-@clip("file")
-def run_a_python_file(page):
-    open_work(page, file("times.py", "times = [71, 93, 103, 94]\n\nfor time in times:\n    if time > 90:\n        print(time, 'minutes')\n"), notebook("Lab", ["python", "1"]), python=False)
-    page.get_by_role("tree").get_by_text("times.py").click()
-    page.locator(".file-cell").wait_for()
-    page.reload()   # by itself, with no notebook behind it
-    page.locator(".file-cell").wait_for()
-    fold_column(page)
-    page.locator(".file-cell .cm-content").click()   # Python starts
-    idle(page)
-    shell = page.locator(".program .py-shell")
-    take = film(page, *corner(page.locator(".file-page .nb-name"), left=44, top=44))
-    take.look(1)
-    take.click(page.locator(".file-cell .run-button"), wait=lambda: (page.locator(".file-cell .output .stream").wait_for(), idle(page)), then=0.3)
-    take.pan(y=take.y + 190, seconds=0.5)
-    take.look(1)
-    take.click(shell.locator(".cm-content"), then=0.2)
-    take.type("max(times)")
-    take.press("Enter", wait=lambda: shell.locator(".output .result").wait_for(), then=2)
-    take.still()
-    return take
-
-
-@clip("suggest")
-def take_a_suggestion(page):
-    open_work(page, folder("Week 3"), file("films.csv", FILMS, "Week 3"), notebook("Lab", ["python", "import pandas as pd\n"], inside="Week 3"))
-    fold_column(page)
-    c = cell(page, 0)
-    caret_at_end(page, c)
-    offered = page.locator(".cm-tooltip-autocomplete")
-    take = film(page, *corner(page.locator(".nb-name"), left=44, top=44))
-    take.look(0.4)
-    take.type('films = pd.read_csv("f', then=0)
-    offered.wait_for()
-    take.look(0.9)
-    take.still()
-    take.press("Enter", then=0.3)
-    page.keyboard.press("End")
-    take.type("\nfilms", rate=12, then=0)
-    page.keyboard.press("Escape")
-    take.press("Shift+Enter", wait=ran(page, c), then=1.6)
-    return take
-
-
 @clip("errors")
 def put_an_error_right(page):
     open_work(page, notebook("Area", ["python", "length = 12\nwidth = 4\nprint(lenght * width)"]))
@@ -420,206 +326,6 @@ def put_an_error_right(page):
     take.look(0.3)
     take.type("length", rate=11)
     take.press("Shift+Enter", wait=ran(page, c), then=1.4)
-    return take
-
-
-# See what your code makes
-
-
-@clip("plots")
-def draw_a_chart(page):
-    open_work(page, notebook("Rain", ["python", 'import matplotlib.pyplot as plt\nrain = [131, 98, 97, 75, 82, 80]\nplt.figure(figsize=(6, 2.4))\nplt.bar(["Jan", "Feb", "Mar", "Apr", "May", "Jun"], rain)\nplt.title("Rain in Cork, in mm");']))
-    fold_column(page)
-    c = cell(page, 0)
-    caret_at_end(page, c)
-    take = film(page, *corner(c, left=20, top=12))
-    take.look(0.9)
-    take.click(c.locator(".run-button"), wait=ran(page, c), then=0.6)
-    take.move((take.x + 640, take.y + 100), 0.5)
-    take.look(2)
-    take.still()
-    return take
-
-
-@clip("slider")
-def move_a_slider(page):
-    code = ("from ipywidgets import interact\nimport matplotlib.pyplot as plt, numpy as np\nx = np.linspace(0, 10, 300)\n\n@interact(waves=(1, 8))\n"
-            "def draw(waves=2):\n    plt.figure(figsize=(6, 1.9))\n    plt.plot(x, np.sin(x * waves))")
-    open_work(page, notebook("Waves", ["python", code]))
-    fold_column(page)
-    c = cell(page, 0)
-    caret_at_end(page, c)
-    wait = ran(page, c)
-    c.locator(".run-button").click()
-    wait()
-    slider = c.get_by_role("slider")
-    take = film(page, *corner(c, left=20, top=8))
-    take.look(0.7)
-    box = slider.bounding_box()
-
-    def spot(value):
-        return box["x"] + 8 + (box["width"] - 16) * (value - 1) / 7, box["y"] + box["height"] / 2
-    take.move(spot(2))
-    take.press_down()
-    for value in (3, 4, 5, 6, 7, 5, 4):
-        take.move(spot(value), 0.2)
-        idle(page)
-        take.look(0.3)
-        if value == 5 and not take.keep:
-            take.still()
-    take.let_go()
-    take.look(1)
-    return take
-
-
-@clip("variables")
-def see_the_names(page):
-    open_work(page, notebook("Marks", ["python", 'marks = {"Aoife": 72, "Cian": 58}\ntop = max(marks.values())'], ["python", 'marks["Sam"] = 81\ntop = max(marks.values())']))
-    fold_column(page)
-    # A window as narrow as the frame, so that the code and the panel are both whole in it.
-    page.set_viewport_size({"width": FRAME[0], "height": WINDOW[1]})
-    page.add_style_tag(content=".small-screen-note { display: none !important } .panel { width: 17rem !important }")
-    first, second = cell(page, 0), cell(page, 1)
-    wait = ran(page, first)
-    first.locator(".run-button").click()
-    wait()
-    caret_at_end(page, second)
-    take = film(page, 0, 0)
-    take.look(0.5)
-    take.click(page.get_by_role("button", name="Variables"), wait=lambda: page.locator(".panel").wait_for(), then=1)
-    take.click(second.locator(".cm-content"), then=0.2, seconds=0.4)
-    take.press("Shift+Enter", wait=ran(page, second), then=2)
-    take.still()
-    return take
-
-
-# Use more than Python
-
-
-@clip("sql")
-def ask_a_table(page):
-    open_work(page, notebook("Films", ["sql", FILMS_SQL], ["sql", ""]))
-    fold_column(page)
-    page.add_style_tag(content="main { padding-bottom: 24rem }")   # so the second cell can go to the top, with room for its answer
-    first, second = cell(page, 0), cell(page, 1)
-    wait = ran(page, first)
-    first.locator(".run-button").click()
-    wait()
-    second.evaluate("c => c.scrollIntoView({ block: 'start' })")   # room under it for the answer
-    caret_at_end(page, second)
-    take = film(page, *corner(second, left=20, top=40))
-    take.look(0.4)
-    take.type("SELECT title, year, rating\nFROM films\nWHERE year > 2010\nORDER BY rating DESC", rate=26)
-    page.keyboard.press("Escape")
-    take.press("Shift+Enter", wait=ran(page, second), then=2)
-    take.still()
-    return take
-
-
-@clip("web")
-def make_a_page(page):
-    open_work(page, notebook("My page", ["web", "<h1>Hello</h1>\n<p>Press the button.</p>\n<button>Press me</button>", {
-        "css": "h1 { color: teal; }", "js": 'document.querySelector("button").onclick = () => {\n  document.querySelector("p").textContent = "It works.";\n};'}]))
-    fold_column(page)
-    c = cell(page, 0)
-    c.locator(".cm-content").first.click()
-    take = film(page, *corner(c, left=20, top=40))
-    take.look(0.7)
-    take.click(c.get_by_role("tab", name="CSS"), then=0.4)
-    take.move(word(c, "teal"), 0.4)
-    page.mouse.dblclick(*take.pointer)
-    take.look(0.2)
-    take.type("crimson", rate=14)
-    page.keyboard.press("Escape")
-    take.press("Shift+Enter", wait=lambda: c.frame_locator("iframe").get_by_role("button").wait_for(), then=0.5)
-    take.click(c.frame_locator("iframe").get_by_role("button"), then=1.6)
-    take.still()
-    return take
-
-
-@clip("notes")
-def write_notes(page):
-    open_work(page, notebook("Circles", ["text", ""]), python=False)
-    fold_column(page)
-    c = cell(page, 0)
-    if not c.locator(".cm-content").is_visible():
-        c.locator(".text-toggle").click()
-    c.locator(".cm-content").click()
-    take = film(page, *corner(page.locator(".nb-name"), left=44, top=44))
-    take.look(0.4)
-    take.type("## Question 1\nThe area of a circle is $A = \\pi r^2$, so doubling **r** makes it four times as big.", rate=30)
-    take.click(c.locator(".text-toggle"), wait=lambda: c.locator(".katex").first.wait_for(), then=0.3)
-    take.move((take.x + 600, take.y + 360), 0.4)
-    take.look(2)
-    take.still()
-    return take
-
-
-# Find your way
-
-
-@clip("reference")
-def look_something_up(page):
-    open_work(page, notebook("Practice", ["python", "\n"]))
-    fold_column(page)
-    c = cell(page, 0)
-    c.locator(".cm-content").click()
-    take = film(page, WINDOW[0] - FRAME[0], 0)
-    take.look(0.3)
-    take.click(page.locator(".bar").get_by_role("button", name="Reference"), wait=lambda: page.locator(".ref-entry").first.wait_for(), then=0.3)
-    take.click(page.locator(".panel .ref-search"), then=0.1, seconds=0.4)
-    take.type("for", rate=8)
-    entry = page.locator(".panel .ref-entry:visible").first
-    if entry.get_attribute("open") is None:
-        take.click(entry.locator("summary"), then=0.8, seconds=0.4)
-    take.still()
-    take.click(entry.get_by_role("button", name="Insert this example"), then=0.2, seconds=0.4)
-    take.pan(x=corner(c, left=20)[0])
-    take.look(1.6)
-    return take
-
-
-@clip("find")
-def find_by_typing(page):
-    open_work(page, folder("Week 3"), file("films.csv", FILMS, "Week 3"), notebook("Lab", ["text", "# Films\nUpload your own list, then sort it."], ["python", "print('films')"], inside="Week 3"))
-    take = film(page, 160, 0)   # where the whole search box fits
-    take.look(0.3)
-    take.press("ControlOrMeta+K", wait=lambda: page.locator(".find-results").wait_for(), then=0.3)
-    take.type("upload", rate=9, then=1.2)
-    take.still()
-    take.press("Shift+Enter", wait=lambda: page.locator(".menu").wait_for(), then=0.1)
-    take.pan(x=0)
-    take.look(1.8)
-    return take
-
-
-# Keep your work in order
-
-
-@clip("folders")
-def sort_into_folders(page):
-    open_work(page, folder("Week 1"), notebook("Lab", ["text", "# Lab 1"], inside="Week 1"), file("marks.csv", "name,mark\nAoife,72\n"), notebook("Sorting", ["text", "# Sorting"], ["python", "marks = open('marks.csv').read()"]))
-    page.locator(".tree-name", has_text="Week 1").wait_for()
-    take = film(page, 0, 50)
-    take.look(0.5)
-    take.click(page.get_by_role("button", name="New notebook, folder or files"), then=0.3)
-    take.click(page.get_by_role("menuitem", name="New folder"), then=0.2, seconds=0.35)
-    page.keyboard.press("ControlOrMeta+a")
-    take.type("Week 2", rate=12)
-    take.press("Enter", then=0.2)
-    row = page.get_by_role("treeitem", name="marks.csv", exact=True).locator(".tree-name")
-    into = page.get_by_role("treeitem", name="Week 2", exact=True).locator(".tree-name").first
-    take.move(row, 0.4)
-    take.press_down()
-    take.move(into, 0.7)
-    take.look(0.3)
-    take.still()
-    take.let_go()
-    take.settle(lambda: page.wait_for_timeout(400))
-    warned = page.get_by_role("button", name="Move anyway")
-    if warned.is_visible():
-        warned.click()
-    take.look(1.6)
     return take
 
 
@@ -650,27 +356,6 @@ def open_a_handout(page):
     return take
 
 
-@clip("undo")
-def get_it_back(page):
-    open_work(page, folder("Week 1"), notebook("Lab", ["text", "# Lab 1"], inside="Week 1"), notebook("Essay notes", ["text", "# Essay notes"]), notebook("Lab 2", ["text", "# Lab 2: loops"], ["python", "for n in range(3):\n    print(n)"]), python=False)
-    row = page.get_by_role("treeitem", name="Essay notes", exact=True)
-    page.set_viewport_size({"width": 1040, "height": WINDOW[1]})   # so that the message, in the middle, is whole in the frame
-    take = film(page, 0, WINDOW[1] - FRAME[1])
-    take.pan(y=60, seconds=0.05)
-    take.pictures.clear()
-    take.look(0.5)
-    take.move(row.locator(".tree-name"), 0.4)
-    take.click(row.locator(".column-more"), then=0.3, seconds=0.2)
-    take.click(page.get_by_role("menuitem", name="Delete", exact=True), wait=lambda: page.locator(".toast").wait_for(), then=0.8)
-    take.pan(y=WINDOW[1] - FRAME[1], seconds=0.4)
-    take.look(0.6)
-    take.still()
-    take.click(page.locator(".toast").get_by_role("button", name="Undo"), then=0.3)
-    take.pan(y=60, seconds=0.4)
-    take.look(1.4)
-    return take
-
-
 @clip("computer")
 def keep_in_a_folder(page):
     # The browser's own window, for choosing a folder, can't be filmed: a
@@ -695,9 +380,6 @@ def keep_in_a_folder(page):
     take.look(2)
     take.still()
     return take
-
-
-# Hand it in, or take it further
 
 
 @clip("share")
@@ -725,35 +407,6 @@ def hand_it_in(page):
     return take
 
 
-# Make it easy on your eyes
-
-
-@clip("look")
-def change_how_it_looks(page):
-    open_work(page, notebook("Reading", ["text", "## Three questions\nRead the table, then answer in a sentence each."], ["python", "for n in range(1, 4):\n    print('Question', n)"]))
-    fold_column(page)
-    run_one = cell(page, 1)
-    wait = ran(page, run_one)
-    run_one.locator(".run-button").click()
-    wait()
-    page.locator(".bar-settings").get_by_role("button", name="Settings").click()
-    panel = page.locator(".panel")
-    panel.get_by_role("group", name="Theme").wait_for()
-    take = film(page, WINDOW[0] - FRAME[0], 60)
-    take.look(0.6)
-    take.click(panel.get_by_role("group", name="Theme").get_by_role("button", name="Dark"), then=1)
-    take.still()
-    take.click(panel.get_by_role("group", name="Accent colour").get_by_role("button").nth(2), then=0.7, seconds=0.4)
-    size = panel.get_by_role("slider", name="Text size")
-    box = size.bounding_box()
-    take.move((box["x"] + 8 + (box["width"] - 16) * 0.25, box["y"] + box["height"] / 2), 0.4)
-    take.press_down()
-    take.move((box["x"] + 8 + (box["width"] - 16) * 0.55, box["y"] + box["height"] / 2), 0.4)
-    take.let_go()
-    take.look(1.4)
-    return take
-
-
 # ---------------------------------------------------------------- film to files
 
 def ffmpeg(*args):
@@ -761,21 +414,20 @@ def ffmpeg(*args):
 
 
 def develop(name, take, sheet=None):
-    """The pictures, each for as long as it stays, as two videos and a still."""
+    """The pictures, each for as long as it stays, as a video and a still."""
     reel = take.folder / "reel.txt"
     lines = [f"file '{f.name}'\nduration {s:.3f}" for f, s in take.pictures]
     lines.append(f"file '{take.pictures[-1][0].name}'")   # the last one again, or its time is lost
     reel.write_text("\n".join(lines))
     source = ["-f", "concat", "-i", reel, "-vf", f"fps={RATE},format=yuv420p", "-an"]
     ffmpeg(*source, "-c:v", "libvpx-vp9", "-crf", 36, "-b:v", 0, "-g", 600, "-row-mt", 1, "-deadline", "good", "-cpu-used", 1, OUT / f"{name}.webm")
-    ffmpeg(*source, "-c:v", "libx264", "-crf", 27, "-preset", "veryslow", "-tune", "animation", "-g", 600, "-movflags", "+faststart", OUT / f"{name}.mp4")
     ffmpeg("-i", take.pictures[take.keep][0], "-c:v", "libwebp", "-quality", 80, OUT / f"{name}.webp")
     if sheet:
         ffmpeg("-i", OUT / f"{name}.webm", "-vf", "fps=2,scale=560:-1,tile=4x5:padding=6", "-frames:v", 1, sheet / f"{name}.png")
 
 
 def main():
-    args = argparse.ArgumentParser(description="Record the clips on dewcode's features page.")
+    args = argparse.ArgumentParser(description="Record the films on Teach with dewcode.")
     args.add_argument("names", nargs="*", help=f"which clips (all, if none are named): {', '.join(CLIPS)}")
     args.add_argument("--sheet", type=Path, help="a folder for a picture of each clip's frames")
     given = args.parse_args()
@@ -824,8 +476,8 @@ def shoot(browser, url, name, sheet):
         page.folder = Path(pictures)
         take = CLIPS[name](page)
         develop(name, take, sheet)
-    sizes = [round((OUT / f"{name}{end}").stat().st_size / 1024) for end in (".webm", ".mp4", ".webp")]
-    print(f"{name}: {take.seconds:.1f} s, {len(take.pictures)} pictures; {sizes[0]} KB webm, {sizes[1]} KB mp4, {sizes[2]} KB still", flush=True)
+    sizes = [round((OUT / f"{name}{end}").stat().st_size / 1024) for end in (".webm", ".webp")]
+    print(f"{name}: {take.seconds:.1f} s, {len(take.pictures)} pictures; {sizes[0]} KB, and {sizes[1]} KB for the still", flush=True)
     context.close()
 
 

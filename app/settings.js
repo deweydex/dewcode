@@ -24,8 +24,8 @@ const DEFAULTS = {
   activeLine: true,
   runTimes: true,        // beside Run: how long the cell took
   runNumber: true,       // beside Run: the order it ran in, [3]
-  runWhen: false,        // beside Run: the time it ran
-  runWord: false,        // the word Run on every cell, not only the current one
+  runWhen: true,         // beside Run: the time it ran
+  runWord: true,         // the word Run on every cell, not only the current one
   cornerLabels: true,    // each cell's kind at its top right, not only the current cell's
   borders: "faint",      // around code: none | faint | clear | strong | highest
   kindColours: "standard", // standard | safe (colour-blind safe) | one | off
@@ -67,7 +67,7 @@ function lookOf(s) {
     "data-kinds": chosen("kindColours"),
     "data-line-numbers": s.lineNumbers ? null : "off",
     "data-web-view": chosen("webView"),
-    "data-run-word": s.runWord ? "on" : null,
+    "data-run-word": s.runWord ? null : "off",
     "data-corner-labels": s.cornerLabels ? null : "current",
     "data-run-number": s.runNumber ? null : "off",
     "--text-size": `${s.textSize}px`,

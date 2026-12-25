@@ -10,7 +10,6 @@
 //   #/tour          the Tour, a notebook of how dewcode works (changes not kept)
 //   #/share/<code>  a notebook someone shared (copied to My work when it is run or changed)
 //   #/reference     the Reference, on its own page
-//   #/features      what dewcode can do, with a clip of each thing
 //   #/teach         for a teacher, or whoever looks after a school's computers
 //   #/about         who made dewcode, where work is kept, licences
 //                   (#/about/privacy opens it at that section)
@@ -39,7 +38,6 @@ import { aboutPage } from "./about.js";
 import { provide } from "./actions.js";
 import { barPlace, putOnShow } from "./pagetop.js";
 import { panelButton } from "./panel.js";
-import { featuresPage } from "./features.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
 import { startFolder, lendBusy, whereKept } from "./folder.js";
@@ -75,8 +73,9 @@ async function fetchNotebook(path) {
 const TOUR_IN_THE_APP = [
   ["Your notebooks are kept in this browser, on this computer. Another browser or computer won't have them, and clearing this browser's data for dewcode deletes them.",
     "Your notebooks are kept on this computer, inside dewcode. Another computer won't have them, and removing dewcode from this computer may remove them."],
-  ["dewcode can be installed as an app. It opens in a window of its own and works without the internet. In Chrome and Edge it isn't a second copy: the app and this page share the same notebooks. Safari gives the app notebooks of its own, so bring yours over with **Download all**. An installed dewcode also asks the browser to keep its storage, and Safari clears a site's storage after a week away unless it's installed.",
-    "This is dewcode installed as an app: it opens in a window of its own, works without the internet, and holds on to your notebooks when the disk runs short. To install it on another computer:"],
+  ["dewcode can be installed as an app. It opens in a window of its own and works without the internet.",
+    "This is dewcode installed as an app: it opens in a window of its own, works without the internet, and holds on to your notebooks when the disk runs short. To install dewcode on another computer:"],
+  ["\n\nInstalling also helps to keep your work safe: an installed dewcode asks the browser to keep its storage, and Safari clears a site's storage after a week away unless it's installed.", ""],
   ["dewcode's Python runs inside your browser, which is why there's nothing to install.", "dewcode's Python runs inside dewcode itself, which is why there's nothing else to install."],
   ["a browser page can't open one", "dewcode can't open one"],
   ["in this browser", "on this computer"],
@@ -156,12 +155,10 @@ function renderPage(id, section, { title, lede, body, sections }) {
 // Each page's title is its name in PAGES. The Reference has Copy but not
 // Insert: Insert lives in the panel.
 const PAGE_BODIES = {
-  features: { body: () => featuresPage({ go, examples }),
-    lede: "A short, silent clip of each feature, and links for trying the feature yourself. Many of the links go to the Tour, a notebook for practising in." },
   reference: { sections: false, body: () => referenceView({ language: "python" }),
     lede: "Short notes on Python, SQL, JavaScript, HTML and CSS, each with an example. With a notebook open, press Reference at the top of the page to read the notes beside your work, and Insert to put an example into your cell." },
   teach: { body: () => words("teach"),
-    lede: "For teachers, and for anyone who looks after a school's computers: what dewcode stores, what a school's network must allow, and how notebooks go out to a class and come back." },
+    lede: "For teachers, and for anyone who looks after a school's computers: how students work in dewcode, what dewcode stores, what a school's network must allow, and how notebooks go out to a class and come back." },
   about: { body: aboutPage, lede: "Who made dewcode, where your work is saved, and what happens to your information." },
 };
 
