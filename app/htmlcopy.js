@@ -46,6 +46,7 @@ header p { margin: 0; color: var(--pencil); font-size: 0.85rem; }
 .cell > .prose { padding-top: 0.2rem; }
 .prose h1 { font-size: 1.9rem; letter-spacing: -0.02em; margin: 0.3em 0 0.4em; }
 .prose h2 { font-size: 1.35rem; margin: 0.8em 0 0.35em; }
+.prose dfn { font-style: normal; background: linear-gradient(transparent 58%, color-mix(in srgb, var(--mark) 26%, transparent) 58%); }
 .prose h3 { font-size: 1.1rem; margin: 0.8em 0 0.3em; }
 .prose :is(h1, h2, h3) { line-height: 1.25; }
 .prose > :first-child { margin-top: 0; }
