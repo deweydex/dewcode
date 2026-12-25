@@ -135,7 +135,7 @@ const ACTIONS = [
 
   // The panel on the right, opened from the buttons above it.
   { id: "canvas", word: "Canvas", owner: "panel", where: "The top right", place: { control: "canvas" },
-    also: "turtle draw drawing picture graphics shapes art animation" },
+    also: "turtle draw drawing picture graphics shapes art animation zoom squares grid" },
   { id: "python", word: "Python", owner: "panel", where: "The top right", place: { control: "python" },
     also: "variables names values inspector status ready" },
   { id: "shell", word: "Shell", owner: "panel", where: "Python, at the top right, and under a .py file", place: { control: "shell" },

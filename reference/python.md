@@ -447,7 +447,7 @@ pets.sort_values("age", ascending=False)
 
 ## Drawing with a turtle
 
-A turtle walks where your code tells it to, and its pen leaves a line behind. The drawing appears in the **Canvas**, on the right.
+A turtle walks where your code tells it to, and its pen leaves a line behind. The drawing appears in the **Canvas**, on the right. The numbers along its edges count the turtle's steps. To look closer, press **+** or hold Ctrl and turn the mouse's wheel, and drag to move around.
 
 ### A shape
 `forward()` walks and `left()` turns, in degrees. A square turns four times by 90. What would you change for a triangle?
@@ -515,6 +515,17 @@ turtle.speed(10)
 for step in range(60):
     turtle.forward(step * 3)
     turtle.left(91)
+```
+
+### Choosing the numbers
+`setworldcoordinates()` chooses the numbers the canvas goes from and to: left, bottom, right, top. Here `x` goes from 0 to 360, and `y` from -1 to 1. What would `math.cos` draw?
+```python
+import math
+import turtle
+
+turtle.setworldcoordinates(0, -1, 360, 1)
+for angle in range(0, 361, 5):
+    turtle.goto(angle, math.sin(math.radians(angle)))
 ```
 
 ### More than one turtle

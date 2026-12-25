@@ -983,12 +983,20 @@ main:focus { outline: none; }
 }
 .panel-part:has(.canvas-pane) { flex: 1; min-height: 0; padding: 0; }
 .panel:has(.canvas-pane) { overflow: hidden; }
-.canvas-pane { position: relative; height: 100%; }
+.canvas-pane { display: flex; flex-direction: column; height: 100%; }
+.canvas-around { position: relative; flex: 1; min-height: 0; }
+.canvas-around:focus-visible { outline-offset: -3px; }
 /* Wider than the bar's buttons, so its edge goes along its top, and not up
  * between them and the page; once the page has scrolled the bar has a line there. */
 :root:has(.bar.clear) .panel[data-part="canvas"] { border-top: 1px solid var(--rule); }
-.canvas-pane canvas { display: block; width: 100%; height: 100%; background: #fff; }
-.canvas-button { position: absolute; bottom: 0.9rem; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.88rem; background: var(--paper); white-space: nowrap; }
+.canvas-pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; touch-action: none; }
+.canvas-pane canvas:active { cursor: grabbing; }
+.canvas-foot { display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.4rem 0.7rem; border-top: 1px solid var(--rule); font-size: 0.88rem; }
+.canvas-foot button { font-size: inherit; }
+.canvas-button { display: inline-flex; align-items: center; gap: 0.4em; }
+.canvas-tools { display: flex; align-items: center; margin-left: auto; }
+.canvas-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; min-height: 2rem; padding: 0.2em 0.4em; }
+.canvas-tools button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
 .canvas-button[hidden] { display: none; }
 .canvas-empty { padding: 0.9rem 1rem; max-width: 30rem; }
 .canvas-empty p { margin: 0 0 0.8rem; }

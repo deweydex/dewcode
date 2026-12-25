@@ -16,10 +16,12 @@ ordinary Python.
 from __future__ import annotations
 
 import html
+import math
 
 MOST = 100_000   # pieces in one drawing: more would be slow to draw, and to keep
 LONGEST = 360    # px, the longer side of the picture under a cell
 MARGIN = 12      # around what is drawn
+SIDE = 700       # how many steps wide and high the canvas is, for code that asks: all of them fit on a large screen
 
 _send = lambda kind, payload: None   # noqa: E731  set by setup()
 
@@ -37,10 +39,25 @@ class Drawing:
         self.shown = 0         # how many pieces the picture under the code has
         self.paper = "white"
         self.window = None     # (width, height), once setup() has asked for one
+        self.world = None      # setworldcoordinates(): (left, bottom, right, top), in the turtle's own numbers,
+        self.world_size = None   # and how many steps wide and high the canvas shows them
         self.title = ""
         self.every = 1         # tracer(): how many steps to a picture; 0 waits for update()
         self.delay = 10        # delay(), in ms
         self.own_pace = False  # whether the code has said how fast to draw
+
+    @property
+    def scales(self) -> tuple[float, float]:
+        """How many steps on the canvas one of the turtle's own is, across and up."""
+        if not self.world:
+            return 1, 1
+        left, bottom, right, top = self.world
+        return self.world_size[0] / (right - left), self.world_size[1] / (top - bottom)
+
+    def show_world(self, world) -> None:
+        """Have the canvas go from these numbers to those, for everything in the drawing."""
+        self.world, self.world_size = world, self.window or (SIDE, SIDE)
+        self.add("world", who=None, at=world, size=self.world_size)
 
     def join(self, turtle) -> int:
         self.turtles.append(turtle)
@@ -122,6 +139,22 @@ def _words(marks, title) -> str:
     return f"{title}. {about}" if title else about
 
 
+def _on_canvas(piece, scales) -> dict:
+    """A piece with its places in the canvas's steps. How wide a line is stays as it was."""
+    def put(place):
+        return place[0] * scales[0], place[1] * scales[1]
+    return piece | {key: put(piece[key]) for key in ("at", "from", "to") if key in piece} | \
+        ({"points": [put(point) for point in piece["points"]]} if "points" in piece else {})
+
+
+def facing(degrees, scales) -> float:
+    """Which way a turtle is seen to face, where across and up are stretched differently."""
+    if scales[0] == scales[1] > 0:
+        return degrees
+    turn = math.radians(degrees)
+    return math.degrees(math.atan2(math.sin(turn) * scales[1], math.cos(turn) * scales[0]))
+
+
 def _n(x: float) -> str:
     """A number as short as it can be, to a tenth of a step."""
     text = f"{x:.1f}".removesuffix(".0")
@@ -139,6 +172,9 @@ def _shape(points, fill, stroke=None, width=0) -> str:
 
 def _svg(marks, drawing) -> str:
     """The drawing as a picture, just large enough for what is in it."""
+    scales = drawing.scales
+    if drawing.world:
+        marks = [_on_canvas(m, scales) for m in marks]
     out, box = [], []   # box: (x, y, how far round it) of everything
     path = None         # a line that goes on from the last is one path with it
     for m in marks:
@@ -174,11 +210,15 @@ def _svg(marks, drawing) -> str:
     for turtle in drawing.turtles:
         points = turtle._points() if turtle._shown else []
         if points:
+            points = [(x * scales[0], y * scales[1]) for x, y in points]
             box += [(*p, turtle._stretch[2]) for p in points]
             out.append(_shape(points, turtle._css(turtle._fill), turtle._css(turtle._pen), turtle._stretch[2]))
     if not out:
         return ""
-    if drawing.window:
+    if drawing.world:
+        wide, high = drawing.world_size
+        left, top = min(x * scales[0] for x in drawing.world[::2]), max(y * scales[1] for y in drawing.world[1::2])
+    elif drawing.window:
         wide, high = drawing.window
         left, top = -wide / 2, high / 2
     else:

@@ -1,6 +1,7 @@
 """The canvas: a turtle's drawing opens beside the code that makes it, plays
 there, and is kept under the cell. What the turtle does is in test_turtle.py."""
 
+import pytest
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, set_code, until
 from mywork import lab, open_file
@@ -32,6 +33,26 @@ def drawn(page, words="A turtle drawing"):
 
 def play(page):
     return page.locator(".canvas-button")
+
+
+def tool(page, name):
+    return page.locator(".canvas-tools").get_by_role("button", name=name)
+
+
+def red_box(page):
+    """How wide and high the red of the drawing is, in px."""
+    _, left, right, top, bottom = page.evaluate(INK, RED)
+    return right - left + 1, bottom - top + 1
+
+
+def about(px):
+    """An edge can fall part way across a dot."""
+    return pytest.approx(px, abs=2)
+
+
+def rest(page):
+    """Wait for two frames, so that the canvas shows what it was last asked for."""
+    page.evaluate("async () => { for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame); }")
 
 
 @needs_python
@@ -115,7 +136,7 @@ def test_the_shell_goes_on_with_the_drawing_and_keeps_the_keyboard(page):
     expect(page.locator(".py-shell img")).to_have_attribute("alt", "Picture: A turtle drawing: 2 lines")
     expect(line).to_be_focused()
     canvas_button(page).click()
-    until(page, f"() => {{ const [, left, right, top, bottom] = ({INK})({RED}); return right - left > 150 && bottom - top > 150; }}")   # there, and up
+    until(page, f"() => {{ const [, left, right, top, bottom] = ({INK})({RED}); return right - left > 80 && bottom - top > 80; }}")   # there, and up
     assert page.errors == []
 
 
@@ -186,6 +207,155 @@ def test_with_less_movement_the_drawing_is_there_at_once(page):
     cell = run(page, add_cell(page, "python", SLOW))
     expect(play(page)).to_have_text("Draw again", timeout=1000)
     expect(cell.locator(".output img")).to_be_visible()
+
+
+@needs_python
+def test_twice_as_far_looks_twice_as_far(page):
+    page.set_viewport_size({"width": 1920, "height": 1000})
+    new_notebook(page)
+    cell = add_cell(page, "python", "")
+    wide = {}
+    for far in (100, 200, 400, 1600):
+        set_code(page, cell.locator(".cm-content"), f"from turtle import *\nspeed(0)\nhideturtle()\ncolor('red')\npensize(10)\nfor side in range(4):\n    forward({far})\n    left(90)")
+        run(page, cell)
+        expect(drawn(page)).to_be_visible()
+        until(page, f"() => ({INK})({RED})[0] > 100")
+        rest(page)
+        wide[far] = red_box(page)[0]
+    assert [wide[far] for far in (100, 200, 400)] == [about(110), about(210), about(410)]
+    # With no room for it, all of it is in sight, and the percentage says so.
+    assert 500 < wide[1600] < page.locator(".canvas-pane canvas").bounding_box()["width"]
+    assert 0 < int(tool(page, "Show the whole drawing").inner_text().rstrip("%")) < 50
+    assert page.errors == []
+
+
+@needs_python
+def test_looking_closer_with_the_mouse_the_buttons_and_the_keys(page):
+    page.set_viewport_size({"width": 1920, "height": 1000})
+    new_notebook(page)
+    code = "from turtle import *\nspeed(0)\nhideturtle()\ncolor('red')\ndot(40)"
+    cell = add_cell(page, "python", code)
+    run(page, cell)
+    for _ in range(5):
+        add_cell(page, "python", "\n" * 9)
+    whole = tool(page, "Show the whole drawing")
+    until(page, f"() => ({INK})({RED})[0] > 100")
+    box = page.locator(".canvas-pane canvas").bounding_box()
+    middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(*middle)
+
+    def after(act):
+        act()
+        rest(page)
+        return red_box(page)[0]
+
+    # The wheel is the page's, as it is over anything else.
+    was = page.evaluate("scrollY")
+    page.mouse.wheel(0, -200)
+    page.wait_for_function("(was) => scrollY < was", arg=was)
+    assert red_box(page)[0] == about(40) and whole.inner_text() == "100%"
+    # With Ctrl it looks closer, and the page stays.
+    was = page.evaluate("scrollY")
+    page.keyboard.down("Control")
+    page.mouse.wheel(0, -100)
+    page.keyboard.up("Control")
+    until(page, f"() => {{ const [, left, right] = ({INK})({RED}); return right - left > 48; }}")
+    assert page.evaluate("scrollY") == was
+    assert after(whole.click) == about(40)
+    assert after(tool(page, "Zoom in").click) == about(50) and whole.inner_text() == "125%"
+    assert after(tool(page, "Zoom out").click) == about(40)
+    # Dragging moves it, and the keyboard stays with the student's code.
+    cell.locator(".cm-content").click()
+    left, top = page.evaluate(INK, RED)[1], page.evaluate(INK, RED)[3]
+    page.mouse.move(*middle)
+    page.mouse.down()
+    page.mouse.move(middle[0] + 90, middle[1] - 70, steps=4)
+    page.mouse.up()
+    rest(page)
+    moved = page.evaluate(INK, RED)
+    assert (moved[1] - left, moved[3] - top) == (about(90), about(-70))
+    page.keyboard.type("#")
+    assert "#" in cell.locator(".cm-content").inner_text()
+    # All of it from the keyboard.
+    page.get_by_role("group", name="The drawing").focus()
+    assert after(lambda: page.keyboard.press("0")) == about(40)
+    assert after(lambda: page.keyboard.press("+")) == about(50)
+    assert after(lambda: page.keyboard.press("-")) == about(40)
+    left = page.evaluate(INK, RED)[1]
+    after(lambda: page.keyboard.press("ArrowRight"))
+    assert page.evaluate(INK, RED)[1] < left
+    assert page.errors == []
+
+
+@needs_python
+def test_the_view_is_kept_for_the_same_cell_and_let_go_for_another(page):
+    page.set_viewport_size({"width": 1920, "height": 1000})
+    new_notebook(page)
+    code = "from turtle import *\nspeed(0)\nhideturtle()\ncolor('red')\n"
+    first, second = add_cell(page, "python", code + "dot(40)"), add_cell(page, "python", code + "dot(60)")
+    whole = tool(page, "Show the whole drawing")
+    run(page, first)
+    tool(page, "Zoom in").click()
+    set_code(page, first.locator(".cm-content"), code + "dot(80)")
+    run(page, first)
+    until(page, f"() => {{ const [, left, right] = ({INK})({RED}); return Math.abs(right - left - 99) < 3; }}")
+    expect(whole).to_have_text("125%")
+    run(page, second)
+    until(page, f"() => {{ const [, left, right] = ({INK})({RED}); return Math.abs(right - left - 59) < 3; }}")
+    expect(whole).to_have_text("100%")
+    # Changed so that it draws somewhere else, a cell's drawing is not lost sight of.
+    for _ in range(12):
+        tool(page, "Zoom in").click()
+    set_code(page, second.locator(".cm-content"), code + "penup()\ngoto(250, 250)\ndot(60)")
+    run(page, second)
+    until(page, f"() => ({INK})({RED})[0] > 1000")
+    expect(whole).to_have_text("100%")
+    assert page.errors == []
+
+
+@needs_python
+def test_the_squares_count_the_steps_and_can_be_put_away(page):
+    page.set_viewport_size({"width": 1920, "height": 1000})
+    new_notebook(page)
+    run(page, add_cell(page, "python", "from turtle import *\nspeed(0)\ncolor('red')\ndot(40)"))
+    expect(drawn(page)).to_be_visible()
+    # How many of the dots on the canvas are neither paper nor the drawing.
+    ruled = "() => { const c = document.querySelector('.canvas-pane canvas'); const { data } = c.getContext('2d').getImageData(0, 0, c.width, 60); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 255) n++; return n; }"
+    squares = tool(page, "Squares")
+    expect(squares).to_have_attribute("aria-pressed", "true")
+    until(page, f"() => ({ruled})() > 500")
+    squares.click()
+    expect(squares).to_have_attribute("aria-pressed", "false")
+    until(page, f"() => ({ruled})() === 0")
+    # They stay away, here and in the next notebook.
+    page.wait_for_timeout(800)
+    page.reload()
+    new_notebook(page)
+    run(page, add_cell(page, "python", "from turtle import *\ndot(40)"))
+    expect(squares).to_have_attribute("aria-pressed", "false")
+    assert page.errors == []
+
+
+@needs_python
+def test_code_can_look_closer_as_it_draws(page):
+    page.set_viewport_size({"width": 1920, "height": 1000})
+    new_notebook(page)
+    code = "from turtle import *\ntracer(0)\nhideturtle()\ncolor('red')\nsetworldcoordinates(-100, -100, 100, 100)\nhideturtle()\ncolor('red')\npensize(4)\nforward(10)\nupdate()"
+    cell = run(page, add_cell(page, "python", code))
+    expect(drawn(page, "A turtle drawing: 1 line")).to_be_visible()
+    until(page, f"() => {{ const [, left, right] = ({INK})({RED}); return right - left > 30; }}")
+    rest(page)
+    wide, high = red_box(page)
+    set_code(page, cell.locator(".cm-content"), code + "\nfor far in range(100, 24, -5):\n    setworldcoordinates(-far, -far, far, far)\n    update()")
+    run(page, cell)
+    expect(play(page)).to_have_text("Draw again")
+    rest(page)
+    closer = red_box(page)
+    assert abs(closer[0] - 4 * wide) < 12 and abs(closer[1] - high) <= 1, "closer, and the pen no wider"
+    play(page).click()   # and again, from where it began
+    expect(play(page)).to_have_text("Draw again")
+    rest(page)
+    assert red_box(page) == closer and page.errors == []
 
 
 @needs_python

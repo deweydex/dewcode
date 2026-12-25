@@ -33,6 +33,7 @@ const DEFAULTS = {
   columnWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
   panelWidth: null,    // and the panel's
   canvasWidth: null,   // and the panel's while it shows the canvas, which wants more room
+  squares: true,       // whether the canvas has numbered squares behind the drawing
   shellHeight: null,   // and the shell's height in it
   yourName: "",           // put at the front of files handed in: Sam Okafor - Week 3 - Lab.zip
   downloadForm: null,       // the form last chosen in Download or share, chosen first next time

@@ -135,7 +135,7 @@ export function codeRunner({
     if (o.type !== "draw") return false;
     // The canvas opening would hide the panel's shell while the student types there.
     if (o.new && (apart || !cell.output)) panel().offer("canvas");
-    canvas.take(o);
+    canvas.take(o, cell);
     return true;
   }
 
@@ -258,6 +258,7 @@ export function codeRunner({
     showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, letGo, clear,
     dispose() {
       shell.dispose();
+      canvas.dispose();
       engine.terminate();
     },
   };
