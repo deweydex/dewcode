@@ -24,7 +24,7 @@ that says what to use instead.
 This module does not import Pyodide, so its rules can be tested in ordinary
 Python (tests/test_widgets.py). dewcode_runtime passes in, through setup(),
 the four things it needs from the notebook: how to send to the page, how to
-show a value, how to report an error and how to show matplotlib's figures.
+show a value, how to report an error and how to show what the code drew.
 """
 
 from __future__ import annotations
@@ -38,21 +38,23 @@ import sys
 import types
 from numbers import Integral, Real
 
+import dewcode_canvas as canvas
+
 MIME = "application/vnd.dewcode.interact+json"
 
 _send = lambda kind, payload: None   # noqa: E731  set by setup()
 _display = lambda obj: None          # noqa: E731
 _report = lambda exc: None           # noqa: E731
-_show_figures = lambda: None         # noqa: E731
+_show_pictures = lambda: None        # noqa: E731
 
 _registry: dict[int, interactive] = {}
 _next_id = 1
 _target: int | None = None   # the widget whose output is being made now
 
 
-def setup(send, display, report, show_figures) -> None:
-    global _send, _display, _report, _show_figures
-    _send, _display, _report, _show_figures = send, display, report, show_figures
+def setup(send, display, report, show_pictures) -> None:
+    global _send, _display, _report, _show_pictures
+    _send, _display, _report, _show_pictures = send, display, report, show_pictures
 
 
 def current_target() -> int | None:
@@ -358,6 +360,8 @@ class interactive:
     def update(self, kwargs: dict, first: bool = False) -> bool:
         """Call the function; its output goes under the controls. True if it raised nothing."""
         global _target
+        canvas.show()    # what the cell drew before this is the cell's
+        canvas.begin()
         previous = _target
         _target = self.id
         self.kwargs = kwargs
@@ -366,17 +370,17 @@ class interactive:
             with contextlib.redirect_stdout(_Stream("stdout")), contextlib.redirect_stderr(_Stream("stderr")):
                 try:
                     self.result = self.f(**kwargs)
-                    _show_figures()
+                    _show_pictures()
                     if self.result is not None:
                         _display(self.result)
                 except KeyboardInterrupt as exc:
                     if first:
                         raise          # Stop during the cell stops the cell
-                    _show_figures()
+                    _show_pictures()
                     _report(exc)
                     ok = False
                 except Exception as exc:
-                    _show_figures()
+                    _show_pictures()
                     _report(exc)
                     ok = False
         finally:

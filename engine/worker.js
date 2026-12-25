@@ -5,7 +5,7 @@
  * stays responsive while a cell works and Stop can interrupt it.
  *
  * Messages in:  init, run, widget, change, complete
- * Messages out: status, stream, display, note, error, input, modules, done, reply, fatal
+ * Messages out: status, stream, display, note, error, draw, input, modules, done, reply, fatal
  *
  * The student's work is copied in at init, under /work (app/work.js), and
  * held in memory. Code runs in the notebook's or the file's folder, which is first on

@@ -32,6 +32,7 @@ import sys
 import traceback
 import types
 
+import dewcode_canvas as canvas
 import dewcode_modules as modules
 import dewcode_widgets as widgets
 from pyodide.code import eval_code_async
@@ -69,7 +70,8 @@ def setup(emit, read_input, stoppable) -> None:
     _install_ipython()
     os.environ["MPLBACKEND"] = "Agg"   # figures are drawn to be shown, with no window
     modules.install()
-    widgets.setup(send=_send, display=display, report=_report, show_figures=_show_figures)
+    canvas.setup(_send)
+    widgets.setup(send=_send, display=display, report=_report, show_pictures=_show_pictures)
     widgets.install()
 
 
@@ -300,6 +302,13 @@ def _show_figures() -> None:
     plt.close("all")
 
 
+def _show_pictures() -> None:
+    """What code drew and hasn't shown, now that it has run: charts, and what a turtle drew."""
+    _show_figures()
+    _flush_stdout()
+    canvas.show()
+
+
 # ---------------------------------------------------------------- input()
 
 def _input(prompt: str = "") -> str:
@@ -416,14 +425,16 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     if not is_file:   # a .py file is Python and nothing else
         code = _without_magics(code)
+    if not filename.startswith("<shell"):   # a line there goes on with the drawing
+        canvas.begin()
     try:
         with _telling_modules(code), _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
     except BaseException as exc:
-        _show_figures()
+        _show_pictures()
         _report(exc)
         return False
-    _show_figures()
+    _show_pictures()
     if not is_file and result is not None:
         user_ns["_"] = result
         # interact(f, ...) on the last line gives back f, which Jupyter shows as
@@ -452,6 +463,7 @@ def _start_afresh() -> None:
     user_ns.update({"__name__": "__main__", "__builtins__": builtins})
     modules.forget()
     widgets.forget()
+    sys.modules.pop("turtle", None)   # with what it was told of colours and angles
     os.chdir(_placed)
     sys.path[:] = _first_path
     random.seed()
@@ -589,6 +601,9 @@ def hint_for(exc: BaseException) -> str:
                 "the name to install can differ from the name to import.")
     if isinstance(exc, ZeroDivisionError):
         return "A number was divided by zero somewhere on this line."
+    if type(exc).__name__ == "TurtleGraphicsError" and message.startswith("bad color"):
+        return ("The turtle doesn't know that colour. Try a name such as 'teal' or 'orange', or a code such as "
+                "'#2a7f62' from Colours in the Reference.")
     if isinstance(exc, KeyError) and type(exc).__module__ == "builtins":
         return ("That key isn't there. For a pandas table, check the column's exact name with "
                 "df.columns; for a dictionary, with d.keys().")
@@ -609,6 +624,8 @@ def variables() -> str:
     for name, value in list(user_ns.items()):
         if name.startswith("_") or name in ("db",) or isinstance(value, types.ModuleType):
             continue
+        if callable(value) and getattr(value, "__module__", None) == "turtle":
+            continue   # from turtle import * brings a hundred of them
         rows.append({"name": name, "type": type(value).__name__, "value": _summary(value)})
     rows.sort(key=lambda r: r["name"].lower())
     return json.dumps(rows)
@@ -628,6 +645,9 @@ def _summary(value) -> str:
             return _count(len(value), "value")
         if kind == "ndarray":
             return f"shape {value.shape}, {value.dtype}"
+        if kind == "Turtle" and type(value).__module__ == "turtle":
+            x, y = value.position()
+            return f"at ({x:.0f}, {y:.0f}), facing {value.heading():.0f}"
         if isinstance(value, (list, tuple, set, frozenset, dict)):
             text = repr(value)
             return f"{_count(len(value), 'item')}: " + (text if len(text) <= 60 else text[:57] + "…")

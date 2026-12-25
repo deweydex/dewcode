@@ -9,10 +9,12 @@ import { el } from "./ui.js";
 // box      the part; its id names the edge's class
 // side     which side of it the edge is on: "left" or "right" for its width,
 //          "top" for its height
-// setting  the setting that keeps its size, in px
+// setting  the setting that keeps its size, in px, or () => that setting, for
+//          a part whose size depends on what it shows
 // least    its smallest, in px; most: its largest, as a share of the window
 export function draggableEdge(box, { side, setting, least, most, label, tip }) {
   const upright = side !== "top";
+  const named = typeof setting === "function" ? setting : () => setting;
   const edge = el("div", { class: `${box.id}-handle ${upright ? "column-edge" : "row-edge"}`, role: "separator", tabindex: "0", hidden: "",
     "aria-orientation": upright ? "vertical" : "horizontal", "aria-controls": box.id, "aria-label": label, "data-tip": tip });
   const [less, more] = upright ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
@@ -27,7 +29,7 @@ export function draggableEdge(box, { side, setting, least, most, label, tip }) {
     for (const [name, value] of [["now", now], ["min", least], ["max", largest()]]) edge.setAttribute(`aria-value${name}`, String(value));
   }
   function set(px) {
-    updateSettings({ [setting]: px });
+    updateSettings({ [named()]: px });
     tell(size());
   }
 
@@ -48,7 +50,7 @@ export function draggableEdge(box, { side, setting, least, most, label, tip }) {
     edge.classList.add("dragging");
     const start = size();
     // Shown as it is dragged; kept once it is let go.
-    const move = (ev) => applySettings({ ...loadSettings(), [setting]: within(start + (along(ev) - along(e)) * grows) });
+    const move = (ev) => applySettings({ ...loadSettings(), [named()]: within(start + (along(ev) - along(e)) * grows) });
     edge.addEventListener("pointermove", move);
     edge.addEventListener("lostpointercapture", () => {
       edge.removeEventListener("pointermove", move);
@@ -57,6 +59,6 @@ export function draggableEdge(box, { side, setting, least, most, label, tip }) {
     }, { once: true });
   });
 
-  tell(loadSettings()[setting] ?? least);   // the box may not be on the page yet
+  tell(loadSettings()[named()] ?? least);   // the box may not be on the page yet
   return edge;
 }

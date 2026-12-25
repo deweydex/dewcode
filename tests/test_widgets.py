@@ -24,7 +24,7 @@ def sent():
         send=lambda kind, payload: log.append((kind, {**payload, "widget": w.current_target()})),
         display=lambda obj: obj._dewcode_display_() if hasattr(obj, "_dewcode_display_") else log.append(("display", {"value": obj, "widget": w.current_target()})),
         report=lambda exc: log.append(("error", {"text": f"{type(exc).__name__}: {exc}", "widget": w.current_target()})),
-        show_figures=lambda: None,
+        show_pictures=lambda: None,
     )
     yield log
     w.forget()

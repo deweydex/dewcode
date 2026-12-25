@@ -39,6 +39,13 @@ sooner, and holds about 115 MB where numpy, pandas and matplotlib would make it
 320. The first Run that imports one waits for it. The three are fetched in the
 background all the same, so the wait is short and they work offline.
 
+**The turtle is Python's in its words, and dewcode's underneath.** Python's own
+opens a window, which a browser hasn't got, so Pyodide leaves it out. A program
+written here draws the same anywhere else, and what is left out says so by name:
+keys, clicks and timers most of all. Each cell starts a new drawing, as it does a
+new chart, so a cell run twice draws once. *What would change it:* a turtle in
+Pyodide, or a class that wants to write games with it.
+
 **Jupyter's file format, and a real page for Web cells.** A notebook opens in
 Jupyter, Colab and VS Code, and a Web cell can become ordinary files.
 

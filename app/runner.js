@@ -1,6 +1,7 @@
 // What a page needs to run code, a notebook's or a .py file's: its Python and
 // what says how Python is; Stop; what the code prints, shows and asks, under
-// what was run; and the panel's part for Python, with the names and the shell.
+// what was run; and the panel's parts for Python, with the names and the shell,
+// and for the canvas, where its turtle draws.
 //
 //   const runner = codeRunner({ files, runButton, viewOf, … });
 //   bar.put({ tools: [runButton, runner.stopButton], says: runner.statusLine });
@@ -25,7 +26,10 @@
 // changed()    what is under a control of interact()'s is different
 // onRestart()  Python began again, so what cells show is from before
 // onStop()     Stop was pressed
+// panel()      the panel the canvas is in, which opens when code draws
+// insertExample  as the Reference is given it: for the canvas's own example
 
+import { canvasPane } from "./canvaspane.js";
 import { Engine } from "./engine.js";
 import { notRun } from "./cells.js";
 import { interactControls } from "./interact.js";
@@ -40,6 +44,7 @@ const nothing = () => {};
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
   under = () => null, own = () => null, neverRan = nothing, modules = null, changed = nothing, onRestart = nothing, onStop = nothing,
+  panel, insertExample,
 }) {
   let running = false;
   let linesRunning = 0;   // the shell's, which wait for one another in Python
@@ -109,10 +114,29 @@ export function codeRunner({
   const outputOf = (cell) => cell.output || viewOf(cell)?.output;
 
   function collect(cell, o) {
-    if (controls.receive(o)) return;
+    if (drawn(o, cell) || controls.receive(o)) return;
+    // The shell's lines go on with one drawing: where the canvas is in sight,
+    // that is where to see it.
+    if (o.drawing && cell.output && canvas.inSight()) return;
     const output = keepOutput(cell.outputs, o);
     const container = outputOf(cell);
     if (container) showOutput(container, output, cell);
+    if (o.drawing) canvas.hold(container?.lastElementChild);
+  }
+
+  // The canvas hears of a drawing first. Gives whether that was all it was
+  // for: the picture of the whole goes under the code too.
+  const canvas = canvasPane({
+    insert: (code) => insertExample({ code, lang: "python", block: true }),
+    more: () => panel().openReference("python", null, "Drawing with a turtle"),
+  });
+  function drawn(o, cell) {
+    if (o.drawing) canvas.finished(o.data["text/plain"]);
+    if (o.type !== "draw") return false;
+    // The canvas opening would hide the panel's shell while the student types there.
+    if (o.new && (apart || !cell.output)) panel().offer("canvas");
+    canvas.take(o);
+    return true;
   }
 
   function askInput(cell, prompt, answer) {
@@ -129,7 +153,7 @@ export function codeRunner({
   });
 
   const controls = interactControls({
-    call: (id, values, cell, onOutput) => engine.callWidget(id, values, { ...hears(cell), onOutput }),
+    call: (id, values, cell, onOutput) => engine.callWidget(id, values, { ...hears(cell), onOutput: (o) => { if (!drawn(o, cell)) onOutput(o); } }),
     draw: showOutput,
     changed,
     onBusy: () => syncStop(),
@@ -191,6 +215,7 @@ export function codeRunner({
   }
 
   function stop() {
+    canvas.skip();
     onStop();
     engine.stop();
   }
@@ -229,7 +254,7 @@ export function codeRunner({
   const pane = pythonPane({ names, shell: apart ? null : shell.root, restart: () => restart(), again });
 
   return {
-    engine, statusLine, stopButton, pane, newSign, shell, complete,
+    engine, statusLine, stopButton, pane, canvas, newSign, shell, complete,
     showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, letGo, clear,
     dispose() {
       shell.dispose();
