@@ -843,7 +843,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .menu hr { border: none; border-top: 1px solid var(--rule); margin: 0.2rem 0; }
 /* A menu item with a second line: Copy path shows the path it copies. */
 .menu .menu-two { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; min-width: 0; max-width: 22rem; text-align: left; }
-.menu .menu-note { color: var(--pencil); font-size: 0.85em; }
+.menu .menu-aside { color: var(--pencil); font-size: 0.85em; }
 .menu .menu-path { font-family: var(--font-code); font-size: 0.8em; color: var(--pencil); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 dialog {

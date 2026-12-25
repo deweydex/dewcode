@@ -252,7 +252,7 @@ export function columnView({ root, toggle, examples = [] }) {
     const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, ...[words].flat()), el("code", { class: "menu-path" }, path));
     return {
       "copy-path": { run: () => copyText(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
-      "copy-full-path": { run: () => copyText(full), label: () => line(["Copy full path", el("span", { class: "menu-note" }, " (works only in dewcode)")], full) },
+      "copy-full-path": { run: () => copyText(full), label: () => line(["Copy full path", el("span", { class: "menu-aside" }, " (works only in dewcode)")], full) },
     };
   }
 
