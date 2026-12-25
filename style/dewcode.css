@@ -235,7 +235,7 @@ button, .button { white-space: nowrap; }
   .bar-panel [data-panel="python"] { grid-column: 2; }
   .bar-panel [data-panel="reference"] { grid-column: 3; }
   .bar-panel [data-panel="settings"] { grid-column: 4; }
-  :root:has(.panel:not([hidden], [data-part="canvas"])) .bar-panel { border-left-color: var(--rule); }
+  :root:has(#panel:not([hidden], [data-part="canvas"])) .bar-panel { border-left-color: var(--rule); }
 }
 /* Where that leaves too little for the notebook's own buttons, only as wide
  * as its words. */

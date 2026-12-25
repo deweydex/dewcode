@@ -2,7 +2,7 @@
 there, and is kept under the cell. What the turtle does is in test_turtle.py."""
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code
+from helpers import add_cell, new_notebook, output, run, set_code, until
 from mywork import lab, open_file
 from playwright.sync_api import expect
 
@@ -46,7 +46,7 @@ def test_a_drawing_opens_beside_the_code_and_is_kept_under_the_cell(page):
     expect(cell.locator(".cm-content")).to_be_focused()
     assert cell.bounding_box()["x"] + cell.bounding_box()["width"] <= page.locator("#panel").bounding_box()["x"] + 1
     # The turtle is on its way, and the finished picture doesn't tell the ending.
-    page.wait_for_function(f"() => ({INK})({RED})[0] > 200")
+    until(page, f"() => ({INK})({RED})[0] > 200")
     picture = cell.locator(".output img")
     expect(picture).to_be_hidden()
     part = page.evaluate(INK, RED)[0]
@@ -58,7 +58,7 @@ def test_a_drawing_opens_beside_the_code_and_is_kept_under_the_cell(page):
     assert whole > part and abs((right - left) - (bottom - top)) <= 2
     play(page).click()
     expect(play(page)).to_have_text("Skip to the end")
-    assert page.evaluate(INK, RED)[0] < whole
+    until(page, f"(whole) => ({INK})({RED})[0] < whole", whole)
 
     # Kept with the notebook, without running anything again.
     page.wait_for_timeout(800)
@@ -90,7 +90,7 @@ def test_the_canvas_stays_away_once_put_away_and_comes_back_from_the_reference(p
     # Opened again, it has the drawing, to its end.
     canvas_button(page).click()
     expect(drawn(page)).to_be_visible()
-    assert page.evaluate(INK, RED)[0] > 1000
+    until(page, f"() => ({INK})({RED})[0] > 1000")
     # On a window where the panel would cover the code, the picture is enough.
     canvas_button(page).click()
     page.set_viewport_size({"width": 900, "height": 800})
@@ -115,8 +115,7 @@ def test_the_shell_goes_on_with_the_drawing_and_keeps_the_keyboard(page):
     expect(page.locator(".py-shell img")).to_have_attribute("alt", "Picture: A turtle drawing: 2 lines")
     expect(line).to_be_focused()
     canvas_button(page).click()
-    _, left, right, top, bottom = page.evaluate(INK, RED)
-    assert right - left > 150 and bottom - top > 150   # there, and up
+    until(page, f"() => {{ const [, left, right, top, bottom] = ({INK})({RED}); return right - left > 150 && bottom - top > 150; }}")   # there, and up
     assert page.errors == []
 
 
@@ -151,13 +150,31 @@ def test_stop_stops_the_turtle_as_well_as_the_code(page):
 
 
 @needs_python
+def test_a_drawing_left_part_way_is_finished_on_coming_back(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    cell = add_cell(page, "python", SLOW)
+    cell.locator(".run-button").click()
+    expect(play(page)).to_have_text("Skip to the end", timeout=180_000)
+    notebook = page.evaluate("location.hash")
+    page.goto("#/features")
+    expect(page.locator(".about-page")).to_be_visible()
+    page.wait_for_timeout(300)
+    page.goto(notebook)
+    expect(play(page)).to_have_text("Draw again", timeout=1000)
+    expect(cell.locator(".output img")).to_be_visible()
+    until(page, f"() => ({INK})({RED})[0] > 1000")
+    assert page.errors == []
+
+
+@needs_python
 def test_a_python_file_draws_too(page):
     page.set_viewport_size({"width": 1440, "height": 900})
     lab(page, ("square.py", SQUARE.encode()))
     open_file(page, "square.py")
     page.locator(".run-all:visible").click()
     expect(drawn(page, "A turtle drawing: 4 lines")).to_be_visible(timeout=180_000)
-    assert page.evaluate(INK, RED)[0] > 1000
+    until(page, f"() => ({INK})({RED})[0] > 1000")
     assert page.errors == []
 
 
