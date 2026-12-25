@@ -31,7 +31,12 @@ def add_cell(page, kind: str, code: str, css: str | None = None, js: str | None 
     """Add a cell of this kind at the end, type code into it, and return it."""
     label = {"python": "+ Python", "text": "+ Text", "sql": "+ SQL", "javascript": "+ JavaScript", "web": "+ Web"}[kind]
     page.wait_for_selector(".empty-notebook, .seam.always .add")  # the notebook has drawn
-    if page.locator(".empty-notebook").count():
+    if page.locator(".starters").count():
+        # A new notebook begins with an empty Python cell: that is the one to use.
+        if kind != "python":
+            page.locator(".cell .cell-kind").click()
+            page.get_by_role("menuitem", name=label[2:], exact=True).click()
+    elif page.locator(".empty-notebook").count():
         page.locator(".empty-notebook button", has_text=label).click()
     elif page.locator(".seam.always .add", has_text=label).count():
         page.locator(".seam.always .add", has_text=label).click()

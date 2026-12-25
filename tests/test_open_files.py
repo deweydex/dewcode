@@ -13,7 +13,7 @@ from realfolder import STAND_IN, ipynb, look, start, wait_text, write
 
 def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     page.goto("#/new")
-    page.wait_for_selector(".empty-notebook")
+    page.wait_for_selector(".starters")
     give_files(page, ("lab.py", b"# %%\nx = 1\n\n# %% [markdown]\n# ## Notes\n"), ("notes.txt", b"hello"))
     before = page.evaluate("location.hash")
     row_menu(page, "lab.py", "Open as a notebook")
@@ -98,7 +98,7 @@ def test_the_notebook_left_for_a_file_keeps_its_python_and_sees_the_edit_at_once
     assert "41" in output(run(page, add_cell(page, "python", "kept")))
     # Another notebook is another Python: this one is over.
     page.goto("#/new")
-    page.wait_for_selector(".empty-notebook")
+    page.wait_for_selector(".starters")
     expect(page.locator(".workbench")).to_have_count(1)
     assert page.errors == []
 

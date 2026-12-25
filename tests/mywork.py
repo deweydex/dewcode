@@ -12,6 +12,11 @@ def tree(page):
     return page.get_by_role("tree", name="My work")
 
 
+def names(page):
+    """The notebooks in My work, as the tree shows them."""
+    return tree(page).locator("[data-kind=notebook] > .tree-row .tree-name")
+
+
 def item(page, name):
     return tree(page).get_by_role("treeitem", name=name, exact=True)
 

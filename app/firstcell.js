@@ -1,4 +1,6 @@
-// The cell to try in the intro: the first thing on a first visit.
+// The cell to try in the intro: the first thing on a first visit. It opens with
+// the picture its code draws already beside it (style/flower.png, made by
+// running that code here), so there is something to see before Python is ready.
 //
 // It has no Python of its own, which would take as much memory again: it runs
 // in the Python of the notebook under it, in names of its own, so that
@@ -9,42 +11,57 @@ import { askIn, el, icon } from "./ui.js";
 import { createEditor } from "./editor.js";
 import { couldNotStart } from "./engine.js";
 
-const CODE = 'name = "Sam"\nprint("Hello,", name)';
+const PETALS = "7";
+const CODE = `import numpy as np
+import matplotlib.pyplot as plt
+
+petals = ${PETALS}
+angle = np.linspace(0, 2 * np.pi, 1000)
+flower = 1 + np.cos(petals * angle)
+
+plt.figure(facecolor="none")
+plt.axes(projection="polar").axis("off")
+plt.fill(angle, flower, color="#c96d2c")
+plt.fill(angle, flower / 2, color="#e9b44c")
+plt.show()`;
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
 const WORDS = {
-  starting: () => "Python is starting, and the first time takes longest. You can press Run now: your code will run as soon as Python is ready.",
-  waiting: () => "Python is still starting. Your code will run when Python is ready.",
-  ready: () => "You can also press Shift+Enter to run your code.",
-  running: () => "Your code is running.",
-  again: () => "Change the code and press Run again.",
-  failed: couldNotStart,
+  ready: () => ["Change ", el("b", {}, PETALS), " to another number, then press ", el("b", {}, "Run"), "."],
+  waiting: () => ["Python is starting. The first time takes longest."],
+  running: () => ["Your code is running."],
+  again: () => ["Change the code and press ", el("b", {}, "Run"), " again."],
+  failed: () => [couldNotStart()],
 };
 
 export function firstCell({ onCarryOn }) {
   let notebook = null;
-  let run = null;      // the run in hand: { stopped }
+  let run = null;      // the run in hand, with stop() once it has gone on a while
   let count = 0;
   let waiters = [];    // runs pressed before the notebook had opened
 
-  const words = el("span", { class: "first-words", role: "status" });
-  const number = el("span", { class: "cell-count" });
+  const words = el("p", { class: "first-words", role: "status" });
   const button = el("button", { type: "button", class: "primary first-run", onclick: () => (run?.stop ? run.stop() : go()) });
-  const output = el("div", { class: "output first-output", "aria-live": "polite" });
+  const carryOn = el("button", { type: "button", class: "link-button", hidden: "", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in my own notebook");
+  const output = el("div", { class: "output first-output", "aria-live": "polite" },
+    el("img", { src: new URL("../style/flower.png", import.meta.url).href, alt: "What the code draws: a flower with seven orange petals", width: 428, height: 428 }));
   const host = el("div", { class: "cell-editor" });
   const root = el("div", { class: "first-cell" },
-    el("div", { class: "first-code" }, host, el("span", { class: "first-kind", "aria-hidden": "true" }, "Python")),
-    el("div", { class: "cell-foot" }, button, number, words),
-    output,
-    el("button", { type: "button", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in my own notebook"));
+    el("div", { class: "first-code" }, host),
+    el("div", { class: "first-foot" }, button, words, carryOn),
+    output);
   const editor = createEditor({
     parent: host, doc: CODE, language: "python", label: "Python, a cell to try",
     keys: { run: () => go(), runAndNext: () => go(), escape: () => { button.focus(); return true; } },
   });
+  // The number to change starts selected, so its line is the one marked, and
+  // typing there replaces it.
+  const at = CODE.indexOf(PETALS);
+  editor.dispatch({ selection: { anchor: at, head: at + PETALS.length } });
 
   function say(state) {
     root.dataset.state = state;
-    words.textContent = WORDS[state]();
+    words.replaceChildren(...WORDS[state]());
     const stops = state === "running";
     button.replaceChildren(icon(stops ? "stop" : "run"), stops ? "Stop" : "Run");
   }
@@ -59,33 +76,37 @@ export function firstCell({ onCarryOn }) {
     if (run) return;
     const mine = run = {};
     const given = () => run !== mine;  // another notebook has taken this one's place
-    if (root.dataset.state !== "ready" && root.dataset.state !== "again") say("waiting");
+    say("waiting");
     if (!notebook) await new Promise((done) => waiters.push(done));
     const { engine } = notebook;
     const why = await engine.start();
     if (given()) return;
     if (why) { run = null; say("failed"); return; }
-    output.replaceChildren();
+    // What the last run showed stays until this one has something to show, so
+    // that the picture changes and nothing blinks.
+    let shown = false;
+    const clear = () => { if (!shown) output.replaceChildren(); shown = true; };
     const slow = setTimeout(() => { mine.stop = () => engine.stop(); say("running"); }, SLOW);
-    const { ok, restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
-      onOutput: (o) => notebook.draw(output, o),
-      onInput: (prompt, answer) => askIn(output, prompt, (value) => { notebook.draw(output, { type: "stream", name: "stdout", text: `${prompt}${value}\n` }); answer(value); }),
+    const { restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
+      onOutput: (o) => { clear(); notebook.draw(output, o); },
+      onInput: (prompt, answer) => { clear(); askIn(output, prompt, (value) => { notebook.draw(output, { type: "stream", name: "stdout", text: `${prompt}${value}\n` }); answer(value); }); },
     });
     clearTimeout(slow);
     if (given()) return;
+    clear();
     run = null;
-    if (!restarted) number.textContent = `[${++count}]`;
-    say(ok ? "again" : "ready");
+    if (!restarted) count++;
+    carryOn.hidden = false;
+    say("again");
   }
 
-  say("starting");
+  say("ready");
   return {
     root,
     use(next) {
       if (notebook) run = null;
       notebook = next;
       if (!next) return;
-      if (!run) say("starting");
       follow(next.engine);
       for (const done of waiters) done();
       waiters = [];

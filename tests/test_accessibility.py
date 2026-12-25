@@ -196,10 +196,8 @@ def test_a_notebook_is_made_run_and_downloaded_by_keyboard_alone(page):
     page.goto("")
     expect(page.locator("#intro .cm-content")).to_be_visible()
     find_and_do(page, "new notebook")
-    page.locator(".empty-notebook").wait_for()
-    expect(page.locator("#main")).to_be_focused()  # the keyboard goes to the page that opened
-    tab_to(page, page.get_by_role("button", name="+ Python"))
-    page.keyboard.press("Enter")
+    page.locator(".starters").wait_for()
+    expect(page.locator("#cells .cm-content")).to_be_focused()  # ready to be written in
     page.keyboard.type("print(6 * 7)")
     page.keyboard.press("Escape")  # Tab alone indents
     tab_to(page, page.get_by_role("button", name="Run", exact=True))

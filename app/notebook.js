@@ -8,7 +8,7 @@ import { headingsIn } from "./markdown.js";
 import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
-import { KINDS, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
+import { KINDS, isBlank, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
 import { cellView } from "./cellview.js";
 import { bytesOf, isLive } from "./tree.js";
 import * as work from "./work.js";
@@ -25,6 +25,7 @@ import { pageBar, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
 import { shareBanner } from "./sharebanner.js";
+import { starters } from "./starters.js";
 import { savedWords, onFolderChange, whereKept } from "./folder.js";
 import { menuFrom, provide, wordOf } from "./actions.js";
 
@@ -34,9 +35,10 @@ import { menuFrom, provide, wordOf } from "./actions.js";
 // is in My work now, and this page goes on as that notebook's. earlier: the
 // copy My work already has of a shared notebook.
 // column: the column on the left (column.js), which this fills with headings.
+// examples: the ones to offer under a notebook with nothing in it.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column, examples }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -314,6 +316,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   function edited(cell) {
+    if (startersHere.isConnected !== untouched()) layout();
     if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
     if (cell.kind === "text") scheduleOutline();
     scheduleSave();
@@ -364,6 +367,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return s;
   }
 
+  // A notebook with nothing in it yet but the cell it began with.
+  const untouched = () => own && nb.cells.length === 1 && isBlank(nb.cells[0]);
+  const startersHere = starters(examples);
+
   function layout() {
     const parts = [title.block];
     if (above) parts.push(above);
@@ -390,6 +397,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       parts.push(root);
     });
     if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
+    if (untouched()) parts.push(startersHere);
     draw();
     scheduleOutline();
   }
@@ -723,6 +731,9 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   layout();
   takeBar();
   if (nb.cells.length) setCurrent(nb.cells[0]);
+  // A new notebook that was asked for opens ready to be typed in. As dewcode
+  // opens, nobody has pressed anything, and the keyboard starts at the top.
+  if (untouched() && navigator.userActivation?.hasBeenActive) focusCell(nb.cells[0]);
 
   // For Find: a heading, or a line of a cell, scrolled to, with the caret there.
   function goTo({ heading, cell: id, line }) {
@@ -797,7 +808,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       // otherwise every New notebook or first visit would leave one behind.
       // Otherwise it is saved only if something changed, so that looking at a
       // notebook doesn't make it the newest.
-      if (own && !deleted && !nb.cells.length && /^Untitled notebook( \d+)?$/.test(nb.name)) {
+      if (own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(nb.name)) {
         keeper.stop();
         work.forget(nb.id).catch(() => {});
       } else keeper.flush();

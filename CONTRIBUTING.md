@@ -67,7 +67,7 @@ The code uses the words on the screen. To find the code behind something, search
 | the bar | the row along the top, with the mark at its left |
 | the column | My work, on the left |
 | the panel | Python (its state, the names and the shell), Reference and Settings, on the right |
-| the intro | what the mark opens, under the bar: on a first visit, a cell to try |
+| the intro | what the mark opens, above the page: on a first visit, some Python to try and what it draws; after that, a line of links |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 | the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |
 
