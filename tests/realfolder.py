@@ -39,7 +39,10 @@ window.disk = {
     const walk = async (d, at) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { out.push(at + n + '/'); await walk(h, at + n + '/'); } else out.push(at + n); } };
     return still(async () => { out = []; await walk(await this.dir('x', root), ''); return out.sort(); });
   },
-  async texts() { return still(async () => Promise.all((await this.list()).filter((p) => !p.endsWith('/')).map((p) => this.read(p)))); },
+  // Each file and its text. While a file is saved, Chromium keeps the new text
+  // beside it in a .crswap file, which may be gone before it can be read.
+  async whole() { return still(async () => Promise.all((await this.list()).filter((p) => !/(\\/|\\.crswap)$/.test(p)).map(async (p) => [p, await this.read(p)]))); },
+  async texts() { return (await this.whole()).map(([, text]) => text); },
 };
 // What My work holds, asked of the code in this one place, and changes made
 // to it at a moment a click can't be timed for.
