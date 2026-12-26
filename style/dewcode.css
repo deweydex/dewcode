@@ -58,12 +58,14 @@
   --font-code: "Atkinson Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
   --text-size: 19px;
   /* The page is set in characters. A line of code holds --columns of them
-     (80 unless a reader chooses otherwise); a paragraph of prose holds seven
-     eighths as many, about 70, the comfortable measure for reading. Code is
+     (76 unless a reader chooses otherwise: at 1920 pixels the cells then keep
+     still as the column and a panel open, with room to spare for a window that
+     isn't quite full size); a paragraph of prose holds seven
+     eighths as many, about 66, the comfortable measure for reading. Code is
      set at a share of the text size, so enlarging the text gives the same
      lines, larger. A small laptop, 1366 pixels wide, has room for about 58
      with the column and the panel both open. */
-  --columns: 80;
+  --columns: 76;
   --code-scale: 0.85;
   --code-size: calc(var(--text-size) * var(--code-scale));
   --mono-advance: 0.632;     /* Atkinson Hyperlegible Mono: one column, in em */
@@ -82,7 +84,7 @@
   color-scheme: light;
 }
 /* Some browsers place letters on whole pixels, so a column of code is its
-   width rounded up; the measure allows for that, so 80 characters still fit. */
+   width rounded up; the measure allows for that, so they all still fit. */
 @supports (width: round(up, 1.5px, 1px)) {
   :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px + var(--numbers)); }
 }
@@ -634,7 +636,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .math[data-display] { display: block; overflow-x: auto; overflow-y: hidden; }
 .math[data-display] .katex-display { margin: 0.6em 0; }
 .missing-picture { display: inline-block; padding: 0.3em 0.6em; border: 1px dashed var(--rule); border-radius: 4px; color: var(--pencil); font-size: 0.9em; }
-/* Prose keeps to its own measure, about 70 characters; headings, tables,
+/* Prose keeps to its own measure, about 66 characters; headings, tables,
    pictures and code run the full width of the cell. */
 .cell-prose p, .cell-prose li, .cell-prose blockquote, .cell-prose dd { max-width: var(--prose); }
 
@@ -1395,7 +1397,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-fold { position: absolute; top: 0.5rem; right: 0.6rem; padding: 0.4em; z-index: 1; }
 
 /* Where to go: one line of links. */
-.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.5rem; }
+.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; }
 .ways :is(a, .link-button) { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1rem; text-decoration: none; }
 .ways :is(a, .link-button):hover { text-decoration: underline; }
 .intro-back { padding-block: 0.8rem; }
@@ -1406,9 +1408,9 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-title:focus { outline: none; }
 /* The code and the picture are as high as each other whatever is chosen, and
    Run stays in sight on a short screen: longer code scrolls. */
-.first-cell { display: grid; grid-template: "choices choices" auto "code output" clamp(13rem, 100vh - 25rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 21rem); gap: 0.9rem 1.6rem; }
-.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.5em; }
-.first-choices button { padding: 0.25em 0.5em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
+.first-cell { display: grid; grid-template: "choices choices" auto "code output" clamp(13rem, 100vh - 25rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 18.4rem); gap: 0.9rem 1.4rem; }
+.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.4em; }
+.first-choices button { padding: 0.25em 0.42em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
 .first-choices button:hover { background: var(--accent-wash); }
 .first-choices button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
 .first-code { grid-area: code; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
