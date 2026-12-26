@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from conftest import needs_python
 from helpers import (
     PYTHON_START,
@@ -196,6 +197,25 @@ def test_a_running_cell_prints_asks_and_stops(page):
 
 
 @needs_python
+@pytest.mark.parametrize(("kind", "code"), [
+    ("python", "n = 0\nwhile True:\n    n += 1\n    print('line', n)"),
+    ("python", "import sys\nwhile True:\n    print()\n    print('oh', file=sys.stderr)"),
+    ("javascript", "let n = 0;\nwhile (true) console.log('line', ++n);"),
+])
+def test_a_loop_that_prints_for_ever_can_be_stopped(page, kind, code):
+    new_notebook(page)
+    cell = add_cell(page, kind, code)
+    cell.locator(".run-button").click()
+    said = cell.locator(".output .note")
+    expect(said).to_contain_text("If it isn't meant to go on, press Stop.", timeout=30_000)
+    page.get_by_role("button", name="Stop").click(timeout=3_000)
+    expect(cell.locator(".output .error")).to_contain_text("Stopped", timeout=5_000)
+    # As the note says, what was typed is still there after a refresh.
+    page.reload()
+    expect(shown(page).locator(".cm-content").first).to_contain_text(code.splitlines()[-1].strip())
+
+
+@needs_python
 def test_stop_ends_code_that_is_sleeping(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "import time\nkept = 7"))
@@ -236,8 +256,6 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
         expect(cell.locator(".output")).to_contain_text("from last week")   # what it showed is not lost
         expect(cell.locator(".cell-count")).to_have_text("[3]")
         expect(page.locator(".stop")).to_be_hidden()
-    page.reload()
-    expect(cell.locator(".output")).to_have_text("from last week")
     # Once it can be reached, Run is all it takes.
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_contain_text("Python could not start")
@@ -417,13 +435,13 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
     expect(banner(page)).to_contain_text("This is your own copy now.")
     expect(item(page, "Shared one")).to_have_count(1)
     page.reload()
-    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .cm-content")).to_contain_text("from a link")
     # The same link again, as next week: it leads back to the copy.
     page.goto(link)
     expect(banner(page)).to_contain_text("You already have a copy")
     banner(page).get_by_role("link", name="Open my copy").click()
     page.wait_for_url("**/#/n/*")
-    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .cm-content")).to_contain_text("from a link")
     expect(item(page, "Shared one")).to_have_count(1)
 
 

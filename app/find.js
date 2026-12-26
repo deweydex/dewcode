@@ -151,7 +151,9 @@ export function findView({ column, current, go, examples = [] }) {
     open(false);
     if (clear) input.value = "";
     root.classList.remove("open");
-    if (back && document.activeElement === input) { if (from?.isConnected) from.focus({ preventScroll: true }); else input.blur(); }
+    if (!back || document.activeElement !== input) return;
+    if (from?.isConnected) from.focus({ preventScroll: true });
+    if (document.activeElement === input) input.blur();   // that place is gone, or hidden, and can't take the keyboard
   }
 
   function tell(text) { said.textContent = ""; requestAnimationFrame(() => { said.textContent = text; }); }

@@ -30,7 +30,7 @@ The code is in four layers. Each uses only the ones before it.
 |---|---|---|
 | **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `drawing` `zip` `words` `config` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
-| **Running** | Code: Python's worker, and the closed-off frame for JavaScript | `engine` `javascript`, with `engine/worker.js` and `python/` |
+| **Running** | Code: Python's worker, JavaScript's, and what their code prints | `engine` `javascript` `printer`, with `engine/worker.js` and `python/` |
 | **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
 
 Every file begins with a few lines on what it is for. Read those first.
@@ -74,7 +74,7 @@ The code uses the words on the screen. To find the code behind something, search
 | the bar | the row along the top, with the mark at its left |
 | the column | My work, on the left |
 | the panel | the Canvas, Python (its state, the names and the shell), Reference and Settings, on the right |
-| the canvas | where a turtle draws and a chart that changes plays, in the panel. The finished picture goes under the cell too, and is what the notebook keeps. A cell can have all its output there |
+| the canvas | where a turtle draws and a chart that changes plays, in the panel. The finished picture goes under the cell too, and is what a download has. A cell can have all its output there |
 | the easel | the part of the canvas a drawing stands on, with the buttons to zoom and to draw it again. The intro has one too, without the buttons. Only the code has this word |
 | the squares | the lines and numbers behind a drawing on the canvas, which count the turtle's steps |
 | the intro | what the mark opens, above the page: on a first visit, some Python to try and what it draws (`firstexamples.js` has the programs, and `style/first/` a picture from each); after that, a line of links |

@@ -9,6 +9,8 @@
 //   await javaScript.run(code, onOutput);   // { ok, ms }
 //   javaScript.stop();                      // ends the cell that is running
 
+import { printer } from "./printer.js";
+
 const NO_PAGE = "A JavaScript cell has no page to change. Code that changes a page goes in the JavaScript tab of a Web cell.";
 
 export function startJavaScript() {
@@ -25,7 +27,8 @@ export function startJavaScript() {
   function onMessage({ data }) {
     if (!running || data.id !== running.id) return;
     if (data.kind === "done") running.end(data.ok);
-    else if (data.kind === "stream") running.onOutput({ type: "stream", name: data.name, text: data.text });
+    else if (data.kind === "stream") running.onOutput({ type: "stream", name: data.name, text: data.text, long: data.long });
+    else if (data.kind === "note") running.onOutput({ type: "note", text: data.text, long: data.long });
     else if (data.kind === "result") running.onOutput({ type: "display", data: { "text/plain": data.text } });
     else if (data.kind === "error") running.onOutput({ type: "error", ename: "Error", text: data.text, hint: /\bdocument is not defined/.test(data.text) ? NO_PAGE : "" });
   }
@@ -60,20 +63,24 @@ self.window = self;
 const send = (m) => postMessage({ id: current, ...m });
 const show = (v) => { if (typeof v === "string") return v; try { const s = JSON.stringify(v, null, 2); return s === undefined ? String(v) : s; } catch (e) { return String(v); } };
 let current = null;
+const printed = (${printer})(({ type, ...o }) => send({ kind: type, ...o }));
 for (const level of ["log", "info", "warn", "error"]) {
   const original = console[level];
-  console[level] = (...args) => { send({ kind: "stream", name: level === "log" || level === "info" ? "stdout" : "stderr", text: args.map(show).join(" ") + "\\n" }); original.apply(console, args); };
+  console[level] = (...args) => { if (printed.print(level === "log" || level === "info" ? "stdout" : "stderr", args.map(show).join(" ") + "\\n")) original.apply(console, args); };
 }
 addEventListener("error", (e) => { e.preventDefault(); send({ kind: "error", text: String(e.message) }); });
 addEventListener("unhandledrejection", (e) => { e.preventDefault(); send({ kind: "error", text: String(e.reason) }); });
 addEventListener("message", async ({ data }) => {
   current = data.id;
+  printed.begin();
   try {
     let result = (0, eval)(data.code);
     if (result && typeof result.then === "function") result = await result;
+    printed.flush();
     if (result !== undefined) send({ kind: "result", text: show(result) });
     send({ kind: "done", ok: true });
   } catch (err) {
+    printed.flush();
     send({ kind: "error", text: (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err)) });
     send({ kind: "done", ok: false });
   }
