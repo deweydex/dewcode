@@ -1,6 +1,9 @@
-// The cell to try in the intro: the first thing on a first visit. It opens with
-// the picture its code draws already beside it (style/flower.png, made by
-// running that code here), so there is something to see before Python is ready.
+// The cell to try in the intro: the first thing on a first visit. There are a
+// few things to choose from (firstexamples.js), each with a picture that its
+// code drew beside it, so there is something to see before Python is ready.
+//
+// What a turtle draws, and a chart that changes, plays there beside the code:
+// this has an easel of its own (easel.js), as the canvas has.
 //
 // It has no Python of its own, which would take as much memory again: it runs
 // in the Python of the notebook under it, in names of its own, so that
@@ -10,24 +13,13 @@
 import { askIn, el, icon } from "./ui.js";
 import { createEditor } from "./editor.js";
 import { couldNotStart } from "./engine.js";
+import { easelView } from "./easel.js";
+import { EXAMPLES } from "./firstexamples.js";
 
-const PETALS = "7";
-const CODE = `import numpy as np
-import matplotlib.pyplot as plt
-
-petals = ${PETALS}
-angle = np.linspace(0, 2 * np.pi, 1000)
-flower = 1 + np.cos(petals * angle)
-
-plt.figure(facecolor="none")
-plt.axes(projection="polar").axis("off")
-plt.fill(angle, flower, color="#c96d2c")
-plt.fill(angle, flower / 2, color="#e9b44c")
-plt.show()`;
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
 const WORDS = {
-  ready: () => ["Change ", el("b", {}, PETALS), " to another number, then press ", el("b", {}, "Run"), "."],
+  ready: ({ ask, change }) => [ask, " Change ", el("b", {}, change), " and press ", el("b", {}, "Run"), "."],
   waiting: () => ["Python is starting. The first time takes longest."],
   running: () => ["Your code is running."],
   again: () => ["Change the code and press ", el("b", {}, "Run"), " again."],
@@ -39,29 +31,48 @@ export function firstCell({ onCarryOn }) {
   let run = null;      // the run in hand, with stop() once it has gone on a while
   let count = 0;
   let waiters = [];    // runs pressed before the notebook had opened
+  let example = EXAMPLES[0];
+  const typed = new Map();   // what the student has made of each, for coming back to
 
   const words = el("p", { class: "first-words", role: "status" });
   const button = el("button", { type: "button", class: "primary first-run", onclick: () => (run?.stop ? run.stop() : go()) });
   const carryOn = el("button", { type: "button", class: "link-button", hidden: "", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in my own notebook");
-  const output = el("div", { class: "output first-output", "aria-live": "polite" },
-    el("img", { src: new URL("../style/flower.png", import.meta.url).href, alt: "What the code draws: a flower with seven orange petals", width: 428, height: 428 }));
+  const easel = easelView({ tell: (event) => notebook?.engine.tell(event), hurry: (on) => notebook?.engine.hurry(on), squares: false });
+  const output = el("div", { class: "output first-output", "aria-live": "polite" });
+  const choices = el("div", { class: "first-choices", role: "group", "aria-label": "Choose something to try" },
+    ...EXAMPLES.map((one) => el("button", { type: "button", "aria-pressed": "false", onclick: () => choose(one) }, one.name)));
   const host = el("div", { class: "cell-editor" });
-  const root = el("div", { class: "first-cell" },
+  const root = el("div", { class: "first-cell" }, choices,
     el("div", { class: "first-code" }, host),
     el("div", { class: "first-foot" }, button, words, carryOn),
     output);
-  const editor = createEditor({
-    parent: host, doc: CODE, language: "python", label: "Python, a cell to try",
-    keys: { run: () => go(), runAndNext: () => go(), escape: () => { button.focus(); return true; } },
-  });
-  // The number to change starts selected, so its line is the one marked, and
-  // typing there replaces it.
-  const at = CODE.indexOf(PETALS);
-  editor.dispatch({ selection: { anchor: at, head: at + PETALS.length } });
+  let editor = null;
+
+  // The picture its code drew, and the number to change selected, so its line
+  // is the one marked, and typing there replaces it.
+  function choose(next) {
+    if (editor) typed.set(example, editor.state.doc.toString());
+    if (run?.began) notebook?.engine.stop();
+    run = null;
+    example = next;
+    EXAMPLES.forEach((one, i) => choices.children[i].setAttribute("aria-pressed", String(one === example)));
+    const doc = typed.get(example) ?? example.code;
+    editor?.destroy();
+    editor = createEditor({
+      parent: host, doc, language: "python", label: "Python, a cell to try",
+      keys: { run: () => go(), runAndNext: () => go(), escape: () => { button.focus(); return true; } },
+    });
+    if (doc === example.code) {
+      const at = doc.indexOf(`= ${example.change}\n`) + 2;
+      editor.dispatch({ selection: { anchor: at, head: at + example.change.length } });
+    }
+    output.replaceChildren(el("img", { src: new URL(`../style/first/${example.id}.png`, import.meta.url).href, alt: example.shows, class: "first-still" }));
+    say("ready");
+  }
 
   function say(state) {
     root.dataset.state = state;
-    words.replaceChildren(...WORDS[state]());
+    words.replaceChildren(...WORDS[state](example));
     const stops = state === "running";
     button.replaceChildren(icon(stops ? "stop" : "run"), stops ? "Stop" : "Run");
   }
@@ -86,13 +97,26 @@ export function firstCell({ onCarryOn }) {
     // that the picture changes and nothing blinks.
     let shown = false;
     const clear = () => { if (!shown) output.replaceChildren(); shown = true; };
+    mine.began = true;
     const slow = setTimeout(() => { mine.stop = () => engine.stop(); say("running"); }, SLOW);
     const { restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
-      onOutput: (o) => { if (given()) return; clear(); notebook.draw(output, o); },
+      onOutput: (o) => {
+        // Some of these only end with Stop, which is no fault.
+        if (given() || o.ename === "KeyboardInterrupt") return;
+        if (o.type === "draw") {
+          if (!shown || !output.contains(easel.around)) { clear(); output.append(easel.around); }
+          easel.take(o, mine);
+          return;
+        }
+        if (o.drawing && shown && output.contains(easel.around)) { easel.pictured(o.data["text/plain"]); return; }
+        clear();
+        notebook.draw(output, o);
+      },
       onInput: (prompt, answer) => { clear(); askIn(output, prompt, (value) => { notebook.draw(output, { type: "stream", name: "stdout", text: `${prompt}${value}\n` }); answer(value); }); },
     });
     clearTimeout(slow);
     if (given()) return;
+    easel.ended();
     clear();
     run = null;
     if (!restarted) count++;
@@ -100,7 +124,7 @@ export function firstCell({ onCarryOn }) {
     say("again");
   }
 
-  say("ready");
+  choose(example);
   return {
     root,
     use(next) {

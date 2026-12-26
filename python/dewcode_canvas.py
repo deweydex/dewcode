@@ -172,21 +172,35 @@ def keep_up() -> None:
         window.canvas.keep_up()
 
 
-def show() -> None:
-    """Show the drawing under the code that made it, if there is more of it than last time."""
+def show(stopped: bool = False) -> None:
+    """Show the drawing under the code that made it, if there is more of it than
+    last time. stopped: by Stop, wherever the code was."""
     screen = _screen()
     if not screen:
         return
     canvas = window.canvas
     canvas.over = True
-    if screen._tracing != 1 and not canvas.closed and not canvas.fresh:
-        screen.update()   # tracer() has kept some of it back
-    canvas.show()
-    marks = _marks(canvas, screen)
-    picture = _svg(marks, canvas, screen)
+    items = canvas.items
+    if stopped and not screen._tracing and not canvas.fresh:
+        # A game wipes its picture and draws the next, and says with update()
+        # when that is whole. Stop comes anywhere: the last whole one stays.
+        canvas.items = canvas.whole
+        kept, canvas.changed, canvas.gone = (canvas.changed, canvas.gone), {}, []
+        canvas.show()     # that nothing listens now, and no more
+        canvas.changed, canvas.gone = kept
+    else:
+        if screen._tracing != 1 and not canvas.closed and not canvas.fresh:
+            screen.update()   # tracer() has kept some of it back
+        canvas.show()
+    try:
+        marks = _marks(canvas, screen)
+        picture = _svg(marks, canvas, screen)
+        words = _words(marks, canvas)
+    finally:
+        canvas.items = items
     if picture and picture != canvas.pictured:
         canvas.pictured = picture
-        _send("display", {"data": {"image/svg+xml": picture, "text/plain": _words(marks, canvas)}, "drawing": True})
+        _send("display", {"data": {"image/svg+xml": picture, "text/plain": words}, "drawing": True})
 
 
 def listening() -> bool:

@@ -16,6 +16,12 @@ to look after a server for years.
 there above the Tour. *What would change it:* watching students not know where
 they are.
 
+**A few things to try, each named, and none moving by itself.** The cell on a
+first visit has nine programs to choose from, each with one number to change and
+a picture its code drew, there before Python is. Names say more than a row of
+dots, and code that changed while someone read it would be lost to them. *What
+would change it:* seeing that students only ever try the first.
+
 **One tree, which Python sees too.** My work in the column is the folder `/work`
 to code, so a path means what it will mean on any computer. A missing file is the
 mistake beginners meet most. *What would change it:* nothing we can think of.

@@ -330,6 +330,7 @@ class Canvas(Widget):
         self.sent = 0.0          # when it was last sent anything
         self.started = None      # when it was first,
         self.skipped = 0.0       # and how much waiting there would have been since, if nobody had been in a hurry
+        self.whole = {}          # the items as they were then
         self.pictured = ""       # the picture of it under the code, as dewcode_canvas last made it
         self.options["bg"] = "white"
         self.root.forget()
@@ -510,6 +511,7 @@ class Canvas(Widget):
         if self.fresh:
             frame["new"] = True
         self.fresh, self.changed, self.gone, self.said, self.sent = False, {}, [], about, now
+        self.whole = dict(self.items)
         page.send(frame)
 
     update_idletasks = show

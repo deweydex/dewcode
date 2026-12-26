@@ -46,7 +46,7 @@ const BRIEF = 500;   // ms: a drawing over sooner has nothing to skip, or to see
 const SELDOM = 400;  // ms from one picture to the next, for a reader who asks for less movement
 const LOOK_ROUND = "The arrow keys move round it, and plus and minus zoom";
 
-export function easelView({ tell, hurry }) {
+export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
   const canvas = el("canvas", { role: "img" });
   const button = el("button", { type: "button", class: "canvas-button", onclick: () => (replay ? toEnd() : running ? skip() : again()) });
   const says = el("span", { class: "canvas-says", role: "status" });
@@ -373,7 +373,8 @@ export function easelView({ tell, hurry }) {
     e.preventDefault();
   });
 
-  function showSquares({ squares: on }) {
+  function showSquares({ squares: wanted }) {
+    const on = wanted && canHaveSquares;
     if (on === hasSquares) return;
     hasSquares = on;
     squares.setAttribute("aria-pressed", String(on));

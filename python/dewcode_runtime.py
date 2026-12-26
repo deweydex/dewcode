@@ -46,7 +46,6 @@ _read_input = None    # read_input(prompt) -> str | None   } setup(), before
 _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
 _wait = None          # wait(ms) -> whether Stop ended it  } or None, where it can't
-_aside = False        # whether what runs is nobody's cell, and what a turtle draws in it is shown when it has
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
@@ -309,11 +308,11 @@ def show_figures(play: bool = True) -> None:
     charts.close()
 
 
-def _show_pictures() -> None:
+def _show_pictures(stopped: bool = False) -> None:
     """What code drew and hasn't shown, now that it has run: charts, and what a turtle drew."""
     show_figures(play=False)
     _flush_stdout()
-    canvas.show()
+    canvas.show(stopped)
 
 
 def _keep_up() -> None:
@@ -365,7 +364,7 @@ class _Page(window.Page):
 
     def unseen(self):
         # What a slider draws is under it, and is to be seen to answer.
-        return _aside or widgets.current_target() is not None
+        return widgets.current_target() is not None
 
     def in_a_hurry(self):
         return self.unseen() or bool(self._hurried and self._hurried())
@@ -474,7 +473,7 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
             result = await eval_code_async(code, globals=user_ns, filename=filename)
             show_figures()
     except BaseException as exc:
-        _show_pictures()
+        _show_pictures(stopped=isinstance(exc, KeyboardInterrupt))
         if isinstance(exc, KeyboardInterrupt) and (canvas.listening() or (_charts() and _charts().stopped_as_it_played())):
             return True   # Stop is how a program that listens ends, as shutting its window is elsewhere
         _report(exc)
@@ -527,14 +526,12 @@ async def run_aside(code: str, filename: str) -> bool:
     """Run a cell that isn't the notebook's (the band's under the mark), in
     names of its own: the notebook's cells see nothing it made, nor it theirs.
     """
-    global user_ns, _aside
+    global user_ns
     notebook_ns, user_ns = user_ns, {"__name__": "__main__", "__builtins__": builtins}
-    _aside = True
     try:
         return await run_cell(code, filename)
     finally:
         user_ns = notebook_ns
-        _aside = False
 
 
 def call_widget(widget_id: int, values_json: str) -> bool:

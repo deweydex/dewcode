@@ -1,9 +1,7 @@
 """How dewcode opens: on a first visit, the intro with a cell to try and the
 Tour under it; after that, a notebook, ready to be written in."""
 
-import base64
-
-from conftest import ROOT, needs_python
+from conftest import needs_python
 from helpers import PYTHON_START, add_cell, new_notebook, set_code, shown, wait_for_notebook
 from mywork import add_menu, names
 from playwright.sync_api import expect
@@ -29,21 +27,77 @@ def test_the_tour_is_under_the_band_until_there_is_something_in_my_work(page):
     assert page.errors == []
 
 
+def to_try(page):
+    return page.get_by_role("group", name="Choose something to try").get_by_role("button")
+
+
+def choose(page, name):
+    to_try(page).get_by_text(name, exact=True).click()
+
+
+def ended(page):
+    expect(page.locator("#intro .first-words")).to_contain_text("again", timeout=PYTHON_START)
+
+
+def colours(page):
+    """How many colours there are in what has been drawn beside the code."""
+    return page.locator("#intro .output canvas").evaluate("""(canvas) => {
+      const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      return new Set(new Uint32Array(data.buffer)).size;
+    }""")
+
+
 @needs_python
-def test_the_picture_beside_the_first_cell_is_the_one_its_code_draws(page):
+def test_each_thing_to_try_plays_beside_its_code(page):
     page.goto("")
     intro = page.locator("#intro")
-    picture = intro.locator(".output img")
-    expect(picture).to_be_visible()    # before Python has started
-    intro.get_by_role("button", name="Run").click()
-    expect(picture).to_have_attribute("src", "data:image/png;base64," + base64.b64encode((ROOT / "style" / "flower.png").read_bytes()).decode(), timeout=PYTHON_START)
-    # The number to change is selected, so typing replaces it.
-    page.evaluate("window.first = document.querySelector('#intro .output img').src")
-    intro.locator(".cm-content").focus()
-    page.keyboard.type("5")
-    expect(intro.locator(".cm-content")).to_contain_text("petals = 5")
+    run_button = intro.get_by_role("button", name="Run")
+    expect(to_try(page)).to_have_count(9)
+    for name in to_try(page).all_inner_texts():
+        choose(page, name)
+        expect(intro.locator(".output img")).to_be_visible()   # before Python has started, or drawn this
+        assert intro.locator(".output img").evaluate("(img) => img.decode().then(() => img.naturalWidth)") > 300
+        run_button.click()
+        expect(intro.locator(".output canvas")).to_be_visible(timeout=PYTHON_START)
+        if name == "Marble":   # which falls for ever
+            intro.get_by_role("button", name="Stop").click()
+        ended(page)
+        expect(intro.locator(".output > *")).to_have_count(1)   # the drawing, once, and nothing wrong
+        assert colours(page) > 1, name
+    # Nothing it made is the notebook's, and nothing opened to show it.
+    expect(page.locator("#panel")).to_be_hidden()
+    assert page.errors == []
+
+
+@needs_python
+def test_the_number_to_change_is_the_one_typing_replaces(page):
+    page.goto("")
+    code = page.locator("#intro .cm-content")
+    code.focus()
+    page.keyboard.type("3")
+    expect(code).to_contain_text("walkers = 3")
     page.keyboard.press("Shift+Enter")
-    page.wait_for_function("document.querySelector('#intro .output img').src !== window.first")
+    ended(page)
+    # What was typed is there on coming back.
+    choose(page, "Sierpinski")
+    expect(code).to_contain_text("halfway")
+    choose(page, "Random walks")
+    expect(code).to_contain_text("walkers = 3")
+    assert page.errors == []
+
+
+@needs_python
+def test_choosing_another_stops_the_one_that_runs(page):
+    page.goto("")
+    intro = page.locator("#intro")
+    choose(page, "Marble")
+    intro.get_by_role("button", name="Run").click()
+    expect(intro.get_by_role("button", name="Stop")).to_be_visible(timeout=PYTHON_START)
+    choose(page, "Snowflake")
+    expect(intro.locator(".output img")).to_be_visible()
+    intro.get_by_role("button", name="Run").click()
+    ended(page)
+    expect(intro.locator(".output > *")).to_have_count(1)
     assert page.errors == []
 
 

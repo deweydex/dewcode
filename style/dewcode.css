@@ -1397,17 +1397,26 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-first { padding-block: 1.8rem 1.1rem; }
 .intro-title { font-size: 2.3rem; line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; margin: 0 0 1.1rem; }
 .intro-title:focus { outline: none; }
-.first-cell { display: grid; grid-template: "code output" 1fr "foot foot" auto / minmax(0, 1fr) 18.5rem; gap: 0.9rem 1.6rem; }
+/* The code and the picture are as high as each other whatever is chosen, and
+   Run stays in sight on a short screen: longer code scrolls. */
+.first-cell { display: grid; grid-template: "choices choices" auto "code output" clamp(13rem, 100vh - 25rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 21rem); gap: 0.9rem 1.6rem; }
+.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.5em; }
+.first-choices button { padding: 0.25em 0.5em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
+.first-choices button:hover { background: var(--accent-wash); }
+.first-choices button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
 .first-code { grid-area: code; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
-.first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; min-height: calc(12 * var(--code-line) * var(--code-size) + 1rem); }
+.first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; overflow: auto; }
 /* The line to change is marked, until the cursor goes to another. */
 .first-cell[data-state="ready"] .first-code .cm-activeLine { background: color-mix(in srgb, var(--mark) 24%, transparent) !important; }
 .first-foot { grid-area: foot; display: flex; align-items: center; gap: 1rem; }
 .first-run { min-width: 6rem; padding: 0.6em 1.1em; justify-content: center; font-size: 1rem; }
 .first-words { margin: 0; line-height: 1.4; }
 .first-foot .link-button { margin-left: auto; text-align: right; text-decoration: none; }
-.first-output { grid-area: output; display: grid; align-content: center; max-height: 24rem; margin: 0; overflow: auto; }
-.first-output img { background: none; }
+.first-output { grid-area: output; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: auto; }
+.first-output .canvas-around { flex: 1; min-height: 12rem; border-radius: var(--radius); overflow: hidden; }
+.first-output .canvas-around canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; touch-action: none; }
+.first-output img { background: none; border-radius: var(--radius); }
+.first-output .first-still { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .intro-first .ways { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--rule-strong); }
 /* The way down to the Tour, when the Tour is the page below. The arrow moves
    for under five seconds and then rests, and moves again under the mouse. */
@@ -1421,8 +1430,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 /* The intro's own width, which the column takes from. */
 @container (max-width: 46rem) {
   .intro-inner { padding-left: 1.25rem; }
-  .first-cell { grid-template: "code" auto "foot" auto "output" auto / minmax(0, 1fr); }
-  .first-output { min-height: 0; justify-content: center; }
+  .first-cell { grid-template: "choices" auto "code" 17rem "foot" auto "output" 21rem / minmax(0, 1fr); }
 }
 
 /* ---------- Under a notebook with nothing in it: examples to start from ---------- */
