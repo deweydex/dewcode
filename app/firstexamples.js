@@ -178,7 +178,7 @@ sides = 3
 
 layers = 6
 gap = 64     # from one dot to the next
-pause = 1    # seconds to rest after each layer
+pause = 2    # seconds to rest after each layer
 
 # One turtle walks and leaves dots. Another one only writes, and we hide that one.
 turtle.shape("turtle")
