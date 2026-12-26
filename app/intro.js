@@ -1,122 +1,105 @@
-// The intro, a band above the page: the mark opens it and folds it away again,
-// without leaving the notebook. On a first visit it holds some Python to try,
-// with the picture that Python draws. Once there is work in My work it is one
-// line of links. Who made dewcode and what it keeps is on the About page.
+// The welcome page: what dewcode is, five ways to start, and some Python to try
+// with the picture it draws. It is over the bar and everything else, as wide and
+// as high as the window. The mark in the bar opens it, and the mark in its own
+// corner, in the same place, leaves it again.
 //
-// It opens by itself on a first visit, at the plain address and the Tour. A
-// first visit to one notebook (a teacher's link to an example, a share link)
-// shows that notebook. After that the browser remembers whether it was last
-// left open or folded. Going to another page folds it, or it would hide the
-// page just chosen.
+// It opens by itself until there is something in My work, at the plain address
+// and the Tour. A first visit to one notebook (a teacher's link to an example, a
+// share link) shows that notebook. Going to another page closes it, or it would
+// hide the page just chosen.
 
-import { el, menu } from "./ui.js";
-import { perform, wordOf } from "./actions.js";
-import { canUseFolder, inUse } from "./folder.js";
+import { el } from "./ui.js";
+import { perform } from "./actions.js";
 import * as work from "./work.js";
 import { firstCell } from "./firstcell.js";
-import { PAGES, words } from "./pages.js";
+import { words } from "./pages.js";
 
-const KEY = "dewcode:intro";
+const KEY = "dewcode:intro";   // whether it was last left open or folded
+const isPlain = (address) => /^(#\/?)?$/.test(new URL(address).hash);
 
-// A page about dewcode has no notebook, and so no Python for the first cell.
-const onPage = () => PAGES.some((p) => location.hash.startsWith(`#/${p.id}`));
+// A way to start: its name, and a line on what is behind it.
+const link = (name, href, says) => el("a", { class: "door", href }, el("b", {}, name), el("span", {}, says));
+const button = (name, action, says) => el("button", { type: "button", class: "door", onclick: () => perform(action) }, el("b", {}, name), el("span", {}, says));
 
-const link = (text, href) => el("a", { href }, text);
-const button = (text, onclick, attrs) => el("button", { type: "button", class: "link-button", onclick, ...attrs }, text);
-
-// Everywhere else someone might want to go, on the menu under More.
-function more(anchor) {
-  const page = ({ id, name }) => [name, () => { location.hash = `#/${id}`; }];
-  menu(anchor, [
-    ...PAGES.map(page),
-    null,
-    canUseFolder() && !inUse() ? [wordOf("keep-folder"), () => perform("keep-folder")] : false,
-    [wordOf("feedback"), () => perform("feedback")],
-  ].filter((item) => item !== false), { align: "left" });
-}
-
-// Where to go, as one line of links. A first visit has New notebook before
-// these, and after it the Reference comes after them.
-const ways = (tour) => [
-  tour,
-  button("Start from an example", () => perform("example")),
-  button("Open a file", () => perform("add-files")),
-];
-const moreButton = () => button(["More", el("span", { "aria-hidden": "true" }, " \u25be")], (e) => more(e.currentTarget), { "aria-haspopup": "menu" });
-
-// carryOn({ code, name, before, after }): a notebook of the student's own, starting
-// with what they typed, between what the page says before a run and after it.
-// onFirst(on): whether the program to try is on show, which wants the room.
-export function introView({ root, toggle, carryOn, onFirst }) {
+// mark: the one in the bar. carryOn({ code, name, before, after }): a
+// notebook of the student's own, starting with what they typed.
+export function introView({ root, mark, carryOn }) {
   root.replaceChildren(words("intro"));
-  root.setAttribute("aria-label", "Where to go in dewcode");
-  const first = root.querySelector(".intro-first");
-  const back = root.querySelector(".intro-back");
-  root.querySelector(".intro-fold").addEventListener("click", () => { setOpen(false); toggle.focus(); });
-
+  root.setAttribute("aria-labelledby", "intro-title");
   const cell = firstCell({ onCarryOn: carryOn });
-  first.querySelector(".first-cell").replaceWith(cell.root);
+  root.querySelector(".first-cell").replaceWith(cell.root);
 
-  // The Tour is the page under the intro on a first visit, but little more than
-  // its name shows: an arrow points down to it, and the link goes down there.
-  const tour = link("Take the Tour", "#/tour");
-  tour.append(words("down-arrow"));
+  // On a first visit the Tour is the page under this one: an arrow points down
+  // to it, and the link goes down there.
+  const tour = link("Take the Tour", "#/tour", "How dewcode works, step by step");
+  tour.firstChild.append(words("down-arrow"));
   tour.addEventListener("click", (e) => {
     if (!tour.classList.contains("below")) return;
     e.preventDefault();
-    e.stopPropagation();   // the intro stays open above it
-    onFirst(false);        // but the Tour's headings are of use now
+    e.stopPropagation();   // this stays open above it
     const main = document.getElementById("main");
     main.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     main.focus({ preventScroll: true });
   });
-  first.querySelector(".ways").append(link("New notebook", "#/new"), ...ways(tour), moreButton());
-  back.append(...ways(link("Take the Tour", "#/tour")), link("Look something up", "#/reference"), moreButton());
+  root.querySelector(".doors").append(
+    link("New notebook", "#/new", "An empty page for your own code"),
+    button("Open a file", "add-files", "A notebook, or any file from your computer"),
+    tour,
+    button("Start from an example", "example", "Finished notebooks, for you to change"),
+    link("About dewcode", "#/about", "Who made dewcode, and what happens to your work"),
+  );
 
-  // Choosing a page to go to folds it away, here or anywhere else, so that
-  // page is what shows. The plain address only passes through on its way to a
-  // notebook.
+  let under = null;   // the notebook under this page, whose Python runs the cell
+  let left = null;    // where the reader was when they opened this
+
+  function setOpen(on, { remember = true } = {}) {
+    root.hidden = !on;
+    if (!on) left = null;
+    if (remember) { try { localStorage.setItem(KEY, on ? "open" : "folded"); } catch { /* for this page only */ } }
+  }
+
+  mark.addEventListener("click", () => {
+    if (root.hidden) {
+      left = { hash: location.hash, top: window.scrollY };
+      setOpen(true);
+      // A page without a notebook has no Python for the cell: the last notebook goes under it.
+      if (!under) location.hash = "#/";
+    }
+    window.scrollTo({ top: 0 });
+    document.getElementById("intro-title").focus({ preventScroll: true });
+  });
+
+  // Back to where the reader was.
+  function leave() {
+    const { hash = location.hash, top = 0 } = left || {};
+    setOpen(false);
+    if (hash !== location.hash) location.hash = hash;
+    window.scrollTo({ top });
+    mark.focus({ preventScroll: true });
+  }
+  for (const way of root.querySelectorAll(".wordmark, .intro-close")) way.addEventListener("click", leave);
+
+  // Choosing a page to go to closes this, here or anywhere else. The plain
+  // address only passes through on its way to a notebook.
   window.addEventListener("hashchange", (e) => {
-    if (!root.hidden && !/^(#\/?)?$/.test(new URL(e.oldURL).hash)) setOpen(false);
+    if (!root.hidden && !isPlain(e.oldURL) && !isPlain(e.newURL)) setOpen(false);
   });
   root.addEventListener("click", (e) => {
     if (e.target.closest("a[href^='#']")) setOpen(false);
   });
 
-  // Coming back is having something in My work. Until then the cell to try is
-  // there each time this opens, wherever there is a notebook, whose Python it
-  // runs in.
-  function choose() {
-    const isFirst = !work.tree.items.size && !onPage();
-    first.hidden = !isFirst;
-    back.hidden = isFirst;
-  }
-
-  function setOpen(on, { remember = true } = {}) {
-    if (on) choose();
-    root.hidden = !on;
-    toggle.setAttribute("aria-expanded", String(on));
-    onFirst(on && !first.hidden);
-    if (remember) { try { localStorage.setItem(KEY, on ? "open" : "folded"); } catch { /* for this page only */ } }
-  }
-
-  toggle.addEventListener("click", () => {
-    const on = root.hidden;
-    setOpen(on);
-    // It is at the top of the page: go up to it, so pressing the mark always shows something.
-    if (on) { window.scrollTo({ top: 0 }); root.querySelector(first.hidden ? ".intro-back a" : "#intro-title").focus({ preventScroll: true }); }
-  });
-
   let last = null;
   try { last = localStorage.getItem(KEY); } catch { /* storage refused: treat as a first visit */ }
   if (last ? last === "open" : /^(#\/?(tour)?)?$/.test(location.hash)) {
-    const was = toggle.getAttribute("aria-expanded");
-    work.ready().catch(() => {}).then(() => { if (toggle.getAttribute("aria-expanded") === was) setOpen(true, { remember: false }); });
+    work.ready().catch(() => {}).then(() => { if (!work.tree.items.size) setOpen(true, { remember: false }); });
   }
 
   return {
-    // The notebook on show, whose Python runs the first cell; null on a page
-    // without one.
-    notebook: (open) => { cell.use(open); tour.classList.toggle("below", !!open && location.hash.startsWith("#/tour")); },
+    // The notebook on show, or null on a page without one.
+    notebook(open) {
+      under = open;
+      cell.use(open);
+      tour.classList.toggle("below", !!open && location.hash.startsWith("#/tour"));
+    },
   };
 }

@@ -16,10 +16,10 @@ def new_notebook(page):
     # an empty notebook too.
     page.wait_for_function("h => location.hash.startsWith('#/n/') && location.hash !== h", arg=before)
     wait_for_notebook(page)
-    # A first visit opens what dewcode is above the notebook. Fold it, so the
+    # A first visit opens the welcome page over the notebook. Close it, so the
     # cells start at the top of the page (the browser remembers it folded).
     if page.locator("#intro").is_visible():
-        page.get_by_role("button", name="Where to go in dewcode").click()
+        page.locator("#intro").get_by_role("button", name="Close").click()
 
 
 def wait_for_notebook(page):

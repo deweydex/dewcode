@@ -194,7 +194,6 @@ def test_installing_is_offered_until_dewcode_is_installed(page):
     # Chrome and Edge keep a list of installed apps; stand in for it.
     page.add_init_script("navigator.getInstalledRelatedApps = async () => JSON.parse(localStorage.getItem('test-apps') || '[]')")
     page.goto("")
-    page.locator(".column-toggle").click()
     row = page.locator(".column-foot").get_by_role("button", name="Install dewcode")
     # With no offer from the browser, the row says how to install in this one.
     row.click()
@@ -227,7 +226,6 @@ def test_installing_is_offered_until_dewcode_is_installed(page):
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     expect(row).to_be_hidden()
     page.reload()
-    expect(page.locator(".column-foot")).to_be_visible()
     expect(row).to_be_hidden()
     page.goto("#/about")
     expect(page.locator(".offline-slot")).to_contain_text("dewcode is installed on this computer")

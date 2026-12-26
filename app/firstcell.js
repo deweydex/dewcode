@@ -21,7 +21,7 @@ import { createEditor } from "./editor.js";
 import { couldNotStart } from "./engine.js";
 import { easelView } from "./easel.js";
 import { isDark, onDark } from "./settings.js";
-import { EXAMPLES } from "./firstexamples.js";
+import { EXAMPLES, TURTLE } from "./firstexamples.js";
 
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
@@ -78,7 +78,7 @@ export function firstCell({ onCarryOn }) {
     ...EXAMPLES.map((one) => el("button", { type: "button", "aria-pressed": "false", onclick: () => choose(one) }, one.name)));
   const title = el("h2", { class: "first-title" });
   const about = el("p", { class: "first-about" });
-  const story = el("div", { class: "first-story", role: "group", "aria-label": "About this program" }, title, about, words);
+  const story = el("div", { class: "first-story", role: "group", "aria-label": "About this program" }, title, about, el("p", {}, TURTLE), words);
   // The keyboard can scroll it, where there is more of it than there is room.
   const scrolls = () => { if (story.scrollHeight > story.clientHeight) story.tabIndex = 0; else story.removeAttribute("tabindex"); };
   new ResizeObserver(scrolls).observe(story);
@@ -125,7 +125,7 @@ export function firstCell({ onCarryOn }) {
     const { happened, next } = lesson(example, code);
     return {
       code, name: example.name,
-      before: `# ${example.title}\n\n${example.about}\n\n**Take a guess.** ${example.guess}`,
+      before: `# ${example.title}\n\n${example.about}\n\n${TURTLE}\n\n**Take a guess.** ${example.guess}`,
       after: [happened && `**What happened?** ${happened}`, next && `**Your turn.** ${next} Change **${example.change}** to **${example.to}** and run the code again.`].filter(Boolean).join("\n\n"),
     };
   }
@@ -140,13 +140,15 @@ export function firstCell({ onCarryOn }) {
 
   function say(state) {
     const code = editor.state.doc.toString();
+    const fromTop = state === "ready" || root.dataset.state === "again";
     root.dataset.state = state;
     words.replaceChildren(...WORDS[state](example, code, numberIn(example, code) === example.change));
     // Where the story is longer than its room, what happened takes all of it.
     words.style.minHeight = "";
     const long = state === "again" && story.scrollHeight > story.clientHeight;
     if (long) words.style.minHeight = `${story.clientHeight}px`;
-    story.scrollTop = long ? words.offsetTop - story.offsetTop : state === "ready" ? 0 : story.scrollHeight;
+    if (long) story.scrollTop = words.offsetTop - story.offsetTop;
+    else if (fromTop) story.scrollTop = 0;
     scrolls();
     if (state === "again" && lesson(example, code).next) toChange();
     runOrStop();

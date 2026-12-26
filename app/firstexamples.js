@@ -16,120 +16,151 @@
 // something to see before Python is ready and still something to find out. The
 // words for a picture (shows) are for those who can't see it.
 //
-// The order goes by what there is to know. The first asks for nothing and is
-// different at every run, those with only numbers to count come before those
-// with a rule to follow, and the longest are last.
+// Letter is first, since it shows the most for the least reading, and Random
+// walks last, since a crowd of dots shows the least. No two that look alike are
+// side by side.
+//
+// A comment is one line, however long: the editor folds a line that doesn't
+// fit, and a # on each piece would break the sentence up. Code keeps to 50.
+
+// Said with each of them, since any may be the first that someone opens.
+export const TURTLE = "The code draws with a turtle. A turtle is Python's name for a pen you can steer: forward(50) walks 50 steps, left(90) turns left, and the pen leaves a line behind.";
 
 export const EXAMPLES = [
   {
-    id: "walks", name: "Random walks", change: "100", to: "400",
-    title: "Where does a random walk go?",
-    about: "Toss a coin. If you get heads, take one step up. If you get tails, take one step down. Then toss again, and go on. A path made in this way is a random walk, and a drop of ink spreads through still water in much the same way. First you will see one walker, step by step. Then forty of them set off together.",
-    guess: "After 100 steps, how far from the middle line will most walkers be?",
-    after: "Most walkers are still near the middle, because a step up is often undone by a step down. The grey bar at the end shows how far away the average walker is: about 8 steps, after 100 tosses of the coin.",
-    ask: "With four times as many steps, will the walkers get four times as far?",
-    answer: "No, only about twice as far: about 16 steps, where 100 tosses took them about 8. To get twice as far, a walker with no plan needs four times as many steps. To get three times as far, nine times as many.",
-    shows: "Forty coloured paths, starting together at the left and spreading out to the right",
-    code: `import random
-import time
-import turtle
+    id: "letter", name: "Letter", change: "12", to: "3",
+    title: "Can wheels write a letter?",
+    about: "Imagine a large wheel, turning slowly. On its edge sits a smaller wheel, which turns too, and on the edge of the second sits a third. Put a pen on the last wheel, and the pen draws a line. Here are twelve wheels. Each one only turns, and never changes speed.",
+    guess: "Which letter will the wheels write?",
+    after: "A letter d! No wheel knows about letters. Each one adds a small pull, and the pulls together bend the line into a d. With enough wheels you can draw any line you like. Joseph Fourier had this idea in the 1800s, and today phones use the same one for sound: a voice is many steady waves, added together.",
+    ask: "The first few wheels do most of the work. How much of the d is left with only 3?",
+    answer: "With 3 wheels there are two soft loops, and you can almost read a d. The small wheels add the corners and the details. Phones make music and photos smaller in a similar way: they keep the large waves, and leave out many of the small ones.",
+    shows: "Twelve turning wheels, each on the edge of the one before, writing a line",
+    code: `import time
+import turtle    # a pen that we can steer
 
-steps = 100
+wheels_used = 12
 
-walkers = 40
-pause = 0.1    # seconds between two steps
+pause = 0.02    # seconds between two steps
+
+# The wheels, from the largest to the smallest. For each: how far the edge is from the middle, how many degrees the wheel turns in a moment (below zero turns the other way), and the angle to begin at.
+wheels = [
+    [105, 2, 93], [76, -1, 250], [29, 1, 250],
+    [29, -2, 26], [17, 5, 319], [15, -3, 241],
+    [8, 4, 344], [7, -4, 194], [6, -5, 172],
+    [5, 3, 80], [4, 9, 3], [3, 6, 113],
+]
+colours = ["royalblue", "chocolate", "teal",
+           "mediumorchid"]
 
 turtle.hideturtle()
-turtle.tracer(0)    # draw only at update()
-writer = turtle.Turtle()
-writer.hideturtle()
+turtle.tracer(0)    # show nothing until update()
 
-# Every walk goes from left to right, 400 in all.
-# So the more steps there are, the shorter each
-# one is. Up and down, a step is always 7.
-across = 400 / steps
-height = 7
+# The pen is a second turtle. The first one draws the wheels, and draws them again every moment.
+pen = turtle.Turtle()
+pen.shape("circle")
+pen.shapesize(0.6)
+pen.pensize(8)
+pen.penup()
 
-# We write above the walks. More steps go higher.
-top = 125 + steps / 2
+def draw_wheels(moment, how_many):
+    turtle.clear()
+    turtle.pensize(2)
+    turtle.teleport(0, 0)
+    for number in range(how_many):
+        size, speed, start = wheels[number]
+        turtle.pencolor(colours[number % 4])
 
-# A line along the middle, where everyone starts.
-turtle.pencolor("gray")
-turtle.teleport(-200, 0)
-turtle.goto(200, 0)
+        # The wheel: a circle around the place we are at.
+        across, up = turtle.position()
+        turtle.teleport(across, up - size)
+        turtle.setheading(0)
+        turtle.circle(size, steps=50)
 
-def new_walker(colour):
-    # A walker is a turtle: a dot with a pen, who
-    # leaves a line behind.
-    walker = turtle.Turtle()
-    walker.shape("circle")
-    walker.shapesize(0.4)
-    walker.color(colour)
-    walker.pensize(2)
-    walker.teleport(-200, 0)
-    return walker
+        # The arm: from the middle to the edge, at the angle the wheel has turned to. The next wheel sits at the end of the arm.
+        turtle.teleport(across, up)
+        turtle.setheading(start + speed * moment)
+        turtle.forward(size)
 
-def take_a_step(walker):
-    # Toss a coin. Heads is up, and tails is down.
-    coin = random.choice(["heads", "tails"])
-    if coin == "heads":
-        up = height
-    else:
-        up = -height
-    walker.goto(walker.xcor() + across,
-                walker.ycor() + up)
-    return coin
-
-def write(words):
-    writer.clear()
-    writer.teleport(-200, top)
-    writer.write(words,
-                 font=("Arial", 18, "bold"))
-
-# PART 1. One walker, slowly. Can you guess the
-# next one?
-first = new_walker("chocolate")
-for step in range(15):
-    write(take_a_step(first))
+# PART 1. Put the wheels together, one by one.
+for how_many in range(1, wheels_used + 1):
+    draw_wheels(0, how_many)
+    pen.goto(turtle.position())
     turtle.update()
-    time.sleep(0.6)
-first.clear()
-first.hideturtle()
-write(f"Now {walkers} walkers")
+    time.sleep(0.8)
 
-# PART 2. A crowd. In each step, every walker
-# tosses a coin of their own.
-colours = ["royalblue", "teal", "chocolate",
-           "mediumorchid"]
-crowd = []
-for number in range(walkers):
-    colour = random.choice(colours)
-    crowd.append(new_walker(colour))
-for step in range(steps):
-    for walker in crowd:
-        take_a_step(walker)
+# PART 2. Put the pen down, and let every wheel turn. Small steps make a smooth line, so go a third of a moment at a time.
+pen.pendown()
+for third in range(900):
+    draw_wheels(third / 3, wheels_used)
+    pen.goto(turtle.position())
     turtle.update()
     time.sleep(pause)
 
-# PART 3. How far did they get? Measure how far
-# each walker is from the middle line. abs() makes
-# a number below zero into one above, since far
-# down is as far as far up. Then divide by the
-# height of a step, to count in steps.
-total = 0
-for walker in crowd:
-    away = abs(walker.ycor())
-    total = total + away / height
-average = total / walkers
-
-# Draw a bar at the end, as far up and as far down
-# as the average walker.
-turtle.pencolor("gray")
-turtle.pensize(8)
-turtle.teleport(208, average * height)
-turtle.goto(208, -average * height)
-write(f"Average distance: {average:.0f} steps")
+# PART 3. Take the wheels away. What is left?
+time.sleep(1)
+turtle.clear()
+pen.hideturtle()
 turtle.update()`,
+  },
+  {
+    id: "sunflower", name: "Sunflower", change: "137.5", to: "137",
+    title: "How does a sunflower fit its seeds?",
+    about: "A sunflower has hundreds of seeds in one round head, with no gaps and no crowding. The flower can't measure anything. All it does is grow one seed at a time, and turn a little before the next one. Real sunflowers turn about 137.5 degrees. First you will see eight seeds, one by one, and then the whole flower.",
+    guess: "Each seed goes a little further out than the last. Will there be straight rows? Gaps?",
+    after: "There are no gaps. With quarter turns, the seeds would stand in four straight lines, with empty space between. After turns of 137.5 degrees, no seed ever stands close behind another. Look for curved rows, and count them all the way round: there are 34 one way and 55 the other. Both are Fibonacci numbers.",
+    ask: "Is half a degree less just as good?",
+    answer: "Not at all! With half a degree less, the seeds stand in curved rows with empty space between. A mistake too small to see in one seed becomes a large one, because every seed after makes the same mistake again.",
+    shows: "A round flower head, filled evenly with brown and golden seeds",
+    code: `import time
+import turtle    # a pen that we can steer
+
+turn = 137.5
+
+seeds = 600
+pause = 1    # seconds between the first seeds
+
+turtle.hideturtle()
+turtle.tracer(0)    # show nothing until update()
+writer = turtle.Turtle()
+writer.hideturtle()
+
+def go_to_seed(seed, spread):
+    # Begin in the middle. Seed 1 turns once, seed 2 turns twice, and so on.
+    turtle.teleport(0, -10)
+    turtle.setheading(90)
+    turtle.right(seed * turn)
+
+    # Later seeds are further out, but not much. A flower twice as wide has room for four times as many seeds. So the way out is a square root, which is what ** 0.5 means.
+    turtle.forward(spread * seed ** 0.5)
+
+# PART 1. Eight seeds, far apart, one by one. A grey line shows which way each one went.
+turtle.pensize(2)
+turtle.pencolor("gray")
+for seed in range(1, 9):
+    go_to_seed(seed, 50)
+    turtle.dot(26, "sienna")
+    writer.clear()
+    writer.teleport(0, 175)
+    writer.write(f"Seed {seed}: {turn} degrees",
+                 align="center",
+                 font=("Arial", 16, "bold"))
+    turtle.update()
+    time.sleep(pause)
+
+# PART 2. The whole flower, with the seeds close together and no lines.
+turtle.clear()
+writer.clear()
+turtle.penup()
+for seed in range(1, seeds + 1):
+    go_to_seed(seed, 7.6)
+    # Brown in the middle, and golden outside.
+    if seed < 150:
+        turtle.dot(11, "sienna")
+    else:
+        turtle.dot(12, "darkgoldenrod")
+    turtle.update()
+    time.sleep(0.02)`,
   },
   {
     id: "dots", name: "Dots", change: "3", to: "4",
@@ -141,7 +172,7 @@ turtle.update()`,
     answer: "The layers of a square have 1, 3, 5, 7, 9 and 11 dots: the odd numbers. Begin at 1, add as many odd numbers as you like, and you always get a square. Here there are 36 dots, which is 6 times 6.",
     shows: "Dots in a triangle, in layers of blue and orange",
     code: `import time
-import turtle
+import turtle    # a pen that we can steer
 
 sides = 3
 
@@ -149,8 +180,7 @@ layers = 6
 gap = 64     # from one dot to the next
 pause = 1    # seconds to rest after each layer
 
-# One turtle walks and leaves dots. Another one
-# only writes, and we hide that one.
+# One turtle walks and leaves dots. Another one only writes, and we hide that one.
 turtle.shape("turtle")
 turtle.speed(3)    # 1 is slowest, 10 is fast
 turtle.pensize(5)
@@ -160,28 +190,20 @@ writer.hideturtle()
 
 total = 0
 for layer in range(1, layers + 1):
-    # Two colours, to tell one layer from the
-    # next. The sign % gives what is left over
-    # after dividing. After dividing by 2, an odd
-    # layer leaves 1 and an even layer leaves 0.
+    # Two colours, to tell one layer from the next. The sign % gives what is left over after dividing. After dividing by 2, an odd layer leaves 1 and an even layer leaves 0.
     if layer % 2 == 1:
         turtle.color("chocolate")
     else:
         turtle.color("royalblue")
 
-    # Begin at the corner. Walk along the bottom,
-    # past the dots already there, and leave a new
-    # one at the end.
+    # Begin at the corner. Walk along the bottom, past the dots already there, and leave a new one at the end.
     turtle.teleport(-160, -150)
     turtle.setheading(0)
     turtle.forward(gap * (layer - 1))
     turtle.dot(30)
     new = 1
 
-    # Now turn, and leave dots along the next
-    # side, with a line through them. The first
-    # side and the last have their dots already.
-    # So there are sides - 2 left to walk.
+    # Now turn, and leave dots along the next side, with a line through them. The first side and the last have their dots already. So there are sides - 2 left to walk.
     turtle.pendown()
     for side in range(sides - 2):
         turtle.left(360 / sides)
@@ -191,8 +213,7 @@ for layer in range(1, layers + 1):
             new = new + 1
     turtle.penup()
 
-    # Count: how many dots are new, and how many
-    # are there now?
+    # Count: how many dots are new, and how many are there now?
     total = total + new
     writer.clear()
     writer.teleport(0, -205)
@@ -204,17 +225,88 @@ for layer in range(1, layers + 1):
 turtle.hideturtle()`,
   },
   {
+    id: "fibonacci", name: "Fibonacci", change: "8", to: "10",
+    title: "The Fibonacci numbers",
+    about: "Begin with 1 and 1. To get the next number, add the last two: 1, 1, 2, 3, 5, 8, 13. In the year 1202, a man called Fibonacci used these numbers in a puzzle about a growing family of rabbits. Here, each number becomes a square, with sides as long as the number.",
+    guess: "When we put the squares side by side, will they fit together, or will there be gaps?",
+    after: "There are no gaps. The new square is always as long as the last two squares together, because we get its number by adding theirs. The orange curve goes from corner to corner, and makes a spiral. You can count these numbers in pine cones and pineapples too.",
+    ask: "What are the next two numbers after 21? Work them out first, then look.",
+    answer: "After 21 come 34 and 55. Now divide a number by the one before: 34 divided by 21 is about 1.619, and 55 divided by 34 is about 1.618. The further you go, the closer you come to one special number, called the golden ratio.",
+    shows: "Squares with the numbers 1, 1, 2, 3, 5, 8 and 13 in them, and a spiral through them",
+    code: `import time
+import turtle    # a pen that we can steer
+
+squares = 8
+
+unit = 11      # how long 1 is in the picture
+pause = 1.5    # seconds to look at each square
+
+# One turtle draws. Two more only write: one puts a number in each square, and the other shows the sum. We hide those two.
+turtle.shape("turtle")
+turtle.speed(4)    # 1 is slowest, 10 is fast
+turtle.teleport(-75, 25)
+turtle.setheading(90)
+writer = turtle.Turtle()
+writer.hideturtle()
+adder = turtle.Turtle()
+adder.hideturtle()
+
+# Two numbers to remember: the one we are at, and the one before.
+before = 0
+number = 1
+for square in range(squares):
+    # Draw a square, with sides as long as the number.
+    size = number * unit
+    turtle.pensize(2)
+    turtle.pencolor("royalblue")
+    for side in range(4):
+        turtle.forward(size)
+        turtle.left(90)
+
+    # Write the number in the middle: go half of the way along, and then half of the way in.
+    writer.teleport(turtle.xcor(), turtle.ycor())
+    writer.setheading(turtle.heading())
+    writer.penup()
+    writer.forward(size / 2)
+    writer.left(90)
+    writer.forward(size / 2)
+    letters = 6 + number
+    writer.sety(writer.ycor() - letters * 0.7)
+    writer.write(
+        number, align="center",
+        font=("Arial", letters, "normal"))
+
+    # Draw a quarter of a circle, from this corner to the opposite one. The next square begins there.
+    turtle.pensize(5)
+    turtle.pencolor("chocolate")
+    turtle.circle(size, 90)
+
+    # Add the last two numbers to get the next: 1 + 1 is 2, then 1 + 2 is 3, then 2 + 3 is 5.
+    after = before + number
+    adder.clear()
+    adder.teleport(0, 165)
+    adder.write(f"{before} + {number} = {after}",
+                align="center",
+                font=("Arial", 18, "bold"))
+    time.sleep(pause)
+
+    # Move on by one: the number we are at is now the one before.
+    before = number
+    number = after
+turtle.hideturtle()`,
+  },
+  {
     id: "montyhall", name: "Monty Hall", change: "3", to: "10",
     title: "The Monty Hall problem",
     about: "You are on a television show. Behind one of three doors is a car, and behind the other two are goats. You choose a door. Monty Hall, the host, knows where the car is, opens another door, and shows you a goat. Will you keep your door, or switch to the last one?",
     guess: "Is keeping better, or switching? Or does the choice make no difference?",
-    after: "Switching won about twice as often. Your first choice is right in only 1 game out of 3. In the other 2, the car is behind a door you did not choose, and Monty has just shown you which of those has a goat. So the car is behind the last door.",
+    after: "Switching won about twice as often. Your first choice is right in only 1 game out of 3. In the other 2, the car is behind the last door, because Monty has just shown you the other goat. When a magazine printed this answer in 1990, thousands of readers wrote to say the answer was wrong.",
     ask: "Not sure yet? Imagine 10 doors, where Monty opens 8 of them and shows you 8 goats. Would you switch now?",
     answer: "Switching won about 9 games out of 10. With 10 doors, your first choice is right in only 1 game out of 10. In the other 9, the car is behind one of the doors you left, and Monty shows you which one: the only door Monty did not open.",
     shows: "Three doors: one open with a goat behind, one marked as our door, and one more. Under the doors is a score for keeping and for switching",
     code: `import random
 import time
-import turtle
+import turtle    # a pen that we can steer
 
 doors = 3
 
@@ -224,11 +316,9 @@ pause = 1.5         # seconds between slow steps
 
 turtle.hideturtle()
 turtle.penup()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 
-# In each game we ask: who would win the car, a
-# player who keeps the first door, or a player who
-# switches to the other one?
+# In each game we ask: who would win the car, a player who keeps the first door, or a player who switches to the other one?
 keep_wins = 0
 switch_wins = 0
 
@@ -267,8 +357,7 @@ def show(words, opened):
             write("▲", middle, -20, 16)
             write("our door", middle, -42, 15)
 
-    # The score: the longer the bar, the more
-    # cars.
+    # The score: the longer the bar, the more cars.
     write(f"Keep: {keep_wins}", -150, -113, 17)
     box(-75, -115, keep_wins * 1.5, 30, "teal")
     write(f"Switch: {switch_wins}",
@@ -280,19 +369,13 @@ def show(words, opened):
 every_door = range(1, doors + 1)
 games = slow_games + quick_games
 for game in range(1, games + 1):
-    # The car goes behind one door, by chance.
-    # Behind every other door is a goat.
+    # The car goes behind one door, by chance. Behind every other door is a goat.
     car = random.choice(every_door)
 
-    # We choose a door, also by chance, since we
-    # don't know where the car is.
+    # We choose a door, also by chance, since we don't know where the car is.
     ours = random.choice(every_door)
 
-    # Monty does know. Monty leaves one other door
-    # closed, and never shows us the car. So the
-    # door left closed is the one with the car,
-    # unless the car is behind ours. Then any
-    # other door will do.
+    # Monty does know. Monty leaves one other door closed, and never shows us the car. So the door left closed is the one with the car, unless the car is behind ours. Then any other door will do.
     other = car
     while other == ours:
         other = random.choice(every_door)
@@ -331,84 +414,75 @@ words = f"Switching won {switch_wins} of {games}"
 show(words + " games", every_door)`,
   },
   {
-    id: "fibonacci", name: "Fibonacci", change: "8", to: "10",
-    title: "The Fibonacci numbers",
-    about: "Begin with 1 and 1. To get the next number, add the last two: 1, 1, 2, 3, 5, 8, 13. In the year 1202, a man called Fibonacci used these numbers in a puzzle about a growing family of rabbits. Here, each number becomes a square, with sides as long as the number.",
-    guess: "When we put the squares side by side, will they fit together, or will there be gaps?",
-    after: "There are no gaps. The new square is always as long as the last two squares together, because we get its number by adding theirs. The orange curve goes from corner to corner through all of them, and makes a spiral.",
-    ask: "What are the next two numbers after 21? Work them out first, then look.",
-    answer: "After 21 come 34 and 55. Now divide a number by the one before: 34 divided by 21 is about 1.619, and 55 divided by 34 is about 1.618. The further you go, the closer you come to one special number, called the golden ratio.",
-    shows: "Squares with the numbers 1, 1, 2, 3, 5, 8 and 13 in them, and a spiral through them",
+    id: "tables", name: "Times tables", change: "2", to: "3",
+    title: "What does a times table look like?",
+    about: "In the 2 times table, 1 becomes 2, 2 becomes 4 and 3 becomes 6. Let's draw the table on a clock, with a straight line from each number to its answer. After 12 the clock goes round again, so 14 is 2 o'clock. First you will see a clock with 12 hours, and then one with 200.",
+    guess: "Every line will be straight. What will 200 of them look like together?",
+    after: "All the lines are straight, but together they make a curve nobody drew. Mathematicians call the shape a cardioid, from the Greek word for heart. Where many lines pass close to each other, our eyes see the edge of a shape.",
+    ask: "What shape is hiding in the 3 times table?",
+    answer: "The 3 times table makes two round parts, like a kidney, and the 4 times table makes three. Each table has one part less than its number. Look for the curve of the 3 times table in a cup of tea, when light shines in from the side.",
+    shows: "Straight blue lines across a circle, which together make the shape of a heart",
     code: `import time
-import turtle
+import turtle    # a pen that we can steer
 
-squares = 8
+table = 2
 
-unit = 11      # how long 1 is in the picture
-pause = 1.5    # seconds to look at each square
+pause = 1.2    # seconds between the first lines
 
-# One turtle draws. Two more only write: one puts
-# a number in each square, and the other shows the
-# sum. We hide those two.
-turtle.shape("turtle")
-turtle.speed(4)    # 1 is slowest, 10 is fast
-turtle.teleport(-75, 25)
-turtle.setheading(90)
+turtle.hideturtle()
+turtle.penup()
+turtle.tracer(0)    # show nothing until update()
 writer = turtle.Turtle()
 writer.hideturtle()
-adder = turtle.Turtle()
-adder.hideturtle()
 
-# Two numbers to remember: the one we are at, and
-# the one before.
-before = 0
-number = 1
-for square in range(squares):
-    # Draw a square, with sides as long as the
-    # number.
-    size = number * unit
-    turtle.pensize(2)
-    turtle.pencolor("royalblue")
-    for side in range(4):
-        turtle.forward(size)
-        turtle.left(90)
+# Which way 12 o'clock is: 90 is up.
+twelve = 90
 
-    # Write the number in the middle: go half of
-    # the way along, and then half of the way in.
-    writer.teleport(turtle.xcor(), turtle.ycor())
-    writer.setheading(turtle.heading())
-    writer.penup()
-    writer.forward(size / 2)
-    writer.left(90)
-    writer.forward(size / 2)
-    letters = 6 + number
-    writer.sety(writer.ycor() - letters * 0.7)
-    writer.write(
-        number, align="center",
-        font=("Arial", letters, "normal"))
+def go_to_hour(hour, hours, far):
+    # From the middle of the clock: turn to the hour, and go out. The first hour is on the right of the top, as on every clock.
+    turtle.teleport(0, -5)
+    turtle.setheading(twelve - 360 * hour / hours)
+    turtle.forward(far)
 
-    # Draw a quarter of a circle, from this corner
-    # to the opposite one. The next square begins
-    # there.
-    turtle.pensize(5)
-    turtle.pencolor("chocolate")
-    turtle.circle(size, 90)
+def draw_line(number, hours, far):
+    # From a number to the answer. An answer of 14 goes once round a clock with 12 hours, and then 2 further, all by itself.
+    go_to_hour(number, hours, far)
+    start = turtle.position()
+    go_to_hour(number * table, hours, far)
+    turtle.pendown()
+    turtle.goto(start)
+    turtle.penup()
 
-    # Add the last two numbers to get the next: 1
-    # + 1 is 2, then 1 + 2 is 3, then 2 + 3 is 5.
-    after = before + number
-    adder.clear()
-    adder.teleport(0, 165)
-    adder.write(f"{before} + {number} = {after}",
-                align="center",
-                font=("Arial", 18, "bold"))
+# PART 1. A clock with 12 hours, one line at a time.
+turtle.pensize(3)
+for hour in range(1, 13):
+    go_to_hour(hour, 12, 185)
+    turtle.dot(28, "royalblue")
+    turtle.pencolor("white")
+    turtle.sety(turtle.ycor() - 9)
+    turtle.write(hour, align="center",
+                 font=("Arial", 12, "bold"))
+turtle.pencolor("chocolate")
+for number in range(1, 13):
+    draw_line(number, 12, 165)
+    writer.clear()
+    writer.teleport(-205, 190)
+    answer = table * number
+    writer.write(f"{table} × {number} = {answer}",
+                 font=("Arial", 18, "bold"))
+    turtle.update()
     time.sleep(pause)
 
-    # Move on by one: the number we are at is now
-    # the one before.
-    before = number
-    number = after
-turtle.hideturtle()`,
+# PART 2. The same again, on a clock with 200 hours. We hang this one upside down (270 is down), or the shape would stand on its head.
+twelve = 270
+turtle.clear()
+writer.clear()
+turtle.pensize(1)
+turtle.pencolor("royalblue")
+for number in range(1, 201):
+    draw_line(number, 200, 200)
+    turtle.update()
+    time.sleep(0.06)`,
   },
   {
     id: "sierpinski", name: "Sierpinski", change: "3000", to: "300",
@@ -421,7 +495,7 @@ turtle.hideturtle()`,
     shows: "Orange dots in a triangle, with the first holes to be seen",
     code: `import random
 import time
-import turtle
+import turtle    # a pen that we can steer
 
 dots = 3000
 
@@ -430,10 +504,9 @@ pause = 0.6        # seconds between slow steps
 
 turtle.hideturtle()
 turtle.penup()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 
-# The three corners. For each: how far across, and
-# how far up.
+# The three corners. For each: how far across, and how far up.
 corners = [(0, 185), (-205, -170), (205, -170)]
 for corner in corners:
     turtle.goto(corner)
@@ -461,9 +534,7 @@ for number in range(1, dots + 1):
         turtle.update()
         time.sleep(pause)
 
-    # Halfway between two numbers: add them, and
-    # divide by 2. Do so for how far across, and
-    # for how far up.
+    # Halfway between two numbers: add them, and divide by 2. Do so for how far across, and for how far up.
     across = (across + corner[0]) / 2
     up = (up + corner[1]) / 2
     turtle.goto(across, up)
@@ -481,37 +552,30 @@ for number in range(1, dots + 1):
         time.sleep(0.03)`,
   },
   {
-    id: "collatz", name: "Collatz", change: "12", to: "16",
+    id: "collatz", name: "Collatz", change: "16", to: "20",
     title: "A puzzle nobody has solved",
     about: "Choose any number. If the number is even, divide by 2. If the number is odd, multiply by 3 and add 1. Do the same with your answer, and go on. From 6 you get 3, 10, 5, 16, 8, 4, 2 and 1. This is the Collatz puzzle, from 1937. Here we go backwards from 1: first every number one step away, then two steps, then three.",
     guess: "If we never stop, will every number be somewhere in this picture?",
     after: "Nobody knows whether every number would be here. Computers have tried an enormous number of starts, and all of them came down to 1. But that is no proof. Blue lines go straight out, from a number to its double. Orange lines go to an odd number, and start a new branch. Look at 3: there are no orange lines on that branch, and there never will be.",
-    ask: "How many numbers are 16 steps from 1?",
-    answer: "There are 29 numbers on ring 16. The rings fill faster and faster, but some small numbers are very far out: 27 is on ring 111. To see every number up to 100, we would need 118 rings.",
+    ask: "How many numbers are 20 steps from 1?",
+    answer: "There are 72 numbers on ring 20, and only 29 on ring 16. The rings fill faster and faster, but some small numbers are very far out: 27 is on ring 111. To see every number up to 100, we would need 118 rings.",
     shows: "Rings of dots around a 1 at the left, joined by straight blue lines and turning orange ones",
     code: `import math
 import time
-import turtle
+import turtle    # a pen that we can steer
 
-rings = 12
+rings = 16
 
-pause = 1.5    # seconds to look at each ring
+pause = 1.2    # seconds to look at each ring
 
 turtle.hideturtle()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 writer = turtle.Turtle()
 writer.hideturtle()
 
-# PART 1. Go backwards. Begin at 1, and ask: which
-# numbers come to 1 in one step? And which come to
-# those? Each time, the answers are a new ring.
-#
-# From 10, for example, we can go back to 20,
-# since half of 20 is 10. The double is always
-# there. We can also go back to 3, since 3 times
-# 3, plus 1, is 10. To find an odd number like 3,
-# take away 1 and divide by 3. But the answer must
-# be whole, and odd.
+# PART 1. Go backwards. Begin at 1, and ask: which numbers come to 1 in one step? And which come to those? Each time, the answers are a new ring.
+
+# From 10, for example, we can go back to 20, since half of 20 is 10. The double is always there. We can also go back to 3, since 3 times 3, plus 1, is 10. To find an odd number like 3, take away 1 and divide by 3. But the answer must be whole, and odd.
 all_rings = [[1]]
 began = {1: 0}    # on which ring a branch begins
 for steps in range(1, rings + 1):
@@ -527,10 +591,7 @@ for steps in range(1, rings + 1):
                 began[odd] = steps
     all_rings.append(ring)
 
-# PART 2. Where does each number go? Every branch
-# in the last ring gets a place, one below
-# another. A branch that begins near 1 needs more
-# room, since the rings are small there.
+# PART 2. Where does each number go? Every branch in the last ring gets a place, one below another. A branch that begins near 1 needs more room, since the rings are small there.
 places = {}
 place = 0
 last = all_rings[rings][0]
@@ -541,9 +602,7 @@ for number in all_rings[rings]:
     places[number] = place
     last = number
 
-# Turn the places into angles, from 90 (up) down
-# to -90. And all of a branch has the same angle:
-# a number stands in line with its double.
+# Turn the places into angles, from 90 (up) down to -90. And all of a branch has the same angle: a number stands in line with its double.
 angles = {}
 for ring in reversed(all_rings):
     for number in ring:
@@ -554,9 +613,7 @@ for ring in reversed(all_rings):
             angles[number] = angles[number * 2]
 
 def go_to(angle, steps):
-    # From 1, at the left: this many rings out, at
-    # this angle. The rings are wider than they
-    # are high, to fill the picture.
+    # From 1, at the left: this many rings out, at this angle. The rings are wider than they are high, to fill the picture.
     out = steps / rings
     turn = math.radians(angle)
     turtle.goto(-200 + 385 * out * math.cos(turn),
@@ -565,9 +622,7 @@ def go_to(angle, steps):
 size = 132 // rings    # of the numbers we write
 
 def label(number, steps):
-    # A dot, with the number above and to the
-    # right. Far out, there is no room for
-    # numbers.
+    # A dot, with the number above and to the right. Far out, there is no room for numbers.
     go_to(angles[number], steps)
     turtle.dot(9)
     if steps < 9:
@@ -584,7 +639,7 @@ turtle.penup()
 label(1, 0)
 for steps in range(1, rings + 1):
     # Grow a little at a time, all together.
-    for part in range(20):
+    for part in range(30):
         for number in all_rings[steps]:
             if number % 2 == 0:
                 turtle.color("royalblue")
@@ -594,11 +649,11 @@ for steps in range(1, rings + 1):
                 closer = number * 3 + 1
             start = angles[closer]
             turn = angles[number] - start
-            go_to(start + turn * part / 20,
-                  steps - 1 + part / 20)
+            go_to(start + turn * part / 30,
+                  steps - 1 + part / 30)
             turtle.pendown()
-            go_to(start + turn * (part + 1) / 20,
-                  steps - 1 + (part + 1) / 20)
+            go_to(start + turn * (part + 1) / 30,
+                  steps - 1 + (part + 1) / 30)
             turtle.penup()
         turtle.update()
         time.sleep(0.03)
@@ -628,7 +683,7 @@ for steps in range(1, rings + 1):
     answer: "From 9 we went to 28, then 14, and then 7. From there on, the two paths are the same. If you have a few minutes, try 27 with a pause of 0.1: that path has 111 steps, and goes as far down as 9232.",
     shows: "A ladder with odd numbers on the left and even numbers on the right, and arrows between them",
     code: `import time
-import turtle
+import turtle    # a pen that we can steer
 
 start = 7
 
@@ -636,12 +691,11 @@ pause = 1.2    # seconds between two arrows
 
 turtle.hideturtle()
 turtle.penup()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 writer = turtle.Turtle()
 writer.hideturtle()
 
-# PART 1. Follow the rule from the start down to
-# 1, and remember every number on the way.
+# PART 1. Follow the rule from the start down to 1, and remember every number on the way.
 path = [start]
 number = start
 while number != 1:
@@ -651,10 +705,7 @@ while number != 1:
         number = number * 3 + 1
     path.append(number)
 
-# PART 2. Draw the ladder. At the top are 1 and 2,
-# then 3 and 4, then 5 and 6. The largest number
-# on our path says how many rungs we need, and so
-# how close together they are.
+# PART 2. Draw the ladder. At the top are 1 and 2, then 3 and 4, then 5 and 6. The largest number on our path says how many rungs we need, and so how close together they are.
 rungs = max(path) // 2 + 1
 gap = min(30, 390 / rungs)
 
@@ -686,8 +737,7 @@ def write(number, colour):
     turtle.write(number, align="center",
                  font=("Arial", letters, "bold"))
 
-# PART 3. Draw an arrow from each number to the
-# next one.
+# PART 3. Draw an arrow from each number to the next one.
 turtle.pensize(3)
 turtle.shapesize(0.8)
 write(start, "chocolate")
@@ -716,8 +766,7 @@ for step in range(len(path) - 1):
     turtle.color(colour)
     turtle.pendown()
     if number % 2 == 0 and after % 2 == 0:
-        # Both are on the right. So go around the
-        # outside, in half a circle.
+        # Both are on the right. So go around the outside, in half a circle.
         turtle.setheading(0)
         height = end[1] - turtle.ycor()
         turtle.circle(height / 2, 165)
@@ -742,37 +791,31 @@ for step in range(len(path) - 1):
     guess: "The edge gets longer in every round. If we never stop, will the snowflake fill the whole screen?",
     after: "The snowflake stays small, because the new triangles get smaller so fast. But the edge gets a third longer in every round, for ever. Draw one on paper with sides of 8 centimetres, and after 74 rounds the edge would be long enough to reach the Moon.",
     ask: "How many sides will there be after 5 rounds? Work the number out first.",
-    answer: "There are 3072 sides. Each round turns one side into four, so begin with 3 and multiply by 4, five times. The newest triangles are so small now that you can hardly see them, but the edge is still getting longer.",
+    answer: "There are 3072 sides. Each round turns one side into four, so begin with 3 and multiply by 4, five times. The newest triangles are so small now that you can hardly see them, but the edge is still getting longer. Coasts are like this too: the closer you look at the coast of Ireland, the longer it gets.",
     shows: "A snowflake with new orange points on every side",
     code: `import time
-import turtle
+import turtle    # a pen that we can steer
 
 rounds = 3
 
 pause = 3    # seconds to look at each round
 
 turtle.hideturtle()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 
-# How to draw one side. With no rounds to go, a
-# side is one straight line. If there are some to
-# go, the side becomes four shorter ones, with a
-# point in the middle, like this: _/\\_
-#
-# Each of the four is a side too, with one round
-# less to go. So side() asks side() to draw them.
+# How to draw one side. With no rounds to go, a side is one straight line. If there are some to go, the side becomes four shorter ones, with a point in the middle, like this: _/\\_
+
+# Each of the four is a side too, with one round less to go. So side() asks side() to draw them.
 def side(length, rounds_to_go):
     if rounds_to_go == 0:
         turtle.forward(length)
     else:
-        # The turn after each one: left, back to
-        # the right, left, and no turn at the end.
+        # The turn after each one: left, back to the right, left, and no turn at the end.
         for turn in [60, -120, 60, 0]:
             side(length / 3, rounds_to_go - 1)
             turtle.left(turn)
 
-# A snowflake is a triangle made of three of those
-# sides.
+# A snowflake is a triangle made of three of those sides.
 def snowflake(rounds_to_go, colour):
     turtle.teleport(-160, -70)
     turtle.setheading(60)
@@ -787,18 +830,14 @@ def snowflake(rounds_to_go, colour):
 for number in range(rounds + 1):
     turtle.clear()
 
-    # Draw this round in orange, and the last one
-    # in blue on top. The orange still in sight is
-    # what is new.
+    # Draw this round in orange, and the last one in blue on top. The orange still in sight is what is new.
     turtle.pencolor("chocolate")
     snowflake(number, "chocolate")
     if number > 0:
         turtle.pencolor("royalblue")
         snowflake(number - 1, "royalblue")
 
-    # Every round has 4 sides for each side there
-    # was. ** says how many times to multiply by
-    # 4.
+    # Every round has 4 sides for each side there was. ** says how many times to multiply by 4.
     sides = 3 * 4 ** number
     turtle.teleport(0, -207)
     turtle.pencolor("black")
@@ -815,19 +854,14 @@ for number in range(rounds + 1):
     guess: "The rule is so small and tidy. Will the picture be tidy too?",
     after: "One side is tidy, and the other is wild. Nobody has found a pattern in the row along the middle, and computers have used this rule to make numbers that look like chance. There are 256 lists like this one, and their numbers go from 0 to 255. You can change a line in the list and make your own.",
     ask: "Does the wild side ever become tidy, if we go on?",
-    answer: "As far as anyone has looked, one side stays wild. Stephen Wolfram, who described Rule 30 in 1983, has offered a prize to anyone who can prove something about the row along the middle: does it ever begin to repeat?",
+    answer: "As far as anyone has looked, one side stays wild. Stephen Wolfram, who described Rule 30 in 1983, has offered a prize to anyone who can prove something about the row along the middle: does it ever begin to repeat? The cone snail wears a pattern very like this one on its shell.",
     shows: "A triangle of blue squares, growing from the left, tidy along the top and wild along the bottom",
     code: `import time
-import turtle
+import turtle    # a pen that we can steer
 
 columns = 20
 
-# The rule. On the left of each line: three
-# squares, one under another, where # is full and
-# . is empty. On the right: what goes beside the
-# middle one. Read the right side from top to
-# bottom, with 1 for # and 0 for a dot: 00011110.
-# A computer reads those as 30.
+# The rule. On the left of each line: three squares, one under another, where # is full and . is empty. On the right: what goes beside the middle one.
 rule = {
     "###": ".",
     "##.": ".",
@@ -839,12 +873,12 @@ rule = {
     "...": ".",
 }
 
+# Why 30? Read the right side from top to bottom, with 1 for # and 0 for a dot: 00011110. A computer reads those as 30.
+
 slow_columns = 4    # to watch one by one
 pause = 0.8         # seconds for each of those
 
-# The picture is 400 wide and 400 high. A column
-# has room for the pattern to grow by one place up
-# and one place down each time.
+# The picture is 400 wide and 400 high. A column has room for the pattern to grow by one place up and one place down each time.
 places = columns * 2 + 1
 wide = 400 / columns
 high = 400 / places
@@ -852,7 +886,7 @@ high = 400 / places
 turtle.hideturtle()
 turtle.penup()
 turtle.color("royalblue")
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 marker = turtle.Turtle()
 marker.hideturtle()
 marker.pensize(4)
@@ -872,21 +906,16 @@ def fill(column, place):
     box(turtle, column, place, 1)
     turtle.end_fill()
 
-# The first column, at the left: all empty, but
-# for one square in the middle.
+# The first column, at the left: all empty, but for one square in the middle.
 squares = "." * columns + "#" + "." * columns
 fill(0, columns)
 
 for column in range(1, columns):
-    # Make the next column, one square at a time.
-    # There is nothing outside the picture, so put
-    # an empty square at each end of the last one.
+    # Make the next column, one square at a time. There is nothing outside the picture, so put an empty square at each end of the last one.
     last = "." + squares + "."
     squares = ""
     for place in range(places):
-        # Look at the three squares to the left:
-        # one higher, one beside, and one lower.
-        # Then find those three in the rule.
+        # Look at the three squares to the left: one higher, one beside, and one lower. Then find those three in the rule.
         three = (last[place] + last[place + 1]
                  + last[place + 2])
         answer = rule[three]
@@ -894,8 +923,7 @@ for column in range(1, columns):
         if answer == "#":
             fill(column, place)
 
-        # In the slow part, mark the three and the
-        # new one, and say what the rule answers.
+        # In the slow part, mark the three and the new one, and say what the rule answers.
         slow = column <= slow_columns
         if slow and three != "...":
             marker.clear()
@@ -922,22 +950,20 @@ for column in range(1, columns):
     answer: "Now the curve begins by going down, and then turns up towards the third dot. A curve always leaves the first dot in the direction of the second, and comes to the last dot from the direction of the third. In a drawing program, those two dots are the handles you can drag.",
     shows: "Grey lines between four dots, with blue and orange beads on their way, and a thick curve half drawn",
     code: `import time
-import turtle
+import turtle    # a pen that we can steer
 
 height = 180
 
-pause = 0.06    # seconds between two moments
+pause = 0.03    # seconds between two moments
 
-# Four dots. For each: how far across, and how far
-# up. The curve begins at the first one, and ends
-# at the last one.
+# Four dots. For each: how far across, and how far up. The curve begins at the first one, and ends at the last one.
 one = (-180, -150)
 two = (-160, height)
 three = (60, 180)
 four = (180, -150)
 
 turtle.hideturtle()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 pen = turtle.Turtle()
 pen.shape("circle")
 pen.shapesize(0.6)
@@ -946,17 +972,14 @@ pen.pensize(5)
 pen.teleport(one[0], one[1])
 
 def between(start, end, part):
-    # A place on the way from start to end. Part 0
-    # is the start, part 1 is the end, and part
-    # 0.5 is halfway.
+    # A place on the way from start to end. Part 0 is the start, part 1 is the end, and part 0.5 is halfway.
     wide = end[0] - start[0]
     high = end[1] - start[1]
     return (start[0] + wide * part,
             start[1] + high * part)
 
 def draw(places, colour):
-    # Lines from place to place, with a bead on
-    # each.
+    # Lines from place to place, with a bead on each.
     turtle.pencolor(colour)
     turtle.pensize(2)
     turtle.teleport(places[0][0], places[0][1])
@@ -964,8 +987,8 @@ def draw(places, colour):
         turtle.goto(place)
         turtle.dot(14, colour)
 
-for moment in range(201):
-    part = moment / 200
+for moment in range(501):
+    part = moment / 500
     turtle.clear()
     draw([one, two, three, four], "gray")
 
@@ -975,15 +998,12 @@ for moment in range(201):
     third = between(three, four, part)
     draw([first, second, third], "royalblue")
 
-    # Two orange beads, on the lines between the
-    # blue ones.
+    # Two orange beads, on the lines between the blue ones.
     fourth = between(first, second, part)
     fifth = between(second, third, part)
     draw([fourth, fifth], "chocolate")
 
-    # The pen, on the line between the orange
-    # ones. Every bead goes the same part of its
-    # way.
+    # The pen, on the line between the orange ones. Every bead goes the same part of its way.
     pen.goto(between(fourth, fifth, part))
 
     turtle.teleport(0, -205)
@@ -995,94 +1015,9 @@ for moment in range(201):
     time.sleep(pause)`,
   },
   {
-    id: "letter", name: "Letter", change: "12", to: "3",
-    title: "Can wheels write a letter?",
-    about: "Imagine a large wheel, turning slowly. On its edge sits a smaller wheel, which turns too, and on the edge of the second sits a third. Put a pen on the last wheel, and the pen draws a line. Here are twelve wheels. Each one only turns, and never changes speed.",
-    guess: "Which letter will the wheels write?",
-    after: "A letter d! No wheel knows about letters. Each one adds a small pull, and the pulls together bend the line into a d. With enough wheels you can draw any line you like. Joseph Fourier had this idea in the 1800s, and today phones use the same one for sound: a voice is many steady waves, added together.",
-    ask: "The first few wheels do most of the work. How much of the d is left with only 3?",
-    answer: "With 3 wheels there are two soft loops, and you can almost read a d. The small wheels add the corners and the details. Phones make music and photos smaller in a similar way: they keep the large waves, and leave out many of the small ones.",
-    shows: "Twelve turning wheels, each on the edge of the one before, writing a line",
-    code: `import time
-import turtle
-
-wheels_used = 12
-
-pause = 0.05    # seconds between two moments
-
-# The wheels, from the largest to the smallest.
-# For each: how far the edge is from the middle,
-# how many degrees the wheel turns in a moment
-# (below zero turns the other way), and the angle
-# to begin at.
-wheels = [
-    [105, 2, 93], [76, -1, 250], [29, 1, 250],
-    [29, -2, 26], [17, 5, 319], [15, -3, 241],
-    [8, 4, 344], [7, -4, 194], [6, -5, 172],
-    [5, 3, 80], [4, 9, 3], [3, 6, 113],
-]
-colours = ["royalblue", "chocolate", "teal",
-           "mediumorchid"]
-
-turtle.hideturtle()
-turtle.tracer(0)    # draw only at update()
-
-# The pen is a second turtle. The first one draws
-# the wheels, and draws them again every moment.
-pen = turtle.Turtle()
-pen.shape("circle")
-pen.shapesize(0.6)
-pen.pensize(8)
-pen.penup()
-
-def draw_wheels(moment, how_many):
-    turtle.clear()
-    turtle.pensize(2)
-    turtle.teleport(0, 0)
-    for number in range(how_many):
-        size, speed, start = wheels[number]
-        turtle.pencolor(colours[number % 4])
-
-        # The wheel: a circle around the place we
-        # are at.
-        across, up = turtle.position()
-        turtle.teleport(across, up - size)
-        turtle.setheading(0)
-        turtle.circle(size)
-
-        # The arm: from the middle to the edge, at
-        # the angle the wheel has turned to. The
-        # next wheel sits at the end of the arm.
-        turtle.teleport(across, up)
-        turtle.setheading(start + speed * moment)
-        turtle.forward(size)
-
-# PART 1. Put the wheels together, one by one.
-for how_many in range(1, wheels_used + 1):
-    draw_wheels(0, how_many)
-    pen.goto(turtle.position())
-    turtle.update()
-    time.sleep(0.8)
-
-# PART 2. Put the pen down, and let every wheel
-# turn.
-pen.pendown()
-for moment in range(300):
-    draw_wheels(moment, wheels_used)
-    pen.goto(turtle.position())
-    turtle.update()
-    time.sleep(pause)
-
-# PART 3. Take the wheels away. What is left?
-time.sleep(1)
-turtle.clear()
-pen.hideturtle()
-turtle.update()`,
-  },
-  {
-    id: "marble", name: "Marble", change: "0.3", to: "0.05",
+    id: "marble", name: "Marble", change: "0.06", to: "0.01",
     title: "How do things fall in a game?",
-    about: "In a game, nothing falls. The code only draws a picture, moves everything a little, and draws the next picture, about thirty times in a second. This marble falls for ever, and bounces off every ledge in the way. Press Stop when you have seen enough.",
+    about: "In a game, nothing falls. The code only draws a picture, moves everything a little, and draws the next picture, about forty times in a second. This marble falls for ever, and bounces off every ledge in the way. Press Stop when you have seen enough.",
     guess: "Look at the marble between two ledges. Does it always fall at the same speed?",
     after: "The marble falls faster and faster, because gravity adds a little to its speed in every picture. One more thing is not what you see: the marble never moves down at all. It stays at one height, and the ledges go up.",
     ask: "On the Moon, gravity is six times weaker. What would the marble do there?",
@@ -1090,33 +1025,29 @@ turtle.update()`,
     shows: "An orange marble falling between blue ledges",
     code: `import random
 import time
-import turtle
+import turtle    # a pen that we can steer
 
-gravity = 0.3
+gravity = 0.06
 
-bounce = 6      # how fast up from a ledge
-pause = 0.04    # seconds between two pictures
+bounce = 2.5    # how fast up from a ledge
+pause = 0.02    # seconds between two pictures
 
 turtle.hideturtle()
-turtle.tracer(0)    # draw only at update()
+turtle.tracer(0)    # show nothing until update()
 
-# Seven ledges, one under another. For each: how
-# far across, by chance, and how far up. Every
-# ledge is 90 long.
+# Seven ledges, one under another. For each: how far across, by chance, and how far up. Every ledge is 90 long.
 ledges = []
 for number in range(7):
     across = random.randint(-190, 100)
     ledges.append([across, 20 - 80 * number])
 
-# Three numbers for the marble: how far across,
-# how fast sideways, and how fast down.
+# Three numbers for the marble: how far across, how fast sideways, and how fast down.
 across = -190
-sideways = 2
+sideways = 1
 down = 0
 
 while True:    # for ever, until you press Stop
-    # Gravity makes a falling thing fall a little
-    # faster at every moment.
+    # Gravity makes a falling thing fall a little faster at every moment.
     down = down + gravity
     across = across + sideways
 
@@ -1124,30 +1055,24 @@ while True:    # for ever, until you press Stop
     if abs(across) > 190:
         sideways = -sideways
 
-    # A picture can't be endless. So the marble
-    # stays at one height, and the ledges go up
-    # instead. To our eyes, the marble falls.
+    # A picture can't be endless. So the marble stays at one height, and the ledges go up instead. To our eyes, the marble falls.
     for ledge in ledges:
         was = ledge[1]
         ledge[1] = ledge[1] + down
 
-        # Did this ledge just meet the marble?
-        # Then the marble goes up, not down, and
-        # off to one side by chance.
+        # Did this ledge just meet the marble? Then the marble goes up, not down, and off to one side by chance.
         above = ledge[0] < across < ledge[0] + 90
         if above and was < 100 <= ledge[1]:
             ledge[1] = 100
             down = -bounce
-            sideways = random.uniform(-4, 4)
+            sideways = random.uniform(-2, 2)
 
-        # Is this ledge gone, over the top? Then
-        # use it again, below all the others.
+        # Is this ledge gone, over the top? Then use it again, below all the others.
         if ledge[1] > 240:
             ledge[0] = random.randint(-190, 100)
             ledge[1] = ledge[1] - 560
 
-    # Rub everything out, and draw all of it in
-    # its new place.
+    # Rub everything out, and draw all of it in its new place.
     turtle.clear()
     turtle.pencolor("royalblue")
     turtle.pensize(4)
@@ -1158,5 +1083,108 @@ while True:    # for ever, until you press Stop
     turtle.dot(26, "chocolate")
     turtle.update()
     time.sleep(pause)`,
+  },
+  {
+    id: "walks", name: "Random walks", change: "100", to: "400",
+    title: "Why does ink spread in water?",
+    about: "Put a drop of ink in still water. Nobody stirs, and still the colour spreads. Why? The water pushes every tiny piece of ink about, this way and that, by chance. Here each piece is a walker with a coin: heads is a step up, and tails is a step down. First you will see one walker, step by step, and then forty together.",
+    guess: "After 100 steps, how far from the middle line will most walkers be?",
+    after: "Most walkers are still near the middle, because a step up is often undone by a step down. The grey bar shows how far away the average walker is: about 8 steps, after 100 tosses. Nobody can say where one walker will end. But the crowd spreads out in much the same way every time.",
+    ask: "With four times as many steps, will the walkers get four times as far?",
+    answer: "No, only about twice as far: about 16 steps, where 100 tosses took them about 8. To get twice as far, a walker with no plan needs four times as many steps. To get three times as far, nine times as many.",
+    shows: "Forty coloured paths, starting together at the left and spreading out to the right",
+    code: `import random
+import time
+import turtle    # a pen that we can steer
+
+steps = 100
+
+walkers = 40
+pause = 0.1    # seconds between two steps
+
+turtle.hideturtle()
+turtle.tracer(0)    # show nothing until update()
+writer = turtle.Turtle()
+writer.hideturtle()
+
+# Every walk goes from left to right, 400 in all. So the more steps there are, the shorter each one is. Up and down, a step is always 7.
+across = 400 / steps
+height = 7
+
+# We write above the walks. More steps go higher.
+top = 125 + steps / 2
+
+# A line along the middle, where everyone starts.
+turtle.pencolor("gray")
+turtle.teleport(-200, 0)
+turtle.goto(200, 0)
+
+def new_walker(colour):
+    # A walker is a turtle: a dot with a pen, who leaves a line behind.
+    walker = turtle.Turtle()
+    walker.shape("circle")
+    walker.shapesize(0.4)
+    walker.color(colour)
+    walker.pensize(2)
+    walker.teleport(-200, 0)
+    return walker
+
+def take_a_step(walker):
+    # Toss a coin. Heads is up, and tails is down.
+    coin = random.choice(["heads", "tails"])
+    if coin == "heads":
+        up = height
+    else:
+        up = -height
+    walker.goto(walker.xcor() + across,
+                walker.ycor() + up)
+    return coin
+
+def write(words):
+    writer.clear()
+    writer.teleport(-200, top)
+    writer.write(words,
+                 font=("Arial", 18, "bold"))
+
+# PART 1. One walker, slowly. Can you guess the next one?
+first = new_walker("chocolate")
+for step in range(15):
+    write(take_a_step(first))
+    turtle.update()
+    time.sleep(0.6)
+first.clear()
+first.hideturtle()
+write(f"Now {walkers} walkers")
+
+# PART 2. A crowd. In each step, every walker tosses a coin of their own.
+colours = ["royalblue", "teal", "chocolate",
+           "mediumorchid"]
+crowd = []
+for number in range(walkers):
+    colour = random.choice(colours)
+    crowd.append(new_walker(colour))
+for step in range(steps):
+    for walker in crowd:
+        take_a_step(walker)
+    turtle.update()
+    time.sleep(pause)
+
+# PART 3. How far did they get? Measure how far each walker is from the middle line, and find the average.
+total = 0
+for walker in crowd:
+    # Far down is as far as far up, and abs() makes a number below zero into one above.
+    away = abs(walker.ycor())
+
+    # Divide by the height of a step, to count in steps.
+    total = total + away / height
+average = total / walkers
+
+# Draw a bar at the end, as far up and as far down as the average walker.
+turtle.pencolor("gray")
+turtle.pensize(8)
+turtle.teleport(208, average * height)
+turtle.goto(208, -average * height)
+write(f"Average distance: {average:.0f} steps")
+turtle.update()`,
   },
 ];

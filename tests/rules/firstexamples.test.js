@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { EXAMPLES } from "../../app/firstexamples.js";
+import { EXAMPLES, TURTLE } from "../../app/firstexamples.js";
 
 test("each thing to try has its picture on light paper and on dark, and one number to change near its top", () => {
   for (const { id, change, code } of EXAMPLES) {
@@ -21,13 +21,21 @@ test("each says what this is, asks for a guess, and after a run says what happen
     for (const words of [after, answer]) assert.ok(words.length > 100 && words.length <= 350, `${id}: ${words.length} letters in “${words}”`);
     assert.notEqual(Number(to), Number(change), id);
     const lines = code.split("\n");
-    assert.ok(lines.filter((line) => line.includes("#")).length > lines.length / 6, `${id}: comments that go on from there`);
+    assert.ok(lines.filter((line) => line.includes("#")).length > lines.length / 9, `${id}: comments that go on from there`);
+    assert.ok(code.includes("import turtle"), `${id} is said to draw with a turtle: ${TURTLE}`);
   }
 });
 
-test("their lines fit beside the picture, and no name is a single letter", () => {
+test("a comment is one line, however long, so that no # stands in the middle of a sentence", () => {
   for (const { id, code } of EXAMPLES) {
-    for (const line of code.split("\n")) assert.ok(line.length <= 50, `${id}: ${line}`);
+    const comments = code.split("\n").map((line) => /^ *# /.test(line));
+    comments.forEach((is, at) => assert.ok(!is || !comments[at + 1], `${id}, line ${at + 1}`));
+  }
+});
+
+test("their code fits beside the picture, and no name is a single letter", () => {
+  for (const { id, code } of EXAMPLES) {
+    for (const line of code.split("\n").filter((one) => !/^ *# /.test(one))) assert.ok(line.length <= 50, `${id}: ${line}`);
     const bare = code.replace(/#.*|f?"[^"]*"/g, "");
     assert.deepEqual(bare.match(/\b[a-zA-Z]\b/g), null, id);
   }
@@ -36,7 +44,7 @@ test("their lines fit beside the picture, and no name is a single letter", () =>
 // The drawing stands on the page itself, whose paper is light or dark. Black
 // is the page's own ink there (easel.js), and white only stands on a colour.
 test("what they draw can be seen on light paper and on dark", () => {
-  const COLOURS = { royalblue: "4169e1", chocolate: "d2691e", teal: "008080", mediumorchid: "ba55d3", gray: "808080" };
+  const COLOURS = { royalblue: "4169e1", chocolate: "d2691e", teal: "008080", mediumorchid: "ba55d3", gray: "808080", sienna: "a0522d", darkgoldenrod: "b8860b" };
   const css = readFileSync(new URL("../../style/dewcode.css", import.meta.url), "utf8");
   const papers = [...css.matchAll(/--paper: #([0-9a-f]{6})/g)].map((found) => found[1]);
   assert.ok(new Set(papers).size > 1);

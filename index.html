@@ -90,9 +90,10 @@
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to the page</a>
+<section id="intro" class="intro" hidden></section>
 <header class="bar">
   <span class="bar-corner">
-    <button type="button" class="wordmark" aria-controls="intro" aria-expanded="false" aria-label="Where to go in dewcode" data-tip="Where to go in dewcode"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
+    <button type="button" class="wordmark" aria-controls="intro" aria-label="dewcode: the welcome page" data-tip="The welcome page"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
     <button type="button" class="quiet column-toggle" aria-controls="column" aria-expanded="true" aria-label="Hide your notebooks and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
   </span>
   <span id="bar-page" class="bar-page"></span>
@@ -101,7 +102,6 @@
 <div class="shell">
   <nav id="column" class="column"></nav>
   <div class="stage">
-    <section id="intro" class="intro" hidden></section>
     <main id="main" tabindex="-1"></main>
   </div>
 </div>
@@ -116,13 +116,14 @@
 </template>
 
 <template id="intro-template">
-  <button type="button" class="quiet intro-fold" aria-label="Close" data-tip="Close" aria-controls="intro"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-  <div class="intro-inner intro-first">
-    <h1 class="intro-title" id="intro-title" tabindex="-1">Hello. Here is some Python to try.</h1>
-    <div class="first-cell"></div>
-    <nav class="ways" aria-label="Other ways to start"></nav>
+  <div class="first-top">
+    <button type="button" class="wordmark" aria-label="dewcode: leave the welcome page"><span class="wordmark-text">dewcode</span><svg class="drop-mark" viewBox="140 70 232 358" aria-hidden="true"><path d="M256 76c-67 68-111 132-111 210 0 75 50 136 111 136s111-61 111-136c0-78-44-142-111-210Z" fill="currentColor"/></svg></button>
+    <h1 class="intro-title" id="intro-title" tabindex="-1">Welcome</h1>
+    <p class="first-lede">Write Python, SQL, JavaScript or web pages, press <b>Run</b>, and see what happens. No account, and nothing to install.</p>
+    <nav class="doors" aria-label="Ways to start"></nav>
+    <button type="button" class="intro-close">Close<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </div>
-  <nav class="intro-inner ways intro-back" aria-label="Where to go"></nav>
+  <div class="first-cell"></div>
 </template>
 
 <template id="down-arrow-template"><svg class="icon down-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m0 0-5.5-5.5M12 18l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></template>

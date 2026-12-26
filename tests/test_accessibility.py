@@ -84,9 +84,9 @@ def my_work(page):
     page.keyboard.press("Enter")
     yield "a name that can't be used"
     page.keyboard.press("Escape")
-    page.get_by_role("button", name="Where to go in dewcode").click()
-    yield "coming back, with the intro open"
-    page.get_by_role("button", name="Where to go in dewcode").click()
+    page.get_by_role("button", name="dewcode: the welcome page").click()
+    yield "the welcome page, over a notebook"
+    page.locator("#intro").get_by_role("button", name="Close").click()
     page.get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Download or share…").click()
     yield "Download or share"

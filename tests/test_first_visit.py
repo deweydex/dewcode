@@ -1,4 +1,4 @@
-"""How dewcode opens: on a first visit, the intro with a cell to try and the
+"""How dewcode opens: on a first visit, the welcome page with a cell to try and the
 Tour under it; after that, a notebook, ready to be written in."""
 
 import re
@@ -15,11 +15,11 @@ from helpers import (
     until,
     wait_for_notebook,
 )
-from mywork import add_menu, item, names
+from mywork import add_menu, names
 from playwright.sync_api import expect
 
 
-def test_the_tour_is_under_the_band_until_there_is_something_in_my_work(page):
+def test_the_tour_is_under_the_welcome_page_until_there_is_something_in_my_work(page):
     title = page.locator("#main").get_by_role("heading", name="How dewcode works")
     for _visit in ("first", "second, having made nothing"):
         page.goto("about:blank")
@@ -75,7 +75,7 @@ def colours(page):
 def test_each_thing_to_try_plays_beside_its_code(page):
     page.goto("")
     intro = page.locator("#intro")
-    expect(to_try(page)).to_have_count(12)
+    expect(to_try(page)).to_have_count(14)
     for name in to_try(page).all_inner_texts():
         choose(page, name)
         expect(intro.locator(".output img")).to_be_visible()   # before Python has started, or drawn this
@@ -92,7 +92,7 @@ def test_each_says_what_it_is_and_asks_for_a_guess_before_it_runs(page):
     page.goto("")
     intro = page.locator("#intro")
     code, words = intro.locator(".cm-content"), intro.locator(".first-words")
-    expect(to_try(page)).to_have_count(12)
+    expect(to_try(page)).to_have_count(14)
     said = set()
     for name in to_try(page).all_inner_texts():
         choose(page, name)
@@ -104,7 +104,22 @@ def test_each_says_what_it_is_and_asks_for_a_guess_before_it_runs(page):
         code.focus()
         page.keyboard.type("77")
         expect(code).to_contain_text(" = 77")
-    assert len(said) == 12
+    assert len(said) == 14
+
+
+def test_a_short_screen_has_the_question_and_run_in_sight_whatever_is_chosen(page):
+    page.set_viewport_size({"width": 1366, "height": 650})
+    page.goto("")
+    intro = page.locator("#intro")
+    top = to_try(page).first.bounding_box()["y"]
+    for one in to_try(page).all():
+        assert one.bounding_box()["y"] == top   # all in one line
+        one.click()
+        expect(intro.locator(".first-title")).to_be_in_viewport(ratio=1)
+        story, words = intro.locator(".first-story").bounding_box(), intro.locator(".first-words").bounding_box()
+        assert story["y"] < words["y"] and words["y"] + words["height"] <= story["y"] + story["height"] + 1
+        expect(intro.get_by_role("button", name="Run")).to_be_in_viewport(ratio=1)
+        expect(intro.locator(".first-output")).to_be_in_viewport(ratio=1)
 
 
 def test_choosing_one_shows_what_it_is_in_a_narrow_window_too(page):
@@ -168,14 +183,14 @@ def test_the_number_to_change_is_the_one_typing_replaces(page):
     code = page.locator("#intro .cm-content")
     code.focus()
     page.keyboard.type("3")
-    expect(code).to_contain_text("steps = 3")
+    expect(code).to_contain_text("wheels_used = 3")
     page.keyboard.press("Shift+Enter")
     stop(page)
     # What was typed is there on coming back.
     choose(page, "Sierpinski")
     expect(code).to_contain_text("dots = 3000")
-    choose(page, "Random walks")
-    expect(code).to_contain_text("steps = 3")
+    choose(page, "Letter")
+    expect(code).to_contain_text("wheels_used = 3")
 
 
 @needs_python
@@ -184,6 +199,7 @@ def test_a_program_carried_on_in_a_notebook_brings_what_the_page_says_about_it(p
     intro = page.locator("#intro")
     choose(page, "Letter")
     about = intro.locator(".first-about").inner_text()
+    turtle = intro.get_by_text("The code draws with a turtle.").inner_text()
     intro.locator(".cm-content").focus()
     page.keyboard.type("3")
     page.keyboard.press("Shift+Enter")
@@ -193,6 +209,7 @@ def test_a_program_carried_on_in_a_notebook_brings_what_the_page_says_about_it(p
     expect(name_here(page)).to_have_value("Letter")
     before, after = page.locator("#cells .cell-prose").all()
     expect(before).to_contain_text(about)
+    expect(before).to_contain_text(turtle)
     expect(after).to_have_text(happened)
     code = page.locator("#cells .cell[data-kind='python'] .cm-content")
     expect(code).to_contain_text("wheels_used = 3")
@@ -236,7 +253,7 @@ def test_the_drawing_stands_on_the_page_itself_light_or_dark(page):
     page.goto("")
     intro = page.locator("#intro")
     still, canvas = intro.locator(".output img"), intro.locator(".output canvas")
-    for scheme, file in (("dark", "/walks-dark.png"), ("light", "/walks.png")):
+    for scheme, file in (("dark", "/letter-dark.png"), ("light", "/letter.png")):
         page.emulate_media(color_scheme=scheme)
         expect(still).to_have_attribute("src", re.compile(re.escape(file)))
     set_code(page, intro.locator(".cm-content"), "import turtle\nturtle.dot(200)\nturtle.hideturtle()")
@@ -252,35 +269,6 @@ def test_the_drawing_stands_on_the_page_itself_light_or_dark(page):
           const ink = getComputedStyle(document.body).color.match(/\\d+/g).map(Number);
           return String(at(canvas.width >> 1, canvas.height >> 1)) === String([...ink, 255]) && at(2, 2)[3] === 0;
         }""")
-
-
-def test_my_work_stands_aside_on_a_first_visit_while_there_is_nothing_in_it(page):
-    page.goto("")
-    column = page.locator("#column")
-    expect(column).to_be_hidden()
-    # It is there with the Tour.
-    page.locator("#intro").get_by_role("link", name="Take the Tour").click()
-    expect(column).to_be_visible()
-    page.reload()
-    expect(column).to_be_hidden()
-    # And as soon as there is something in it.
-    with page.expect_file_chooser() as chooser:
-        page.locator("#intro").get_by_role("button", name="Open a file").click()
-    chooser.value.set_files({"name": "pets.csv", "mimeType": "text/csv", "buffer": b"name,age\nRex,3\n"})
-    expect(item(page, "pets.csv")).to_be_visible()
-
-
-def test_my_work_stays_open_once_it_is_asked_for(page):
-    page.goto("")
-    column, toggle = page.locator("#column"), page.locator(".column-toggle")
-    expect(column).to_be_hidden()
-    toggle.click()
-    expect(column).to_be_visible()
-    page.reload()
-    expect(page.locator("#intro")).to_be_visible()
-    expect(column).to_be_visible()
-    toggle.click()
-    expect(column).to_be_hidden()
 
 
 def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_something_is_written(page):
@@ -303,7 +291,6 @@ def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_someth
 
 def test_nothing_is_said_about_downloading_until_there_is_something_to_download(page):
     page.goto("")
-    page.locator(".column-toggle").click()
     when = page.locator("#download-all-when")
     expect(page.get_by_role("button", name="Download all")).to_be_visible()
     expect(when).to_be_hidden()

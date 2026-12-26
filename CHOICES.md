@@ -16,27 +16,38 @@ to look after a server for years.
 there above the Tour. *What would change it:* watching students not know where
 they are.
 
-**A few things to try, each named, and none moving by itself.** The cell on a
-first visit has twelve programs to choose from, each with a picture its code
-drew, there before Python is. Names say more than a row of dots, and code that
-changed while someone read it would be lost to them. The order goes by what
-there is to know: Random walks opens, since anyone can toss a coin and every run
-is different, the ones with only numbers to count come next, and the longest are
-last. *What would change it:* seeing that students only ever try the first.
+**The welcome page has the whole window.** It covers the bar, with the mark where
+the bar's mark is, so that a click there opens it and another closes it. One sheet
+of paper with no boxes on it leaves a drawing as large as it can be. It opens by
+itself until there is something in My work. *What would change it:* students not
+finding their way out of it.
+
+**A few things to try, each named, and none moving by itself.** The welcome
+page has fourteen programs to choose from, each with a picture its code drew,
+there before Python is. Names say more than a row of dots, and code that changed
+while someone read it would be lost to them. The first shows the most for the least reading: wheels that
+write a letter. Random walks is last, as the plainest to look at. No two that look
+alike are side by side. *What would change it:* seeing that students only ever try
+the first.
 
 **Each is a small lesson, and may be as long as that needs.** The page says what
-this is, asks for a guess, and explains what happened only after a run, about the
-number that was run. Then comes one number to change. The code shows its first
-steps slowly, says what they are, and speeds up. An earlier version kept each
-program to what fitted on the screen, and was over before anyone knew what they
-had seen. *What would change it:* students who press Run and never read.
+this is, and what a turtle is, asks for a guess, and explains what happened only
+after a run, about the number that was run. Then comes one number to change. The
+code shows its first steps slowly, says what they are, and speeds up. Most take
+twenty seconds or more, as watching a picture grow is what shows how the code
+makes it. An earlier version kept each program to what fitted on the screen, and
+was over before anyone knew what they had seen. *What would change it:* students
+who press **Run** and never read.
 
-**The first page is words, code and a picture, with no boxes.** The picture has
-most of the room and stands on the page itself, so its paper is light or dark as
-the reader's is, and black is the page's ink. On the Canvas paper stays white, as
-there the colours are the student's own choice. My work stands aside until it is
-asked for, as there is nothing in it yet. *What would change it:* a program for
-the first page that needs a colour which can't be seen on both.
+**A comment is one line, and the editor folds it.** A new # on every piece breaks a
+sentence up for no reason but the width of a window. In every cell, what is folded
+goes on under the first word of its line, so that code keeps its indent. *What
+would change it:* nothing we can think of.
+
+**The drawings there are on the page itself.** The paper is light or dark as the
+reader's is, and black is the page's ink. On the Canvas paper stays white, as there
+the colours are the student's own choice. *What would change it:* a program for the
+welcome page that needs a colour which can't be seen on both.
 
 **A drawing starts where its story does.** Collatz begins with 1 at the left and
 opens to the right, and Rule 30 and the walks go from left to right too, as

@@ -1,7 +1,7 @@
 // The editor inside a cell: CodeMirror 6, set up once for every kind of cell.
 
 import {
-  EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder,
+  EditorView, ViewPlugin, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder,
   EditorState, Compartment, Prec, defaultKeymap, history, historyKeymap, indentWithTab,
   indentOnInput, bracketMatching, syntaxHighlighting, HighlightStyle, indentUnit, syntaxTree,
   closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, searchKeymap, highlightSelectionMatches,
@@ -42,6 +42,27 @@ const editors = new Map();   // each editor on the page, and its language
 // Lines of code are numbered, not lines of a note.
 function gutterExtension(s, language) { return s.lineNumbers && language !== "text" ? [lineNumbers(), highlightActiveLineGutter()] : []; }
 function activeExtension(s) { return s.activeLine ? highlightActiveLine() : []; }
+
+// Where a line is folded, the rest of it begins under its first word: code keeps
+// its indent, which in Python says what belongs to what, and the words of a
+// comment stand clear of its #. The stylesheet does the moving (.cm-line).
+const underFirstWord = ViewPlugin.define((view) => ({
+  lines: firstWords(view),
+  update(change) { if (change.docChanged || change.viewportChanged) this.lines = firstWords(change.view); },
+}), { decorations: (plugin) => plugin.lines });
+
+function firstWords(view) {
+  const lines = [];
+  for (const { from, to } of view.visibleRanges) {
+    for (let at = from; at <= to;) {
+      const line = view.state.doc.lineAt(at);
+      const columns = line.text.match(/^ *((#+|\/\/|--) *)?/)[0].length;
+      if (columns) lines.push(Decoration.line({ attributes: { style: `--under: ${columns}` } }).range(line.from));
+      at = line.to + 1;
+    }
+  }
+  return Decoration.set(lines);
+}
 
 onSettings((s) => {
   for (const [view, language] of editors) {
@@ -93,6 +114,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     activeLine.of(activeExtension(s)),
     LANGUAGES[language](),
     EditorView.lineWrapping,
+    ...(language === "text" ? [] : [underFirstWord]),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
     EditorView.contentAttributes.of({ "aria-label": label || `${language === "text" ? "Text" : language} editor`, "aria-description": "Escape, then Tab, goes on to the next button" }),
     EditorView.updateListener.of((update) => {
