@@ -23,6 +23,7 @@ test("past the limit one note says so, and the end comes when it is asked for", 
   for (let n = 1; n <= 500_000; n++) print("stdout", `line ${n}\n`);
   assert.equal(said.filter((o) => o.type === "note").length, 1);
   assert.equal(said.at(-1).type, "note");
+  assert.match(said.at(-2).text, /^line \d+\n$/);   // whole, though the limit falls inside it
   assert.equal(print("stdout", "last\n"), false);
   showEnd();
   assert.match(said.at(-1).text, /^line \d+\n[^]*line 500000\nlast\n$/);

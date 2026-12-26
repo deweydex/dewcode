@@ -26,7 +26,7 @@ export function printer(post) {
   function print(name, text) {
     let rest = text;
     if (characters < MOST.characters && lines < MOST.lines) {
-      const shown = text.slice(0, MOST.characters - characters);
+      const shown = text.slice(0, Math.max(MOST.characters - characters, 1000));   // a line isn't cut for a few letters
       rest = text.slice(shown.length);
       if (shown) post({ type: "stream", name, text: shown });
       characters += shown.length;
