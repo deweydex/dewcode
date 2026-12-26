@@ -103,7 +103,9 @@ python3 tools/fetch_pyodide.py       # Python for the tests, about 35 MB
 python3 -m pytest tests/test_folders.py
 ```
 
-Without `pyodide-local/`, the tests that run Python in the page are skipped.
+A test that runs Python in the page is marked `@needs_python`. Python never
+starts in the others, which saves minutes, and without `pyodide-local/` the
+marked ones are skipped.
 
 The turtle is Python's own `turtle.py`, unchanged, on a window that dewcode has in
 `tkinter`'s place. `tools/ask_tkinter.py` runs small programs in tkinter's real

@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from gather_site import PUBLISHED, files_kept, fingerprint  # noqa: E402
 
 KEPT = files_kept()
+NO_PYTHON = "no-python"   # a cookie: this page asks for Python and it never comes
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -77,6 +78,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.dumps(KEPT | {name: fingerprint(body) for name, body in altered.items()}).encode()
         elif path in altered:
             body = altered[path]
+        elif path == "pyodide/pyodide.js" and NO_PYTHON in self.headers.get("Cookie", ""):
+            body = b"self.loadPyodide = () => new Promise(() => {});"
         else:
             super().do_GET()
             return
@@ -97,6 +100,10 @@ class PagesHandler(Handler):
 Handler.extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
                           ".wasm": "application/wasm", ".ipynb": "application/json", ".py": "text/plain",
                           ".webmanifest": "application/manifest+json"}
+
+
+# On a test that runs Python in the page. Without it, Python never starts there.
+needs_python = pytest.mark.skipif(not PYODIDE_DIR, reason="run tools/fetch_pyodide.py first, for the Python these need")
 
 
 @contextlib.contextmanager
@@ -165,12 +172,21 @@ def in_a_cell(request):
 
 
 @pytest.fixture
-def page(browser, site_url):
+def page(browser, site_url, request):
     context = browser.new_context(base_url=site_url, accept_downloads=True)
     context.grant_permissions(["clipboard-read", "clipboard-write"])
     # The one-time offer to install, after a first save, would sit over the
     # column's foot in every test; the test of it clears this.
     context.add_init_script("try { localStorage.setItem('dewcode:install-asked', 'tests'); } catch (e) {}")
+    # The service worker copies the whole site and 35 MB of Python, for use
+    # offline: seconds of work in every test, that only test_offline.py checks.
+    # Some browsers have none in a private window, and here there is none either.
+    context.add_init_script("delete Navigator.prototype.serviceWorker")
+    # A notebook starts Python as it opens, which takes seconds of the computer's
+    # whole attention. For a test that doesn't say it needs Python, it is asked
+    # for and never comes (Handler), as in the first moments of any visit.
+    if needs_python.mark not in request.node.iter_markers():
+        context.add_cookies([{"name": NO_PYTHON, "value": "1", "url": site_url}])
     pg = context.new_page()
     refuse_async_waits(pg)
     # Nothing may go wrong on the page unseen. A test that makes something go
@@ -245,6 +261,3 @@ def keep_what_it_showed(test: str, browser):
             said.append(f"No picture: {e}")
         said += ["Errors on the page:", *getattr(pg, "errors", []), "Logged by the browser:", *getattr(pg, "logged", [])]
         (folder / f"{n}.txt").write_text("\n\n".join(said), encoding="utf-8")
-
-
-needs_python = pytest.mark.skipif(not PYODIDE_DIR, reason="run tools/fetch_pyodide.py first, for the Python these need")

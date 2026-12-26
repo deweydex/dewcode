@@ -247,9 +247,11 @@ def test_a_cells_tools_show_on_hover_and_on_focus_and_tab_reaches_them(page):
 
 def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     page.goto("")
-    expect(page.locator("#intro .cm-content")).to_be_visible()
+    page.keyboard.press("a")   # somebody can't wait for it to open
+    expect(page.get_by_role("heading", name="Tour", exact=True)).to_be_visible()
     page.keyboard.press("Tab")
-    page.keyboard.press("Enter")  # the link that skips to the page
+    expect(page.get_by_role("link", name="Skip to the page")).to_be_focused()
+    page.keyboard.press("Enter")
     expect(page.locator("main")).to_be_focused()
     new_notebook(page)
     more = add_cell(page, "python", "x = 1").locator(".cell-more")
