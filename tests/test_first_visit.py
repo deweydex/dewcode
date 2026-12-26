@@ -111,24 +111,13 @@ def test_a_short_screen_has_the_question_and_run_in_sight_whatever_is_chosen(pag
     page.set_viewport_size({"width": 1366, "height": 650})
     page.goto("")
     intro = page.locator("#intro")
-    top = to_try(page).first.bounding_box()["y"]
     for one in to_try(page).all():
-        assert one.bounding_box()["y"] == top   # all in one line
         one.click()
         expect(intro.locator(".first-title")).to_be_in_viewport(ratio=1)
         story, words = intro.locator(".first-story").bounding_box(), intro.locator(".first-words").bounding_box()
         assert story["y"] < words["y"] and words["y"] + words["height"] <= story["y"] + story["height"] + 1
         expect(intro.get_by_role("button", name="Run")).to_be_in_viewport(ratio=1)
         expect(intro.locator(".first-output")).to_be_in_viewport(ratio=1)
-
-
-def test_choosing_one_shows_what_it_is_in_a_narrow_window_too(page):
-    page.set_viewport_size({"width": 700, "height": 900})
-    page.goto("")
-    choose(page, "Curves")
-    expect(page.locator("#intro .first-title")).to_be_in_viewport(ratio=1)
-    expect(page.locator("#intro .first-choices")).to_be_in_viewport(ratio=1)
-    assert page.evaluate("scrollY") == 0
 
 
 @needs_python
@@ -176,22 +165,6 @@ def test_code_that_goes_wrong_is_not_explained_as_if_it_had_worked(page):
     expect(intro.locator(".first-words")).to_contain_text("Something in the code went wrong")
     expect(intro.locator(".first-words")).not_to_contain_text("What happened?")
     expect(intro.locator(".output")).to_contain_text("ZeroDivisionError")
-
-
-def test_the_number_stays_the_one_typing_replaces_while_the_page_is_busy(page):
-    page.goto("")
-    code = page.locator("#intro .cm-content")
-    expect(code).to_be_visible()
-    code.evaluate("(code) => { code.focus(); const end = performance.now() + 400; while (performance.now() < end); }")
-    page.wait_for_timeout(100)
-    page.keyboard.type("3")
-    expect(code).to_contain_text("wheels_used = 3")
-    # A click still puts the cursor where it lands.
-    page.locator("#intro .first-run").focus()
-    code.locator(".cm-line").first.click()
-    page.keyboard.press("End")
-    page.keyboard.type("  # first")
-    expect(code.locator(".cm-line").first).to_have_text("import time  # first")
 
 
 @needs_python

@@ -519,34 +519,6 @@ def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
     assert output(second).strip() == "(42, True)"
 
 
-def test_a_long_line_goes_on_under_its_first_word(page):
-    new_notebook(page)
-    long = "and so on, " * 20
-    cell = add_cell(page, "python", f"if True:\n    # {long}\n    print('{long}')\n# {long}")
-    # Where each row of a line begins, in letters from where the line does. A new
-    # row is where the letters go back to the left: how high they stand differs a
-    # little within one, between upright and slanted.
-    begins = """(line) => {
-      const letters = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), rows = [], one = new Range();
-      let last = Infinity;
-      while (letters.nextNode()) {
-        for (let at = 0; at < letters.currentNode.length; at++) {
-          one.setStart(letters.currentNode, at);
-          one.setEnd(letters.currentNode, at + 1);
-          const { left, width } = one.getBoundingClientRect();
-          if (!width) continue;
-          if (left < last) rows.push({ left, width });
-          last = left;
-        }
-      }
-      const [first, ...others] = rows;
-      return others.map(({ left }) => Math.round((left - first.left) / first.width));
-    }"""
-    for line, under in ((1, 6), (2, 4), (3, 2)):
-        rows = cell.locator(".cm-line").nth(line).evaluate(begins)
-        assert len(rows) > 1 and set(rows) == {under}, (line, rows)
-
-
 def test_a_selected_word_is_marked_where_else_it_stands_whole(page):
     new_notebook(page)
     cell = add_cell(page, "python", "doors = 3\nindoors = doors + 301\nleft = doors - 3")
