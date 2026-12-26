@@ -107,6 +107,18 @@ export function resetSettings() {
   for (const fn of listeners) fn({ ...DEFAULTS });
 }
 
+// Whether the page is dark now, chosen here or by the computer: the style sheet
+// says so either way. And hearing of a change.
+export const isDark = () => getComputedStyle(document.documentElement).colorScheme === "dark";
+export function onDark(fn) {
+  const query = matchMedia("(prefers-color-scheme: dark)");
+  let was = isDark();
+  const look = () => { if (isDark() !== was) { was = !was; fn(was); } };
+  query.addEventListener("change", look);
+  const letGo = onSettings(look);
+  return () => { query.removeEventListener("change", look); letGo(); };
+}
+
 export function onSettings(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);

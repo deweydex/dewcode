@@ -4,7 +4,10 @@ picture kept of it. In ordinary Python, with no browser."""
 
 import hashlib
 import json
+import random
+import re
 import sys
+import time
 import tracemalloc
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -400,3 +403,27 @@ def test_a_browser_that_can_not_tell_of_keys_is_said_to_be_one(py, monkeypatch):
     monkeypatch.setattr(py.reader, "events", lambda ms: None)
     py.run(STEER)
     assert "Reload the page once" in py.error["text"]
+
+
+def first_examples():
+    """What there is to try on a first visit, each as it opens and with the
+    number the page suggests."""
+    text = (ROOT / "app" / "firstexamples.js").read_text(encoding="utf-8")
+    for name, change, to, code in re.findall(r'name: "(.+?)", change: "(.+?)", to: "(.+?)",.*?code: `(.*?[^\\])`,\n', text, re.S):
+        code = re.sub(r"\\([\\`$])", r"\1", code)
+        for number in (change, to):
+            yield pytest.param(name, code.replace(f" = {change}\n", f" = {number}\n", 1), id=f"{name} {number}")
+
+
+@pytest.mark.parametrize(("name", "code"), list(first_examples()))
+def test_what_there_is_to_try_first_ends_by_itself_with_nothing_wrong(py, monkeypatch, name, code):
+    monkeypatch.setattr(time, "sleep", lambda seconds: py.reader.wait(seconds * 1000))
+    random.seed(1)
+    began = py.reader.ms
+    ended = py.run(code)
+    if name == "Marble":   # which falls until Stop
+        assert not ended and py.error["text"].startswith("Stopped")
+    else:
+        assert ended, py.error["text"]
+        assert 3_000 < py.reader.ms - began < 60_000, "slow enough to follow, and over before anyone tires of it"
+    assert len(on_canvas()) > 5

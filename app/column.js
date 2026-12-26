@@ -123,9 +123,16 @@ export function columnView({ root, toggle, examples = [] }) {
 
   // Beside the page, whether it is folded is remembered. Over the page, on a
   // narrow window, it is open only until something is chosen.
-  const isFolded = () => (wide.matches ? localStorage.getItem(FOLDED) === "folded" : !root.classList.contains("open"));
+  // On a first visit it stands aside for the program to try, until there is
+  // something of the student's in it or they ask for it.
+  let aside = false;
+  const isFolded = () => {
+    if (!wide.matches) return !root.classList.contains("open");
+    const left = localStorage.getItem(FOLDED);
+    return left ? left === "folded" : aside && !work.tree.items.size;
+  };
   function fold(off) {
-    if (wide.matches) { if (off) keep(FOLDED, "folded"); else localStorage.removeItem(FOLDED); }
+    if (wide.matches) keep(FOLDED, off ? "folded" : "open");
     root.classList.toggle("open", !off && !wide.matches);
     showFolded();
   }
@@ -156,6 +163,7 @@ export function columnView({ root, toggle, examples = [] }) {
   onFolderChange(() => { inFolder.update(); notShown.update(); keepLabel.textContent = keepWord(); showAllLine(); if (!work.tree.inside(null).length) view.draw(); });
 
   function draw() {
+    if (aside) showFolded();
     view.draw();
     drawRecent();
     showAllLine();
@@ -462,6 +470,11 @@ export function columnView({ root, toggle, examples = [] }) {
     // share is pressed. Each page sets its own.
     onHeading: null,
     onDownload: null,
+    // Folds it, or lets it be as the reader left it.
+    standAside(on) {
+      aside = on;
+      showFolded();
+    },
     // A new page: its address and, as above, a shared notebook's name or the
     // notebook a file was opened from.
     show(route, { shared = null, from = null } = {}) {

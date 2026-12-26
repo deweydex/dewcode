@@ -23,6 +23,7 @@ def on_show(page):
 def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
     expect(name_here(page)).to_have_value("Tour")  # a first visit: the Tour
+    page.locator(".column-toggle").click()
     expect(column(page).locator(".column-foot").get_by_role("button", name="Help")).to_have_attribute("data-here", "")
     page.goto("#/reference")
     page.goto("")
@@ -104,6 +105,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     expect(mark).to_have_attribute("aria-expanded", "true")
     expect(name_here(page)).to_have_value("Tour")
     # Going to a notebook folds it, wherever that was chosen.
+    page.locator(".column-toggle").click()
     add_menu(page, "New notebook")
     page.wait_for_selector(".starters")
     expect(intro).to_be_hidden()

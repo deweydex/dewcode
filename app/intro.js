@@ -40,12 +40,14 @@ function more(anchor) {
 const ways = (tour) => [
   tour,
   button("Start from an example", () => perform("example")),
-  button("Open work from my teacher", () => perform("add-files")),
+  button("Open a file", () => perform("add-files")),
 ];
 const moreButton = () => button(["More", el("span", { "aria-hidden": "true" }, " \u25be")], (e) => more(e.currentTarget), { "aria-haspopup": "menu" });
 
-// carryOn(example, code): a notebook of the student's own, starting with what they typed.
-export function introView({ root, toggle, carryOn }) {
+// carryOn({ code, name, before, after }): a notebook of the student's own, starting
+// with what they typed, between what the page says before a run and after it.
+// onFirst(on): whether the program to try is on show, which wants the room.
+export function introView({ root, toggle, carryOn, onFirst }) {
   root.replaceChildren(words("intro"));
   root.setAttribute("aria-label", "Where to go in dewcode");
   const first = root.querySelector(".intro-first");
@@ -63,6 +65,7 @@ export function introView({ root, toggle, carryOn }) {
     if (!tour.classList.contains("below")) return;
     e.preventDefault();
     e.stopPropagation();   // the intro stays open above it
+    onFirst(false);        // but the Tour's headings are of use now
     const main = document.getElementById("main");
     main.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     main.focus({ preventScroll: true });
@@ -93,6 +96,7 @@ export function introView({ root, toggle, carryOn }) {
     if (on) choose();
     root.hidden = !on;
     toggle.setAttribute("aria-expanded", String(on));
+    onFirst(on && !first.hidden);
     if (remember) { try { localStorage.setItem(KEY, on ? "open" : "folded"); } catch { /* for this page only */ } }
   }
 

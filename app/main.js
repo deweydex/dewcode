@@ -112,13 +112,11 @@ function nowOwn(nb, code) {
 }
 
 // What was typed in the intro's cell, as the start of a notebook of the
-// student's own, with the cursor in it. What there is to know first goes along,
-// unless the code is now something else: it begins as the example does, up to
-// the number to change.
-async function carryOn({ name, about, change, code: example }, code) {
+// student's own, with the cursor in it. What the page says about it goes along,
+// before the code and after it.
+async function carryOn({ code, name, before, after }) {
   await work.ready().catch(() => {});
-  const still = code.startsWith(example.slice(0, example.indexOf(` = ${change}\n`)));
-  const nb = still ? blankNotebook(name, [newCell("text", about), newCell("python", code)]) : blankNotebook(undefined, [newCell("python", code)]);
+  const nb = blankNotebook(name, [before && newCell("text", before), newCell("python", code), after && newCell("text", after)].filter(Boolean));
   await work.saveNotebook(nb).catch(() => {});
   go(`#/n/${nb.id}`, () => document.querySelector("#cells .cell[data-kind='python'] .cm-content")?.focus());
 }
@@ -415,7 +413,7 @@ applySettings(loadSettings());
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadExamples();
 column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
-intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
+intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn, onFirst: (on) => column.standAside(on) });
 bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("panel"));
 // Where there is a panel, the page itself opens Settings.
 provide("no panel", { handlers: () => (open ? {} : { settings: { run: openSettings } }), control: () => settingsElsewhere });

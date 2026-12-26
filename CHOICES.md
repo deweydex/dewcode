@@ -17,15 +17,31 @@ there above the Tour. *What would change it:* watching students not know where
 they are.
 
 **A few things to try, each named, and none moving by itself.** The cell on a
-first visit has nine programs to choose from, each with one number to change and
-a picture its code drew, there before Python is. Names say more than a row of
-dots, and code that changed while someone read it would be lost to them. A few
-sentences above the code say what there is to know first, for someone who has
-never heard of the puzzle, and the comments go on from there. They go in order of
-what they ask of a reader: Random walks opens, since it needs no explaining and is
-different at every run, then the one with only numbers and loops, and the longest
-is last. No two that look alike are side by side. *What would change it:* seeing
-that students only ever try the first.
+first visit has twelve programs to choose from, each with a picture its code
+drew, there before Python is. Names say more than a row of dots, and code that
+changed while someone read it would be lost to them. The order goes by what
+there is to know: Random walks opens, since anyone can toss a coin and every run
+is different, the ones with only numbers to count come next, and the longest are
+last. *What would change it:* seeing that students only ever try the first.
+
+**Each is a small lesson, and may be as long as that needs.** The page says what
+this is, asks for a guess, and explains what happened only after a run, about the
+number that was run. Then comes one number to change. The code shows its first
+steps slowly, says what they are, and speeds up. An earlier version kept each
+program to what fitted on the screen, and was over before anyone knew what they
+had seen. *What would change it:* students who press Run and never read.
+
+**The first page is words, code and a picture, with no boxes.** The picture has
+most of the room and stands on the page itself, so its paper is light or dark as
+the reader's is, and black is the page's ink. On the Canvas paper stays white, as
+there the colours are the student's own choice. My work stands aside until it is
+asked for, as there is nothing in it yet. *What would change it:* a program for
+the first page that needs a colour which can't be seen on both.
+
+**A drawing starts where its story does.** Collatz begins with 1 at the left and
+opens to the right, and Rule 30 and the walks go from left to right too, as
+reading does. Only what grows evenly in every direction starts in the middle.
+*What would change it:* pages in a language that is read from right to left.
 
 **A selected word is marked where else it stands, quietly.** Whole words only: the
 3 of `doors = 3` has nothing to do with the 3 in `301`. JupyterLab marks nothing,

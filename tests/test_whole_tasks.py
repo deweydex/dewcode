@@ -24,7 +24,7 @@ from helpers import (
 )
 from mywork import add_files, item, made, new_folder, open_row, picture, title
 from playwright.sync_api import expect
-from realfolder import STAND_IN, files, keep_in_folder, look, saved, start, wait_text, window, write
+from realfolder import STAND_IN, files, look, saved, start, wait_text, window, write
 
 
 def code(source):
@@ -195,7 +195,9 @@ def test_two_computers(page, browser, site_url):
         there.add_init_script(STAND_IN)
         there.goto("")
         carry(page, there)
-        keep_in_folder(there)
+        there.locator("#intro").get_by_role("button", name="More").click()
+        there.get_by_role("menuitem", name="Keep in a folder…").click()
+        window(there).get_by_role("button", name="Choose a folder").click()
         window(there).get_by_role("button", name="Use this folder").click()
         window(there).get_by_role("button", name="Done").click()
         item(there, "Lab").locator(".tree-name").click()
