@@ -8,6 +8,7 @@ import {
   tags, highlightCode, python, sql, SQLite, javascript, html, css, markdown,
 } from "../vendor/editor.js";
 import { loadSettings, onSettings } from "./settings.js";
+import { redrawWriting } from "./writing.js";
 
 // Colours come from the stylesheet's .tok-* classes, so they follow the theme.
 const highlight = HighlightStyle.define([
@@ -37,15 +38,17 @@ const LANGUAGES = {
 
 const gutters = new Compartment();
 const activeLine = new Compartment();
-const editors = new Map();   // each editor on the page, and its language
+const editors = new Map();   // each editor on the page: { language, writes (it is a text cell's) }
 
 // Lines of code are numbered, not lines of a note.
 function gutterExtension(s, language) { return s.lineNumbers && language !== "text" ? [lineNumbers(), highlightActiveLineGutter()] : []; }
-function activeExtension(s) { return s.activeLine ? highlightActiveLine() : []; }
+// A line of code is marked, not a whole paragraph.
+function activeExtension(s, writes) { return s.activeLine && !writes ? highlightActiveLine() : []; }
 
 onSettings((s) => {
-  for (const [view, language] of editors) {
-    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language)), activeLine.reconfigure(activeExtension(s))] });
+  for (const [view, { language, writes }] of editors) {
+    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language)), activeLine.reconfigure(activeExtension(s, writes))] });
+    if (writes) redrawWriting(view);
   }
 });
 
@@ -57,10 +60,12 @@ onSettings((s) => {
 // row dragged in from the column types its path.
 // pictures: async (file) => its name, or null, for a text cell: a picture
 // pasted or dropped in is kept on the cell and named in the words.
+// words: for a text cell, what makes its Markdown look written out (writing.js),
+// in place of the language.
 // label: what a screen reader calls the editor. indent: what one step in is,
 // where it isn't four spaces. readOnly: words to select and copy, not to change.
 // matches: whether a word that is selected is marked wherever else it stands.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, label, indent = "    ", readOnly = false, matches = true }) {
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, words, label, indent = "    ", readOnly = false, matches = true }) {
   const s = loadSettings();
   // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
@@ -90,10 +95,10 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     EditorState.readOnly.of(readOnly),
     EditorState.tabSize.of(4),
     gutters.of(gutterExtension(s, language)),
-    activeLine.of(activeExtension(s)),
-    LANGUAGES[language](),
+    activeLine.of(activeExtension(s, !!words)),
+    words || LANGUAGES[language](),
     EditorView.lineWrapping,
-    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, ...(words ? [] : [indentWithTab])]),
     EditorView.contentAttributes.of({ "aria-label": label || `${language === "text" ? "Text" : language} editor`, "aria-description": "Escape, then Tab, goes on to the next button" }),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) onChange?.(update.state.doc.toString());
@@ -208,7 +213,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     }));
   }
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
-  editors.set(view, language);
+  editors.set(view, { language, writes: !!words });
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;

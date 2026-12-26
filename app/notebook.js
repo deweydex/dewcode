@@ -19,7 +19,7 @@ import { keepPicture } from "./pictures.js";
 import { dragCell } from "./dragcell.js";
 import { onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
-import { copyText, el, icon, menu, toast } from "./ui.js";
+import { copyText, el, icon, menu, toast, onceReleased } from "./ui.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
@@ -306,11 +306,21 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   function setCurrent(cell) {
     if (current === cell) return;
-    const before = current && views.get(current.id);
-    if (before && current.kind === "text") before.write();
+    const last = current;
+    const before = last && views.get(last.id);
     before?.root.classList.remove("current");
     current = cell;
-    views.get(cell.id)?.root.classList.add("current");
+    const now = views.get(cell.id)?.root;
+    now?.classList.add("current");
+    if (last?.kind !== "text" || !before) return;
+    // Its words are read again. That can change its height, and this cell stays
+    // where it is on the screen.
+    onceReleased(() => {
+      if (current === last) return;
+      const was = now?.getBoundingClientRect().top;
+      before.write();
+      if (now?.isConnected) scrollBy(0, now.getBoundingClientRect().top - was);
+    });
   }
 
   const focusCell = (cell) => views.get(cell.id)?.focus();
@@ -459,6 +469,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // What a cell is, changed: it is drawn afresh.
   function change(cell, changes) {
     dropView(cell);
+    if (current === cell) current = null;
     Object.assign(cell, changes);
     layout();
     focusCell(cell);

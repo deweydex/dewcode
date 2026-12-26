@@ -29,6 +29,7 @@ const DEFAULTS = {
   cornerLabels: true,    // each cell's kind at its top right, not only the current cell's
   borders: "faint",      // around code: none | faint | clear | strong | highest
   kindColours: "standard", // standard | safe (colour-blind safe) | one | off
+  marks: "cursor",       // the marks in a text cell being written: cursor (those by the cursor) | always
   webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
   columnWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
   panelWidth: null,    // and the panel's

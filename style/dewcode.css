@@ -520,9 +520,6 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
    that is there already. On the cursor's line it is that line's. */
 .cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
 .cell:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
-.cell[data-kind="text"]:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper)); }
-/* Read, not written in, it has no line of code there. */
-.cell[data-kind="text"]:has(.cell-prose:not([hidden])) .cell-corner { --behind: var(--paper); }
 /* A Web cell has its tabs there, not code. */
 .cell[data-kind="web"] .cell-corner::before { display: none; }
 .cell-corner button { border: 0; background: none; border-radius: 5px; padding: 0.15em 0.4em; font-size: 0.75rem; line-height: 1.3; }
@@ -534,8 +531,6 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-corner .web-view { color: color-mix(in srgb, var(--pencil) 80%, var(--paper)); padding: 0.15em 0.3em; display: inline-flex; }
 .cell.current .web-view, .cell:hover .web-view, .web-view:focus-visible { color: var(--pencil); }
 .cell.current .cell-more, .cell:hover .cell-more, .cell-more:focus-visible { color: var(--pencil); }
-.cell-corner .text-toggle { color: var(--pencil); opacity: 0; }
-.cell.current .text-toggle, .cell:hover .text-toggle, .text-toggle:focus-visible { opacity: 1; }
 /* A reader can keep the kind to the cell they are in. */
 :root[data-corner-labels="current"] .cell:not(.current):not(:hover) .cell-kind { opacity: 0; }
 :root[data-corner-labels="current"] .cell-kind:focus-visible { opacity: 1; }
@@ -601,12 +596,13 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-editor .cm-editor { border-radius: var(--radius); }
 
 /* Text cells read as writing on the page, not as code. */
-.cell[data-kind="text"] .cell-editor { background: transparent; border-style: dashed; }
-.cell[data-kind="text"].rendered .cell-editor { display: none; }
+.cell[data-kind="text"] .cell-editor { background: transparent; border: 0; min-height: 0; }
+.cell[data-kind="text"].rendered .cell-editor, .cell[data-kind="text"]:not(.rendered) .cell-prose { display: none; }
 /* Nothing in a notebook can be laid over the page around it. The margin is for the
    ring around a link that has the focus. */
 .cell-prose, .rich { contain: paint; overflow-clip-margin: 6px; }
 .cell-prose { padding: 0.35rem 0.1rem 0.2rem; border-radius: var(--radius); }
+.cell[data-kind="text"] .cell-prose { cursor: text; }
 /* Writing goes round the kind and ⋯ at the cell's top right, where code fades under them. */
 .cell[data-kind="text"] .cell-prose::before { content: ""; float: right; width: 7.2rem; height: 1.5rem; }
 .cell-prose > :first-child { margin-top: 0; }
@@ -614,23 +610,25 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-prose h1 { font-size: 1.9rem; letter-spacing: -0.02em; margin: 0.3em 0 0.4em; }
 .cell-prose h2 { font-size: 1.35rem; margin: 0.8em 0 0.35em; }
 .cell-prose h3 { font-size: 1.1rem; margin: 0.8em 0 0.3em; }
-.cell-prose code { background: var(--paper-sunk); padding: 0.05em 0.3em; border-radius: 4px; }
+/* These are for words being read, and being written (app/writing.js). */
+:is(.cell-prose, .writing) code { background: var(--paper-sunk); padding: 0.05em 0.3em; border-radius: 4px; }
 /* A word with a note in the Reference, <dfn> in a tutorial's Markdown: drawn as
    if with a marker pen. It isn't a link, so it doesn't look like one. */
-.cell-prose dfn { font-style: normal; background: linear-gradient(transparent 58%, color-mix(in srgb, var(--mark) 26%, transparent) 58%); padding: 0 0.1em; }
-.cell-prose dfn code { background: none; padding: 0; }
-.cell-prose pre { background: var(--paper-sunk); padding: 0.6rem 0.8rem; border-radius: var(--radius); overflow-x: auto; }
-.cell-prose pre code { background: none; padding: 0; }
+:is(.cell-prose, .writing) dfn { font-style: normal; background: linear-gradient(transparent 58%, color-mix(in srgb, var(--mark) 26%, transparent) 58%); padding: 0 0.1em; }
+:is(.cell-prose, .writing) dfn code { background: none; padding: 0; }
+:is(.cell-prose, .writing) pre { background: var(--paper-sunk); padding: 0.6rem 0.8rem; border-radius: var(--radius); overflow-x: auto; }
+:is(.cell-prose, .writing) pre code { background: none; padding: 0; }
 /* One hairline under each row, a stronger one under the headings. A pandas
  * table asks for a box round every cell, and has its headings on the right
  * written onto them (app/sanitize.js), hence the !important; an HTML copy has the same rules (app/htmlcopy.js). */
-.cell-prose table, .output table { border-collapse: collapse; border: 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.cell-prose :is(th, td), .output :is(th, td) { border: 0; border-bottom: 1px solid var(--rule); padding: 0.35rem 1.5rem 0.35rem 0; text-align: left; }
+:is(.cell-prose, .writing) table, .output table { border-collapse: collapse; border: 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+:is(.cell-prose, .writing) table { margin-bottom: 0.8rem; }
+:is(.cell-prose, .writing) :is(th, td), .output :is(th, td) { border: 0; border-bottom: 1px solid var(--rule); padding: 0.35rem 1.5rem 0.35rem 0; text-align: left; }
 .output table.dataframe th { text-align: left !important; }
-.cell-prose thead th, .output thead th { border-bottom-color: var(--rule-strong); }
+:is(.cell-prose, .writing) thead th, .output thead th { border-bottom-color: var(--rule-strong); }
 .output tbody th { font-weight: 400; color: var(--pencil); }
-.cell-prose blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
-.cell-prose img { max-width: 100%; }
+:is(.cell-prose, .writing) blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
+:is(.cell-prose, .writing) img { max-width: 100%; }
 /* Maths: a formula wider than the column scrolls on its own, not the page. */
 .math[data-display] { display: block; overflow-x: auto; overflow-y: hidden; }
 .math[data-display] .katex-display { margin: 0.6em 0; }
@@ -777,6 +775,40 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-tooltip { background: var(--paper) !important; border: 1px solid var(--rule-strong) !important; border-radius: var(--radius); color: var(--ink); }
 .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent) !important; color: var(--accent-ink) !important; }
 .cm-placeholder { color: var(--pencil) !important; }
+
+/* A text cell being written (app/writing.js) looks as it does when read: the
+   same type, measure and spaces. The lines here are what .cell-prose has as
+   paragraphs, headings and lists. */
+.writing { font-size: 1rem; }
+.writing .cm-scroller { font-family: var(--font-body) !important; line-height: var(--line) !important; }
+.writing .cm-content { padding: 0.35rem 0 0.2rem !important; white-space: pre-wrap; }
+.writing .cm-line { box-sizing: content-box; padding: 0 0.1rem !important; }
+.writing .cm-line.spaced { padding-top: var(--space) !important; }
+.writing .cm-line.gap { line-height: var(--space); }
+.writing .cm-line:is(.p, .quoted) { max-width: var(--prose); }
+.writing .cm-line[style*="--depth"] { padding-left: calc(40px * var(--depth) + 0.1rem) !important; }
+.writing .cm-line.item { text-indent: -40px; }
+.writing .item-mark { display: inline-block; width: 40px; padding-right: 0.45em; text-align: right; text-indent: 0; }
+.writing .cm-line.quoted { padding-left: 1rem !important; border-left: 3px solid var(--rule-strong); color: var(--pencil); }
+.writing .cm-line:is(.h1, .h2, .h3, .h4, .h5, .h6) { line-height: 1.2; font-weight: 700; }
+.writing .cm-line.h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+.writing .cm-line.h2 { font-size: 1.35rem; }
+.writing .cm-line.h3 { font-size: 1.1rem; }
+.writing .cm-line.source { font-family: var(--font-code); font-size: var(--code-size); line-height: var(--code-line); background: var(--paper-sunk); padding: 0 0.8rem !important; }
+.writing .link { color: var(--accent); text-decoration: underline; text-underline-offset: 0.18em; }
+.writing .mark-shown { color: var(--pencil); font-weight: 400; letter-spacing: 0; }
+.writing :is(.h1, .h2, .h3) .mark-shown { font-size: 0.75em; }
+.writing .drawn { contain: paint; cursor: pointer; white-space: normal; }
+.writing .drawn.block { padding: 0 0.1rem; }
+.writing .drawn.block > :first-child { margin-top: 0; }
+.writing .drawn.block > :last-child { margin-bottom: 0; }
+
+.formatting { display: flex; gap: 0.1rem; padding: 0.2rem; font-family: var(--font-body); box-shadow: 0 4px 16px rgb(0 0 0 / 0.14); }
+.formatting button { min-width: 2rem; height: 1.9rem; display: grid; place-items: center; padding: 0 0.45rem; border: 0; border-radius: 5px; background: none; font-size: 0.85rem; }
+.formatting button:hover { background: var(--accent-wash); }
+.formatting button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.formatting .large { font-size: 1.1rem; font-weight: 700; }
+.formatting .icon { width: 1.1rem; height: 1.1rem; }
 .cm-panels { background: var(--paper-sunk) !important; color: var(--ink) !important; border-color: var(--rule) !important; }
 .tok-keyword, .tok-tag { --tok: var(--code-keyword); } .tok-string { --tok: var(--code-string); }
 .tok-number, .tok-attr { --tok: var(--code-number); } .tok-builtin { --tok: var(--code-builtin); }
