@@ -273,6 +273,7 @@ def test_give_feedback_offers_three_doors_and_closes_with_escape(page):
 def test_the_films_on_teach_with_dewcode_play_when_asked(page):
     page.goto("#/teach")
     films = page.locator(".film video")
+    expect(films).not_to_have_count(0)
     names = films.evaluate_all("(all) => all.flatMap((film) => [film.getAttribute('src'), film.getAttribute('poster')])")
     assert sorted(names) == sorted(f"clips/{file.name}" for file in (ROOT / "clips").iterdir()), "run: python tools/record_clips.py"
     for film in films.all():
