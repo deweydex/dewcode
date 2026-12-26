@@ -25,6 +25,7 @@
 // changed()    what is under a control of interact()'s is different
 // onRestart()  Python began again, so what cells show is from before
 // onStop()     Stop was pressed
+// onBusy()     code began to run, or is done
 // panel()      the panel the canvas is in, which opens when code draws
 // insertExample  as the Reference is given it: for the canvas's own example
 
@@ -42,7 +43,7 @@ const nothing = () => {};
 
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
-  under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing,
+  under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing, onBusy = nothing,
   panel, insertExample,
 }) {
   let running = false;
@@ -92,6 +93,7 @@ export function codeRunner({
     const had = document.activeElement === runButton || document.activeElement === stopButton;
     stopButton.hidden = !busy();
     runButton.hidden = busy();
+    onBusy();
     if (had) (busy() ? stopButton : runButton.checkVisibility() ? runButton : document.querySelector(".bar [data-panel=python]"))?.focus();
   }
 

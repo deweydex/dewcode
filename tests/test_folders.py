@@ -352,3 +352,15 @@ def test_with_no_other_folder_move_says_how_to_make_one(page):
     window = page.get_by_role("dialog", name="Move Lab to…")
     expect(window).to_contain_text("There is no other folder yet.")
     expect(window.get_by_role("button", name="Cancel")).to_be_focused()
+
+
+def test_a_long_title_is_shown_whole(page):
+    named_notebook(page, "Short")
+    title = page.locator(".nb-name:visible")
+    one_line = title.bounding_box()["height"]
+    name = "Week 3 lab: reading a file of marks and drawing them, with a second part for those who finish early"
+    title.fill(name.replace(" and ", "\nand "))   # as pasted from two lines
+    title.press("Enter")
+    expect(title).to_have_value(name)
+    assert title.bounding_box()["height"] > one_line * 1.5
+    assert title.evaluate("(el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1")

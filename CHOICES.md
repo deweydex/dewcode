@@ -30,9 +30,19 @@ the hardest here. *What would change it:* finding that nobody edits the files
 there, when a copy that only goes out would do.
 
 **One Python for each notebook.** Its names are its own, as in Jupyter, and
-opening another notebook starts another Python. Looking at a file keeps the
-notebook's Python waiting. *What would change it:* a computer in a classroom that
-can hold two.
+opening another notebook starts another Python. The notebook left last keeps
+its Python, so its names are there on the way back; one left before that lets go
+of it. Code left running goes on, and a notice says so, with Stop. *What would
+change it:* classroom computers that run short of memory with two, or have
+plenty for more.
+
+**A Web page that stops answering is taken away.** The browser runs all the
+Web cells' pages in one process, so an endless loop in one freezes them all.
+dewcode asks each page once a second whether it is there, and after about five
+silent seconds takes them all away and draws the others again (`stuck.js`).
+Nothing is added to the student's code. A page paused in the browser's own
+debugger looks just as silent, and goes too. *What would change it:* a course
+that teaches the debugger.
 
 **A library is loaded when code imports it, and not before.** Python then starts
 sooner, and holds about 115 MB where numpy, pandas and matplotlib would make it
@@ -75,6 +85,6 @@ is shown, because every notebook in the browser shares one storage.
 stopped, which needs headers the host can't send, and it keeps dewcode for
 working offline. *What would change it:* a host that sends the headers.
 
-**Tested in Chromium only.** Firefox and Safari are not tested yet, and the page
-for teachers says so. *What would change it:* the first student with a Mac. It
-should change before then.
+**Tested in Chromium only.** The college's computers have Chrome and Edge, which
+are both Chromium. Firefox and Safari are not tested, and the page for teachers
+says so. *What would change it:* students who can't use either.

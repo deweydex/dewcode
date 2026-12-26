@@ -9,6 +9,7 @@ import { framePage } from "./webpage.js";
 import { PAGE_MOST } from "./pagefiles.js";
 import { missingOnPage } from "./missing.js";
 import { appendOutput } from "./outputs.js";
+import { stuckWords, watchPage } from "./stuck.js";
 
 // output: where the page is drawn, with what it says under it.
 // here(): who is looking for files (missing.js). onLink(to): a link pressed.
@@ -29,16 +30,28 @@ export function webFrame(output, { here, onLink }) {
   }
   window.addEventListener("message", onMessage);
 
+  // filled: the page with its files in it (pagefiles.js).
+  function show(filled, title) {
+    // What is below stays still until the new page says how tall it is.
+    output.style.minHeight = frame ? `${output.offsetHeight}px` : "";
+    page = filled;
+    const mine = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title });
+    frame = mine;
+    frame.srcdoc = framePage(page);
+    output.replaceChildren(frame, ...leftOut(page, here()));
+    watchPage(frame, {
+      stopped(alone) {
+        if (frame !== mine) return;
+        frame = null;
+        output.style.minHeight = "";
+        appendOutput(output, stuckWords(alone, !!here().page));   // under what it had printed
+      },
+      redraw() { if (frame === mine) show(filled, title); },
+    });
+  }
+
   return {
-    // filled: the page with its files in it (pagefiles.js).
-    show(filled, title) {
-      // What is below stays still until the new page says how tall it is.
-      output.style.minHeight = frame ? `${output.offsetHeight}px` : "";
-      page = filled;
-      frame = el("iframe", { class: "web-frame", sandbox: "allow-scripts allow-modals", title });
-      frame.srcdoc = framePage(page);
-      output.replaceChildren(frame, ...leftOut(page, here()));
-    },
+    show,
     clear() { frame = null; output.style.minHeight = ""; output.replaceChildren(); },
     dispose() { window.removeEventListener("message", onMessage); },
   };

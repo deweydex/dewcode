@@ -35,9 +35,10 @@ import { menuFrom, provide, wordOf } from "./actions.js";
 // copy My work already has of a shared notebook.
 // column: the column on the left (column.js), which this fills with headings.
 // examples: the ones to offer under a notebook with nothing in it.
+// onBusy(): its code began to run, or is done.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column, examples }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column, examples, onBusy }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -135,7 +136,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       // What the cells show is from before, and Python has none of their names.
       for (const cell of nb.cells) if (cell.count && KINDS[cell.kind].inPython) { cell.forgotten = true; views.get(cell.id)?.showState(); }
     },
-    onStop: () => { stopAll = true; javaScript.stop(); },
+    onStop: () => { stopAll = true; javaScript.stop(); }, onBusy,
     panel: () => panel, insertExample,
   });
   const { engine } = runner;

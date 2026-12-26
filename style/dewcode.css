@@ -377,7 +377,8 @@ button, .button { white-space: nowrap; }
 .nb-name {
   font: inherit; font-size: 1.9rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.35; color: var(--ink);
   border: 1px solid transparent; border-radius: var(--radius); background: transparent;
-  padding: 0.05em 0.25em; margin-left: -0.25em; width: calc(100% + 0.5em); text-overflow: ellipsis;
+  padding: 0.05em 0.25em; margin-left: -0.25em; width: calc(100% + 0.5em);
+  display: block; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere;
 }
 .nb-name:hover:not([readonly]) { border-color: var(--rule); }
 .nb-name:focus:not([readonly]) { border-color: var(--accent); outline: none; }
