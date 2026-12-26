@@ -188,6 +188,8 @@ function leadTo(visit, address) {
   if (visit.goesOn()) location.replace(address);
 }
 
+let opened = false;   // the first page is on show, or on its way
+
 async function route() {
   const visit = newVisit();
   const [head, ...rest] = visit.address.replace(/^#\/?/, "").split("/");
@@ -204,6 +206,7 @@ async function route() {
     else showNotFound("That example isn't one of dewcode's.");
     return;
   }
+  opened = true;
   const page = PAGES.find((p) => p.id === head);
   if (page) { renderPage(head, arg, { title: page.name, ...PAGE_BODIES[head] }); return; }
   if (head === "f") { await showFile(arg, visit, saved); return; }
@@ -414,12 +417,14 @@ bar.insertBefore(findView({ column, current: () => open, go, examples }), barPla
 // Where there is a panel, the page itself opens Settings.
 provide("no panel", { handlers: () => (open ? {} : { settings: { run: openSettings } }), control: () => settingsElsewhere });
 window.addEventListener("hashchange", async () => {
+  const opening = !opened;
   await route();
   lookAtLeft();
   // The button that was pressed may be gone with the page it was on. The
   // keyboard then goes to the new page, and not to the top of the window.
-  // As dewcode opens, nobody has pressed anything, and Tab starts at the top.
-  if (navigator.userActivation?.hasBeenActive && document.activeElement === document.body) main.focus({ preventScroll: true });
+  // As dewcode opens it goes to its first page by itself, and Tab starts at the
+  // top, even for somebody who has pressed a key meanwhile.
+  if (!opening && document.activeElement === document.body) main.focus({ preventScroll: true });
 });
 // "#main" is a place on this page and not an address of dewcode's.
 document.querySelector(".skip-link").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
