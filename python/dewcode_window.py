@@ -57,6 +57,10 @@ class Page:
         self.wait(ms)
         return []
 
+    def unseen(self) -> bool:
+        """Whether what is drawn is for somewhere that shows only how it ends."""
+        return False
+
     def in_a_hurry(self) -> bool:
         """Whether nobody is watching the turtle walk, or the reader has skipped ahead."""
         return False

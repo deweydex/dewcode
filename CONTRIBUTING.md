@@ -46,8 +46,10 @@ Every file begins with a few lines on what it is for. Read those first.
   share, sends the code to the page's own worker. The worker
   loads any package it imports, then runs it among the names all the cells
   share. What it prints, shows or fails at comes back as messages, and
-  `outputs.js` draws each as it arrives. What a turtle draws goes to the canvas
-  (`canvaspane.js`) a frame at a time, and its finished picture under the cell.
+  `outputs.js` draws each as it arrives, under the cell or, where the student has
+  chosen so, on the canvas (`canvaspane.js`). What a turtle draws, and a chart
+  that changes, go to the canvas a frame at a time (`easel.js`), and the finished
+  picture goes with the rest of the output.
   Stop, the answer to `input()`, and the keys and clicks a turtle listens for go
   the other way through memory the page and the worker share, since a message
   would wait until the code had ended.
@@ -72,7 +74,8 @@ The code uses the words on the screen. To find the code behind something, search
 | the bar | the row along the top, with the mark at its left |
 | the column | My work, on the left |
 | the panel | the Canvas, Python (its state, the names and the shell), Reference and Settings, on the right |
-| the canvas | where a turtle draws, in the panel. The finished picture goes under the cell too, and is what the notebook keeps |
+| the canvas | where a turtle draws and a chart that changes plays, in the panel. The finished picture goes under the cell too, and is what the notebook keeps. A cell can have all its output there |
+| the easel | the part of the canvas a drawing stands on, with the buttons to zoom and to draw it again. Only the code has this word |
 | the squares | the lines and numbers behind a drawing on the canvas, which count the turtle's steps |
 | the intro | what the mark opens, above the page: on a first visit, some Python to try and what it draws; after that, a line of links |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |

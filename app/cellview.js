@@ -20,6 +20,7 @@ const button = (name, attrs, ...inside) => el("button", { type: "button", class:
 
 // acts: run(), runAndNext(), clear(), work() (this is the cell being worked
 // on), edited(), written() (its words have been written out), hide(key, yes),
+// toCanvas() (what the cell shows is on the canvas, and is to be seen),
 // drag(event), move(by), menu(name, button) (its "cell", "run" or "kind"
 // menu), and what its editor is given: paths, complete and picture (editor.js).
 export function cellView(cell, acts) {
@@ -63,6 +64,7 @@ export function cellView(cell, acts) {
   const stub = (key) => button("hidden-stub", { onclick: () => acts.hide(key, false) });
   const codeStub = stub("hideCode");
   const outputStub = stub("hideOutput");
+  const canvasStub = button("hidden-stub canvas-stub", { hidden: "", onclick: acts.toCanvas }, icon("canvas"), el("span"));
 
   const shared = {
     paths: acts.paths, onFocus: acts.work,
@@ -84,7 +86,7 @@ export function cellView(cell, acts) {
   const prose = text ? el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit", onpointerdown: acts.work,
     onkeydown: (e) => { if (e.key === "Enter" && e.target === prose) { e.preventDefault(); edit(); } } }) : null;
 
-  root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot] : []), output, outputStub));
+  root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot] : []), canvasStub, output, outputStub));
   root.addEventListener("focusin", acts.work);
   // Right-click on a cell's corner, foot or margin, or the menu key there,
   // opens its ⋯. In code and output the browser's own menu stays, for copy
@@ -151,6 +153,11 @@ export function cellView(cell, acts) {
       if (text && isWritten()) prose.focus();
       else if (cell.hideCode) codeStub.focus();
       else editors[0].focus();
+    },
+    // In place of what is on the canvas: words that say so, or null.
+    sayOnCanvas(words) {
+      canvasStub.hidden = !words;
+      canvasStub.lastElementChild.textContent = words || "";
     },
     focusStub: (key) => (key === "hideCode" ? codeStub : outputStub).focus(),
     dispose() { this.page?.dispose(); for (const editor of editors) editor.destroy(); },

@@ -1,7 +1,7 @@
 // What a page needs to run code, a notebook's or a .py file's: its Python and
 // what says how Python is; Stop; what the code prints, shows and asks, under
-// what was run; and the panel's parts for Python, with the names and the shell,
-// and for the canvas, where its turtle draws.
+// what was run or on the canvas; and the panel's parts for Python, with the
+// names and the shell, and for the canvas.
 //
 //   const runner = codeRunner({ files, runButton, viewOf, … });
 //   bar.put({ tools: [runButton, runner.stopButton], says: runner.statusLine });
@@ -14,7 +14,8 @@
 // files        what Python starts with, and
 // onChanges    what the code changed in My work, as in app/engine.js
 // runButton    the bar's Run, which gives its place to Stop while code runs
-// viewOf(cell) where it is drawn, { output, root, showState }, or undefined.
+// viewOf(cell) where it is drawn, { output, root, showState }, or undefined; and
+//              sayOnCanvas(words), for cells that can have their output there
 // shell        { note, paths, apart }: the words over an empty shell, its paths,
 //              and whether the page has it apart from the panel
 // again        starts Python again and runs everything, or null
@@ -26,11 +27,12 @@
 // onRestart()  Python began again, so what cells show is from before
 // onStop()     Stop was pressed
 // panel()      the panel the canvas is in, which opens when code draws
+// goTo(cell)   takes the reader to a cell from the canvas, or null for no such way
 // insertExample  as the Reference is given it: for the canvas's own example
 
 import { canvasPane } from "./canvaspane.js";
 import { Engine } from "./engine.js";
-import { notRun } from "./cells.js";
+import { KINDS, notRun } from "./cells.js";
 import { interactControls } from "./interact.js";
 import { missingFile } from "./missing.js";
 import { appendOutput, keepOutput } from "./outputs.js";
@@ -43,9 +45,10 @@ const nothing = () => {};
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
   under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing,
-  panel, insertExample,
+  panel, goTo = null, insertExample,
 }) {
   let running = false;
+  let drew = false;       // and has begun a drawing on the canvas
   let linesRunning = 0;   // the shell's, which wait for one another in Python
   let runs = 0;           // since Python last started
 
@@ -97,48 +100,171 @@ export function codeRunner({
 
   // ------------------------------------------------------------ what code shows
 
-  const showOutput = (container, o, cell = null) => appendOutput(container, o, {
-    controls: () => controls.view(o, cell),
+  // cell: the one it is from, for all but the cell to try in the intro.
+  // fresh: its code has just made it, so its controls can be used.
+  const showOutput = (container, o, cell = null, fresh = false) => appendOutput(container, o, {
+    controls: () => controls.view(o, cell, fresh),
     under: () => [under(o, container), missingFile(o, here())],
+    beside: () => (cell && !cell.output ? [enlarger(cell)] : []),
   });
 
-  function renderOutputs(cell) {
-    const view = viewOf(cell);
-    if (!view) return;
-    view.output.replaceChildren();
-    for (const o of cell.outputs || []) showOutput(view.output, o);
+  // A cell can have what it shows on the canvas. What there is to say of its
+  // code, an error or a note, stays under the code.
+  const isOnCanvas = (cell) => !!cell.onCanvas && !!KINDS[cell.kind]?.canvas;
+  const NOTE = { type: "note" };
+  const ofCode = ({ type }) => type === "error" || type === "note";
+
+  // Where an output of a cell goes, or its next question. A line of the shell
+  // has its output with it.
+  const outputOf = (cell, o = null) => cell.output || (isOnCanvas(cell) && !(o && ofCode(o)) ? canvas.outputOf(cell) : viewOf(cell)?.output);
+
+  function empty(cell) {
+    viewOf(cell)?.output.replaceChildren();
+    if (isOnCanvas(cell)) canvas.outputOf(cell).replaceChildren();
   }
 
-  // A line of the shell has its output with it.
-  const outputOf = (cell) => cell.output || viewOf(cell)?.output;
+  function renderOutputs(cell) {
+    if (!viewOf(cell)) return;
+    empty(cell);
+    for (const o of cell.outputs || []) showOutput(outputOf(cell, o), o, cell);
+    canvas.arrange();
+    showPlaces(cell);
+  }
 
   function collect(cell, o) {
-    if (drawn(o, cell) || controls.receive(o)) return;
+    if (drawn(o, cell)) return;
+    if (controls.receive(o)) { picturesChanged(cell); return; }
     // The shell's lines go on with one drawing: where the canvas is in sight,
     // that is where to see it.
     if (o.drawing && cell.output && canvas.inSight()) return;
     const output = keepOutput(cell.outputs, o);
-    const container = outputOf(cell);
-    if (container) showOutput(container, output, cell);
+    const container = outputOf(cell, output);
+    if (!container) return;
+    showOutput(container, output, cell, true);
+    if (o.drawing) {
+      ofDrawing?.classList.remove("of-drawing");
+      ofDrawing = container.lastElementChild;
+      ofDrawing.classList.add("of-drawing");
+    }
+    if (isOnCanvas(cell) && !ofCode(output)) {
+      panel().offer("canvas", true);
+      canvas.bring(cell, running);
+    }
+    if (output.type === "display") picturesChanged(cell);
   }
 
-  // The canvas hears of a drawing first. Gives whether that was all it was
-  // for: the picture of the whole goes under the code too.
+  // ------------------------------------------------------------ what the canvas has
+
   const canvas = canvasPane({
     insert: (code) => insertExample({ code, lang: "python", block: true }),
     more: () => panel().openReference("python", null, "Drawing with a turtle"),
     tell: (event) => engine.tell(event),
     hurry: (on) => engine.hurry(on),
+    goTo: goTo && ((cell) => { panel().uncover(); goTo(cell); }),
+    changed: () => {
+      const [before, now] = [inFront, canvas.front()];
+      inFront = now;
+      for (const cell of new Set([before, now])) if (cell) showPlaces(cell);
+    },
   });
+  let inFront = null;     // the cell it has now, and that knows it
+  let ofDrawing = null;   // the picture made of the last thing that code drew there
+  let onEasel = null;     // the picture under a cell that the reader has asked to see there
+
+  // The canvas hears of a drawing first. Gives whether that was all it was
+  // for: the picture of the whole goes under the code too.
   function drawn(o, cell) {
     if (o.drawing) canvas.pictured(o.data["text/plain"]);
     if (o.type !== "draw") return false;
+    if (o.new) drew = true;
     // The canvas opening would hide the panel's shell while the student types there.
-    if (o.new && (apart || !cell.output)) panel().offer("canvas");
+    if (o.new && (apart || !cell.output)) panel().offer("canvas", isOnCanvas(cell));
     // And code that waits for a key or a click can't go on without it.
     if (o.hears && o.widget == null && !canvas.inSight()) panel().open("canvas");
     canvas.take(o, cell);
     return true;
+  }
+
+  // Each picture under a cell can be brought to the canvas, where there is room
+  // to look closer. It stays under the cell too, and when the cell draws it
+  // again, with a slider or in another run, so does the canvas.
+  const picturesOf = (cell) => (cell.output ? [] : [...(viewOf(cell)?.output.querySelectorAll(".picture") || [])]);
+  const enlarger = (cell) => el("button", { type: "button", class: "picture-show", onclick: (e) => enlarge(cell, e.currentTarget.parentElement) }, icon("canvas"), el("span", {}, "Show on the Canvas"));
+
+  // Which of a cell's pictures the canvas has, if any.
+  function enlarged(cell) {
+    const there = canvas.drawn();
+    if (there?.cell !== cell) return null;
+    return there.n === null ? ofDrawing : picturesOf(cell)[there.n];
+  }
+
+  function enlarge(cell, picture) {
+    panel().open("canvas");
+    if (picture === enlarged(cell)) canvas.bring(cell);
+    else lookAt(cell, picture);
+  }
+
+  function lookAt(cell, picture) {
+    onEasel = picture;
+    const img = picture.querySelector("img");
+    img.decode().then(() => {
+      const n = picturesOf(cell).indexOf(picture);
+      if (n < 0 || onEasel !== picture) return;   // there is a newer one
+      const size = ["width", "height"].map((side) => Number(img.getAttribute(side)) || img[side === "width" ? "naturalWidth" : "naturalHeight"]);
+      canvas.look(cell, n, { data: img.src, size, words: img.alt });
+    }, () => {});   // a picture that is broken here too
+  }
+
+  function picturesChanged(cell) {
+    const there = canvas.drawn();
+    const again = there?.cell === cell && there.n !== null && picturesOf(cell)[there.n];
+    if (again && again !== onEasel) lookAt(cell, again);
+    showPlaces(cell);
+  }
+
+  // Under a cell: which of its pictures is on the canvas, or that all it shows is.
+  function showPlaces(cell) {
+    const there = canvas.shows(cell) && enlarged(cell);
+    for (const picture of picturesOf(cell)) {
+      const button = picture.querySelector(".picture-show");
+      button.classList.toggle("shown", picture === there);
+      button.lastElementChild.textContent = picture === there ? "On the Canvas" : "Show on the Canvas";
+    }
+    viewOf(cell)?.sayOnCanvas?.(!isOnCanvas(cell) || !canvas.outputOf(cell).childElementCount ? null
+      : canvas.shows(cell) ? "The output is on the Canvas" : "Show the output on the Canvas");
+  }
+
+  function showOnCanvas(cell) {
+    panel().open("canvas");
+    canvas.bring(cell);
+  }
+
+  // What a cell shows is on the canvas from now on, or under it again. What
+  // there is of it goes there as it is, since controls that were drawn afresh
+  // would have no function to call.
+  function setOnCanvas(cell, on) {
+    if (canvas.drawn()?.cell === cell && canvas.drawn().n !== null) canvas.leave(cell);
+    const from = outputOf(cell);
+    if (on) cell.onCanvas = true;
+    else delete cell.onCanvas;
+    const to = outputOf(cell);
+    to.prepend(...[...from.children].filter((shown) => !shown.matches(".error, .note")));
+    if (on && to.childElementCount) showOnCanvas(cell);
+    else canvas.arrange();
+    showPlaces(cell);
+  }
+
+  // Paper has no canvas: while a notebook is printed, all its cells show is under them.
+  const printed = new Map();   // a cell -> what is under it only for that
+  function toPaper(cells) {
+    for (const cell of cells.filter(isOnCanvas)) {
+      printed.set(cell, [...canvas.outputOf(cell).children]);
+      viewOf(cell)?.output.prepend(...printed.get(cell));
+    }
+  }
+  function fromPaper() {
+    for (const [cell, shown] of printed) canvas.outputOf(cell).prepend(...shown);
+    printed.clear();
   }
 
   // Python reads a module's file once, so after a change to it the old version
@@ -151,14 +277,17 @@ export function codeRunner({
     const [has, it] = files.length === 1 ? ["has", "it"] : ["have", "them"];
     oldModules.replaceChildren(...files.flatMap((file, i) => [i === 0 ? "" : i === files.length - 1 ? " and " : ", ", el("code", {}, file)]),
       ` ${has} changed since Python read ${it}. Restart Python to use the new version: press Python, at the top right.`);
-    outputOf(cell)?.append(oldModules);
+    outputOf(cell, NOTE)?.append(oldModules);
   }
 
   function askInput(cell, prompt, answer) {
-    askIn(outputOf(cell), prompt, (value) => {
+    const field = askIn(outputOf(cell), prompt, (value) => {
       collect(cell, { type: "stream", name: "stdout", text: `${prompt}${value}\n` });
       answer(value);
     });
+    if (!isOnCanvas(cell)) return;
+    showOnCanvas(cell);   // the code can't go on without an answer
+    field.focus();
   }
 
   const hears = (cell) => ({
@@ -168,7 +297,11 @@ export function codeRunner({
 
   const controls = interactControls({
     call: async (id, values, cell, onOutput) => {
-      const result = await engine.callWidget(id, values, { ...hears(cell), onOutput: (o) => { if (!drawn(o, cell)) onOutput(o); } });
+      const result = await engine.callWidget(id, values, { ...hears(cell), onOutput: (o) => {
+        if (drawn(o, cell)) return;
+        onOutput(o);
+        picturesChanged(cell);
+      } });
       canvas.ended();
       sayOldModules(cell, result.oldModules);
       return result;
@@ -193,11 +326,13 @@ export function codeRunner({
   async function carryOut(cell, begin) {
     running = true;
     syncStop();
-    const { output, root } = viewOf(cell);
+    const { root } = viewOf(cell);
     const { outputs, source } = cell;
     letGo(cell);
     cell.outputs = [];
-    output.replaceChildren();
+    canvas.begin(cell);
+    empty(cell);
+    drew = false;
     root.classList.remove("failed");
     const lasts = setTimeout(() => viewOf(cell)?.showState(true), 400);   // most code is done sooner, and the words would only flash
     let result;
@@ -212,11 +347,16 @@ export function codeRunner({
     if (result.neverRan) {   // what it showed before still stands
       cell.outputs = outputs;
       renderOutputs(cell);
-      if (result.why) showOutput(output, { type: "note", text: result.why });
+      if (result.why) showOutput(outputOf(cell, NOTE), { ...NOTE, text: result.why });
       neverRan();
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
     else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
     viewOf(cell)?.showState(false);
+    // What the canvas has of this cell is from before, if the code draws no
+    // such thing now.
+    if (result.ok && (canvas.drawn()?.n === null ? !drew : !enlarged(cell))) canvas.undraw(cell);
+    canvas.arrange();
+    showPlaces(cell);
     sayOldModules(cell, result.oldModules);
     return result;
   }
@@ -252,9 +392,16 @@ export function codeRunner({
   // What Python still held for a cell: its controls.
   const letGo = (cell) => controls.forget(cell);
 
+  // The cell is no longer on the page, or not as it was.
+  function drop(cell) {
+    letGo(cell);
+    canvas.leave(cell);
+  }
+
   function clear(cell) {
     letGo(cell);
     Object.assign(cell, notRun());
+    canvas.leave(cell);
     renderOutputs(cell);
     viewOf(cell)?.showState();
   }
@@ -276,7 +423,7 @@ export function codeRunner({
 
   return {
     engine, statusLine, stopButton, pane, canvas, newSign, shell, complete,
-    showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, letGo, clear,
+    showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, setOnCanvas, showOnCanvas, toPaper, fromPaper, drop, clear,
     dispose() {
       shell.dispose();
       canvas.dispose();

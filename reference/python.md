@@ -33,6 +33,13 @@ age = int(input("How old are you? "))
 print(f"Next year you'll be {age + 1}.")
 ```
 
+### A lot to show
+Would you like to see your code and its output side by side? Open the cell's **⋯** and choose **Show output on the Canvas**. Everything the cell shows is then on the right, and long text and tables scroll there. Errors stay under the code.
+```python
+for number in range(1, 101):
+    print(number, number * number)
+```
+
 ## Names and types
 
 ### Making a name
@@ -598,7 +605,7 @@ turtle.done()
 ## Charts with matplotlib
 
 ### A line chart
-`plt.plot()` joins points with a line. The chart appears when the cell ends.
+`plt.plot()` joins points with a line. The chart appears when the cell ends. For a closer look, press **Show on the Canvas** under it, and zoom in with **+**.
 ```python
 import matplotlib.pyplot as plt
 
@@ -617,6 +624,24 @@ import matplotlib.pyplot as plt
 
 plt.bar(["Walk", "Bus", "Car"], [12, 7, 5], color="#2a7f62")
 plt.title("How we get to school")
+```
+
+### A chart that changes
+`plt.pause()` shows the chart as it is now, waits a moment, and then your code goes on. The chart plays in the **Canvas**, on the right, and the last picture stays under the cell. Here a coin is tossed 50 times. Where do you think the line will end?
+```python
+import random
+import matplotlib.pyplot as plt
+
+heads = 0
+shares = []
+for toss in range(1, 51):
+    heads = heads + random.choice([0, 1])
+    shares.append(heads / toss)
+    plt.clf()                          # clear the last chart
+    plt.plot(shares)
+    plt.ylim(0, 1)
+    plt.title(f"Heads after {toss} tosses")
+    plt.pause(0.05)
 ```
 
 ### Colours

@@ -66,8 +66,14 @@ export function sidePanel({ own = {}, language, insert }) {
   // Opened by what the student's code does, as Python's turtle opens a window.
   // The keyboard stays where it is; and a part they have put away stays away,
   // as it does on a narrow window, where the panel would cover the code.
-  function offer(id) {
-    if (!resting && !shows(id) && !putAway.has(id) && !matchMedia("(max-width: 60rem)").matches) open(id);
+  // asked: they have said that this is where to show it.
+  function offer(id, asked = false) {
+    if (!resting && !shows(id) && (asked || !putAway.has(id)) && !covers()) open(id);
+  }
+  const covers = () => matchMedia("(max-width: 60rem)").matches;
+  // The code is to be seen.
+  function uncover() {
+    if (!aside.hidden && covers()) setOpen(false);
   }
   // Opened by its button: the panel comes after every cell in the Tab order,
   // so the keyboard is taken there.
@@ -113,7 +119,7 @@ export function sidePanel({ own = {}, language, insert }) {
   }
 
   return {
-    aside, handle, buttons, open, offer,
+    aside, handle, buttons, open, offer, uncover,
     // The page no longer has this part.
     drop(id) {
       if (shows(id)) setOpen(false);

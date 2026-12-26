@@ -468,7 +468,7 @@ def test_a_turtle_is_steered_with_keys_and_clicks_until_stop(page):
     # That is how it ends, and nothing has gone wrong.
     expect(cell.locator(".cell-count")).to_have_text("[1]")
     expect(cell.locator(".run-state")).to_contain_text(" s")
-    assert cell.locator(".output").inner_text().strip() == ""
+    expect(cell.locator(".output > :not(.picture)")).to_have_count(0)
     expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 3 lines")
     # And then the arrows look round it again.
     expect(says).to_have_text("")

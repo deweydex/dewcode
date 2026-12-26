@@ -60,6 +60,23 @@ test("what is hidden stays hidden, and pictures whose words were deleted are lef
   assert.deepEqual(Object.keys(words.attachments), ["cat.png"]);
 });
 
+test("where a cell's output is shown, and how large its picture, come back too", () => {
+  const picture = { type: "display", data: { "image/png": "iVBORw0KGgo=", "text/plain": "<Figure>" }, metadata: { "image/png": { width: 640, height: 480 } } };
+  const nb = blankNotebook("Charts", [
+    newCell("python", "plot()", { onCanvas: true, outputs: [picture] }),
+    newCell("sql", "SELECT 1", { onCanvas: true }),
+    newCell("python", "plot()", { outputs: [picture] }),
+  ]);
+  const file = toIpynb(nb);
+  assert.deepEqual(file.cells[0].outputs[0].metadata, picture.metadata);   // where Jupyter keeps it
+  const { cells } = fromIpynb(file).notebook;
+  assert.deepEqual(cells.map((c) => [c.kind, !!c.onCanvas]), [["python", true], ["sql", true], ["python", false]]);
+  assert.deepEqual(cells[0].outputs, [picture]);
+  // A size that is no size is left out, whoever wrote it.
+  file.cells[0].outputs[0].metadata = { "image/png": { width: "100%", height: null } };
+  assert.equal(fromIpynb(file).notebook.cells[0].outputs[0].metadata, undefined);
+});
+
 test("a notebook from Jupyter opens, and says what won't run here", () => {
   const { notebook, notes } = fromIpynb({ cells: [
     { cell_type: "markdown", source: ["# Hello\n", "there"] },

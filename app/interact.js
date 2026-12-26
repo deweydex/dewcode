@@ -8,21 +8,21 @@ import { INTERACT } from "./formats.js";
 import { keepOutput } from "./outputs.js";
 
 // call(id, values, cell, onOutput): calls the function in Python.
-// draw(container, output): draws one output.
+// draw(container, output, cell): draws one output.
 // changed(): a control has moved, or what is under them is different.
 // onBusy(): busy() may have a new answer.
 export function interactControls({ call, draw, changed, onBusy }) {
   const live = new Map();   // those whose function Python still has: id -> { cell, receive, disable }
   let calls = 0;
 
-  // o: the output that asked for them. cell: the one it is under, or null for
-  // outputs from a saved notebook, whose function is gone: they are shown,
+  // o: the output that asked for them. cell: the one it is under. usable: false
+  // for outputs from a saved notebook, whose function is gone: they are shown,
   // but can't be used.
-  function view(o, cell) {
+  function view(o, cell, usable) {
     const spec = o.data[INTERACT];
     o.widgetOutputs ||= [];
     const out = el("div", { class: "widget-output" });
-    for (const x of o.widgetOutputs) draw(out, x);
+    for (const x of o.widgetOutputs) draw(out, x, cell);
     const row = el("div", { class: "widget-controls" });
     const uid = `w${Math.random().toString(36).slice(2, 8)}`;
     const fields = spec.controls.map((c, i) => {
@@ -41,7 +41,6 @@ export function interactControls({ call, draw, changed, onBusy }) {
     const note = el("p", { class: "note widget-note", hidden: "" }, "Run the cell to use these controls.");
     const root = el("div", { class: "widget", role: "group", "aria-label": `Controls for ${spec.function}` }, row, note, out);
 
-    let usable = true;
     let busy = false;
     let again = false;
     let fresh = false;   // the last call's output is still shown, until the new one starts
@@ -50,7 +49,7 @@ export function interactControls({ call, draw, changed, onBusy }) {
     function clearIfFresh() { if (fresh) { out.replaceChildren(); o.widgetOutputs = []; fresh = false; } }
     function receive(x) {
       clearIfFresh();
-      draw(out, keepOutput(o.widgetOutputs, x));
+      draw(out, keepOutput(o.widgetOutputs, x), cell);
     }
 
     // A slider dragged quickly changes many times a second. One call runs at a
@@ -84,7 +83,7 @@ export function interactControls({ call, draw, changed, onBusy }) {
       root.classList.add("stale");
     }
 
-    if (cell) live.set(spec.id, { cell, receive, disable });
+    if (usable) live.set(spec.id, { cell, receive, disable });
     else disable();
     return root;
   }

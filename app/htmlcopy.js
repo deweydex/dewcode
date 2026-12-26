@@ -110,7 +110,7 @@ function outputs(list) {
       // A slider's controls can't move here: show what they last drew.
       box.append(make("p", { class: "note" }, "Controls from interact() work when the notebook is opened in dewcode. What they last showed:"));
       box.append(...outputs(o.widgetOutputs).childNodes);
-    } else if (o.type === "display") box.append(renderDisplay(o.data || {}, { prose: "prose", still: true }));
+    } else if (o.type === "display") box.append(renderDisplay(o.data || {}, { prose: "prose", still: true, metadata: o.metadata }));
   }
   return box;
 }

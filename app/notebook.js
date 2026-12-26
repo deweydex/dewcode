@@ -147,6 +147,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     },
     onStop: () => { stopAll = true; javaScript.stop(); },
     panel: () => panel, insertExample,
+    goTo: (cell) => {
+      views.get(cell.id)?.root.scrollIntoView({ block: "center" });
+      focusCell(cell);
+    },
   });
   const { engine } = runner;
   work.usePython(engine, own ? { notebook: nb } : {});
@@ -294,6 +298,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       edited: () => edited(cell),
       written: () => scheduleOutline(),
       hide: (key, hidden) => setHidden(cell, key, hidden),
+      toCanvas: () => runner.showOnCanvas(cell),
       drag: (e) => startDrag(cell, e),
       move: (by) => { moveCellTo(cell, nb.cells.indexOf(cell) + by); view.grip.focus(); },
       menu: (name, button) => MENUS[name](cell, button),
@@ -446,6 +451,9 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
   const onScroll = () => { cancelAnimationFrame(readingFrame); readingFrame = requestAnimationFrame(markReading); };
   window.addEventListener("scroll", onScroll, { passive: true });
+  const toPaper = () => runner.toPaper(nb.cells);
+  window.addEventListener("beforeprint", toPaper);
+  window.addEventListener("afterprint", runner.fromPaper);
 
   function addCell(kind, index, source = "", extra = {}) {
     const cell = newCell(kind, source, kind === "web" ? { css: "", js: "", ...extra } : extra);
@@ -459,7 +467,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   function dropView(cell) {
     views.get(cell.id)?.dispose();
     views.delete(cell.id);
-    runner.letGo(cell);
+    runner.drop(cell);
   }
 
   function removeCell(cell) {
@@ -504,14 +512,15 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // old kind, so it goes. A Web cell's CSS and JavaScript are kept in case it changes back.
   function changeKind(cell, kind) {
     if (kind === cell.kind) return;
-    const { kind: before, source, hideCode, hideOutput } = cell;
+    const { kind: before, source, hideCode, hideOutput, onCanvas } = cell;
     const was = resultOf(cell);
     const changes = { kind, ...notRun() };
     if (kind === "web") changes.css = cell.css ?? "";
     if (!KINDS[kind].runs) changes.hideCode = changes.hideOutput = false;
+    if (!KINDS[kind].canvas) changes.onCanvas = false;
     change(cell, changes);
     toast(`Now ${KINDS[kind].a} ${KINDS[kind].label} cell.`, { action: "Undo", onAction: () => {
-      change(cell, { kind: before, hideCode, hideOutput, ...was, stale: !!was.count && (was.stale || cell.source !== source) });
+      change(cell, { kind: before, hideCode, hideOutput, onCanvas, ...was, stale: !!was.count && (was.stale || cell.source !== source) });
     } });
   }
   // What a cell is, changed: it is drawn afresh.
@@ -530,6 +539,14 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     scheduleSave();
     if (key === "hideCode" && !hidden) focusCell(cell);
     else if (hidden) views.get(cell.id)?.focusStub(key);
+  }
+
+  // Has what a cell shows on the canvas, or under the cell. Neither is hidden.
+  function setOnCanvas(cell, on) {
+    if (cell.hideOutput) setHidden(cell, "hideOutput", false);
+    runner.setOnCanvas(cell, on);
+    scheduleSave();
+    if (!cell.outputs?.length) toast(on ? "What this cell shows will be on the Canvas." : "What this cell shows will be under it.");
   }
 
   function clearAllOutputs() {
@@ -588,7 +605,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       "run-below": { run: () => runCells(nb.cells.slice(i())), when: runs },
       clear: { run: () => { runner.clear(cell); scheduleSave(); }, when: () => runs() && !views.get(cell.id)?.clearButton.hidden },
       "hide-code": { run: () => setHidden(cell, "hideCode", !cell.hideCode), when: runs, word: () => (cell.hideCode ? "Show code" : "Hide code") },
-      "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: runs, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
+      "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: () => runs() && !cell.onCanvas, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
+      "output-place": { run: () => setOnCanvas(cell, !cell.onCanvas), when: () => !!KINDS[cell.kind].canvas, word: () => (cell.onCanvas ? "Show output under the cell" : "Show output on the Canvas") },
       "open-page": { run: () => openPage(cell, here, nb.name), when: web },
       "make-project": { run: () => makeProject(cell, folderHere(), nb.name), when: web },
       "download-page": { run: () => downloadPage(cell, folderHere(), nb.name, cellNumber(cell)), when: web },
@@ -811,6 +829,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       unprovide();
       if (resting) workbench.remove();
       for (const view of views.values()) view.dispose();
+      window.removeEventListener("beforeprint", toPaper);
+      window.removeEventListener("afterprint", runner.fromPaper);
       runner.dispose();
     },
   };
