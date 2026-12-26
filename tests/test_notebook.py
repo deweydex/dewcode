@@ -210,6 +210,7 @@ def test_a_loop_that_prints_for_ever_can_be_stopped(page, kind, code):
     expect(said).to_contain_text("If it isn't meant to go on, press Stop.", timeout=30_000)
     page.get_by_role("button", name="Stop").click(timeout=3_000)
     expect(cell.locator(".output .error")).to_contain_text("Stopped", timeout=5_000)
+    assert cell.locator(".output").evaluate("(box) => box.scrollHeight > box.clientHeight && box.scrollTop + box.clientHeight >= box.scrollHeight - 1")   # at its foot
     assert len(output(cell)) < 150_000
 
 
@@ -217,6 +218,7 @@ def test_a_loop_that_prints_for_ever_can_be_stopped(page, kind, code):
 def test_a_great_deal_of_printing_keeps_its_beginning_and_its_end(page):
     new_notebook(page)
     cell = run(page, add_cell(page, "python", "for n in range(40_000): print('line', n)\nprint('done')\n1 / 0"))
+    expect(cell.locator(".output .stream")).to_have_count(2)
     first, last = cell.locator(".output .stream").all_inner_texts()
     assert first.startswith("line 0\nline 1\n")
     lines = last.splitlines()
@@ -228,6 +230,45 @@ def test_a_great_deal_of_printing_keeps_its_beginning_and_its_end(page):
     run(page, cell)
     expect(cell.locator(".output .stream")).to_have_text("few\n")
     expect(cell.locator(".output .result")).to_contain_text("… and 588,890 more characters")
+
+
+@needs_python
+def test_the_newest_lines_go_on_moving_and_input_leaves_them_where_they_are(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "n = 0\ndef on():\n    global n\n    for _ in range(400_000):\n        n += 1\n        print('line', n)\non()\nname = input('Name? ')\non()")
+    cell.locator(".run-button").click()
+    newest = cell.locator('.output [data-end="moving"]')
+    seen = {newest.text_content(timeout=15_000) for _ in range(2) if not page.wait_for_timeout(500)}
+    assert len(seen) == 2
+    field = cell.locator(".input-row input")
+    field.fill("Ada", timeout=30_000)
+    expect(newest).to_have_count(0)
+    field.press("Enter")
+    expect(cell.locator(".cell-count")).not_to_have_text("", timeout=30_000)
+    _, before, after = cell.locator(".output .stream").all_inner_texts()
+    assert before.endswith("line 400000\nName? Ada\n")
+    assert after.endswith("line 800000\n")
+
+
+@needs_python
+def test_settings_says_what_happens_to_code_that_prints_without_end(page):
+    new_notebook(page)
+    loops = [add_cell(page, "python", "while True: print('again')"), add_cell(page, "javascript", "while (true) console.log('again');")]
+    page.locator(".bar").get_by_role("button", name="Settings").click()
+    choice = page.get_by_label("Endless printing")
+    choice.select_option("Stop the code")
+    for loop in loops:
+        loop.locator(".run-button").click()
+        expect(loop.locator(".output .note")).to_contain_text("so dewcode stopped it", timeout=15_000)
+        expect(loop.locator(".output .error")).to_contain_text("Stopped")
+        expect(page.locator(".stop")).to_be_hidden()
+    choice.select_option("Show only the beginning")
+    for loop in loops:
+        loop.locator(".run-button").click()
+        expect(loop.locator(".output .note")).to_contain_text("The rest isn't shown", timeout=15_000)
+        page.get_by_role("button", name="Stop").click()
+        expect(loop.locator(".output .error")).to_contain_text("Stopped")
+        expect(loop.locator(".output .stream")).to_have_count(1)
 
 
 @needs_python

@@ -12,7 +12,7 @@ import { KINDS, isBlank, newCell, newId, notRun, resultOf, usedPictures } from "
 import { cellView } from "./cellview.js";
 import { bytesOf } from "./tree.js";
 import * as work from "./work.js";
-import { codeRunner } from "./runner.js";
+import { codeRunner, printing } from "./runner.js";
 import { webFrame } from "./webframe.js";
 import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
@@ -143,7 +143,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const panel = sidePanel({ own: { canvas: { root: runner.canvas.root }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   putOnShow(main, workbench);
-  const javaScript = startJavaScript();
+  const javaScript = startJavaScript({ printing });
   const signInFile = runner.newSign();   // on the page of a file opened from here
   const bar = pageBar({ label: "This notebook", title, area, panel, column });
 

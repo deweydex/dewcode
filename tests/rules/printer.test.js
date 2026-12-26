@@ -22,10 +22,12 @@ test("past the limit one note says so, and the end comes when it is asked for", 
   const { said, print, showEnd } = listen();
   for (let n = 1; n <= 500_000; n++) print("stdout", `line ${n}\n`);
   assert.equal(said.filter((o) => o.type === "note").length, 1);
-  assert.equal(said.at(-1).type, "note");
-  assert.match(said.at(-2).text, /^line \d+\n$/);   // whole, though the limit falls inside it
+  const note = said.findIndex((o) => o.type === "note");
+  assert.match(said[note - 1].text, /^line \d+\n$/);   // whole, though the limit falls inside it
+  assert.ok(said.slice(note + 1).every((o) => o.end === "moving"));
   assert.equal(print("stdout", "last\n"), false);
   showEnd();
+  assert.equal(said.at(-1).end, "done");
   assert.match(said.at(-1).text, /^line \d+\n[^]*line 500000\nlast\n$/);
   assert.ok(said.at(-1).text.length <= 10_000);
   const before = said.length;
@@ -37,9 +39,9 @@ test("one very long piece is cut, and nothing is lost where the end begins at th
   const { said, words, print, showEnd } = listen();
   print("stdout", "x".repeat(100_000) + "the end");
   showEnd();
-  assert.deepEqual(said.map((o) => o.type), ["stream", "note", "stream"]);
+  assert.deepEqual(said.map((o) => [o.type, o.end]), [["stream", undefined], ["note", undefined], ["stream", "moving"], ["stream", "done"]]);
   assert.ok(words().endsWith("the end"));
-  assert.equal(said[0].text.length + said[2].text.length, 100_007);
+  assert.equal(said[0].text.length + said.at(-1).text.length, 100_007);
 });
 
 test("the next run begins with all of its room", () => {
@@ -49,4 +51,15 @@ test("the next run begins with all of its room", () => {
   said.length = 0;
   print("stdout", "y");
   assert.deepEqual(said, [{ type: "stream", name: "stdout", text: "y" }]);
+});
+
+test("the reader can choose to have no more of it shown, or the code stopped", () => {
+  for (const [choice, after] of [["beginning", ["note"]], ["stop", ["note", "stop"]]]) {
+    const { said, print, begin, showEnd } = listen();
+    begin(choice);
+    for (let n = 1; n <= 200_000; n++) print("stdout", "again\n");
+    showEnd();
+    assert.deepEqual(said.filter((o) => o.type !== "stream").map((o) => o.type), after);
+    assert.equal(said.findLast((o) => o.type === "stream").end, undefined);
+  }
 });

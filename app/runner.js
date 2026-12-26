@@ -36,10 +36,14 @@ import { interactControls } from "./interact.js";
 import { missingFile } from "./missing.js";
 import { appendOutput, keepOutput } from "./outputs.js";
 import { pythonPane } from "./pythonpane.js";
+import { loadSettings } from "./settings.js";
 import { shellView } from "./shell.js";
 import { askIn, el, icon, toast } from "./ui.js";
 
 const nothing = () => {};
+
+// What the reader has chosen for code that prints without end (app/printer.js).
+export const printing = () => loadSettings().printing;
 
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
@@ -51,7 +55,7 @@ export function codeRunner({
   let runs = 0;           // since Python last started
 
   const engine = new Engine({
-    files, onChanges,
+    files, onChanges, printing,
     onStatus: showStatus,
     onVariables: showNames,
     onRestart: () => {

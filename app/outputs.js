@@ -12,16 +12,23 @@ const LONG = 100_000;   // characters of one value, about thirty pages
 // Adds one more output to what a container shows. controls(o) draws those
 // interact() asks for, and under(o) gives what follows an error's own words.
 export function appendOutput(container, o, { controls = null, under = () => [] } = {}) {
+  // Once code has printed a great deal, the container is a box that scrolls
+  // (.after-long in the stylesheet). It stays at its foot, where the newest is,
+  // unless the reader has scrolled up.
+  const follow = o.long || (container.querySelector(":scope > .after-long") && container.scrollTop + container.clientHeight >= container.scrollHeight - 20);
   if (o.type === "display") container.append(o.data?.[INTERACT] && controls ? controls(o) : renderDisplay(o.data || {}));
-  else if (o.type === "note") container.append(el("p", { class: "note" }, o.text));
+  else if (o.type === "note") container.append(el("p", { class: o.long ? "note after-long" : "note" }, o.text));
   else if (o.type === "error") {
     container.append(el("div", { class: "error", role: "alert" }, el("pre", {}, o.text), o.hint ? el("p", { class: "hint" }, o.hint) : null, ...under(o)));
   } else if (o.type === "stream") {
     const name = o.name || "stdout";
     const last = container.lastElementChild;
-    if (last?.classList.contains("stream") && last.dataset.name === name) last.textContent += o.text;
-    else container.append(el("pre", { class: "stream", "data-name": name }, o.text));
+    const lines = () => el("pre", { class: "stream", "data-name": name, ...(o.end ? { "data-end": o.end } : {}) }, o.text);
+    if (o.end && last?.dataset.end === "moving") last.replaceWith(lines());
+    else if (!o.end && last?.classList.contains("stream") && last.dataset.name === name) last.textContent += o.text;
+    else container.append(lines());
   }
+  if (follow) container.scrollTop = container.scrollHeight;
 }
 
 // A value in the richest form it came in. prose: the class its writing takes.
@@ -47,7 +54,9 @@ export function keepOutput(outputs, { id: _id, widget: _widget, drawing: _drawin
   const words = o.type === "display" && o.data?.["text/plain"];
   if (words?.length > LONG) o = { ...o, data: { ...o.data, "text/plain": `${words.slice(0, LONG)}… and ${(words.length - LONG).toLocaleString("en")} more characters` } };
   const last = outputs.at(-1);
-  if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
+  if (last?.end === "moving" && o.end) outputs[outputs.length - 1] = o;
+  else if (o.end) outputs.push(o);
+  else if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
   else outputs.push(o);
   return o;
 }

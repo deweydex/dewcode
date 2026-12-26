@@ -30,6 +30,7 @@ const DEFAULTS = {
   borders: "faint",      // around code: none | faint | clear | strong | highest
   kindColours: "standard", // standard | safe (colour-blind safe) | one | off
   webView: "tabs",       // a Web cell's three parts: tabs | split (side by side)
+  printing: "newest",    // once code has printed a great deal: newest | beginning | stop (app/printer.js)
   columnWidth: null,    // px, once the column's edge is dragged (app/edge.js); until then the stylesheet's
   panelWidth: null,    // and the panel's
   canvasWidth: null,   // and the panel's while it shows the canvas, which wants more room

@@ -5,7 +5,7 @@
  * stays responsive while a cell works and Stop can interrupt it.
  *
  * Messages in:  init, run, widget, change, complete
- * Messages out: status, stream, display, note, error, draw, input, modules, done, reply, fatal
+ * Messages out: status, stream, display, note, error, draw, input, stop, modules, done, reply, fatal
  *
  * The student's work is copied in at init, under /work (app/work.js), and
  * held in memory. Code runs in the notebook's or the file's folder, which is first on
@@ -244,9 +244,9 @@ function width(words, font) {
 }
 
 // Code is about to run: what was told to the code before it isn't for this.
-function begin(id) {
+function begin({ id, printing }) {
   currentId = id;
-  printed.begin();
+  printed.begin(printing);
   if (shared) Atomics.store(shared.numbers, TAKEN, Atomics.load(shared.numbers, TOLD));
 }
 
@@ -315,7 +315,7 @@ const handlers = {
   },
 
   async run(msg) {
-    begin(msg.id);
+    begin(msg);
     const started = performance.now();
     // The notebook as it stands on the page, so code that reads it sees this.
     if (msg.own) {
@@ -342,7 +342,7 @@ const handlers = {
 
   // A control made by interact() changed: call its function again.
   async widget(msg) {
-    begin(msg.id);
+    begin(msg);
     const started = performance.now();
     status("Running");
     const ok = runtime.call_widget(msg.widget, JSON.stringify(msg.values));
