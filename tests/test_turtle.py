@@ -274,6 +274,18 @@ def test_a_drawing_that_never_ends_is_stopped_and_shown(py):
     assert len(py.shown) == 1
 
 
+def test_a_game_that_is_stopped_keeps_the_last_whole_picture(py):
+    game = "from turtle import *\nhideturtle()\ntracer(0)\nonkey(print, 'a')\nlisten()\nclear()\ndot(9)\nforward(5)\nupdate()\nclear()\nforward(5)\nraise KeyboardInterrupt"
+    assert not py.run(game)
+    assert picture(py)[1] == "A turtle drawing: 1 line, 1 dot"
+    whole, end = py.told("draw")[-2:]
+    assert [item["kind"] for _, _, item in whole["items"]].count("line") >= 1 and whole["hears"]["keys"]
+    assert end["items"] == [] and "gone" not in end and end["hears"] is None   # and the page hears that it is over
+    # What it was half way through is still there for the shell to go on with.
+    shell(py, "update()")
+    assert picture(py)[1] == "A turtle drawing: 1 line"
+
+
 def test_a_slider_draws_afresh_each_time_it_moves_and_at_once(py, monkeypatch):
     monkeypatch.setattr(py.reader, "in_a_hurry", lambda: runtime.widgets.current_target() is not None)
     py.run("from ipywidgets import interact\nfrom turtle import *\ndot(3)\ndef star(points=5):\n    for point in range(points):\n        forward(80)\n        right(180 - 180 / points)\ninteract(star, points=(3, 9, 2))")

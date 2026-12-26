@@ -4,12 +4,13 @@
 // stale (its code has changed since) and forgotten (Python has started again
 // since, and has none of its names). A Web cell's source is its HTML,
 // beside css and js. A text cell's attachments hold its pictures. hideCode and
-// hideOutput fold those parts away.
+// hideOutput fold those parts away, and onCanvas has what the cell shows on the
+// canvas and not under it, for the kinds that can.
 
 export const KINDS = {
-  python: { label: "Python", a: "a", runs: true, inPython: true },
+  python: { label: "Python", a: "a", runs: true, inPython: true, canvas: true },
   text: { label: "Text", a: "a", runs: false },
-  sql: { label: "SQL", a: "an", runs: true, inPython: true },
+  sql: { label: "SQL", a: "an", runs: true, inPython: true, canvas: true },
   javascript: { label: "JavaScript", a: "a", runs: true },
   web: { label: "Web", a: "a", runs: true },
 };

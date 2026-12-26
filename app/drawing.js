@@ -7,6 +7,7 @@
 // more, as the turtle does.
 
 const TALL = 1.15;    // how high a line of writing is, and
+const LARGER = 3;     // how many times its size a picture is shown, at most
 const BELOW = 0.22;   // how much of that is under the letters, for a letter of 1 (as in python/dewcode_window.py)
 export const LEFT_OF = { sw: 0, s: 0.5, se: 1 };   // how much of some writing is left of its place
 
@@ -43,6 +44,7 @@ export function newDrawing() {
   const drawing = {
     // What Python says of the canvas itself:
     paper: "white",
+    picture: false,   // whether it is one picture, a chart, that fills the room there is
     size: null,       // [wide, high], where setup() has asked for one
     world: null,      // [left, top, right, bottom], where setworldcoordinates() has
     steps: [1, 1],    // how many px one of the turtle's steps is, across and up
@@ -58,7 +60,7 @@ export function newDrawing() {
         const box = boxOf(item);
         if (box) far = far ? far.map((side, i) => (i < 2 ? Math.min : Math.max)(side, box[i])) : box;
       }
-      for (const name of ["paper", "size", "world", "steps", "hears", "listens", "waits"]) if (name in about) drawing[name] = about[name];
+      for (const name of ["paper", "size", "world", "steps", "hears", "listens", "waits", "picture"]) if (name in about) drawing[name] = about[name];
     },
     // Where to look from, in a room of this many px: the place in the middle,
     // and how many px a step takes. A step is one px, as in a window of
@@ -68,7 +70,7 @@ export function newDrawing() {
     view(width, height) {
       const [wide, high] = drawing.size || [];
       const [left, top, right, bottom] = drawing.world || (wide ? [-wide / 2, -high / 2, wide / 2, high / 2] : far || [0, 0, 0, 0]);
-      const scale = Math.min(1, width / (right - left), height / (bottom - top));
+      const scale = Math.min(drawing.picture ? LARGER : 1, width / (right - left), height / (bottom - top));
       if (drawing.world || wide) return { x: (left + right) / 2, y: 0 - (top + bottom) / 2, scale };
       const near = (least, most, room) => Math.max(most - room, Math.min(least + room, 0));
       return { x: near(left, right, width / 2 / scale), y: 0 - near(top, bottom, height / 2 / scale), scale };

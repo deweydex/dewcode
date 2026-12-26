@@ -75,7 +75,7 @@ def test_a_library_loads_when_code_first_asks_for_it(page):
     expect(chart.locator(".output img")).to_have_count(1)
     shown = run(page, add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\nprint('after')"))
     expect(shown.locator(".output img")).to_have_count(1)
-    assert output(shown).strip() == "after"   # and no warning
+    expect(shown.locator(".output > :not(.picture)")).to_have_text(["after\n"], use_inner_text=False)   # and no warning
 
 
 def test_a_library_that_can_t_be_fetched_says_it_is_the_internet(page):

@@ -16,6 +16,12 @@ to look after a server for years.
 there above the Tour. *What would change it:* watching students not know where
 they are.
 
+**A few things to try, each named, and none moving by itself.** The cell on a
+first visit has nine programs to choose from, each with one number to change and
+a picture its code drew, there before Python is. Names say more than a row of
+dots, and code that changed while someone read it would be lost to them. *What
+would change it:* seeing that students only ever try the first.
+
 **One tree, which Python sees too.** My work in the column is the folder `/work`
 to code, so a path means what it will mean on any computer. A missing file is the
 mistake beginners meet most. *What would change it:* nothing we can think of.
@@ -73,6 +79,25 @@ how such a program ends and not a failure.
 a window of Python's, and a student who doubles a number sees twice the size.
 Every drawing used to be made to fit, and a square of 400 steps looked the same as
 one of 800. The squares behind it count the steps, and can be put away.
+
+**A chart stays under its cell, and plays on the canvas if it changes.** Most
+charts are finished when they are drawn, and belong with the code that drew them,
+as in Jupyter. One made with `plt.pause()` or an animation is there to be watched,
+so it plays on the canvas, and its last picture stays under the cell. A finished
+one goes to the canvas too when the reader asks, to be looked at closely.
+matplotlib is unchanged: it is made to be given a window, and
+`python/dewcode_charts.py` is one. An animation plays once, where a window would
+repeat it until it was shut, because the next cell waits for this one to end.
+
+**Where a cell's output goes is one choice for each cell.** It is under the code, or
+all of it is on the canvas: text, tables, pictures, sliders and questions
+together, since a student shouldn't have to look in two places for what one cell
+says. Errors are the exception. They are about the code, and name its lines, so
+they stay with it. The canvas has one cell's output at a time, the last that ran,
+and a line under each of the others brings its own back. Long text scrolls there,
+from the beginning, or from the end while the code is still going on, as in a
+terminal. *What would change it:* students who want it for a whole notebook, when
+it should be a setting.
 
 **Jupyter's file format, and a real page for Web cells.** A notebook opens in
 Jupyter, Colab and VS Code, and a Web cell can become ordinary files.

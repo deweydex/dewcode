@@ -46,12 +46,10 @@ _read_input = None    # read_input(prompt) -> str | None   } setup(), before
 _stoppable = None     # stoppable(on): Stop reaches Python } anything runs
                       # only while it is on                }
 _wait = None          # wait(ms) -> whether Stop ended it  } or None, where it can't
-_aside = False        # whether what runs is nobody's cell, and what a turtle draws in it is shown when it has
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
 _missed = ""          # libraries this cell imports that couldn't be fetched
-_matplotlib_ready = False
 
 # The student's names. Every Python cell runs in this one namespace, so a name
 # one cell makes is there for the next, and Restart begins a new one.
@@ -76,7 +74,7 @@ def setup(emit, read_input, stoppable, wait=None, events=None, hurried=None, wid
     builtins.input = _input
     builtins.display = display
     _install_ipython()
-    os.environ["MPLBACKEND"] = "Agg"   # figures are drawn to be shown, with no window
+    os.environ["MPLBACKEND"] = "Agg"   # so that it looks for no window: dewcode_charts.py is the one it has
     modules.install()
     canvas.setup(_send, _Page(events, hurried, width))
     widgets.setup(send=_send, display=display, report=_report, show_pictures=_show_pictures)
@@ -138,11 +136,13 @@ def _send(kind: str, payload: dict) -> None:
 
 # ---------------------------------------------------------------- display
 
-def _bundle(obj) -> dict:
-    """The ways to show obj, richest first, as Jupyter's mime bundle."""
+def _shown(obj) -> dict:
+    """An output that shows obj: the ways to, richest first, as Jupyter's mime
+    bundle, and with a chart how large it is to be."""
     data: dict = {}
+    metadata: dict = {}
     if _is_figure(obj):
-        data["image/png"] = _figure_png(obj)
+        data["image/png"], metadata["image/png"] = importlib.import_module("dewcode_charts").picture_of(obj)
     elif _is_pil_image(obj):
         buffer = io.BytesIO()
         obj.save(buffer, format="PNG")
@@ -172,7 +172,7 @@ def _bundle(obj) -> dict:
         data["text/plain"] = repr(obj)
     except Exception as exc:  # a broken __repr__ should not break the cell
         data["text/plain"] = f"<{type(obj).__name__}: repr failed with {exc!r}>"
-    return data
+    return {"data": data, **({"metadata": metadata} if metadata else {})}
 
 
 def display(*objs, **_ignored) -> None:
@@ -183,7 +183,7 @@ def display(*objs, **_ignored) -> None:
         if show is not None and not isinstance(obj, type):
             show()   # interact()'s controls draw themselves
         else:
-            _send("display", {"data": _bundle(obj)})
+            _send("display", _shown(obj))
 
 
 class HTML:
@@ -274,14 +274,17 @@ def _install_ipython() -> None:
 # ---------------------------------------------------------------- matplotlib
 
 def _prepare_matplotlib() -> None:
-    """Have plt.show() show figures under the cell, once matplotlib is there."""
-    global _matplotlib_ready
-    if _matplotlib_ready or importlib.util.find_spec("matplotlib") is None:
-        return
-    with contextlib.suppress(ImportError):
-        import matplotlib.pyplot as plt
-        plt.show = lambda *args, **kwargs: _show_figures()
-        _matplotlib_ready = True
+    """Read what draws charts, once matplotlib is there (dewcode_charts.py is
+    the window it has here)."""
+    if not _charts() and importlib.util.find_spec("matplotlib"):
+        with contextlib.suppress(ImportError):
+            importlib.import_module("matplotlib.pyplot")
+            importlib.import_module("dewcode_charts")
+
+
+def _charts():
+    """dewcode_charts, once matplotlib is there."""
+    return sys.modules.get("dewcode_charts")
 
 
 def _is_figure(obj) -> bool:
@@ -292,36 +295,38 @@ def _is_pil_image(obj) -> bool:
     return type(obj).__module__.startswith("PIL.") and hasattr(obj, "save") and hasattr(obj, "mode")
 
 
-def _figure_png(fig) -> str:
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format="png", dpi=110, bbox_inches="tight")
-    return base64.b64encode(buffer.getvalue()).decode()
-
-
-def _show_figures() -> None:
-    """Show every open figure, then close them, as plt.show() does in Jupyter."""
-    plt = sys.modules.get("matplotlib.pyplot")
-    if plt is None:
+def show_figures(play: bool = True) -> None:
+    """Show every open figure, then close them, as plt.show() does in Jupyter.
+    play: one that moves does so first."""
+    charts = _charts()
+    if not charts:
         return
     _flush_stdout()
-    for number in plt.get_fignums():
-        figure = plt.figure(number)
-        _send("display", {"data": {"image/png": _figure_png(figure), "text/plain": repr(figure)}})
-    plt.close("all")
+    for figure, played in charts.figures(play):
+        _flush_stdout()
+        _send("display", {**_shown(figure), **({"drawing": True} if played else {})})
+    charts.close()
 
 
-def _show_pictures() -> None:
+def _show_pictures(stopped: bool = False) -> None:
     """What code drew and hasn't shown, now that it has run: charts, and what a turtle drew."""
-    _show_figures()
+    show_figures(play=False)
     _flush_stdout()
-    canvas.show()
+    canvas.show(stopped)
+
+
+def _keep_up() -> None:
+    """The code is about to wait: what it has drawn is to be seen."""
+    _flush_stdout()
+    canvas.keep_up()
+    if _charts():
+        _charts().keep_up()
 
 
 # ---------------------------------------------------------------- input() and time.sleep()
 
 def _input(prompt: str = "") -> str:
-    _flush_stdout()
-    canvas.keep_up()
+    _keep_up()
     answer = _read_input(str(prompt))
     if answer is None:
         raise RuntimeError(
@@ -335,7 +340,7 @@ def _input(prompt: str = "") -> str:
 
 
 class _Page(window.Page):
-    """How a turtle's window waits, and hears of keys and clicks (engine/worker.js)."""
+    """How a window waits, a turtle's or a chart's, and hears of keys and clicks (engine/worker.js)."""
 
     def __init__(self, events, hurried, width):
         self._events, self._hurried, self._width = events, hurried, width
@@ -357,9 +362,12 @@ class _Page(window.Page):
             raise KeyboardInterrupt
         return [json.loads(line) for line in told.splitlines()]
 
+    def unseen(self):
+        # What a slider draws is under it, and is to be seen to answer.
+        return widgets.current_target() is not None
+
     def in_a_hurry(self):
-        # A slider is to be seen to answer.
-        return _aside or widgets.current_target() is not None or bool(self._hurried and self._hurried())
+        return self.unseen() or bool(self._hurried and self._hurried())
 
     def width(self, words, font):
         css = f'{"italic " * font["italic"]}{"bold " * font["bold"]}{font["size"]}px "{font["name"]}", sans-serif'
@@ -374,8 +382,7 @@ def _sleep(seconds, /) -> None:
         seconds = operator.index(seconds)   # which says what Python's says, of a str
     if not seconds >= 0:
         raise ValueError("sleep length must be non-negative")
-    _flush_stdout()
-    canvas.keep_up()
+    _keep_up()
     if _wait(seconds * 1000):
         raise KeyboardInterrupt
 
@@ -459,12 +466,15 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
         code = _without_magics(code)
     goes_on = filename.startswith("<shell")   # a line there goes on with the drawing
     canvas.begin(goes_on)
+    if _charts():
+        _charts().begin()
     try:
         with _stop_allowed():
             result = await eval_code_async(code, globals=user_ns, filename=filename)
+            show_figures()
     except BaseException as exc:
-        _show_pictures()
-        if isinstance(exc, KeyboardInterrupt) and canvas.listening():
+        _show_pictures(stopped=isinstance(exc, KeyboardInterrupt))
+        if isinstance(exc, KeyboardInterrupt) and (canvas.listening() or (_charts() and _charts().stopped_as_it_played())):
             return True   # Stop is how a program that listens ends, as shutting its window is elsewhere
         _report(exc)
         return False
@@ -476,7 +486,8 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
         user_ns["_"] = result
         # interact(f, ...) on the last line gives back f, which Jupyter shows as
         # "<function f>" under the controls; that line says nothing to a student.
-        if not widgets.is_interact_result(result):
+        # Nor does "<FuncAnimation object at 0x…>", of one that has just played.
+        if not widgets.is_interact_result(result) and type(result).__module__ != "matplotlib.animation":
             display(result)
     _flush_stdout()
     return True
@@ -515,14 +526,12 @@ async def run_aside(code: str, filename: str) -> bool:
     """Run a cell that isn't the notebook's (the band's under the mark), in
     names of its own: the notebook's cells see nothing it made, nor it theirs.
     """
-    global user_ns, _aside
+    global user_ns
     notebook_ns, user_ns = user_ns, {"__name__": "__main__", "__builtins__": builtins}
-    _aside = True
     try:
         return await run_cell(code, filename)
     finally:
         user_ns = notebook_ns
-        _aside = False
 
 
 def call_widget(widget_id: int, values_json: str) -> bool:
