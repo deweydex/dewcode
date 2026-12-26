@@ -7,8 +7,6 @@ import { INTERACT } from "./formats.js";
 import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
 
-const LONG = 100_000;   // characters of one value, about thirty pages
-
 // Adds one more output to what a container shows. controls(o) draws those
 // interact() asks for, under(o) gives what follows an error's own words, and
 // beside(picture) what goes with a picture.
@@ -24,20 +22,35 @@ export function appendOutput(container, o, { controls = null, under = () => [], 
   } else if (o.type === "stream") {
     const name = o.name || "stdout";
     const last = container.lastElementChild;
-    const lines = () => el("pre", { class: "stream", "data-name": name, ...(o.end ? { "data-end": o.end } : {}) }, o.text);
-    if (o.end && last?.dataset.end === "moving") last.replaceWith(lines());
-    else if (!o.end && last?.classList.contains("stream") && last.dataset.name === name) last.append(o.text);   // not += , which lays out all of it again for each line
-    else container.append(lines());
+    if (o.long) container.append(batchOf(o.text, name));
+    else if (last?.classList.contains("stream") && last.dataset.name === name) last.append(o.text);   // not += , which lays out all of it again for each line
+    else container.append(el("pre", { class: "stream", "data-name": name }, o.text));
   }
   if (follow) container.scrollTop = container.scrollHeight;
 }
 
-// Once code has printed a great deal (app/printer.js), what shows it is a box
+// A batch of a great deal of printing (app/printer.js), in blocks: the browser
+// lays out only what is in sight, and --lines gives it the height of the rest.
+function batchOf(text, name) {
+  const lines = text.split(/(?<=\n)/);
+  const long = (n, tag, ...parts) => el(tag, { "data-long": "", style: `--lines: ${n}` }, ...parts);
+  const batch = long(lines.length, "div");
+  for (let i = 0; i < lines.length; i += 200) {
+    const some = lines.slice(i, i + 200);
+    const block = long(some.length, "pre", some.join(""));
+    block.className = "stream";
+    block.dataset.name = name;
+    batch.append(block);
+  }
+  return batch;
+}
+
+// Once code has shown a great deal (app/printer.js), what shows it is a box
 // that scrolls: under a cell by .after-long in the stylesheet, and the canvas
 // always. It stays at its foot, where the newest is, unless the reader has
 // scrolled up.
 function follows(container, o) {
-  if (!container.querySelector(":scope > :is(.after-long, [data-end])")) return !!(o.long || o.end);
+  if (!container.querySelector(":scope > :is(.after-long, [data-long])")) return !!o.long;
   return container.scrollTop + container.clientHeight >= container.scrollHeight - 20;
 }
 
@@ -64,15 +77,12 @@ function sizeIn({ width, height } = {}) {
 
 // Keeps an output, joining a run of print() text into one, as Jupyter does.
 // Gives what is to be drawn: the output without the run and controls it was
-// for, or that a turtle drew it, and without most of a value too long to read:
-// it would be saved with the notebook at every change.
+// for, or that a turtle drew it. Batches of a great deal of printing aren't
+// kept: they are on the page, and twice over is too much for an endless loop.
 export function keepOutput(outputs, { id: _id, widget: _widget, drawing: _drawing, ...o }) {
-  const words = o.type === "display" && o.data?.["text/plain"];
-  if (words?.length > LONG) o = { ...o, data: { ...o.data, "text/plain": `${words.slice(0, LONG)}… and ${(words.length - LONG).toLocaleString("en")} more characters` } };
+  if (o.type === "stream" && o.long) return o;
   const last = outputs.at(-1);
-  if (last?.end === "moving" && o.end) outputs[outputs.length - 1] = o;
-  else if (o.end) outputs.push(o);
-  else if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
+  if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
   else outputs.push(o);
   return o;
 }

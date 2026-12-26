@@ -20,8 +20,7 @@
 // files() gives the student's work for Python to start with (app/work.js
 // pythonFiles); it is asked again at every start, so a restart begins from
 // what the store holds. onChanges(changes) hears what each cell's code
-// changed, before the cell's run is over. printing() is what to do with code
-// that prints without end (app/printer.js).
+// changed, before the cell's run is over.
 
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
@@ -49,13 +48,12 @@ const sharedWith = (buffer) => ({
 const NEVER_RAN = { ok: false, ms: 0, neverRan: true };
 
 export class Engine {
-  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {}, printing = () => "newest" } = {}) {
+  constructor({ onStatus = () => {}, onVariables = () => {}, onRestart = () => {}, files = async () => null, onChanges = () => {} } = {}) {
     this.onStatus = onStatus;
     this.onVariables = onVariables;
     this.onRestart = onRestart;
     this.files = files;
     this.onChanges = onChanges;
-    this.printing = printing;
     this.worker = null;
     this.ready = null;        // start()'s promise, while Python is starting or has started
     this.starting = null;     // what settles it, until Python has started or failed to
@@ -164,9 +162,6 @@ export class Engine {
         this.onVariables(msg.vars || []);
         this.finish(msg.id, { ok: msg.ok, ms: msg.ms, oldModules: msg.oldModules });
         return;
-      case "stop":   // it prints without end, and the reader chose this for it
-        if (this.runs.has(msg.id)) this.stop();
-        return;
       case "input":
         this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));
         return;
@@ -187,7 +182,7 @@ export class Engine {
       this.runs.set(id, { resolve, handlers });
       this.start().then((why) => {
         if (why) this.finish(id, { ...NEVER_RAN, why });
-        else if (this.runs.has(id)) this.worker.postMessage({ ...message, id, printing: this.printing() });
+        else if (this.runs.has(id)) this.worker.postMessage({ ...message, id });
       });
     });
   }

@@ -83,8 +83,6 @@ export function settingsPanel(rerender) {
     segmented("cursor", [["thin", "Thin"], ["medium", "Medium"], ["thick", "Thick"]], "Cursor"),
     toggle("lineNumbers", "Line numbers"),
     toggle("activeLine", "Highlight current line"),
-    select("printing", [["newest", "Show the newest lines"], ["beginning", "Show only the beginning"], ["stop", "Stop the code"]], "Endless printing"),
-    el("p", { class: "setting-note" }, "What happens once code has printed about 5,000 lines. Unless you choose to stop the code, it runs until it is done or you press Stop."),
     el("h3", {}, "Cells"),
     range("columns", 60, 100, 4, "Cell width", ""),
     steps("borders", [["none", "None"], ["faint", "Faint"], ["clear", "Clear"], ["strong", "Strong"], ["highest", "Strongest"]], "Borders around code"),

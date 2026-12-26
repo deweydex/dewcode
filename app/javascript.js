@@ -5,7 +5,7 @@
 // running that page again would undo what they did, so its own JavaScript tab
 // is for that. It is used as app/engine.js is:
 //
-//   const javaScript = startJavaScript({ printing });   // as in app/engine.js
+//   const javaScript = startJavaScript();
 //   await javaScript.run(code, onOutput);   // { ok, ms }
 //   javaScript.stop();                      // ends the cell that is running
 
@@ -13,7 +13,7 @@ import { printer } from "./printer.js";
 
 const NO_PAGE = "A JavaScript cell has no page to change. Code that changes a page goes in the JavaScript tab of a Web cell.";
 
-export function startJavaScript({ printing = () => "newest" } = {}) {
+export function startJavaScript() {
   let worker = null;
   let running = null;   // { id, onOutput, end }
   let lastId = 0;
@@ -27,9 +27,8 @@ export function startJavaScript({ printing = () => "newest" } = {}) {
   function onMessage({ data }) {
     if (!running || data.id !== running.id) return;
     if (data.kind === "done") running.end(data.ok);
-    else if (data.kind === "stream") running.onOutput({ type: "stream", name: data.name, text: data.text, end: data.end });
+    else if (data.kind === "stream") running.onOutput({ type: "stream", name: data.name, text: data.text, long: data.long });
     else if (data.kind === "note") running.onOutput({ type: "note", text: data.text, long: data.long });
-    else if (data.kind === "stop") stop();
     else if (data.kind === "result") running.onOutput({ type: "display", data: { "text/plain": data.text } });
     else if (data.kind === "error") running.onOutput({ type: "error", ename: "Error", text: data.text, hint: /\bdocument is not defined/.test(data.text) ? NO_PAGE : "" });
   }
@@ -38,7 +37,7 @@ export function startJavaScript({ printing = () => "newest" } = {}) {
     const started = performance.now();
     const id = ++lastId;
     const ended = new Promise((end) => { running = { id, onOutput, end }; });
-    worker.postMessage({ id, code, printing: printing() });
+    worker.postMessage({ id, code });
     const ok = await ended;
     running = null;
     return { ok, ms: Math.round(performance.now() - started) };
@@ -73,15 +72,15 @@ addEventListener("error", (e) => { e.preventDefault(); send({ kind: "error", tex
 addEventListener("unhandledrejection", (e) => { e.preventDefault(); send({ kind: "error", text: String(e.reason) }); });
 addEventListener("message", async ({ data }) => {
   current = data.id;
-  printed.begin(data.printing);
+  printed.begin();
   try {
     let result = (0, eval)(data.code);
     if (result && typeof result.then === "function") result = await result;
-    printed.showEnd();
+    printed.flush();
     if (result !== undefined) send({ kind: "result", text: show(result) });
     send({ kind: "done", ok: true });
   } catch (err) {
-    printed.showEnd();
+    printed.flush();
     send({ kind: "error", text: (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err)) });
     send({ kind: "done", ok: false });
   }

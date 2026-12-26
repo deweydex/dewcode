@@ -1,81 +1,67 @@
-// What code prints, on its way from a worker to the page. A loop that never ends
-// prints faster than a page can draw, and then Stop can't be pressed. So what is
-// printed past so many characters, or lines, isn't all sent: a line says so, and
-// what comes after it is the reader's choice, in Settings:
+// What code prints, on its way from a worker to the page. All of it is sent.
+// But a loop that never ends prints faster than a page can take in one line at
+// a time, and then Stop can't be pressed. So once a run has printed a great
+// deal, what it prints goes a batch at a time, and a note says what to do if it
+// isn't meant to go on.
 //
-//   newest      the last of it, sent again a few times a second while it changes
-//   beginning   nothing
-//   stop        nothing, and the page is asked to stop the code
-//
-//   const printed = printer(post);   // post({ type: "stream", "note" or "stop", … })
-//   printed.begin("newest");         // before each run
+//   const printed = printer(post);   // post({ type: "stream" or "note", … })
+//   printed.begin();                 // before each run
 //   printed.print("stdout", text);
-//   printed.showEnd();               // before anything that has to come after it
+//   printed.shows();                 // something else is shown: a value, a table
+//   printed.flush();                 // before anything that has to come after it
 //
-// The last of it is a stream with end: "moving", which takes the place of the
-// one before it (app/outputs.js), and then "done".
+// long: true marks the note and the batches (app/outputs.js).
 //
 // Python's worker imports this. A JavaScript cell's worker can't import, and is
 // given the function as text (app/javascript.js), so all it needs is inside it.
 
 export function printer(post) {
-  const MOST = { characters: 100_000, lines: 10_000 };
-  const KEPT = 10_000;
-  const EVERY = 100;   // ms, between one showing of the newest lines and the next
-  const SAYS = {
-    newest: "This code has printed a great deal. From here on, only the newest lines are kept. If it isn't meant to go on, press Stop.",
-    beginning: "This code has printed a great deal. The rest isn't shown. If it isn't meant to go on, press Stop.",
-    stop: "This code printed a great deal, so dewcode stopped it. Settings has the other choices, under Endless printing.",
-  };
-  let after, characters, lines, cut, end, shownAt;
+  const MUCH = { characters: 100_000, lines: 10_000, shown: 500 };
+  const EVERY = 100;   // ms, between one batch and the next
+  const MOST = { characters: 300_000, lines: 20_000 };   // in a batch; code that has printed more waits, so that the page can keep up
+  const NOTE = "This code has shown a great deal. If it isn't meant to go on, press Stop. If the page stops answering, refresh it: what you typed in your cells will still be there.";
+  let characters, lines, shown, noted, batch, sentAt;
 
-  function begin(choice) {
-    after = SAYS[choice] ? choice : "newest";
-    characters = lines = shownAt = 0;
-    cut = false;
-    end = { name: "stdout", text: "" };
+  function begin() {
+    characters = lines = shown = sentAt = 0;
+    noted = false;
+    batch = { name: "stdout", text: "", lines: 0 };
   }
 
-  // Gives whether all of it was shown.
+  function noteIfMuch() {
+    if (noted || (characters < MUCH.characters && lines < MUCH.lines && shown < MUCH.shown)) return;
+    noted = true;
+    post({ type: "note", text: NOTE, long: true });
+  }
+
+  // Gives whether it was sent at once. A batch is of one name, the newest.
   function print(name, text) {
-    let rest = text;
-    if (characters < MOST.characters && lines < MOST.lines) {
-      const shown = text.slice(0, Math.max(MOST.characters - characters, 1000));   // a line isn't cut for a few letters
-      rest = text.slice(shown.length);
-      if (shown) post({ type: "stream", name, text: shown });
-      characters += shown.length;
-      lines += shown.split("\n").length - 1;
+    if (!text) return true;
+    if (!noted) {
+      post({ type: "stream", name, text });
+      characters += text.length;
+      lines += text.split("\n").length - 1;
+      noteIfMuch();
+      return true;
     }
-    if (!rest) return true;
-    if (!cut) {
-      cut = true;
-      post({ type: "note", text: SAYS[after], long: true });
-      if (after === "stop") post({ type: "stop" });
-    }
-    if (after !== "newest") return false;
-    end = { name, text: end.text + rest };
-    if (end.text.length > 2 * KEPT) end.text = lastOf(end.text);
-    const now = performance.now();
-    if (now - shownAt >= EVERY) {
-      shownAt = now;
-      showEnd("moving");
-    }
+    batch = { name, text: batch.text + text, lines: batch.lines + 1 };
+    if (batch.text.length > MOST.characters || batch.lines > MOST.lines) while (performance.now() - sentAt < EVERY);
+    if (performance.now() - sentAt >= EVERY && (text.endsWith("\n") || !batch.text.includes("\n"))) flush();   // a line isn't cut in two
     return false;
   }
 
-  // The last of it, from the beginning of a line if it has lines.
-  function lastOf(text) {
-    if (text.length <= KEPT) return text;
-    const last = text.slice(-KEPT);
-    return last.slice(last.indexOf("\n") + 1);
+  function shows() {
+    shown++;
+    noteIfMuch();
   }
 
-  function showEnd(state = "done") {
-    if (!end.text) return;
-    post({ type: "stream", name: end.name, text: lastOf(end.text), end: state });
-    if (state === "done") end.text = "";
+  function flush() {
+    if (!batch.text) return;
+    post({ type: "stream", name: batch.name, text: batch.text, long: true });
+    batch = { ...batch, text: "", lines: 0 };
+    sentAt = performance.now();
   }
 
   begin();
-  return { begin, print, showEnd };
+  return { begin, print, shows, flush };
 }

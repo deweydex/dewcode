@@ -29,6 +29,7 @@ function laidOut(ids, folder) {
 export async function notebookZip(nb, files) {
   const ids = [nb.id, ...files.map((f) => f.item.id)];
   const bytes = await work.bytesFor(ids);
+  bytes.set(nb.id, new Uint8Array(await notebookAlone(nb).arrayBuffer()));   // as it is on the page, with its outputs
   const { pathOf } = laidOut(ids);
   return zip(ids.map((id) => ({ name: pathOf(id), bytes: bytes.get(id) })));
 }

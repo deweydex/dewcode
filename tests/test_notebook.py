@@ -210,65 +210,9 @@ def test_a_loop_that_prints_for_ever_can_be_stopped(page, kind, code):
     expect(said).to_contain_text("If it isn't meant to go on, press Stop.", timeout=30_000)
     page.get_by_role("button", name="Stop").click(timeout=3_000)
     expect(cell.locator(".output .error")).to_contain_text("Stopped", timeout=5_000)
-    assert cell.locator(".output").evaluate("(box) => box.scrollHeight > box.clientHeight && box.scrollTop + box.clientHeight >= box.scrollHeight - 1")   # at its foot
-    assert len(output(cell)) < 150_000
-
-
-@needs_python
-def test_a_great_deal_of_printing_keeps_its_beginning_and_its_end(page):
-    new_notebook(page)
-    cell = run(page, add_cell(page, "python", "for n in range(40_000): print('line', n)\nprint('done')\n1 / 0"))
-    expect(cell.locator(".output .stream")).to_have_count(2)
-    first, last = cell.locator(".output .stream").all_inner_texts()
-    assert first.startswith("line 0\nline 1\n")
-    lines = last.splitlines()
-    assert lines[-2:] == ["line 39999", "done"]
-    assert all(line.startswith("line ") for line in lines[:-1])   # begins with a whole one
-    expect(cell.locator(".output > *").last).to_contain_text("ZeroDivisionError")
-    # The next run has all of its own, and one value has its limit too.
-    set_code(page, cell.locator(".cm-content"), "print('few')\nlist(range(100_000))")
-    run(page, cell)
-    expect(cell.locator(".output .stream")).to_have_text("few\n")
-    expect(cell.locator(".output .result")).to_contain_text("… and 588,890 more characters")
-
-
-@needs_python
-def test_the_newest_lines_go_on_moving_and_input_leaves_them_where_they_are(page):
-    new_notebook(page)
-    cell = add_cell(page, "python", "n = 0\ndef on():\n    global n\n    for _ in range(400_000):\n        n += 1\n        print('line', n)\non()\nname = input('Name? ')\non()")
-    cell.locator(".run-button").click()
-    newest = cell.locator('.output [data-end="moving"]')
-    seen = {newest.text_content(timeout=15_000) for _ in range(2) if not page.wait_for_timeout(500)}
-    assert len(seen) == 2
-    field = cell.locator(".input-row input")
-    field.fill("Ada", timeout=30_000)
-    expect(newest).to_have_count(0)
-    field.press("Enter")
-    expect(cell.locator(".cell-count")).not_to_have_text("", timeout=30_000)
-    _, before, after = cell.locator(".output .stream").all_inner_texts()
-    assert before.endswith("line 400000\nName? Ada\n")
-    assert after.endswith("line 800000\n")
-
-
-@needs_python
-def test_settings_says_what_happens_to_code_that_prints_without_end(page):
-    new_notebook(page)
-    loops = [add_cell(page, "python", "while True: print('again')"), add_cell(page, "javascript", "while (true) console.log('again');")]
-    page.locator(".bar").get_by_role("button", name="Settings").click()
-    choice = page.get_by_label("Endless printing")
-    choice.select_option("Stop the code")
-    for loop in loops:
-        loop.locator(".run-button").click()
-        expect(loop.locator(".output .note")).to_contain_text("so dewcode stopped it", timeout=15_000)
-        expect(loop.locator(".output .error")).to_contain_text("Stopped")
-        expect(page.locator(".stop")).to_be_hidden()
-    choice.select_option("Show only the beginning")
-    for loop in loops:
-        loop.locator(".run-button").click()
-        expect(loop.locator(".output .note")).to_contain_text("The rest isn't shown", timeout=15_000)
-        page.get_by_role("button", name="Stop").click()
-        expect(loop.locator(".output .error")).to_contain_text("Stopped")
-        expect(loop.locator(".output .stream")).to_have_count(1)
+    # As the note says, what was typed is still there after a refresh.
+    page.reload()
+    expect(shown(page).locator(".cm-content").first).to_contain_text(code.splitlines()[-1].strip())
 
 
 @needs_python
@@ -312,8 +256,6 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
         expect(cell.locator(".output")).to_contain_text("from last week")   # what it showed is not lost
         expect(cell.locator(".cell-count")).to_have_text("[3]")
         expect(page.locator(".stop")).to_be_hidden()
-    page.reload()
-    expect(cell.locator(".output")).to_have_text("from last week")
     # Once it can be reached, Run is all it takes.
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_contain_text("Python could not start")
@@ -493,13 +435,13 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
     expect(banner(page)).to_contain_text("This is your own copy now.")
     expect(item(page, "Shared one")).to_have_count(1)
     page.reload()
-    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .cm-content")).to_contain_text("from a link")
     # The same link again, as next week: it leads back to the copy.
     page.goto(link)
     expect(banner(page)).to_contain_text("You already have a copy")
     banner(page).get_by_role("link", name="Open my copy").click()
     page.wait_for_url("**/#/n/*")
-    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
+    expect(shown(page).locator(".cell .cm-content")).to_contain_text("from a link")
     expect(item(page, "Shared one")).to_have_count(1)
 
 

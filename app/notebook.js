@@ -8,11 +8,11 @@ import { headingsOf } from "./headings.js";
 import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
-import { KINDS, isBlank, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
+import { KINDS, isBlank, newCell, newId, notRun, resultOf, typed, usedPictures } from "./cells.js";
 import { cellView } from "./cellview.js";
 import { bytesOf } from "./tree.js";
 import * as work from "./work.js";
-import { codeRunner, printing } from "./runner.js";
+import { codeRunner } from "./runner.js";
 import { webFrame } from "./webframe.js";
 import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
@@ -147,7 +147,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const panel = sidePanel({ own: { canvas: { root: runner.canvas.root }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   putOnShow(main, workbench);
-  const javaScript = startJavaScript({ printing });
+  const javaScript = startJavaScript();
   const signInFile = runner.newSign();   // on the page of a file opened from here
   const bar = pageBar({ label: "This notebook", title, area, panel, column });
 
@@ -167,7 +167,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   let deleted = false;   // deleted from the column while open: never saved again
   const mark = newId();
   const keeper = saver({
-    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells }), holds: () => nb,
+    id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells.map(typed) }), holds: () => nb,
     say: (words) => { title.saved.textContent = words; }, saved: () => savedWords(nb.id),
     write: async (body) => {
       nb.written = await work.save(nb.id, body, { known: nb.written, by: mark });
@@ -218,7 +218,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // does a cell that is running: the save after it finds the change, and both
   // are kept.
   async function look() {
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const same = (a, b) => JSON.stringify(a.map(typed)) === JSON.stringify(b.map(typed));
     const behind = () => own && !disposed && !deleted && !keeper.pending() && !runner.busy() && work.tree.get(nb.id)?.written !== nb.written;
     if (!behind()) return;
     const newer = await getNotebook(nb.id).catch(() => null);
@@ -232,7 +232,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       const old = mine.get(cell.id);
       mine.delete(cell.id);
       if (!old) return cell;
-      if (!same(old, cell)) {
+      if (!same([old], [cell])) {
         dropView(old);
         for (const key of Object.keys(old)) delete old[key];
         Object.assign(old, cell);

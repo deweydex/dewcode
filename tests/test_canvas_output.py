@@ -63,8 +63,7 @@ def test_all_that_a_cell_shows_can_be_on_the_canvas_and_what_is_wrong_stays_with
     with open(download.path(), encoding="utf-8") as file:
         assert json.load(file)["cells"][0]["metadata"]["dewcode"]["output"] == "canvas"
     page.reload()
-    expect(stub(cell)).to_have_text("Show the output on the Canvas")
-    stub(cell).click()
+    run(page, cell)
     expect(there(page)).to_contain_text("A last line")
     expect(stub(cell)).to_have_text("The output is on the Canvas")
 
@@ -231,16 +230,3 @@ def test_only_code_that_runs_in_python_has_the_choice(notebook):
         expect(page.get_by_role("menuitem", name="Duplicate")).to_be_visible()
         expect(page.get_by_role("menuitem", name=THERE)).to_have_count(has)
         page.keyboard.press("Escape")
-
-
-@needs_python
-def test_a_loop_that_prints_for_ever_has_its_newest_lines_in_sight_there(notebook):
-    page = notebook
-    cell = add_cell(page, "python", "n = 0\nwhile True:\n    n += 1\n    print('line', n)")
-    choose(page, cell, THERE)
-    cell.locator(".run-button").click()
-    expect(there(page).locator('[data-end="moving"]')).to_be_visible(timeout=15_000)
-    scrolled, most = page.evaluate(BOX)
-    assert scrolled >= most - 1 > 0
-    page.get_by_role("button", name="Stop").click(timeout=3_000)
-    expect(cell.locator(".output .error")).to_contain_text("Stopped", timeout=5_000)
