@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, output, press_in_page, run, set_code
+from helpers import add_cell, download_as, new_notebook, output, press_in_page, run, set_code, went_wrong_as_meant
 from mywork import add_files, item, named_notebook, new_folder, notebook_here, picture
 from playwright.sync_api import expect
 
@@ -102,7 +102,6 @@ def test_a_page_uses_the_files_its_code_names(lab):
     expect(cell.locator(".output .error")).to_have_count(0)
     # The page is closed off as it always was.
     assert cell.locator("iframe.web-frame").get_attribute("sandbox") == "allow-scripts allow-modals"
-    assert lab.errors == []
 
 
 def test_javascript_reads_and_shows_files_however_it_names_them(lab):
@@ -129,7 +128,6 @@ show("said", new URL(pet.src).pathname.split("/").pop());"""
         press_in_page(shown.locator("#pet"))
         assert width(shown.locator("#pet")) == seen
     expect(cell.locator(".output .error")).to_have_count(0)
-    assert lab.errors == []
 
 
 def test_what_a_page_prints_and_gets_wrong_shows_below_with_its_place(lab):
@@ -139,7 +137,7 @@ def test_what_a_page_prints_and_gets_wrong_shows_below_with_its_place(lab):
     errors = cell.locator(".output .error")
     expect(errors.filter(has_text="alsoMissing")).to_contain_text("JavaScript, line 4")
     expect(errors.filter(has_text="noSuchName")).to_contain_text("tools.js, line 3")
-    assert all("alsoMissing" in e or "noSuchName" in e for e in lab.errors)  # the page's own errors, and nothing of dewcode's
+    went_wrong_as_meant(lab, "alsoMissing", "noSuchName")
 
 
 def test_a_file_that_is_not_there_is_named_under_the_page(lab):
@@ -166,7 +164,6 @@ def test_a_file_that_is_not_there_is_named_under_the_page(lab):
     run(lab, cell)
     expect(said).to_have_count(2)
     assert width(page_of(cell).locator("img").first) == CAT
-    assert lab.errors == []
 
 
 def test_a_name_put_together_as_the_page_runs_is_explained(lab):
@@ -210,7 +207,6 @@ def test_a_page_downloaded_as_one_file_carries_its_files(lab, tmp_path):
     lab.goto(path.as_uri())
     expect_whole(lab)
     assert paper_behind(lab.locator("h1")) == PAPER
-    assert lab.errors == []
 
 
 def test_a_page_downloaded_as_separate_files_opens_with_no_dewcode(lab, tmp_path):
@@ -231,7 +227,6 @@ def test_a_page_downloaded_as_separate_files_opens_with_no_dewcode(lab, tmp_path
     lab.goto((folder / "Week 3" / "index.html").as_uri())
     expect_whole(lab)
     assert paper_behind(lab.locator("h1")) == PAPER
-    assert lab.errors == []
 
 
 def test_a_hand_in_and_a_page_to_read_hold_the_pages_files(lab, tmp_path):

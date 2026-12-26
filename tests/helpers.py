@@ -27,9 +27,14 @@ def wait_for_notebook(page):
     page.wait_for_function("() => { const id = location.hash.slice(4); return document.querySelector(`.workbench[data-notebook='${id}']`); }")
 
 
+def name_here(page):
+    """The title of the notebook or file on show, a box to change it in."""
+    return page.locator(".nb-name:visible")
+
+
 def rename_here(page, name):
     """Give the notebook or file on show another name, from its title."""
-    title = page.locator(".nb-name:visible")
+    title = name_here(page)
     title.fill(name)
     title.press("Enter")
 
@@ -145,6 +150,13 @@ def press_in_page(target):
             break
         target.page.wait_for_timeout(100)
     target.click()
+
+
+def went_wrong_as_meant(page, *words):
+    """The page logged errors, each with some of these words in it, because the
+    test made it. Without this, an error on the page fails the test (conftest.py)."""
+    assert page.errors and all(any(one in error for one in words) for error in page.errors), page.errors
+    page.errors.clear()
 
 
 def until(page, script, arg=None, timeout=10_000):

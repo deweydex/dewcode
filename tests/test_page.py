@@ -5,7 +5,7 @@ needed. Folders, moving and deleting are in test_folders.py."""
 import json
 
 from conftest import ROOT
-from helpers import add_cell, new_notebook, rename_here, shown, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, rename_here, shown, wait_for_notebook
 from mywork import add_menu, expect_inside, named_notebook, names, new_folder, notebook_here, tree
 from playwright.sync_api import expect
 
@@ -22,21 +22,20 @@ def on_show(page):
 
 def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     page.goto("")
-    expect(page.locator(".nb-name:visible")).to_have_value("Tour")  # a first visit: the Tour
+    expect(name_here(page)).to_have_value("Tour")  # a first visit: the Tour
     expect(column(page).locator(".column-foot").get_by_role("button", name="Help")).to_have_attribute("data-here", "")
     page.goto("#/reference")
     page.goto("")
-    expect(page.locator(".nb-name:visible")).to_have_value("Tour")  # and again, with nothing in My work yet
+    expect(name_here(page)).to_have_value("Tour")  # and again, with nothing in My work yet
     page.goto("#/new")
     expect(shown(page).locator(".starters")).to_be_visible()
     rename_here(page, "Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.goto("#/tour")
-    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
+    expect(name_here(page)).to_have_value("Tour")
     page.goto("")
-    expect(page.locator(".nb-name:visible")).to_have_value("Mine")
-    assert page.errors == []
+    expect(name_here(page)).to_have_value("Mine")
 
 
 def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
@@ -47,7 +46,6 @@ def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     expect(on_show(page)).to_have_text("Untitled notebook")
     tree(page).get_by_role("link", name="Named").click()
     expect(names(page)).to_have_text(["Named"])
-    assert page.errors == []
 
 
 def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(page):
@@ -79,7 +77,6 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
     page.keyboard.press("End")
     page.keyboard.insert_text(" begins")
     expect(headings.first).to_have_text("Part 1 begins")
-    assert page.errors == []
 
 
 def test_the_column_folds_away_and_opens_over_a_narrow_window(page):
@@ -97,7 +94,6 @@ def test_the_column_folds_away_and_opens_over_a_narrow_window(page):
     expect(column(page)).to_be_visible()
     page.keyboard.press("Escape")
     expect(column(page)).to_be_hidden()
-    assert page.errors == []
 
 
 def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(page):
@@ -106,7 +102,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     mark = page.get_by_role("button", name="Where to go in dewcode")
     expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
     expect(mark).to_have_attribute("aria-expanded", "true")
-    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
+    expect(name_here(page)).to_have_value("Tour")
     # Going to a notebook folds it, wherever that was chosen.
     add_menu(page, "New notebook")
     page.wait_for_selector(".starters")
@@ -135,8 +131,7 @@ def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(pa
     title = example.inner_text()
     example.click()
     expect(intro).to_be_hidden()
-    expect(page.locator(".nb-name:visible")).to_have_value(title)  # the example has opened
-    assert page.errors == []
+    expect(name_here(page)).to_have_value(title)  # the example has opened
 
 
 def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
@@ -144,11 +139,10 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     # what dewcode is stays folded above it.
     page.goto(f"#/start/{EXAMPLES[0]['file']}")
     wait_for_notebook(page)
-    expect(page.locator(".nb-name:visible")).to_have_value(EXAMPLES[0]["title"])
+    expect(name_here(page)).to_have_value(EXAMPLES[0]["title"])
     expect(shown(page).locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
     expect(page.locator("#intro")).to_be_hidden()
     expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
-    assert page.errors == []
 
 
 def test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_show(page):
@@ -160,15 +154,14 @@ def test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_sho
     window = page.get_by_role("dialog", name="Start from an example")
     expect(window.get_by_role("link")).to_have_count(len(EXAMPLES))
     window.get_by_role("link", name=first["title"]).click()
-    expect(page.locator(".nb-name:visible")).to_have_value(first["title"])
+    expect(name_here(page)).to_have_value(first["title"])
     expect(window).to_have_count(0)
     expect_inside(page, "Week 1", sorted([first["title"], "Notes"]))
     # Find offers each by name.
     page.keyboard.press("Control+k")
     page.get_by_role("combobox").fill(last["title"])
     page.get_by_role("group", name="Examples").get_by_role("option").first.click()
-    expect(page.locator(".nb-name:visible")).to_have_value(last["title"])
-    assert page.errors == []
+    expect(name_here(page)).to_have_value(last["title"])
 
 
 def test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard(page):
@@ -188,7 +181,6 @@ def test_tooltips_show_after_a_pause_or_at_once_from_the_keyboard(page):
     expect(tip).to_be_visible()
     assert page.evaluate("document.activeElement.getAttribute('aria-describedby')") == "dewcode-tip"
     assert page.locator("[title]:not(iframe)").count() == 0  # no browser tooltips left
-    assert page.errors == []
 
 
 MEASURE = """() => {
@@ -234,7 +226,6 @@ def test_the_page_is_set_in_characters(page):
         assert 79.5 < m["columns"] < 84, (size, m)    # at least 80 characters of code
         assert 64 < m["prose"] < 76, (size, m)         # about 70 of writing
         assert m["runUnder"], (size, m)
-    assert page.errors == []
 
 
 def test_every_font_loads_and_keeps_the_bar_on_screen(page):
@@ -257,7 +248,6 @@ def test_every_font_loads_and_keeps_the_bar_on_screen(page):
               return { over: document.documentElement.scrollWidth - innerWidth, under };
             }""")
             assert seen == {"over": 0, "under": False}, (value, width)
-    assert page.errors == []
 
 
 def test_give_feedback_offers_three_doors_and_closes_with_escape(page):
@@ -278,16 +268,15 @@ def test_give_feedback_offers_three_doors_and_closes_with_escape(page):
     page.get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Give feedback").click()
     expect(box).to_be_visible()
-    assert page.errors == []
 
 
 def test_the_films_on_teach_with_dewcode_play_when_asked(page):
     page.goto("#/teach")
     films = page.locator(".film video")
+    expect(films).not_to_have_count(0)
     names = films.evaluate_all("(all) => all.flatMap((film) => [film.getAttribute('src'), film.getAttribute('poster')])")
     assert sorted(names) == sorted(f"clips/{file.name}" for file in (ROOT / "clips").iterdir()), "run: python tools/record_clips.py"
     for film in films.all():
         assert film.evaluate("(film) => film.paused")
         film.evaluate("(film) => film.play()")   # fails if the film can't be played
         assert film.evaluate("(film) => film.videoWidth / film.videoHeight === film.width / film.height")
-    assert page.errors == []

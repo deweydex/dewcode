@@ -5,7 +5,7 @@ what was typed, not the names Python holds for the notebook left behind."""
 import re
 
 from conftest import needs_python
-from helpers import add_cell, output, press_in_page, run, set_code, shown, wait_for_notebook
+from helpers import add_cell, name_here, output, press_in_page, run, set_code, shown, wait_for_notebook
 from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, title, tree, view, words
 from playwright.sync_api import expect
 from realfolder import STAND_IN, ipynb, look, start, wait_text, write
@@ -19,7 +19,7 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     row_menu(page, "lab.py", "Open as a notebook")
     page.wait_for_function("h => location.hash !== h", arg=before)
     wait_for_notebook(page)
-    expect(page.locator(".nb-name:visible")).to_have_value("lab")
+    expect(name_here(page)).to_have_value("lab")
     expect(shown(page).locator(".cell[data-kind=python] .cm-content")).to_have_text("x = 1")
     expect(shown(page).locator(".cell[data-kind=text]")).to_contain_text("Notes")
     expect(item(page, "lab.py")).to_be_visible()
@@ -27,7 +27,6 @@ def test_a_py_file_opens_as_a_notebook_beside_it_and_stays_as_it_is(page):
     item(page, "notes.txt").locator(":scope > .tree-row .column-more").click()
     expect(page.get_by_role("menuitem", name="Rename")).to_be_visible()
     expect(page.get_by_role("menuitem", name="Open as a notebook")).to_have_count(0)
-    assert page.errors == []
 
 
 def saved(page):
@@ -37,7 +36,7 @@ def saved(page):
 def back(page, name="Lab"):
     page.get_by_role("link", name=name).and_(page.locator(".bar-back")).click()
     wait_for_notebook(page)
-    expect(page.locator(".nb-name:visible")).to_have_value(name)
+    expect(name_here(page)).to_have_value(name)
 
 
 def test_a_file_opens_at_an_address_of_its_own_and_saves_as_it_is_written(page):
@@ -59,10 +58,9 @@ def test_a_file_opens_at_an_address_of_its_own_and_saves_as_it_is_written(page):
     assert held(page, "notes.txt") == b"first\nsecond\nthird"
     # Undo and Back do what they do anywhere.
     page.go_back()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     page.go_forward()
     expect(title(page)).to_have_value("notes.txt")
-    assert page.errors == []
 
 
 @needs_python
@@ -96,7 +94,6 @@ def test_the_notebook_left_for_a_file_keeps_its_python_and_sees_the_edit_at_once
     back(page)
     expect(loop.locator(".output")).to_contain_text("Stopped")
     assert "41" in output(run(page, add_cell(page, "python", "kept")))
-    assert page.errors == []
 
 
 def test_a_csv_shows_as_a_table_and_as_its_text(page):
@@ -120,7 +117,6 @@ def test_a_csv_shows_as_a_table_and_as_its_text(page):
     saved(page)
     # Looking at it changed nothing; the line typed ends as the others do.
     assert held(page, "marks.csv") == b'name,mark,note\r\n"Byrne, Aoife",71,"two\r\nlines"\r\nSam,64,"said ""yes"""\r\n\r\nMia,80,new'
-    assert page.errors == []
 
 
 @needs_python
@@ -151,7 +147,6 @@ def test_the_code_a_files_page_offers_reads_it_from_the_notebook(page):
             assert shows in output(cell)
         else:
             expect(cell.locator(".output img")).to_be_visible()
-    assert page.errors == []
 
 
 def test_a_file_is_never_damaged_by_being_opened(page):
@@ -183,7 +178,6 @@ def test_a_file_is_never_damaged_by_being_opened(page):
         assert f.read() == database
     open_file(page, "strange.dat")
     expect(page.locator(".file-note")).to_contain_text("isn't text")
-    assert page.errors == []
 
 
 def test_a_very_long_file_shows_its_beginning_and_says_so(page):
@@ -201,7 +195,6 @@ def test_a_very_long_file_shows_its_beginning_and_says_so(page):
     open_file(page, "just-under.txt")
     expect(words(page, "just-under.txt")).to_be_visible()
     assert held(page, "log.txt") == long
-    assert page.errors == []
 
 
 @needs_python
@@ -231,7 +224,6 @@ def test_a_file_code_writes_while_it_is_open_shows_the_new_contents_and_typing_i
     run(page, cell)
     assert "typed here" in output(cell)
     assert "from code" in output(cell)
-    assert page.errors == []
 
 
 def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
@@ -257,7 +249,6 @@ def test_a_change_in_the_folder_on_the_computer_shows_in_the_open_file(page):
     expect(title(page)).to_have_value("notes.txt")
     back(page)
     expect(shown(page).locator(".cell .cm-content")).to_have_text("x = 2")
-    assert page.errors == []
 
 
 def test_two_tabs_with_one_file_keep_what_each_wrote(page):
@@ -300,8 +291,7 @@ def test_new_file_asks_for_a_name_with_its_ending_and_opens_ready_to_write(page)
     box.fill("Lab 2.ipynb")
     page.keyboard.press("Enter")
     wait_for_notebook(page)
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab 2")
-    assert page.errors == []
+    expect(name_here(page)).to_have_value("Lab 2")
 
 
 def test_a_files_title_renames_it_and_its_ending_says_what_it_is(page):
@@ -324,7 +314,6 @@ def test_a_files_title_renames_it_and_its_ending_says_what_it_is(page):
     expect(item(page, "marks.csv")).to_be_visible()
     expect(page.get_by_role("region", name="marks.csv as a table")).to_be_visible()
     expect(page).to_have_title(re.compile("^marks.csv"))
-    assert page.errors == []
 
 
 def test_the_keyboard_the_column_and_find_open_a_file(page):
@@ -351,7 +340,6 @@ def test_the_keyboard_the_column_and_find_open_a_file(page):
     page.keyboard.press("Shift+Enter")
     expect(item(page, "marks.csv")).to_be_focused()
     expect(title(page)).to_have_value("guide.md")
-    assert page.errors == []
 
 
 def test_deleting_the_open_file_goes_back_to_its_notebook(page):
@@ -364,7 +352,7 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     assert back["x"] + back["width"] <= path["x"] and abs(back["y"] - path["y"]) < 12
     page.get_by_role("button", name="More for this file").click()
     page.get_by_role("menuitem", name="Delete").click()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     expect(shown(page).locator(".cell")).to_have_count(1)
     # The notebook deleted while a file is open: the file stays, on its own.
     open_file(page, "b.txt")
@@ -375,9 +363,8 @@ def test_deleting_the_open_file_goes_back_to_its_notebook(page):
     expect(page.locator(".bar-panel .status-dot")).to_have_count(0)
     page.get_by_role("button", name="Undo").click()
     item(page, "Lab").locator("a").click()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     expect(shown(page).locator(".cell")).to_have_count(1)
-    assert page.errors == []
 
 
 def test_the_reference_puts_an_example_in_the_file(page):
@@ -394,7 +381,6 @@ def test_the_reference_puts_an_example_in_the_file(page):
     panel.locator("summary", has_text="f-strings").first.click()
     expect(panel.get_by_role("button", name="Copy this example").locator("visible=true").first).to_be_visible()
     expect(panel.get_by_role("button", name="Insert this example")).to_have_count(0)
-    assert page.errors == []
 
 
 def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
@@ -428,7 +414,6 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
     expect(heading).to_have_text("About us")
     # The page stays closed off: its script can't reach dewcode or My work.
     assert "allow-same-origin" not in page.locator(".file-made iframe").get_attribute("sandbox")
-    assert page.errors == []
 
 
 def test_a_web_cell_becomes_a_folder_of_real_files(page):
@@ -458,4 +443,3 @@ def test_a_web_cell_becomes_a_folder_of_real_files(page):
     # The notebook and its cell are as they were.
     back(page)
     expect(page.locator(".cell:visible")).to_have_attribute("data-kind", "web")
-    assert page.errors == []

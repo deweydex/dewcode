@@ -4,7 +4,7 @@ Tour under it; after that, a notebook, ready to be written in."""
 import base64
 
 from conftest import ROOT, needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, rename_here, set_code, shown, wait_for_notebook
+from helpers import PYTHON_START, add_cell, name_here, new_notebook, rename_here, set_code, shown, wait_for_notebook
 from mywork import add_menu, names
 from playwright.sync_api import expect
 
@@ -26,7 +26,6 @@ def test_the_tour_is_under_the_band_until_there_is_something_in_my_work(page):
     page.goto("about:blank")
     page.goto("")
     expect(page.locator("#cells .cm-content")).to_have_text("x = 1")
-    assert page.errors == []
 
 
 @needs_python
@@ -44,7 +43,6 @@ def test_the_picture_beside_the_first_cell_is_the_one_its_code_draws(page):
     expect(intro.locator(".cm-content")).to_contain_text("petals = 5")
     page.keyboard.press("Shift+Enter")
     page.wait_for_function("document.querySelector('#intro .output img').src !== window.first")
-    assert page.errors == []
 
 
 def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_something_is_written(page):
@@ -61,9 +59,8 @@ def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_someth
     expect(page.locator("#cells .cm-content")).to_be_focused()
     # One of them opens in its place, and the empty notebook isn't kept.
     examples.get_by_role("link", name="A small game").click()
-    expect(page.locator(".nb-name:visible")).to_have_value("A small game")
+    expect(name_here(page)).to_have_value("A small game")
     expect(names(page)).to_have_text(["A small game", "Mine"])
-    assert page.errors == []
 
 
 def test_nothing_is_said_about_downloading_until_there_is_something_to_download(page):
@@ -90,4 +87,3 @@ def test_code_left_running_in_the_first_cell_stops_when_the_notebook_under_it_is
     set_code(page, cell.locator(".cm-content"), "6 * 7")
     page.keyboard.press("Shift+Enter")
     expect(cell.locator(".output")).to_have_text("42", timeout=10_000)
-    assert page.errors == []

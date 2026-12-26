@@ -100,10 +100,10 @@ node --test "tests/rules/*.test.js"
 pip install -r requirements-dev.txt
 python3 -m playwright install chromium
 python3 tools/fetch_pyodide.py       # Python for the tests, about 35 MB
-DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest tests/test_folders.py
+python3 -m pytest tests/test_folders.py
 ```
 
-Without `DEWCODE_PYODIDE_DIR`, the tests that run Python in the page are skipped.
+Without `pyodide-local/`, the tests that run Python in the page are skipped.
 
 The turtle is Python's own `turtle.py`, unchanged, on a window that dewcode has in
 `tkinter`'s place. `tools/ask_tkinter.py` runs small programs in tkinter's real
@@ -112,10 +112,16 @@ the same. If a program draws something else here, add it there.
 
 See a new test fail before you trust it: break the thing it checks, and run it.
 Steps that tests share, such as adding a cell or a folder, are in `helpers.py`,
-`mywork.py` and `realfolder.py`.
+`mywork.py` and `realfolder.py`: look there before writing a selector, so that a
+change to the page is a change in one place. Wait for what a student would see
+(`expect`), not for a time.
 
-GitHub runs everything on each pull request, in about ten minutes, and `ruff`
-and ESLint too:
+Two things are checked in every browser test without asking: that nothing went
+wrong on the page, and that nothing was sent anywhere. A test that makes
+something go wrong says so with `went_wrong_as_meant`.
+
+GitHub runs everything on each pull request. The rules, `ruff` and ESLint take a
+minute; the browser tests are shared among three machines, and take about five:
 
 ```bash
 python3 -m ruff check .

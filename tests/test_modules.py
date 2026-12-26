@@ -169,4 +169,3 @@ def test_a_line_under_the_cell_just_run_says_a_module_has_changed_until_python_r
     expect(line).to_have_count(1)
     restart_python(page)
     expect(line).to_have_count(0)
-    assert page.errors == []

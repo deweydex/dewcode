@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, open_settings, run, shown
+from helpers import PYTHON_START, add_cell, name_here, new_notebook, open_settings, run, shown
 from mywork import add_files, item, lab, open_file, picture, row_menu, view
 from playwright.sync_api import expect
 
@@ -239,7 +239,7 @@ def test_a_cells_tools_show_on_hover_and_on_focus_and_tab_reaches_them(page):
     for tool in tools:
         expect(tool).to_have_css("opacity", "1")
     page.mouse.move(0, 0)
-    page.locator(".nb-name:visible").focus()
+    name_here(page).focus()
     for tool in tools:
         tab_to(page, tool)
         expect(tool).to_have_css("opacity", "1")
