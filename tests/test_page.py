@@ -5,7 +5,7 @@ needed. Folders, moving and deleting are in test_folders.py."""
 import json
 
 from conftest import ROOT
-from helpers import add_cell, new_notebook, shown, wait_for_notebook
+from helpers import add_cell, new_notebook, rename_here, shown, wait_for_notebook
 from mywork import add_menu, expect_inside, named_notebook, names, new_folder, notebook_here, tree
 from playwright.sync_api import expect
 
@@ -29,7 +29,7 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
     expect(page.locator(".nb-name:visible")).to_have_value("Tour")  # and again, with nothing in My work yet
     page.goto("#/new")
     expect(shown(page).locator(".starters")).to_be_visible()
-    page.locator(".nb-name:visible").fill("Mine")
+    rename_here(page, "Mine")
     add_cell(page, "text", "kept")
     page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.goto("#/tour")
@@ -41,7 +41,7 @@ def test_the_plain_address_opens_the_tour_first_then_the_newest_notebook(page):
 
 def test_a_new_notebook_left_empty_and_unnamed_is_not_kept(page):
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Named")
+    rename_here(page, "Named")
     new_notebook(page)
     expect(names(page)).to_have_count(2)
     expect(on_show(page)).to_have_text("Untitled notebook")

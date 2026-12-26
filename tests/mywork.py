@@ -4,7 +4,7 @@ open as, and Find."""
 import struct
 import zlib
 
-from helpers import new_notebook, wait_for_notebook
+from helpers import new_notebook, rename_here, wait_for_notebook
 from playwright.sync_api import expect
 
 
@@ -33,7 +33,7 @@ def row_menu(page, name, choice):
 
 def named_notebook(page, name):
     new_notebook(page)
-    page.locator(".nb-name:visible").fill(name)
+    rename_here(page, name)
     expect(item(page, name)).to_be_visible()
     page.wait_for_selector(".saved-note:visible:text('Saved in ')")
 
@@ -56,7 +56,7 @@ def notebook_here(page, folder, name):
     row_menu(page, folder, "New notebook here")
     page.wait_for_function("h => location.hash !== h && location.hash.startsWith('#/n/')", arg=before)
     wait_for_notebook(page)
-    page.locator(".nb-name:visible").fill(name)
+    rename_here(page, name)
     expect(tree(page).locator("[aria-current=page] > .tree-row .tree-name")).to_have_text(name)
     page.wait_for_selector(".saved-note:visible:text('Saved in ')")
 
@@ -104,7 +104,7 @@ def give_files(page, *files):
 def lab(page, *files):
     """A notebook called Lab, with these files beside it."""
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Lab")
+    rename_here(page, "Lab")
     expect(item(page, "Lab")).to_be_visible()
     if files:
         give_files(page, *files)

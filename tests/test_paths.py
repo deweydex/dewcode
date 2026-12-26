@@ -22,7 +22,7 @@ def test_the_page_shows_where_code_runs_and_the_menu_copies_paths(page, tmp_path
     # Each Copy path item shows what it copies; choosing one copies it.
     item(page, "marks.csv").locator(":scope > .tree-row .column-more").click()
     expect(page.get_by_role("menuitem", name="Copy path from Lab ../Week 2/marks.csv")).to_be_visible()
-    expect(page.get_by_role("menuitem", name="Copy full path /work/Week 2/marks.csv")).to_be_visible()
+    expect(page.get_by_role("menuitem", name="Copy full path (works only in dewcode) /work/Week 2/marks.csv")).to_be_visible()
     page.get_by_role("menuitem", name="Copy path from Lab").click()
     expect(page.locator(".toast")).to_have_text("Copied ../Week 2/marks.csv")
     # Moved, the notebook's code runs somewhere else, and the line says so.

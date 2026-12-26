@@ -27,6 +27,13 @@ def wait_for_notebook(page):
     page.wait_for_function("() => { const id = location.hash.slice(4); return document.querySelector(`.workbench[data-notebook='${id}']`); }")
 
 
+def rename_here(page, name):
+    """Give the notebook or file on show another name, from its title."""
+    title = page.locator(".nb-name:visible")
+    title.fill(name)
+    title.press("Enter")
+
+
 def shown(page):
     """The page on show. A notebook left for it can be waiting behind, hidden."""
     return page.locator(".workbench:not([hidden])")

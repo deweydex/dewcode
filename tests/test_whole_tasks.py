@@ -14,6 +14,7 @@ from helpers import (
     download_as,
     new_notebook,
     output,
+    rename_here,
     restart_python,
     run,
     set_code,
@@ -62,7 +63,7 @@ def test_a_first_visit(page):
     wait_for_notebook(page)
     expect(shown(page).locator(".cell .cm-content")).to_have_text('name = "Aoife"print("Hello,", name)')
     expect(first).to_be_hidden()
-    page.get_by_role("textbox", name="Notebook name").fill("My first notebook")
+    rename_here(page, "My first notebook")
     run(page, shown(page).locator(".cell").first)
     run(page, add_cell(page, "python", "len(name)"))
     # The next day, dewcode opens at that notebook, as it was left.
@@ -149,7 +150,7 @@ def test_something_goes_wrong(page):
 
 def test_a_web_page(page, tmp_path):
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Lab")
+    rename_here(page, "Lab")
     new_folder(page, "images")
     (tmp_path / "cat.png").write_bytes(picture(12, 7))
     add_files(page, [str(tmp_path / "cat.png")], folder="images")

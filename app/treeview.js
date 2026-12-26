@@ -47,7 +47,7 @@ export function treeView(page, acts) {
   function drawShown() {
     const tour = page.route === "#/tour";
     shownTree.hidden = !tour && !page.shared;
-    const row = { id: "shown", name: tour ? "Tour" : page.name || page.shared?.name, href: page.route, note: tour ? null : "shared with you", tour };
+    const row = { id: "shown", name: tour ? "Tour" : page.shared?.name, href: page.route, note: tour ? null : "shared with you", tour };
     shownTree.replaceChildren(...(shownTree.hidden ? [] : [notebookRow(row, 1, true)]));
     roving(shownTree);
   }
@@ -109,25 +109,24 @@ export function treeView(page, acts) {
   }
 
   function notebookRow(item, level, isCurrent) {
-    const label = (isCurrent && page.name) || item.name;
     const href = item.href || `#/n/${item.id}`;
     const line = el("div", { class: "tree-row", draggable: item.href ? undefined : "true" },
       el("span", { class: "twisty", "aria-hidden": "true" }, isCurrent && headings.length ? icon("chevron") : null),
       item.tour ? icon("tour") : icon("notebook"),
-      el("a", { href, tabindex: "-1", class: "tree-name", id: `name-${item.id}` }, label));
+      el("a", { href, tabindex: "-1", class: "tree-name", id: `name-${item.id}` }, item.name));
     if (item.note) line.append(el("span", { class: "column-sub" }, item.note));
     // The notebook on show keeps a copy from here: .ipynb, .py, a link, .html or print.
     if (isCurrent) {
       line.append(el("button", { type: "button", class: "quiet column-download", tabindex: "-1", "aria-label": "Download or share", "data-tip": "Download or share: a file, a link or print",
         "aria-haspopup": "dialog", onclick: (e) => { e.stopPropagation(); acts.download(); } }, icon("download")));
     }
-    if (!item.href) line.append(moreButton(item, label));
+    if (!item.href) line.append(moreButton(item, item.name));
     const extra = { "aria-labelledby": `name-${item.id}` };
     if (isCurrent) extra["aria-current"] = "page";
     if (isCurrent && headings.length) extra["aria-expanded"] = String(!headingsFolded);
     const li = rowItem(item, level, "notebook", line, extra);
     if (isCurrent) li.classList.add("current");
-    if (isCurrent && headings.length && !headingsFolded) li.append(outlineOf(level + 1, label));
+    if (isCurrent && headings.length && !headingsFolded) li.append(outlineOf(level + 1, item.name));
     return li;
   }
 

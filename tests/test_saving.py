@@ -4,7 +4,7 @@ hold for a notebook and for a file. No Python needed, but for one test."""
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, set_code, shown, wait_for_notebook
+from helpers import add_cell, new_notebook, output, rename_here, run, set_code, shown, wait_for_notebook
 from mywork import held, item, lab, open_file, words
 from playwright.sync_api import expect
 
@@ -208,7 +208,7 @@ def test_a_notebook_in_two_tabs_shows_in_each_what_was_typed_in_the_other(page):
 def test_a_notebook_changed_in_two_tabs_at_once_is_kept_twice(page):
     new_notebook(page)
     add_cell(page, "javascript", "start")
-    page.get_by_role("textbox", name="Notebook name").fill("Lab")
+    rename_here(page, "Lab")
     expect(note(page)).to_contain_text("Saved")
     other = second_tab(page)
     expect(cells(other).first).to_have_text("start")

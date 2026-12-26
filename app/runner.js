@@ -215,7 +215,7 @@ export function codeRunner({
       if (result.why) showOutput(output, { type: "note", text: result.why });
       neverRan();
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
-    else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
+    else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source, forgotten: false });
     viewOf(cell)?.showState(false);
     sayOldModules(cell, result.oldModules);
     return result;

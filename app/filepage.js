@@ -91,22 +91,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
 
   // ------------------------------------------------------------ the title
 
-  const title = titleBlock({ name, label: "File's name", whereTip: "The folder this file is in", viewsLabel: "Show the file as" });
-  const problemWith = (wanted) => work.tree.nameProblem(wanted, "file", work.tree.get(id)?.parent ?? null, id);
-  title.input.addEventListener("input", () => title.sayProblem(problemWith(title.input.value)));
-  title.input.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { title.setName(name); title.sayProblem(null); title.input.blur(); }
-  });
-  // A file is renamed once, when its title is left, not letter by letter: its
-  // name is what other code finds it by, and that is asked about first.
-  title.input.addEventListener("blur", async () => {
-    const wanted = title.input.value.trim();
-    if (disposed) return;
-    if (wanted !== name && !problemWith(wanted)) await column.rename(id, wanted);
-    if (disposed) return;
-    title.setName(name);
-    title.sayProblem(null);
-  });
+  const title = titleBlock({ name, label: "File's name", whereTip: "The folder this file is in", viewsLabel: "Show the file as",
+    problemWith: (wanted) => work.tree.nameProblem(wanted, "file", work.tree.get(id)?.parent ?? null, id),
+    rename: async (wanted) => { if (!disposed) await column.rename(id, wanted); } });
 
   // ------------------------------------------------------------ the bar
 
@@ -263,7 +250,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
       const [was, before] = [languageOf(name), kindOf(name)];
       name = now.name;
       if (isProgram(name) !== !!program) { reopen(); return; }
-      if (document.activeElement !== title.input) title.setName(name);
+      title.setName(name);
       document.title = `${name} · dewcode`;
       if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) {
         if (keeper.pending()) base = typed();
