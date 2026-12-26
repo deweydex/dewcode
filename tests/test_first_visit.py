@@ -101,6 +101,22 @@ def test_choosing_another_stops_the_one_that_runs(page):
     assert page.errors == []
 
 
+def test_python_is_said_to_start_only_while_it_does(page):
+    page.goto("")
+    words, run = page.locator("#intro .first-words"), page.locator("#intro .first-run")
+    choose(page, "Collatz")
+    run.click()
+    expect(words).to_contain_text("Python is starting")
+    ended(page)
+    words.evaluate("(words) => { window.said = []; new MutationObserver(() => said.push(words.innerText)).observe(words, { childList: true }); }")
+    run.click()
+    expect(run).to_have_text("Stop")
+    ended(page)
+    expect(run).to_have_text("Run")
+    assert page.evaluate("said") == ["Your code is running.", "Change the code and press Run again."]
+    assert page.errors == []
+
+
 def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_something_is_written(page):
     new_notebook(page)
     rename_here(page, "Mine")

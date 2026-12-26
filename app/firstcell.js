@@ -73,9 +73,10 @@ export function firstCell({ onCarryOn }) {
   function say(state) {
     root.dataset.state = state;
     words.replaceChildren(...WORDS[state](example));
-    const stops = state === "running";
-    button.replaceChildren(icon(stops ? "stop" : "run"), stops ? "Stop" : "Run");
+    runOrStop();
   }
+
+  const runOrStop = () => button.replaceChildren(icon(run?.stop ? "stop" : "run"), run?.stop ? "Stop" : "Run");
 
   function follow(engine) {
     engine.start().then((why) => {
@@ -87,10 +88,11 @@ export function firstCell({ onCarryOn }) {
     if (run) return;
     const mine = run = {};
     const given = () => run !== mine;  // the notebook that was running this has been left
-    say("waiting");
+    const starting = setTimeout(() => say("waiting"));   // a Python that is ready answers before this
     if (!notebook) await new Promise((done) => waiters.push(done));
     const { engine } = notebook;
     const why = await engine.start();
+    clearTimeout(starting);
     if (given()) return;
     if (why) { run = null; say("failed"); return; }
     // What the last run showed stays until this one has something to show, so
@@ -98,7 +100,8 @@ export function firstCell({ onCarryOn }) {
     let shown = false;
     const clear = () => { if (!shown) output.replaceChildren(); shown = true; };
     mine.began = true;
-    const slow = setTimeout(() => { mine.stop = () => engine.stop(); say("running"); }, SLOW);
+    say("running");
+    const slow = setTimeout(() => { mine.stop = () => engine.stop(); runOrStop(); }, SLOW);
     const { restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
       onOutput: (o) => {
         // Some of these only end with Stop, which is no fault.
