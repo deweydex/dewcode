@@ -17,15 +17,23 @@ there above the Tour. *What would change it:* watching students not know where
 they are.
 
 **A few things to try, each named, and none moving by itself.** The cell on a
-first visit has nine programs to choose from, each with one number to change and
+first visit has eleven programs to choose from, each with one number to change and
 a picture its code drew, there before Python is. Names say more than a row of
-dots, and code that changed while someone read it would be lost to them. A few
-sentences above the code say what there is to know first, for someone who has
-never heard of the puzzle, and the comments go on from there. They go in order of
-what they ask of a reader: Random walks opens, since it needs no explaining and is
-different at every run, then the one with only numbers and loops, and the longest
-is last. No two that look alike are side by side. *What would change it:* seeing
-that students only ever try the first.
+dots, and code that changed while someone read it would be lost to them. Beside
+the code, a few paragraphs say what the program is for and how it goes about it,
+for someone who has never written code, and what a turtle is; the comments go on
+from there, a line each. The first shows the most for the least reading: wheels
+that write a letter. No two that look alike are side by side. *What would change
+it:* seeing that students only ever try the first.
+
+**The welcome page has the whole window.** It covers the bar, with the mark where
+the bar's mark is, so that a click there opens it and another closes it. One sheet
+of paper with no boxes on it leaves a drawing as large as it can be. It opens by
+itself until there is something in My work. *What would change it:* students not
+finding their way out of it.
+
+**The programs on it draw slowly.** Most take ten seconds or more, as watching a
+picture grow is what shows how the code makes it.
 
 **A selected word is marked where else it stands, quietly.** Whole words only: the
 3 of `doors = 3` has nothing to do with the 3 in `301`. JupyterLab marks nothing,

@@ -14,7 +14,7 @@ import { askIn, el, icon } from "./ui.js";
 import { createEditor } from "./editor.js";
 import { couldNotStart } from "./engine.js";
 import { easelView } from "./easel.js";
-import { EXAMPLES } from "./firstexamples.js";
+import { EXAMPLES, premise } from "./firstexamples.js";
 
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
@@ -41,7 +41,7 @@ export function firstCell({ onCarryOn }) {
   const output = el("div", { class: "output first-output", "aria-live": "polite" });
   const choices = el("div", { class: "first-choices", role: "group", "aria-label": "Choose something to try" },
     ...EXAMPLES.map((one) => el("button", { type: "button", "aria-pressed": "false", onclick: () => choose(one) }, one.name)));
-  const about = el("p", { class: "first-about" });
+  const about = el("div", { class: "first-about", tabindex: "0", role: "region", "aria-label": "About this program" });
   const host = el("div", { class: "cell-editor" });
   const root = el("div", { class: "first-cell" }, choices, about,
     el("div", { class: "first-code" }, host),
@@ -57,7 +57,8 @@ export function firstCell({ onCarryOn }) {
     run = null;
     example = next;
     EXAMPLES.forEach((one, i) => choices.children[i].setAttribute("aria-pressed", String(one === example)));
-    about.textContent = example.about;
+    about.replaceChildren(...premise(example).map((words) => el("p", {}, words)));
+    about.scrollTop = 0;
     const doc = typed.get(example) ?? example.code;
     editor?.destroy();
     editor = createEditor({

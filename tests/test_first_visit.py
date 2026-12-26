@@ -1,4 +1,4 @@
-"""How dewcode opens: on a first visit, the intro with a cell to try and the
+"""How dewcode opens: on a first visit, the welcome page with a cell to try and the
 Tour under it; after that, a notebook, ready to be written in."""
 
 from conftest import needs_python
@@ -7,7 +7,7 @@ from mywork import add_menu, names
 from playwright.sync_api import expect
 
 
-def test_the_tour_is_under_the_band_until_there_is_something_in_my_work(page):
+def test_the_tour_is_under_the_welcome_page_until_there_is_something_in_my_work(page):
     title = page.locator("#main").get_by_role("heading", name="How dewcode works")
     for _visit in ("first", "second, having made nothing"):
         page.goto("about:blank")
@@ -38,6 +38,12 @@ def ended(page):
     expect(page.locator("#intro .first-words")).to_contain_text("again", timeout=PYTHON_START)
 
 
+def stop(page):
+    """What a program draws takes its time. Enough has been seen of this one."""
+    page.locator("#intro").get_by_role("button", name="Stop").click(timeout=PYTHON_START)
+    ended(page)
+
+
 def colours(page):
     """How many colours there are in what has been drawn beside the code."""
     return page.locator("#intro .output canvas").evaluate("""(canvas) => {
@@ -48,10 +54,16 @@ def colours(page):
 
 @needs_python
 def test_each_thing_to_try_plays_beside_its_code(page):
+    # Each goes on to its end, but with nothing in it that waits.
+    page.emulate_media(reduced_motion="reduce")
     page.goto("")
+    cell = page.locator("#cells .cell[data-kind='python']").first
+    set_code(page, cell.locator(".cm-content"), "import time\ntime.sleep = lambda seconds: None\n'quick'")
+    page.keyboard.press("Shift+Enter")
+    expect(cell.locator(".output")).to_have_text("'quick'", timeout=PYTHON_START)
     intro = page.locator("#intro")
     run_button = intro.get_by_role("button", name="Run")
-    expect(to_try(page)).to_have_count(9)
+    expect(to_try(page)).to_have_count(11)
     for name in to_try(page).all_inner_texts():
         choose(page, name)
         expect(intro.locator(".output img")).to_be_visible()   # before Python has started, or drawn this
@@ -72,7 +84,7 @@ def test_each_says_what_to_know_and_what_to_change_its_number_to(page):
     page.goto("")
     intro = page.locator("#intro")
     code, about = intro.locator(".cm-content"), intro.locator(".first-about")
-    expect(to_try(page)).to_have_count(9)
+    expect(to_try(page)).to_have_count(11)
     said = set()
     for name in to_try(page).all_inner_texts():
         choose(page, name)
@@ -84,8 +96,8 @@ def test_each_says_what_to_know_and_what_to_change_its_number_to(page):
         code.focus()
         page.keyboard.type(to)
         expect(code).to_contain_text(f" = {to}")
-    assert len(said) == 9
-    choose(page, "Snowflake")   # whose number is now 0
+    assert len(said) == 11
+    choose(page, "Snowflake")   # whose number is now 1
     intro.get_by_role("button", name="Run").click()
     expect(intro.locator(".output canvas")).to_be_visible(timeout=PYTHON_START)
     ended(page)
@@ -96,16 +108,17 @@ def test_each_says_what_to_know_and_what_to_change_its_number_to(page):
 def test_the_number_to_change_is_the_one_typing_replaces(page):
     page.goto("")
     code = page.locator("#intro .cm-content")
+    expect(code).to_be_visible()
     code.focus()
     page.keyboard.type("3")
-    expect(code).to_contain_text("walkers = 3")
+    expect(code).to_contain_text("wheels = 3")
     page.keyboard.press("Shift+Enter")
-    ended(page)
+    stop(page)
     # What was typed is there on coming back.
     choose(page, "Sierpinski")
     expect(code).to_contain_text("halfway")
-    choose(page, "Random walks")
-    expect(code).to_contain_text("walkers = 3")
+    choose(page, "Letter")
+    expect(code).to_contain_text("wheels = 3")
 
 
 @needs_python
@@ -113,16 +126,16 @@ def test_a_program_carried_on_in_a_notebook_brings_what_there_is_to_know_first(p
     page.goto("")
     intro = page.locator("#intro")
     choose(page, "Letter")
-    about = intro.locator(".first-about").inner_text()
+    about = intro.locator(".first-about p").all_inner_texts()
     intro.locator(".cm-content").focus()
-    page.keyboard.type("20")
+    page.keyboard.type("2")
     page.keyboard.press("Shift+Enter")
-    ended(page)
+    stop(page)
     intro.get_by_role("button", name="Carry on in my own notebook").click()
     expect(name_here(page)).to_have_value("Letter")
-    expect(page.locator("#cells .cell-prose")).to_have_text(about)
+    expect(page.locator("#cells .cell-prose p")).to_have_text(about)
     code = page.locator("#cells .cell[data-kind='python'] .cm-content")
-    expect(code).to_contain_text("moments = 20")
+    expect(code).to_contain_text("wheels = 2")
     expect(code).to_be_focused()
 
 
@@ -147,11 +160,10 @@ def test_python_is_said_to_start_only_while_it_does(page):
     choose(page, "Collatz")
     run.click()
     expect(words).to_contain_text("Python is starting")
-    ended(page)
+    stop(page)
     words.evaluate("(words) => { window.said = []; new MutationObserver(() => said.push(words.innerText)).observe(words, { childList: true }); }")
     run.click()
-    expect(run).to_have_text("Stop")
-    ended(page)
+    stop(page)
     expect(run).to_have_text("Run")
     assert page.evaluate("said") == ["Your code is running.", "Change the code and press Run again."]
 

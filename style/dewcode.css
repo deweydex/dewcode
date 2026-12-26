@@ -196,9 +196,9 @@ button, .button { white-space: nowrap; }
 .bar.clear { background: none; border-bottom-color: transparent; pointer-events: none; }
 .bar.clear :is(button, a) { pointer-events: auto; }
 @media (min-width: 64rem) {
-  .stage:has(> .intro[hidden]) .workbench { margin-top: calc(-1 * var(--bar)); }
-  .stage:has(> .intro[hidden]) .notebook { padding-top: 1.3rem; }
-  .stage:has(> .intro[hidden]) .nb-where { max-width: 60%; }
+  .stage .workbench { margin-top: calc(-1 * var(--bar)); }
+  .stage .notebook { padding-top: 1.3rem; }
+  .stage .nb-where { max-width: 60%; }
 }
 /* The corner: the mark, and the column's button at the column's own edge, the
  * same size and in the same place whether the column is open or folded. On a
@@ -215,7 +215,6 @@ button, .button { white-space: nowrap; }
   border: 1px solid transparent; background: none; padding: 0.05em 0.35em; border-radius: var(--radius); gap: 0;
 }
 .wordmark:hover { border-color: transparent; background: var(--bar-hover); }
-.wordmark[aria-expanded="true"] { background: var(--accent-wash); border-color: transparent; }
 .bar-page { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-width: 0; }
 /* The bar's right end: the buttons that open the panel. On a wide window it
  * is as wide as the panel, its left edge over the panel's, as the corner is
@@ -457,7 +456,7 @@ button, .button { white-space: nowrap; }
 .status-dot[data-state="error"] { background: var(--error); }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-.notebook, .intro-inner {
+.notebook {
   /* The cells sit centred in the window, so the column and the panel open
      beside them and nothing moves. Where the column leaves no room for that,
      they go only as far right as it needs; where both sides leave too little,
@@ -1391,60 +1390,92 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 #main { scroll-margin-top: var(--bar); }
 .cell, .cell-prose h1, .cell-prose h2, .cell-prose h3 { scroll-margin-top: calc(var(--bar) + 1.5rem); }
 
-/* ---------- The intro, under the bar, opened from the mark ---------- */
+/* ---------- The welcome page, over the bar, opened from the mark ---------- */
 
-.intro { container-type: inline-size; position: relative; border-bottom: 1px solid var(--rule); background: var(--paper-sunk); }
-/* As wide as the cells under it, starting where they do (.notebook). */
-.intro-inner { padding: 0 var(--side) 0 calc(var(--gutter) + var(--side)); }
-.intro-fold { position: absolute; top: 0.5rem; right: 0.6rem; padding: 0.4em; z-index: 1; }
-
-/* Where to go: one line of links. */
-.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; }
-.ways :is(a, .link-button) { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1rem; text-decoration: none; }
-.ways :is(a, .link-button):hover { text-decoration: underline; }
-.intro-back { padding-block: 0.8rem; }
-
-/* A first visit: some Python to try, and what it draws beside it. */
-.intro-first { padding-block: 1.8rem 1.1rem; }
-.intro-title { font-size: 2.3rem; line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; margin: 0 0 1.1rem; }
+/* One sheet of paper from edge to edge, as high as the window. Across the top,
+   what dewcode is and the doors to it. Under that, some Python to try, read from
+   left to right: what it is for, the code, and what the code draws, with no
+   boxes between them, so that the drawing has all the room there is. Its mark is
+   where the bar's is, and its words begin where the mark's do. */
+.intro { --edge: 1.05rem; container-type: inline-size; background: var(--paper); border-bottom: 1px solid var(--rule); padding-left: var(--edge); }
+.intro:not([hidden]) { display: flex; flex-direction: column; height: max(100vh, 34rem); }
+@media (max-width: 66rem) { .intro:not([hidden]) { height: auto; } }
+.first-top { display: grid; grid-template: "mark doors close" auto "title doors close" auto "lede doors close" auto / minmax(0, 1fr) auto auto; column-gap: 1.6rem; align-items: start; padding: 0.55rem 0.9rem 0 0; }
+.first-top .wordmark { grid-area: mark; justify-self: start; margin-left: -0.45rem; }
+.intro-close { grid-area: close; gap: 0.45rem; padding: 0.45em 0.8em; border-color: var(--rule-strong); font-size: 1rem; font-weight: 600; color: var(--ink); }
+.intro-close .icon { width: 1.3rem; height: 1.3rem; }
+.intro-title { grid-area: title; font-size: 2.1rem; line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; margin: 0.35rem 0 0.4rem; }
 .intro-title:focus { outline: none; }
-/* The code and the picture are as high as each other whatever is chosen, and
-   Run stays in sight on a short screen: longer code scrolls. */
-.first-cell { display: grid; grid-template: "choices choices" auto "about about" auto "code output" clamp(12rem, 100vh - 30rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 21rem); gap: 0.9rem 1.6rem; }
-.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.5em; }
-.first-choices button { padding: 0.25em 0.5em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
+.first-lede { grid-area: lede; margin: 0; line-height: 1.5; max-width: 40rem; }
+.doors { grid-area: doors; display: flex; align-items: stretch; gap: 0.7rem; }
+.doors .door { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; white-space: normal; box-sizing: border-box; width: 10.6rem; padding: 0.7rem 0.85rem 0.75rem; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper); text-align: left; text-decoration: none; font-size: 0.85rem; line-height: 1.35; }
+.doors .door:hover { background: var(--accent-wash); border-color: var(--accent); }
+.door b { display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.15rem; font-size: 1rem; color: var(--accent); }
+.door span { color: var(--pencil); }
+/* The three are as high as each other whatever is chosen, and Run stays in
+   sight: what is longer scrolls. */
+.first-cell {
+  flex: 1; min-height: 0; display: grid; margin-top: 0.8rem; border-top: 1px solid var(--rule);
+  grid-template: "choices choices choices" auto "about code output" minmax(0, 1fr) "about foot output" 4.6rem / minmax(15rem, 21fr) minmax(0, 38fr) minmax(0, 41fr);
+  column-gap: 1.8rem;
+}
+.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.3rem; margin: 0 0 0 -0.55em; padding: 0.7rem var(--edge) 0.7rem 0; }
+.first-choices button { padding: 0.25em 0.55em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 1rem; }
 .first-choices button:hover { background: var(--accent-wash); }
 .first-choices button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
-/* What there is to know first. It has room for three lines, so that the code
-   stays where it is whichever is chosen. */
-.first-about { grid-area: about; max-width: 47rem; min-height: 4.5em; margin: 0; line-height: 1.5; }
-.first-code { grid-area: code; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
-.first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; overflow: auto; }
+.first-about { grid-area: about; min-height: 0; overflow-y: auto; padding: 0.3rem 0.6rem 1rem 0; line-height: 1.5; font-size: 0.95rem; }
+.first-about p { margin: 0 0 0.75em; }
+.first-code { grid-area: code; min-height: 0; }
+.first-code .cell-editor { height: 100%; overflow: auto; background: none; border: 0; }
+.first-code .cm-gutters { background: none; }
 /* The line to change is marked, until the cursor goes to another. */
 .first-cell[data-state="ready"] .first-code .cm-activeLine { background: color-mix(in srgb, var(--mark) 24%, transparent) !important; }
 .first-foot { grid-area: foot; display: flex; align-items: center; gap: 1rem; }
 .first-run { min-width: 6rem; padding: 0.6em 1.1em; justify-content: center; font-size: 1rem; }
-.first-words { margin: 0; line-height: 1.4; }
+.first-words { margin: 0; line-height: 1.35; }
 .first-foot .link-button { margin-left: auto; text-align: right; text-decoration: none; }
 .first-output { grid-area: output; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: auto; }
-.first-output .canvas-around { flex: 1; min-height: 12rem; border-radius: var(--radius); overflow: hidden; }
+.first-output .canvas-around { flex: 1; min-height: 12rem; overflow: hidden; }
 .first-output .canvas-around canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; touch-action: none; }
-.first-output img { background: none; border-radius: var(--radius); }
+.first-output img { background: none; }
 .first-output .first-still { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.intro-first .ways { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--rule-strong); }
+/* A drawing is on white. In the light theme its white becomes the page's own
+   paper; in the dark one it stays a white sheet, as a student's colours need. */
+:root[data-theme="light"] .first-output :is(canvas, img) { mix-blend-mode: multiply; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .first-output :is(canvas, img) { mix-blend-mode: multiply; } }
+
 /* The way down to the Tour, when the Tour is the page below. The arrow moves
    for under five seconds and then rests, and moves again under the mouse. */
-.ways .down-arrow { display: none; width: 1.1rem; height: 1.1rem; }
-.ways .below .down-arrow { display: block; animation: down 1.4s ease-in-out 0.5s 3; }
-.ways .below:hover .down-arrow { animation: down-again 1.4s ease-in-out infinite; }
+.door .down-arrow { display: none; width: 1.1rem; height: 1.1rem; }
+.door.below .down-arrow { display: block; animation: down 1.4s ease-in-out 0.5s 3; }
+.door.below:hover .down-arrow { animation: down-again 1.4s ease-in-out infinite; }
 @keyframes down { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
 /* The same, under another name: an animation starts again only if its name changes. */
 @keyframes down-again { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
 
-/* The intro's own width, which the column takes from. */
+@container (max-width: 96rem) {
+  .first-top { column-gap: 1.1rem; }
+  .doors { gap: 0.5rem; }
+  .doors .door { width: 8.6rem; padding: 0.55rem 0.7rem; }
+}
+@container (max-width: 80rem) {
+  .first-top { grid-template: "mark doors close" auto "title title title" auto "lede lede lede" auto / 1fr auto auto; }
+  .intro-title { font-size: 1.8rem; }
+  .first-lede { max-width: none; }
+  .doors .door { width: auto; }
+  .door b { margin: 0; }
+  .door span { display: none; }
+  .first-cell { grid-template-columns: minmax(14rem, 18fr) minmax(0, 44fr) minmax(0, 34fr); }
+}
+@container (max-width: 66rem) {
+  .first-top { grid-template: "mark close" auto "title title" auto "lede lede" auto "doors doors" auto / 1fr auto; }
+  .doors { flex-wrap: wrap; margin-top: 0.6rem; }
+  .first-cell { grid-template: "choices choices" auto "about about" auto "code output" 26rem "foot output" 4.6rem / minmax(0, 1fr) minmax(0, 1fr); }
+  .first-about { columns: 2; column-gap: 1.8rem; padding-right: var(--edge); overflow: visible; }
+}
 @container (max-width: 46rem) {
-  .intro-inner { padding-left: 1.25rem; }
-  .first-cell { grid-template: "choices" auto "about" auto "code" clamp(12rem, 100vh - 33rem, 17rem) "foot" auto "output" 21rem / minmax(0, 1fr); }
+  .first-cell { grid-template: "choices" auto "about" auto "code" 17rem "foot" auto "output" 21rem / minmax(0, 1fr); padding-right: var(--edge); }
+  .first-about { columns: auto; padding-right: 0; }
 }
 
 /* ---------- Under a notebook with nothing in it: examples to start from ---------- */

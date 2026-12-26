@@ -495,7 +495,7 @@ export function columnView({ root, toggle, examples = [] }) {
   };
 
   // What Find and Show me reach in the column: its + and Help, and its foot.
-  const wordmark = () => document.querySelector(".wordmark");
+  const wordmark = () => document.querySelector(".bar .wordmark");
   provide("column", {
     handlers: () => ({
       ...addHandlers(here()),

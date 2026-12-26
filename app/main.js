@@ -35,6 +35,7 @@ import { columnView } from "./column.js";
 import { introView } from "./intro.js";
 import { PAGES, frame, goToSection, words } from "./pages.js";
 import { aboutPage } from "./about.js";
+import { premise } from "./firstexamples.js";
 import { provide } from "./actions.js";
 import { barPlace, putOnShow } from "./pagetop.js";
 import { panelButton } from "./panel.js";
@@ -115,10 +116,10 @@ function nowOwn(nb, code) {
 // student's own, with the cursor in it. What there is to know first goes along,
 // unless the code is now something else: it begins as the example does, up to
 // the number to change.
-async function carryOn({ name, about, change, code: example }, code) {
+async function carryOn(example, code) {
   await work.ready().catch(() => {});
-  const still = code.startsWith(example.slice(0, example.indexOf(` = ${change}\n`)));
-  const nb = still ? blankNotebook(name, [newCell("text", about), newCell("python", code)]) : blankNotebook(undefined, [newCell("python", code)]);
+  const still = code.startsWith(example.code.slice(0, example.code.indexOf(` = ${example.change}\n`)));
+  const nb = still ? blankNotebook(example.name, [newCell("text", premise(example).join("\n\n")), newCell("python", code)]) : blankNotebook(undefined, [newCell("python", code)]);
   await work.saveNotebook(nb).catch(() => {});
   go(`#/n/${nb.id}`, () => document.querySelector("#cells .cell[data-kind='python'] .cm-content")?.focus());
 }
@@ -415,7 +416,7 @@ applySettings(loadSettings());
 window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
 await loadExamples();
 column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
-intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
+intro = introView({ root: document.getElementById("intro"), mark: document.querySelector(".bar .wordmark"), carryOn });
 bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("panel"));
 // Where there is a panel, the page itself opens Settings.
 provide("no panel", { handlers: () => (open ? {} : { settings: { run: openSettings } }), control: () => settingsElsewhere });

@@ -77,7 +77,7 @@ The code uses the words on the screen. To find the code behind something, search
 | the canvas | where a turtle draws and a chart that changes plays, in the panel. The finished picture goes under the cell too, and is what the notebook keeps. A cell can have all its output there |
 | the easel | the part of the canvas a drawing stands on, with the buttons to zoom and to draw it again. The intro has one too, without the buttons. Only the code has this word |
 | the squares | the lines and numbers behind a drawing on the canvas, which count the turtle's steps |
-| the intro | what the mark opens, above the page: on a first visit, some Python to try and what it draws (`firstexamples.js` has the programs, and `style/first/` a picture from each); after that, a line of links |
+| the intro | the welcome page, which the mark opens over everything else: ways to start, and some Python to try and what it draws (`firstexamples.js` has the programs, and `style/first/` a picture from each) |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 | the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |
 
