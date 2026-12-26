@@ -32,7 +32,6 @@ def test_the_page_shows_where_code_runs_and_the_menu_copies_paths(page, tmp_path
     expect(page.locator(".nb-where:visible")).to_have_text("/work/")
     item(page, "marks.csv").locator(":scope > .tree-row .column-more").click()
     expect(page.get_by_role("menuitem", name="Copy path from Lab Week 2/marks.csv")).to_be_visible()
-    assert page.errors == []
 
 
 def test_a_row_dragged_into_code_types_its_path(page, tmp_path):
@@ -48,7 +47,6 @@ def test_a_row_dragged_into_code_types_its_path(page, tmp_path):
     item(page, "marks.csv").locator(":scope > .tree-row").drag_to(html)
     expect(html).to_contain_text("../Week 2/marks.csv")
     expect(html).not_to_contain_text('""../')
-    assert page.errors == []
 
 
 def pick(page):
@@ -76,7 +74,6 @@ def test_a_string_offers_the_files_reachable_from_here(page, tmp_path):
     page.keyboard.press("Enter")
     page.keyboard.type("Wee")
     expect(page.locator(".cm-tooltip-autocomplete li", has_text="Week 2/")).to_have_count(0)
-    assert page.errors == []
 
 
 @needs_python
@@ -102,4 +99,3 @@ def test_a_missing_file_says_where_python_looked_and_where_the_file_is(page, tmp
     run(page, nowhere)
     expect(nowhere.locator(".error .missing")).to_contain_text("and there is nothing called survey.csv in My work.")
     assert tree(page).count() == 1
-    assert page.errors == []

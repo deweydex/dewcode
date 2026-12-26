@@ -3,7 +3,7 @@
 import json
 
 from conftest import needs_python
-from helpers import add_cell, download_as, new_notebook, output, restart_python, run, shown
+from helpers import add_cell, download_as, name_here, new_notebook, output, restart_python, run, shown
 from playwright.sync_api import expect
 
 
@@ -76,7 +76,6 @@ def test_each_control_runs_the_function_again_and_replaces_what_it_showed(page):
     expect(shown).to_be_empty()
     cell.get_by_role("button", name="Run build").click()
     expect(shown).to_have_text("'####'")
-    assert page.errors == []
 
 
 @needs_python
@@ -108,7 +107,7 @@ def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls
     assert outputs[1]["data"]["text/plain"] == "50"
     # ...and the controls travel beside them, so the copy opens here with them.
     page.locator("#add-files").set_input_files(str(path))
-    expect(page.locator(".nb-name:visible")).to_have_value("copy")
+    expect(name_here(page)).to_have_value("copy")
     cell = shown(page).locator(".cell").first
     expect(cell.locator(".widget-output")).to_have_text("50")
     expect(cell.get_by_label("n", exact=True)).to_be_disabled()

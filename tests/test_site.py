@@ -4,6 +4,7 @@ import re
 
 import pytest
 from conftest import KEPT, ROOT
+from helpers import went_wrong_as_meant
 from playwright.sync_api import expect
 
 
@@ -28,7 +29,6 @@ def test_the_pages_about_dewcode_lead_to_each_other_and_open_at_a_section(page):
     # A link to a section opens the page there.
     page.goto("#/about/privacy")
     expect(page.locator("main h2#privacy")).to_be_in_viewport()
-    assert page.errors == []
 
 
 def test_every_address_outside_dewcode_is_named_in_config_only():
@@ -81,7 +81,6 @@ def test_no_address_leads_to_a_dead_end(page, address, says):
     expect(page.locator("main")).to_contain_text(says)
     page.get_by_role("link", name="Back to my notebook").click()
     expect(page.locator("#cells .cell").first).to_be_visible()
-    assert page.errors == []
 
 
 def test_a_theme_chosen_wins_over_the_computers(browser, site_url):
@@ -135,3 +134,5 @@ def test_when_dewcode_can_t_start_the_page_says_why_and_can_try_again(page, faul
     page.get_by_role("button", name="Try again").click()
     page.wait_for_selector(".cell, .empty-notebook")
     expect(page.locator(".not-started")).to_have_count(0)
+    if fault == "broken":
+        went_wrong_as_meant(page, "Unexpected token")

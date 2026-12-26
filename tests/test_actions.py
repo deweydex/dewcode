@@ -22,7 +22,6 @@ def test_right_click_on_a_cell_opens_its_menu_but_code_keeps_the_browsers(page):
     expect(page.locator(".menu")).to_have_count(0)
     cell.locator(".cm-content").click(button="right")
     expect(page.locator(".menu")).to_have_count(0)
-    assert page.errors == []
 
 
 def test_find_does_an_action_or_shows_where_it_lives(page):
@@ -56,4 +55,3 @@ def test_find_does_an_action_or_shows_where_it_lives(page):
     find(page, "preferences")
     page.keyboard.press("Shift+Enter")
     expect(settings_button(page)).to_be_focused()
-    assert page.errors == []
