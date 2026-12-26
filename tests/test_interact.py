@@ -79,7 +79,7 @@ def test_each_control_runs_the_function_again_and_replaces_what_it_showed(page):
 
 
 @needs_python
-def test_a_copy_keeps_the_last_result_and_says_how_to_use_the_controls(page, tmp_path):
+def test_a_saved_notebook_keeps_the_last_result_and_says_how_to_use_the_controls(page, tmp_path):
     new_notebook(page)
     cell = add_cell(page, "python", "from ipywidgets import interact\ninteract(lambda n: n * 10, n=(1, 9))")
     run(page, cell)
@@ -93,6 +93,9 @@ def test_a_copy_keeps_the_last_result_and_says_how_to_use_the_controls(page, tmp
     page.wait_for_selector(".saved-note:visible:text('Saved in this browser')")
     page.reload()
     cell = shown(page).locator(".cell").first
+    expect(cell.locator(".widget-output")).to_have_text("90")
+    expect(cell.get_by_label("n", exact=True)).to_be_disabled()
+    expect(cell.locator("output")).to_have_text("9")
     cell.locator(".run-button").click()    # the count reads [1] before and after, so run() can't tell
     expect(cell.get_by_label("n", exact=True)).to_be_enabled(timeout=180_000)
 

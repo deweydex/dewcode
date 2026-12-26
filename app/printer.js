@@ -20,7 +20,7 @@ export function printer(post) {
   const FIRST = 1000;  // lines, each sent as it is printed
   const EVERY = 100;   // ms, between one batch and the next
   const MOST = { characters: 300_000, lines: 20_000 };   // in a batch; code that has printed more waits, so that the page can keep up
-  const NOTE = "This code has shown a great deal. If it isn't meant to go on, press Stop. If the page stops answering, refresh it: what you typed in your cells will still be there.";
+  const NOTE = "This code has shown a great deal. If it isn't meant to go on, press Stop. If the page stops answering, refresh it: what you typed in your cells will still be there. What it prints after this isn't saved with the notebook.";
   let characters, lines, shown, noted, batch, sentAt;
 
   function begin() {
