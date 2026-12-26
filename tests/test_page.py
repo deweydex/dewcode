@@ -96,37 +96,46 @@ def test_the_column_folds_away_and_opens_over_a_narrow_window(page):
     expect(column(page)).to_be_hidden()
 
 
-def test_the_mark_opens_and_folds_the_way_around_without_leaving_the_notebook(page):
+def test_the_mark_opens_the_welcome_page_and_closes_it_where_the_reader_was(page):
     page.goto("")
     intro = page.locator("#intro")
-    mark = page.get_by_role("button", name="Where to go in dewcode")
+    mark = page.get_by_role("button", name="dewcode: the welcome page")
     expect(intro).to_be_visible()  # open by itself on a first visit, over the Tour
-    expect(mark).to_have_attribute("aria-expanded", "true")
     expect(name_here(page)).to_have_value("Tour")
-    # Going to a notebook folds it, wherever that was chosen.
-    add_menu(page, "New notebook")
+    # Going to a notebook closes it.
+    intro.get_by_role("link", name="New notebook").click()
     page.wait_for_selector(".starters")
     expect(intro).to_be_hidden()
-    add_cell(page, "python", "x = 1")
+    add_cell(page, "python", "x = 1\n" * 60)
     here = page.evaluate("location.hash")
 
-    mark.click()
-    expect(intro).to_be_visible()
-    page.reload()
-    expect(intro).to_be_visible()  # it stays open once opened
-    mark.click()
+    # The mark is in the same place on both, so a second click there closes it.
+    page.evaluate("scrollTo(0, 400)")
+    place = mark.bounding_box()
+    page.mouse.click(place["x"] + 40, place["y"] + 20)
+    expect(intro).to_be_in_viewport()
+    expect(page.locator(".bar")).not_to_be_in_viewport()
+    page.mouse.click(place["x"] + 40, place["y"] + 20)
     expect(intro).to_be_hidden()
-    page.reload()
-    expect(shown(page).locator(".cell")).to_have_count(1)
-    expect(intro).to_be_hidden()  # it stays folded once folded
+    assert page.evaluate("[location.hash, scrollY]") == [here, 400]
 
+    # It opens over a page with no notebook too, whose cell needs a Python.
+    page.goto("#/about")
     mark.click()
-    expect(intro).to_be_visible()
-    assert page.evaluate("location.hash") == here
+    expect(intro).to_be_in_viewport()
+    expect(name_here(page)).to_be_attached()
+    intro.get_by_role("button", name="Close").click()
+    expect(page.get_by_role("heading", name="About dewcode", level=1)).to_be_visible()
+
+    # With something in My work, it is there when it is asked for.
+    page.goto("about:blank")
+    page.goto("")
     expect(shown(page).locator(".cell")).to_have_count(1)
+    expect(intro).to_be_hidden()
+    mark.click()
 
     # An example chosen from it folds it away, so the notebook is what shows.
-    intro.get_by_role("button", name="start from an example").click()
+    intro.get_by_role("button", name="Start from an example").click()
     example = page.get_by_role("dialog").locator(".ruled a, .ruled button").first
     title = example.inner_text()
     example.click()
@@ -142,7 +151,6 @@ def test_a_link_to_one_notebook_shows_the_notebook_on_a_first_visit(page):
     expect(name_here(page)).to_have_value(EXAMPLES[0]["title"])
     expect(shown(page).locator(".cell-prose").get_by_role("heading", name=EXAMPLES[0]["title"])).to_have_count(0)   # said once, as the title
     expect(page.locator("#intro")).to_be_hidden()
-    expect(page.get_by_role("button", name="Where to go in dewcode")).to_have_attribute("aria-expanded", "false")
 
 
 def test_an_example_starts_from_the_plus_or_from_find_beside_the_notebook_on_show(page):
@@ -223,8 +231,8 @@ def test_the_page_is_set_in_characters(page):
         page.wait_for_selector(".cell-prose p")
         page.evaluate("document.fonts.ready")
         m = page.evaluate(MEASURE)
-        assert 79.5 < m["columns"] < 84, (size, m)    # at least 80 characters of code
-        assert 64 < m["prose"] < 76, (size, m)         # about 70 of writing
+        assert 75.5 < m["columns"] < 80, (size, m)    # at least 76 characters of code
+        assert 60 < m["prose"] < 72, (size, m)         # about 66 of writing
         assert m["runUnder"], (size, m)
 
 

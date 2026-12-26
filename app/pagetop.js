@@ -74,8 +74,7 @@ export const barPlace = (name) => document.getElementById(`bar-${name}`);
 //            mark is over the column and the panel's buttons are over the
 //            panel. The title has the page's buttons and Find beside it, and the
 //            way back to a notebook, where there is one, over it.
-//   "plain"  The same, but with the intro open above the page, or on a narrow
-//            window: the bar shows, with Find in it.
+//   "plain"  The same on a narrow window: the bar shows, with Find in it.
 //   "full"   The title has gone up out of sight: the bar shows, with the title,
 //            the page's buttons and Find in it, starting where the title does.
 //
@@ -91,7 +90,6 @@ export const barPlace = (name) => document.getElementById(`bar-${name}`);
 export function pageBar({ label, title, area, panel, column }) {
   const bar = document.querySelector(".bar");
   const find = document.querySelector(".find")   // by the title, or in the bar;
-  const intro = document.getElementById("intro");
   const wide = window.matchMedia("(min-width: 64rem)");
   const tools = el("span", { class: "bar-tools", role: "toolbar", "aria-label": label });
   const titleInBar = el("button", { type: "button", class: "quiet bar-title", "data-tip": "Back to the top", onclick: () => toTop() });
@@ -103,7 +101,7 @@ export function pageBar({ label, title, area, panel, column }) {
   const ALMOST_GONE = 14;
   function shapeNow() {
     const gone = title.line.getBoundingClientRect().bottom - ALMOST_GONE <= bar.getBoundingClientRect().bottom;
-    return gone ? "full" : wide.matches && intro.hidden ? "clear" : "plain";
+    return gone ? "full" : wide.matches ? "clear" : "plain";
   }
 
   function arrange(now) {
@@ -147,7 +145,6 @@ export function pageBar({ label, title, area, panel, column }) {
   const refit = () => { lineUp(); follow(); };
   const resized = new ResizeObserver(() => requestAnimationFrame(refit));
   resized.observe(area);
-  resized.observe(intro);   // opened or folded above the page
   wide.addEventListener("change", refit);
   window.addEventListener("scroll", follow, { passive: true });
   document.fonts?.ready.then(lineUp);

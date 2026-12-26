@@ -519,6 +519,17 @@ def test_python_goes_on_when_a_shared_notebook_becomes_your_own(page):
     assert output(second).strip() == "(42, True)"
 
 
+def test_a_selected_word_is_marked_where_else_it_stands_whole(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "doors = 3\nindoors = doors + 301\nleft = doors - 3")
+    marked = cell.locator(".cm-selectionMatch")
+    cell.locator(".cm-line").first.dblclick(position={"x": 30, "y": 8})
+    expect(marked).to_have_text(["doors", "doors"])
+    page.keyboard.press("End")
+    page.keyboard.press("Shift+ArrowLeft")
+    expect(marked).to_have_text(["3"])
+
+
 def test_a_cells_menu_moves_copies_adds_and_deletes_and_undo_brings_it_back(page):
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     new_notebook(page)

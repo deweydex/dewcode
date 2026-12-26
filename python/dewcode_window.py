@@ -27,7 +27,7 @@ import types
 import dewcode_colours as colours
 
 SCREEN = (1400, 934)   # px, the computer's screen as code is told of it: turtle.py's window is half as wide and 3/4 as high, 700 x 700
-MOST = 100_000         # corners in all the lines of one drawing: more would be slow to paint, and to keep
+MOST = 1_000_000_000   # corners in all the lines of one drawing: in practice, as many as memory holds
 APART = 0.008          # seconds from one frame to the next, at least: a screen shows about 60 a second
 TALL = 1.15            # how high a line of writing is, and
 BELOW = 0.22           # how much of that is under the letters, for a letter of 1

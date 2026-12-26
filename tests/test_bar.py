@@ -135,11 +135,6 @@ def test_the_title_and_run_all_are_in_the_bar_once_the_page_has_scrolled_past_th
     in_bar.click()
     expect(title).to_be_focused()
     expect(page.locator(".bar .run-all")).to_have_count(0)
-    # With the intro open above the page, the bar is there and keeps Find.
-    page.get_by_role("button", name="Where to go in dewcode").click()
-    expect(page.locator(".bar .find")).to_be_visible()
-    page.get_by_role("button", name="Where to go in dewcode").click()
-    expect(page.locator(".nb-line .find")).to_be_visible()
 
 
 def test_a_long_line_of_code_does_not_show_through_the_cells_kind(page):

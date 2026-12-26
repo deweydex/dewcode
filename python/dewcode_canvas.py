@@ -74,8 +74,28 @@ class _Finder:
         return spec_from_file_location(name, FILE, loader=_Loader(name, FILE))
 
 
+class _Items(list):
+    """What one turtle has drawn, as the canvas's numbers for it.
+
+    turtle.py copies the whole list at every step and keeps the last thousand
+    copies, for undo(). Each step of a long drawing then takes longer than the
+    one before, and the copies fill the memory long before the drawing does.
+    Every new item has a higher number, and only undo() takes one away, so the
+    highest says as much as a copy.
+    """
+
+    def __getitem__(self, which):
+        return _UpTo(self[-1]) if which == slice(None) else super().__getitem__(which)
+
+
+class _UpTo(int):
+    def __contains__(self, item):
+        return item <= self
+
+
 def _settle(turtle) -> None:
-    """Two things that shut a window do otherwise where there is only a page."""
+    """Change three things: what undo() keeps, and two that shut a window, where there is only a page."""
+    turtle.RawTurtle.items = property(lambda self: self._items, lambda self, items: setattr(self, "_items", _Items(items)))
     screen = turtle._Screen
 
     @functools.wraps(screen.exitonclick)

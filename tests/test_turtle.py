@@ -4,8 +4,8 @@ picture kept of it. In ordinary Python, with no browser."""
 
 import hashlib
 import json
-import re
 import sys
+import tracemalloc
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -267,11 +267,19 @@ def test_a_picture_file_can_be_the_background_or_a_shape(py, tmp_path):
     assert "couldn't open \"wolf.gif\": no such file" in py.error["text"]
 
 
-def test_a_drawing_that_never_ends_is_stopped_and_shown(py):
-    py.reader.hurries = True
-    assert not py.run("from turtle import *\nundo_none = setundobuffer(None)\nhideturtle()\ntracer(0)\nwhile True:\n    forward(9)\n    left(7)")
-    assert "never ends" in py.error["text"] and re.search("line [67]", py.error["text"]) and "turtle.py" not in py.error["text"]
-    assert len(py.shown) == 1
+def test_a_long_drawing_can_be_undone_without_a_copy_of_it_kept_for_each_step(py):
+    steps = "from turtle import *\nhideturtle()\ntracer(0)\nfor step in range({}):\n    pencolor('red' if step % 2 else 'navy')\n    forward(9)\n    left(7)"
+    tracemalloc.start()
+    try:
+        assert py.run(steps.format(4_000)), py.error
+        kept = tracemalloc.get_traced_memory()[0]
+    finally:
+        tracemalloc.stop()
+    assert kept < 10_000_000   # where a thousand copies of 4,000 lines are 32 MB alone
+    assert py.run(steps.format(200) + "\nfor step in range(3 * 150):\n    undo()"), py.error
+    undone = [item["at"] for item in on_canvas("line")]
+    assert py.run(steps.format(50)), py.error
+    assert undone == [item["at"] for item in on_canvas("line")] and len(undone) == 50
 
 
 def test_a_game_that_is_stopped_keeps_the_last_whole_picture(py):
