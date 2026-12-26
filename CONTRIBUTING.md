@@ -30,7 +30,7 @@ The code is in four layers. Each uses only the ones before it.
 |---|---|---|
 | **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `drawing` `zip` `words` `config` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
-| **Running** | Code: Python's worker, and the closed-off frame for JavaScript | `engine` `javascript`, with `engine/worker.js` and `python/` |
+| **Running** | Code: Python's worker, JavaScript's, and what their code prints | `engine` `javascript` `printer`, with `engine/worker.js` and `python/` |
 | **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
 
 Every file begins with a few lines on what it is for. Read those first.

@@ -676,6 +676,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* Output */
 .output { padding: 0.45rem 0.1rem 0.2rem; font-size: 0.92rem; overflow-x: auto; }
 .output:empty { display: none; }
+/* Code that shows a great deal (app/printer.js) does so in a box of its own, or
+   the next cell would be thousands of lines down and the newest out of sight. */
+:is(.output, .widget-output):has(> .after-long):has(> :not(.note, .error)) { max-height: 24rem; overflow-y: auto; border: 1px solid var(--rule); border-radius: var(--radius); padding: 0 0.75rem; }
+.after-long:not(:last-child) { position: sticky; top: 0; z-index: 1; background: var(--paper); padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+.output [data-long] { content-visibility: auto; contain-intrinsic-size: auto calc(var(--lines) * var(--code-size) * var(--code-line)); }
 .output pre, .output .stream { font-family: var(--font-code); font-size: var(--code-size); margin: 0; white-space: pre-wrap; word-break: break-word; line-height: var(--code-line); }
 .output .result { font-family: var(--font-code); font-size: var(--code-size); white-space: pre-wrap; }
 .output .error {

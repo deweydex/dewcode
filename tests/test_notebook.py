@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from conftest import needs_python
 from helpers import (
     PYTHON_START,
@@ -193,6 +194,25 @@ def test_a_running_cell_prints_asks_and_stops(page):
         expect(loop.locator(".cell-count")).not_to_have_text("", timeout=15_000)
     # Python still has its names.
     assert "still here" in output(run(page, add_cell(page, "python", "kept")))
+
+
+@needs_python
+@pytest.mark.parametrize(("kind", "code"), [
+    ("python", "n = 0\nwhile True:\n    n += 1\n    print('line', n)"),
+    ("python", "import sys\nwhile True:\n    print()\n    print('oh', file=sys.stderr)"),
+    ("javascript", "let n = 0;\nwhile (true) console.log('line', ++n);"),
+])
+def test_a_loop_that_prints_for_ever_can_be_stopped(page, kind, code):
+    new_notebook(page)
+    cell = add_cell(page, kind, code)
+    cell.locator(".run-button").click()
+    said = cell.locator(".output .note")
+    expect(said).to_contain_text("If it isn't meant to go on, press Stop.", timeout=30_000)
+    page.get_by_role("button", name="Stop").click(timeout=3_000)
+    expect(cell.locator(".output .error")).to_contain_text("Stopped", timeout=5_000)
+    # As the note says, what was typed is still there after a refresh.
+    page.reload()
+    expect(shown(page).locator(".cm-content").first).to_contain_text(code.splitlines()[-1].strip())
 
 
 @needs_python
