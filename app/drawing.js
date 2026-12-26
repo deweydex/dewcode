@@ -67,12 +67,18 @@ export function newDrawing() {
     // Python's, so that twice as far looks twice as far, and 0, 0 is in the
     // middle. The view moves only as far from there as a drawing needs, and
     // no further off than it needs: it changes while the turtle draws.
-    view(width, height) {
+    //
+    // Where a drawing is to fill the room instead: least, how many steps across
+    // and up are always in sight, so that the view keeps still while a drawing
+    // grows in them, and largest, the most px a step may take.
+    view(width, height, { largest = 1, least } = {}) {
       const [wide, high] = drawing.size || [];
-      const [left, top, right, bottom] = drawing.world || (wide ? [-wide / 2, -high / 2, wide / 2, high / 2] : far || [0, 0, 0, 0]);
-      const scale = Math.min(drawing.picture ? LARGER : 1, width / (right - left), height / (bottom - top));
+      const about = least && [-least / 2, -least / 2, least / 2, least / 2];
+      const all = far && about ? about.map((side, i) => (i < 2 ? Math.min : Math.max)(side, far[i])) : far || about || [0, 0, 0, 0];
+      const [left, top, right, bottom] = drawing.world || (wide ? [-wide / 2, -high / 2, wide / 2, high / 2] : all);
+      const scale = Math.min(drawing.picture ? LARGER : largest, width / (right - left), height / (bottom - top));
       if (drawing.world || wide) return { x: (left + right) / 2, y: 0 - (top + bottom) / 2, scale };
-      const near = (least, most, room) => Math.max(most - room, Math.min(least + room, 0));
+      const near = (from, to, room) => Math.max(to - room, Math.min(from + room, 0));
       return { x: near(left, right, width / 2 / scale), y: 0 - near(top, bottom, height / 2 / scale), scale };
     },
     // Whether anything there is in a room of this many px, looked at from there.
