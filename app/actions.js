@@ -95,6 +95,8 @@ const ACTIONS = [
     also: "collapse fold show code input" },
   { id: "hide-output", word: "Hide output", owner: "cell", where: "This cell's ⋯", place: { menu: "cell", group: 1 },
     also: "collapse fold show output result" },
+  { id: "output-place", word: "Show output on the Canvas", owner: "cell", where: "A Python or SQL cell's ⋯", place: { menu: "cell", group: 1 },
+    also: "canvas panel side beside right move text table scroll long under" },
   { id: "open-page", word: "Open the page in a new tab", owner: "cell", where: "A Web cell's ⋯", place: { menu: "cell", group: 2 },
     also: "preview website html browser window" },
   { id: "make-project", word: "Make a project of it", owner: "cell", where: "A Web cell's ⋯", place: { menu: "cell", group: 2 },

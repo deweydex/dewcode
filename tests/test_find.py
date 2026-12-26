@@ -4,7 +4,7 @@ and lines, settings, the Reference, the Tour and Recently deleted."""
 
 import re
 
-from helpers import add_cell, name_here, panel, shown
+from helpers import add_cell, name_here, new_notebook, panel, shown
 from mywork import find, item, lab_beside_week_2, named_notebook, option, row_menu
 from playwright.sync_api import expect
 
@@ -41,6 +41,23 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     expect(page.get_by_role("combobox")).to_have_value("")
     page.keyboard.press("Escape")
     expect(results).to_be_hidden()
+
+
+def test_find_stays_closed_when_the_place_the_keyboard_came_from_is_gone(page):
+    new_notebook(page)
+    add_cell(page, "python", "").locator(".cm-content").focus()
+    # As when another notebook comes in place of the one with the cursor in it,
+    # with Find used before the page has been drawn again.
+    has_keyboard = page.evaluate("""() => {
+        const press = (key, ctrlKey = false) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true }));
+        document.activeElement.closest(".cell").hidden = true;
+        press("k", true);
+        press("Escape");
+        return document.activeElement.matches(".find input");
+    }""")
+    assert not has_keyboard
+    page.wait_for_timeout(500)   # what there is to find has been gathered by now
+    expect(page.locator(".workbench:not([hidden]) .find-results")).to_be_hidden()
 
 
 def test_a_slash_looks_inside_a_folder_from_the_notebook_on_show(page, tmp_path):

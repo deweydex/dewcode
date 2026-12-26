@@ -63,6 +63,17 @@ test("the last line of some writing stands a little over its place, and the othe
   assert.ok(boxOf(words("sw", "one", "two"))[1] < first - 14, "with room for the letters");
 });
 
+test("a picture fills the room, whole and in the middle, but is not blown up out of all proportion", () => {
+  const picture = (size) => {
+    const drawing = newDrawing();
+    drawing.take({ picture: true, size, items: [[1, 0, { kind: "image", at: [0, 0], image: { data: "", size } }]] });
+    return drawing;
+  };
+  assert.deepEqual(picture([640, 480]).view(1280, 1200), { x: 0, y: 0, scale: 2 });
+  assert.deepEqual(picture([640, 480]).view(320, 1200), { x: 0, y: 0, scale: 0.5 });
+  assert.equal(picture([20, 20]).view(1000, 1000).scale, 3);
+});
+
 test("a size the code asked for is kept to, the middle in the middle", () => {
   const drawing = drawingOf(line(0, 0, 3000, 0));
   drawing.take({ size: [600, 400] });

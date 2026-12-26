@@ -44,10 +44,17 @@ function outputsToIpynb(outputs = []) {
     : [o]));
   return flat.map((o) => {
     if (o.type === "stream") return { output_type: "stream", name: o.name || "stdout", text: lines(o.text) };
-    if (o.type === "display") return { output_type: "display_data", data: o.data, metadata: o.widgetCount != null ? { [META_KEY]: { widgetOutputs: o.widgetCount } } : {} };
+    if (o.type === "display") return { output_type: "display_data", data: o.data, metadata: o.widgetCount != null ? { [META_KEY]: { widgetOutputs: o.widgetCount } } : o.metadata || {} };
     if (o.type === "error") return { output_type: "error", ename: o.ename || "Error", evalue: o.evalue || "", traceback: [o.text] };
     return { output_type: "stream", name: "stdout", text: lines(o.text || "") };
   });
+}
+
+// How large to show a picture, which Jupyter keeps beside it.
+function sizesFrom(metadata) {
+  const sizes = Object.entries(metadata || {}).filter(([mime, about]) => mime.startsWith("image/") && Number.isFinite(about?.width) && Number.isFinite(about?.height))
+    .map(([mime, { width, height }]) => [mime, { width, height }]);
+  return sizes.length ? { metadata: Object.fromEntries(sizes) } : {};
 }
 
 function outputsFromIpynb(outputs = []) {
@@ -58,7 +65,7 @@ function outputsFromIpynb(outputs = []) {
       const data = {};
       // A JSON kind of output is kept as it is; the rest may come as lines.
       for (const [mime, value] of Object.entries(o.data || {})) data[mime] = typeof value === "object" && !Array.isArray(value) ? value : joinSource(value);
-      out.push({ type: "display", data, ...(data[INTERACT] ? { widgetCount: o.metadata?.[META_KEY]?.widgetOutputs ?? 0 } : {}) });
+      out.push({ type: "display", data, ...sizesFrom(o.metadata), ...(data[INTERACT] ? { widgetCount: o.metadata?.[META_KEY]?.widgetOutputs ?? 0 } : {}) });
     } else if (o.output_type === "error") {
       // Jupyter's tracebacks carry terminal colour codes; they mean nothing here.
       const text = (o.traceback || []).join("\n").replace(/\u001b\[[0-9;]*m/g, "");
@@ -87,9 +94,20 @@ function hiddenMeta(cell) {
   return Object.keys(jupyter).length ? { jupyter } : {};
 }
 
+// Where a cell's output is shown, when that isn't under it, beside what else
+// only dewcode knows of the cell.
+const dewcodeMeta = (cell, meta = {}) => {
+  const all = { ...meta, ...(cell.onCanvas ? { output: "canvas" } : {}) };
+  return Object.keys(all).length ? { [META_KEY]: all } : {};
+};
+
 function hiddenFrom(c) {
   const j = c.metadata?.jupyter || {};
-  return { ...(j.source_hidden ? { hideCode: true } : {}), ...(j.outputs_hidden ? { hideOutput: true } : {}) };
+  const onCanvas = c.metadata?.[META_KEY]?.output === "canvas";
+  return {
+    ...(j.source_hidden ? { hideCode: true } : {}),
+    ...(onCanvas ? { onCanvas } : j.outputs_hidden ? { hideOutput: true } : {}),
+  };
 }
 
 // Each cell keeps its id, which Jupyter's format asks for: the same cell in a
@@ -109,7 +127,7 @@ export function toIpynb(notebook) {
 
 function cellToIpynb(cell) {
   if (cell.kind === "python") {
-    return { cell_type: "code", execution_count: cell.count ?? null, metadata: hiddenMeta(cell), source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
+    return { cell_type: "code", execution_count: cell.count ?? null, metadata: { ...dewcodeMeta(cell), ...hiddenMeta(cell) }, source: lines(cell.source), outputs: outputsToIpynb(cell.outputs) };
   }
   if (cell.kind === "text") {
     const attachments = usedPictures(cell);
@@ -117,7 +135,7 @@ function cellToIpynb(cell) {
   }
   const meta = { kind: cell.kind };
   if (cell.kind === "web") { meta.css = cell.css || ""; if (cell.js) meta.js = cell.js; }
-  return { cell_type: "markdown", metadata: { [META_KEY]: meta, ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
+  return { cell_type: "markdown", metadata: { ...dewcodeMeta(cell, meta), ...hiddenMeta(cell) }, source: lines(fence(cell.source, FENCE_LANG[cell.kind])) };
 }
 
 // ------------------------------------------------------------------ files packed inside
