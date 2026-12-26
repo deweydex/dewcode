@@ -4,13 +4,13 @@
 import { startJavaScript } from "./javascript.js";
 import { insertAtCursor } from "./editor.js";
 import { KIND_FOR } from "./reference.js";
-import { headingsIn } from "./markdown.js";
+import { headingsOf } from "./headings.js";
 import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
 import { KINDS, isBlank, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
 import { cellView } from "./cellview.js";
-import { bytesOf, isLive } from "./tree.js";
+import { bytesOf } from "./tree.js";
 import * as work from "./work.js";
 import { codeRunner } from "./runner.js";
 import { webFrame } from "./webframe.js";
@@ -56,12 +56,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // Who looks for a file, for the account of one that isn't there (missing.js).
   const here = () => ({ name: own ? nb.name : "This notebook", folder: folderHere(), move: own ? column.move : null });
   const runsAt = () => `${work.tree.pathOf(folderHere())}/`;
-  // A string offers what is reachable from the folder; a row dragged in from
-  // the column types its path from there (app/editor.js).
-  const paths = {
-    choices: (typed) => work.tree.pathChoices(typed, folderHere()),
-    dropped: (id) => (isLive(work.tree.get(id)) ? work.tree.relativePath(id, folderHere()) : null),
-  };
+  const paths = work.pathsFrom(folderHere);
 
   // ------------------------------------------------------------ the title
 
@@ -114,7 +109,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // on show, and again when it comes back (wake, below).
   function takeBar() {
     bar.put({ tools: [runAllButton, runner.stopButton, moreButton], says: runner.statusLine });
-    bar.take({ onHeading: goToHeading, onDownload: () => openDownload() });
+    bar.take({ onHeading: headings.goTo, onDownload: () => openDownload() });
     sayName();
   }
 
@@ -208,7 +203,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       title.setName(nb.name);
       banner.kept();
       onKept(nb);
-      if (!resting) { takeBar(); scheduleOutline(); }
+      if (!resting) { takeBar(); headings.look(); }
     }
     keeper.changed();
   }
@@ -279,7 +274,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       clear: () => { runner.clear(cell); scheduleSave(); },
       work: () => setCurrent(cell),
       edited: () => edited(cell),
-      written: () => scheduleOutline(),
+      written: () => headings.look(),
       hide: (key, hidden) => setHidden(cell, key, hidden),
       drag: (e) => startDrag(cell, e),
       move: (by) => { moveCellTo(cell, nb.cells.indexOf(cell) + by); view.grip.focus(); },
@@ -300,7 +295,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   function edited(cell) {
     if (startersHere.isConnected !== untouched()) layout();
     if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
-    if (cell.kind === "text") scheduleOutline();
+    if (cell.kind === "text") headings.look();
     scheduleSave();
   }
 
@@ -380,59 +375,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     if (nb.cells.length) { const end = seam(nb.cells.length); end.classList.add("always"); parts.push(end); }
     if (untouched()) parts.push(startersHere);
     draw();
-    scheduleOutline();
+    headings.look();
   }
 
-  // ------------------------------------------------------------ headings, for the column on the left
-
-  let outline = [];                 // { cell, n (which heading in the cell), level, text }
-  let outlineTimer = null;
-  const outlineNow = () => nb.cells.filter((c) => c.kind === "text").flatMap((cell) => headingsIn(cell.source).map((h, n) => ({ cell, n, ...h })));
-  function scheduleOutline() {
-    clearTimeout(outlineTimer);
-    outlineTimer = setTimeout(() => {
-      if (resting) return;
-      outline = outlineNow();
-      column.setHeadings(outline.map(({ level, text }) => ({ level, text })));
-      markReading();
-    }, 250);
-  }
-
-  // Where a heading is on the page: the heading itself in a text cell that
-  // is showing its words, or else the top of its cell.
-  function headingPlace(h) {
-    const view = views.get(h.cell.id);
-    if (!view) return null;
-    if (view.isWritten()) return view.prose.querySelectorAll("h1, h2, h3")[h.n] || view.root;
-    return view.root;
-  }
-
-  function goToHeading(i) {
-    const h = outline[i];
-    const place = h && headingPlace(h);
-    if (!place) return;
-    place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    setCurrent(h.cell);
-    const view = views.get(h.cell.id);
-    (view.isWritten() ? view.prose : view.editors[0])?.focus({ preventScroll: true });
-    column.mark(i);
-  }
-
-  // The heading being read: the last one above a line a little under the bar.
-  let readingFrame = 0;
-  function markReading() {
-    if (resting) return;
-    if (!outline.length) { column.mark(-1); return; }
-    const line = document.querySelector(".bar").getBoundingClientRect().bottom + 48;
-    let at = -1;
-    outline.forEach((h, i) => {
-      const top = headingPlace(h)?.getBoundingClientRect().top;
-      if (top <= line) at = i;
-    });
-    column.mark(at);
-  }
-  const onScroll = () => { cancelAnimationFrame(readingFrame); readingFrame = requestAnimationFrame(markReading); };
-  window.addEventListener("scroll", onScroll, { passive: true });
+  const headings = headingsOf({ cells: () => nb.cells, viewOf: (cell) => views.get(cell.id), column, chosen: setCurrent });
 
   function addCell(kind, index, source = "", extra = {}) {
     const cell = newCell(kind, source, kind === "web" ? { css: "", js: "", ...extra } : extra);
@@ -710,7 +656,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // For Find: a heading, or a line of a cell, scrolled to, with the caret there.
   function goTo({ heading, cell: id, line }) {
-    if (heading !== undefined) { outline = outlineNow(); goToHeading(heading); return; }
+    if (heading !== undefined) { headings.goTo(heading); return; }
     const cell = nb.cells.find((c) => c.id === id);
     const view = cell && views.get(cell.id);
     if (!view) return;
@@ -733,7 +679,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     openSetting: panel.openSetting,
     openReference: panel.openReference,
     goTo,
-    headings: () => outlineNow().map((h) => h.text),
+    headings: headings.list,
     // For the cell in the intro (app/firstcell.js).
     draw: (container, output) => runner.showOutput(container, output),
     own: () => own && !deleted,
@@ -752,6 +698,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       bar.leave();
       unprovide();
       resting = true;
+      headings.rest();
       panel.rest();
       runner.pane.againButton.hidden = true;   // it would run cells out of sight
       keeper.flush();
@@ -766,8 +713,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       runner.pane.againButton.hidden = false;
       takeBar();
       unprovide = provide("page", doings);
-      column.setHeadings(outlineNow().map(({ level, text }) => ({ level, text })));
-      scheduleOutline();
+      headings.wake();
       for (const view of views.values()) for (const editor of view.editors) editor.requestMeasure();
       window.scrollTo(0, at);
       doAsked();
@@ -790,9 +736,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       } else keeper.flush();
       offSettings();
       javaScript.dispose();
-      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pagehide", keepTyped);
-      clearTimeout(outlineTimer);
+      headings.dispose();
       offWork();
       offFolder();
       work.leavePython(engine);

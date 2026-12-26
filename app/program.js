@@ -10,7 +10,6 @@
 //   program.host.append(…the editor…);  body.append(program.root);
 
 import { runState } from "./cellview.js";
-import { isLive } from "./tree.js";
 import * as work from "./work.js";
 import { codeRunner } from "./runner.js";
 import { onSettings } from "./settings.js";
@@ -28,10 +27,7 @@ export function programView({ id, name, text, save, move, goToLine, panel, inser
   let ran = null;   // the text as it was when it last ran
 
   const folder = () => work.tree.get(id)?.parent ?? null;
-  const paths = {
-    choices: (typed) => work.tree.pathChoices(typed, folder()),
-    dropped: (other) => (isLive(work.tree.get(other)) ? work.tree.relativePath(other, folder()) : null),
-  };
+  const paths = work.pathsFrom(folder);
 
   const barButton = el("button", { type: "button", class: "run-all", "data-tip": "Run the file from the top", "data-key": "Shift+Enter", onclick: () => run() }, icon("run"), wordOf("run-file"));
   const host = el("div");
