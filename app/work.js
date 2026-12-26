@@ -206,6 +206,14 @@ export async function bytesFor(ids) {
   return new Map(items.map((item) => [item.id, bytesOf(item, bodies.get(item.id))]));
 }
 
+// The paths an editor offers and types (paths in app/editor.js), from the
+// folder its code runs in, which folder() gives: a string offers what is
+// reachable from there, and a row dragged in from the column types its path.
+export const pathsFrom = (folder) => ({
+  choices: (typed) => tree.pathChoices(typed, folder()),
+  dropped: (id) => (isLive(tree.get(id)) ? tree.relativePath(id, folder()) : null),
+});
+
 // ------------------------------------------------------------------ Python
 
 // A page's Python hears of every change from here on, until the page leaves it.

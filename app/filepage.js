@@ -2,7 +2,8 @@
 // under its own name. Words are edited where they stand, in the cells' own
 // editor, and save themselves; a table shows as a table and a picture as a
 // picture, each with the code that reads it. app/files.js holds the rules
-// (what a file is, its encoding, its rows); this draws them.
+// (what a file is, its encoding, its rows), and fileviews.js draws one
+// that is looked at and not written.
 //
 // A .py file runs here too, in a Python of its own (program.js).
 //
@@ -18,24 +19,24 @@
 // code, the folder on the computer or another tab writes it too, both are kept.
 
 import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
-import { renderMarkdown, typeset, headingsIn } from "./markdown.js";
+import { headingsIn } from "./markdown.js";
 import { getContent } from "./store.js";
 import { newId } from "./cells.js";
 import { isLive, sameBytes } from "./tree.js";
 import * as work from "./work.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu } from "./ui.js";
-import { count, number, sizeWords } from "./words.js";
+import { sizeWords } from "./words.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { savedWords, onFolderChange } from "./folder.js";
-import { bytesToBase64 } from "./formats.js";
 import { saver } from "./saver.js";
+import { fileViews } from "./fileviews.js";
 import { pageView, isPage } from "./madepage.js";
 import { programView } from "./program.js";
 import { menuFrom, provide } from "./actions.js";
 import {
   kindOf, languageOf, endingOf, readWords, writeWords, withEndings, differenceOf, indentOf,
-  hasLineOf, separatorOf, SEPARATORS, readTable, isNumber, codeToRead,
+  hasLineOf, separatorOf, codeToRead,
 } from "./files.js";
 
 // Past these the page would be slow under the student's hands, so the start of
@@ -43,10 +44,6 @@ import {
 const TEXT_MOST = 2 * 1024 * 1024;
 const LINE_MOST = 100_000;
 const START = 200_000;           // how much of a long file is shown
-const TABLE_MOST = 40_000_000;   // the most read through to count a table's rows
-const ROWS = 300;
-const COLUMNS = 100;
-
 
 // The ways a file is seen, by kindOf()'s view: the word on the switch, and its tip.
 const VIEWS = {
@@ -84,7 +81,6 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   let view = null;               // "text", or kindOf()'s view
   let editor = null;
   let made = null;               // the page an .html file makes, under its text
-  const urls = [];
   let changedHere = false;       // something was typed on this visit
   let byUs = false;              // the editor is being changed by the page, not the student
   let disposed = false;
@@ -133,6 +129,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const python = program ? { root: program.runner.pane.root, sign: program.runner.newSign() } : from?.python;
   const panel = sidePanel({ own: { ...(program && { canvas: { root: program.runner.canvas.root } }), ...(python && { python }) }, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
+  const views = fileViews({ id, downloadButton: () => downloadButton() });
   const bar = pageBar({ label: "This file", title, area, panel, column });
   putOnShow(main, workbench);
 
@@ -156,15 +153,11 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     title.views.replaceChildren(...ways.map((way) => el("button", { type: "button", "aria-pressed": String(way === view), "data-tip": VIEWS[way]?.[1] || "The file as it is written, to change",
       onclick: () => setView(way) }, VIEWS[way]?.[0] || "Text")));
     showReading();
-    letUrlsGo();
+    views.letGo();
     made?.dispose();
     made = null;
     if (view === "text") showText();
-    else if (view === "table") body.replaceChildren(...tableView());
-    else if (view === "words") body.replaceChildren(wordsView());
-    else if (kind.view === "picture") body.replaceChildren(...pictureView());
-    else if (kind.view === "sound" || kind.view === "film") body.replaceChildren(playView());
-    else body.replaceChildren(...otherView());
+    else body.replaceChildren(...views.show({ name, kind, bytes: base, text: words && text, codeReads: !!codeHere() }));
     keeper.saySaved();
   }
 
@@ -183,11 +176,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
 
   // A page finds its files from its own folder; a module's code, from the
   // folder of the notebook that runs it.
-  const pathsFrom = () => column.runsIn().folder;
-  const paths = {
-    choices: (typed) => work.tree.pathChoices(typed, pathsFrom()),
-    dropped: (other) => (isLive(work.tree.get(other)) ? work.tree.relativePath(other, pathsFrom()) : null),
-  };
+  const paths = work.pathsFrom(() => column.runsIn().folder);
 
   function showText() {
     const language = languageOf(name);
@@ -292,89 +281,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     keeper.sayNews(`Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`);
   }
 
-  // ------------------------------------------------------------ a table
-
-  function tableView() {
-    const whole = text.length <= TABLE_MOST;
-    const mark = separatorOf(text, name);
-    const table = readTable(whole ? text : text.slice(0, 5_000_000), mark, ROWS);
-    const { headings, rows, total, unclosed } = table;
-    const columns = Math.min(table.columns, COLUMNS);
-    const right = Array.from({ length: columns }, (_, i) => { const cells = rows.map((r) => r[i] ?? "").filter((c) => c.trim()); return cells.length > 0 && cells.every(isNumber); });
-    const cells = (row, tag) => Array.from({ length: columns }, (_, i) => el(tag, { class: right[i] ? "number" : undefined, scope: tag === "th" ? "col" : undefined }, row[i] ?? ""));
-    const size = !whole ? `The first ${number(rows.length)} rows. The file is ${sizeWords(base.byteLength)}, too long to count the rest here.`
-      : `${count(total, "row")} and ${count(table.columns, "column")}${total > rows.length ? `. The first ${number(rows.length)} rows are shown` : ""}${table.columns > columns ? `, and the first ${columns} columns` : ""}.`;
-    const extra = [mark !== "," ? `Its cells are separated by ${SEPARATORS[mark]}.` : "",
-      unclosed ? `A quotation mark on line ${number(unclosed)} is never closed, so everything after it is one cell.` : ""].filter(Boolean).join(" ");
-    return [el("p", { class: "file-size" }, size, extra ? ` ${extra}` : ""),
-      el("div", { class: "file-table", tabindex: "0", role: "region", "aria-label": `${name} as a table` },
-        el("table", {}, el("thead", {}, el("tr", {}, ...cells(headings, "th"))), el("tbody", {}, ...rows.map((row) => el("tr", {}, ...cells(row, "td"))))))];
-  }
-
-  // ------------------------------------------------------------ words to read, pictures, and the rest
-
-  // Markdown as it reads. A picture or a link that names something in My work,
-  // by its path from this file, finds it.
-  function wordsView() {
-    const prose = el("div", { class: "cell-prose" });
-    const made = renderMarkdown(text);
-    const named = (address) => {
-      if (!address || /^([a-z][a-z\d+.-]*:|\/\/|#)/i.test(address)) return null;
-      let path = address.replace(/[?#].*$/, "");
-      try { path = decodeURIComponent(path); } catch { /* as it is written */ }
-      return work.tree.resolve(path, work.tree.get(id)?.parent ?? null);
-    };
-    for (const picture of made.querySelectorAll("img[src]")) {
-      const found = named(picture.getAttribute("src"));
-      if (!found || !kindOf(found.name).mime) continue;
-      picture.removeAttribute("src");
-      getContent(found.id).then((held) => { if (!disposed && held) picture.src = urlOf(held, kindOf(found.name).mime); }).catch(() => {});
-    }
-    for (const link of made.querySelectorAll("a[href]")) {
-      const found = named(link.getAttribute("href"));
-      if (!found || found.kind === "folder") continue;
-      link.setAttribute("href", `#/${found.kind === "notebook" ? "n" : "f"}/${found.id}`);
-      link.removeAttribute("target");
-    }
-    prose.append(made);
-    typeset(prose);
-    return prose;
-  }
-
-  // Addresses for bytes, let go when the page is drawn again or left. A drawing
-  // is its own address: at one of dewcode's, opened in a tab, a script in it
-  // could read My work.
-  function urlOf(held, type) {
-    if (type === "image/svg+xml") return `data:${type};base64,${bytesToBase64(held)}`;
-    const url = URL.createObjectURL(new Blob([held], { type }));
-    urls.push(url);
-    return url;
-  }
-  function letUrlsGo() { while (urls.length) URL.revokeObjectURL(urls.pop()); }
-
-  function pictureView() {
-    const size = el("p", { class: "file-size" }, sizeWords(base.byteLength));
-    const picture = el("img", { alt: name });
-    picture.addEventListener("load", () => {
-      if (picture.naturalWidth) size.textContent = `${number(picture.naturalWidth)} × ${number(picture.naturalHeight)} pixels, ${sizeWords(base.byteLength)}`;
-    });
-    picture.addEventListener("error", () => { frame.replaceWith(el("p", { class: "file-note" }, `${name} can't be shown: what is in it isn't a picture this browser can read. `, downloadButton())); });
-    picture.src = urlOf(base, kind.mime);
-    const frame = el("div", { class: "file-picture" }, picture);
-    return [size, frame];
-  }
-
-  function playView() {
-    const player = el(kind.view === "sound" ? "audio" : "video", { controls: "", "aria-label": name, src: urlOf(base, kind.mime) });
-    return el("div", { class: "file-play" }, el("p", { class: "file-size" }, sizeWords(base.byteLength)), player);
-  }
-
-  function otherView() {
-    const what = kind.other ? `${kind.other}, ${sizeWords(base.byteLength)}. dewcode can't show what is inside it${codeHere() ? ", but code can read it" : ""}.`
-      : `This file isn't text (${sizeWords(base.byteLength)}), so there is nothing to read here.`;
-    return [el("p", { class: "file-note" }, what, " ", downloadButton())];
-  }
-
+  // A file it can't show or change can still be had.
   const downloadButton = () => el("button", { type: "button", onclick: () => column.fileHandlers(id)["file-download"].run() }, icon("download"), "Download");
 
   // ------------------------------------------------------------ the code that reads it
@@ -501,7 +408,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
       offWork();
       offFolder();
       unprovide();
-      letUrlsGo();
+      views.letGo();
       made?.dispose();
       program?.dispose();
       editor?.destroy();
