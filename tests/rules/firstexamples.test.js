@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { EXAMPLES } from "../../app/firstexamples.js";
 
 test("each thing to try has its picture, and one number to change near its top", () => {
@@ -20,4 +20,10 @@ test("their lines fit beside the picture, and no name is a single letter", () =>
     const bare = code.replace(/#.*|f?"[^"]*"/g, "");
     assert.deepEqual(bare.match(/\b[a-zA-Z]\b/g), null, id);
   }
+});
+
+test("the one a teacher is told to check a computer with is there, and needs a library", () => {
+  const page = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  const [, name] = page.match(/Python to try\. Choose <b>(.+?)<\/b> and press/);
+  assert.match(EXAMPLES.find((one) => one.name === name).code, /import matplotlib/);
 });
