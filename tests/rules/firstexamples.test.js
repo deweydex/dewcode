@@ -14,6 +14,14 @@ test("each thing to try has its picture, and one number to change near its top",
   }
 });
 
+test("each says what there is to know first, briefly, and what to change its number to", () => {
+  for (const { id, about, ask, change, to, code } of EXAMPLES) {
+    assert.ok(about.length > 120 && about.length <= 300, `${id}: ${about.length} letters, where three lines hold 300`);
+    assert.ok(ask.endsWith("?") && Number(to) !== Number(change), id);
+    assert.ok((code.match(/#/g) || []).length > 5, `${id}: comments that go on from there`);
+  }
+});
+
 test("their lines fit beside the picture, and no name is a single letter", () => {
   for (const { id, code } of EXAMPLES) {
     for (const line of code.split("\n")) assert.ok(line.length <= 49, `${id}: ${line}`);

@@ -44,7 +44,7 @@ const ways = (tour) => [
 ];
 const moreButton = () => button(["More", el("span", { "aria-hidden": "true" }, " \u25be")], (e) => more(e.currentTarget), { "aria-haspopup": "menu" });
 
-// carryOn(code): a notebook of the student's own, starting with what they typed.
+// carryOn(example, code): a notebook of the student's own, starting with what they typed.
 export function introView({ root, toggle, carryOn }) {
   root.replaceChildren(words("intro"));
   root.setAttribute("aria-label", "Where to go in dewcode");

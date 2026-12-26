@@ -59,7 +59,8 @@ onSettings((s) => {
 // pasted or dropped in is kept on the cell and named in the words.
 // label: what a screen reader calls the editor. indent: what one step in is,
 // where it isn't four spaces. readOnly: words to select and copy, not to change.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, label, indent = "    ", readOnly = false }) {
+// matches: whether a word that is selected is marked wherever else it stands.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, label, indent = "    ", readOnly = false, matches = true }) {
   const s = loadSettings();
   // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
@@ -83,7 +84,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     indentOnInput(),
     bracketMatching(),
     closeBrackets(),
-    highlightSelectionMatches(),
+    ...(matches ? [highlightSelectionMatches({ wholeWords: true })] : []),
     syntaxHighlighting(highlight),
     indentUnit.of(indent),
     EditorState.readOnly.of(readOnly),

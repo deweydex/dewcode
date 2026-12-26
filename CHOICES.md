@@ -19,8 +19,25 @@ they are.
 **A few things to try, each named, and none moving by itself.** The cell on a
 first visit has nine programs to choose from, each with one number to change and
 a picture its code drew, there before Python is. Names say more than a row of
-dots, and code that changed while someone read it would be lost to them. *What
-would change it:* seeing that students only ever try the first.
+dots, and code that changed while someone read it would be lost to them. A few
+sentences above the code say what there is to know first, for someone who has
+never heard of the puzzle, and the comments go on from there. They go in order of
+what they ask of a reader: Random walks opens, since it needs no explaining and is
+different at every run, then the one with only numbers and loops, and the longest
+is last. No two that look alike are side by side. *What would change it:* seeing
+that students only ever try the first.
+
+**A selected word is marked where else it stands, quietly.** Whole words only: the
+3 of `doors = 3` has nothing to do with the 3 in `301`. JupyterLab marks nothing,
+VS Code marks parts of words too, and Thonny, which is made for beginners, marks
+only names. The first visit's cell marks nothing, as the number to change is
+selected there and may stand elsewhere with another meaning. *What would change
+it:* a way to know a name's own uses from the same letters elsewhere, as Thonny
+does.
+
+**A drawing can have a billion lines.** Memory runs out before that, so in
+practice there is no limit, and Stop is what ends a loop that never ends. The
+limit used to be 100,000 lines, which a careful program could meet too.
 
 **One tree, which Python sees too.** My work in the column is the folder `/work`
 to code, so a path means what it will mean on any computer. A missing file is the

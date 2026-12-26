@@ -68,6 +68,31 @@ def test_each_thing_to_try_plays_beside_its_code(page):
 
 
 @needs_python
+def test_each_says_what_to_know_and_what_to_change_its_number_to(page):
+    page.goto("")
+    intro = page.locator("#intro")
+    code, about = intro.locator(".cm-content"), intro.locator(".first-about")
+    expect(to_try(page)).to_have_count(9)
+    said = set()
+    for name in to_try(page).all_inner_texts():
+        choose(page, name)
+        said.add(about.inner_text())
+        # Nothing else is marked: the number may well stand elsewhere, meaning something else.
+        expect(intro.locator(".cm-selectionMatch")).to_have_count(0)
+        change, to, _ = intro.locator(".first-words b").all_inner_texts()
+        expect(code).to_contain_text(f" = {change}")
+        code.focus()
+        page.keyboard.type(to)
+        expect(code).to_contain_text(f" = {to}")
+    assert len(said) == 9
+    choose(page, "Snowflake")   # whose number is now 0
+    intro.get_by_role("button", name="Run").click()
+    expect(intro.locator(".output canvas")).to_be_visible(timeout=PYTHON_START)
+    ended(page)
+    expect(intro.locator(".output > *")).to_have_count(1)
+
+
+@needs_python
 def test_the_number_to_change_is_the_one_typing_replaces(page):
     page.goto("")
     code = page.locator("#intro .cm-content")
@@ -81,6 +106,24 @@ def test_the_number_to_change_is_the_one_typing_replaces(page):
     expect(code).to_contain_text("halfway")
     choose(page, "Random walks")
     expect(code).to_contain_text("walkers = 3")
+
+
+@needs_python
+def test_a_program_carried_on_in_a_notebook_brings_what_there_is_to_know_first(page):
+    page.goto("")
+    intro = page.locator("#intro")
+    choose(page, "Letter")
+    about = intro.locator(".first-about").inner_text()
+    intro.locator(".cm-content").focus()
+    page.keyboard.type("20")
+    page.keyboard.press("Shift+Enter")
+    ended(page)
+    intro.get_by_role("button", name="Carry on in my own notebook").click()
+    expect(name_here(page)).to_have_value("Letter")
+    expect(page.locator("#cells .cell-prose")).to_have_text(about)
+    code = page.locator("#cells .cell[data-kind='python'] .cm-content")
+    expect(code).to_contain_text("moments = 20")
+    expect(code).to_be_focused()
 
 
 @needs_python

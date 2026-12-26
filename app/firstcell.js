@@ -19,7 +19,7 @@ import { EXAMPLES } from "./firstexamples.js";
 const SLOW = 400;  // ms a run may take before Run turns into Stop
 
 const WORDS = {
-  ready: ({ ask, change }) => [ask, " Change ", el("b", {}, change), " and press ", el("b", {}, "Run"), "."],
+  ready: ({ ask, change, to }) => [ask, " Change ", el("b", {}, change), " to ", el("b", {}, to), " and press ", el("b", {}, "Run"), "."],
   waiting: () => ["Python is starting. The first time takes longest."],
   running: () => ["Your code is running."],
   again: () => ["Change the code and press ", el("b", {}, "Run"), " again."],
@@ -36,13 +36,14 @@ export function firstCell({ onCarryOn }) {
 
   const words = el("p", { class: "first-words", role: "status" });
   const button = el("button", { type: "button", class: "primary first-run", onclick: () => (run?.stop ? run.stop() : go()) });
-  const carryOn = el("button", { type: "button", class: "link-button", hidden: "", onclick: () => onCarryOn(editor.state.doc.toString()) }, "Carry on in my own notebook");
+  const carryOn = el("button", { type: "button", class: "link-button", hidden: "", onclick: () => onCarryOn(example, editor.state.doc.toString()) }, "Carry on in my own notebook");
   const easel = easelView({ tell: (event) => notebook?.engine.tell(event), hurry: (on) => notebook?.engine.hurry(on), squares: false });
   const output = el("div", { class: "output first-output", "aria-live": "polite" });
   const choices = el("div", { class: "first-choices", role: "group", "aria-label": "Choose something to try" },
     ...EXAMPLES.map((one) => el("button", { type: "button", "aria-pressed": "false", onclick: () => choose(one) }, one.name)));
+  const about = el("p", { class: "first-about" });
   const host = el("div", { class: "cell-editor" });
-  const root = el("div", { class: "first-cell" }, choices,
+  const root = el("div", { class: "first-cell" }, choices, about,
     el("div", { class: "first-code" }, host),
     el("div", { class: "first-foot" }, button, words, carryOn),
     output);
@@ -56,10 +57,11 @@ export function firstCell({ onCarryOn }) {
     run = null;
     example = next;
     EXAMPLES.forEach((one, i) => choices.children[i].setAttribute("aria-pressed", String(one === example)));
+    about.textContent = example.about;
     const doc = typed.get(example) ?? example.code;
     editor?.destroy();
     editor = createEditor({
-      parent: host, doc, language: "python", label: "Python, a cell to try",
+      parent: host, doc, language: "python", label: "Python, a cell to try", matches: false,
       keys: { run: () => go(), runAndNext: () => go(), escape: () => { button.focus(); return true; } },
     });
     if (doc === example.code) {

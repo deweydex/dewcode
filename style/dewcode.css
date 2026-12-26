@@ -765,6 +765,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-activeLine { background: color-mix(in srgb, var(--accent-wash) 55%, transparent) !important; }
 .cm-activeLineGutter { background: transparent !important; color: var(--ink) !important; }
 .cm-selectionBackground, .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 22%, transparent) !important; }
+/* The same word elsewhere, as the one that is selected. */
+.cm-selectionMatch { background: color-mix(in srgb, var(--accent) 11%, transparent) !important; border-radius: 2px; }
 .cm-matchingBracket { background: var(--accent-wash) !important; outline: 1px solid var(--rule-strong); }
 .cm-tooltip { background: var(--paper) !important; border: 1px solid var(--rule-strong) !important; border-radius: var(--radius); color: var(--ink); }
 .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent) !important; color: var(--accent-ink) !important; }
@@ -1401,11 +1403,14 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-title:focus { outline: none; }
 /* The code and the picture are as high as each other whatever is chosen, and
    Run stays in sight on a short screen: longer code scrolls. */
-.first-cell { display: grid; grid-template: "choices choices" auto "code output" clamp(13rem, 100vh - 25rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 21rem); gap: 0.9rem 1.6rem; }
+.first-cell { display: grid; grid-template: "choices choices" auto "about about" auto "code output" clamp(12rem, 100vh - 30rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 21rem); gap: 0.9rem 1.6rem; }
 .first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.5em; }
 .first-choices button { padding: 0.25em 0.5em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
 .first-choices button:hover { background: var(--accent-wash); }
 .first-choices button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
+/* What there is to know first. It has room for three lines, so that the code
+   stays where it is whichever is chosen. */
+.first-about { grid-area: about; max-width: 47rem; min-height: 4.5em; margin: 0; line-height: 1.5; }
 .first-code { grid-area: code; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
 .first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; overflow: auto; }
 /* The line to change is marked, until the cursor goes to another. */
@@ -1432,7 +1437,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 /* The intro's own width, which the column takes from. */
 @container (max-width: 46rem) {
   .intro-inner { padding-left: 1.25rem; }
-  .first-cell { grid-template: "choices" auto "code" 17rem "foot" auto "output" 21rem / minmax(0, 1fr); }
+  .first-cell { grid-template: "choices" auto "about" auto "code" clamp(12rem, 100vh - 33rem, 17rem) "foot" auto "output" 21rem / minmax(0, 1fr); }
 }
 
 /* ---------- Under a notebook with nothing in it: examples to start from ---------- */

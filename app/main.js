@@ -112,12 +112,15 @@ function nowOwn(nb, code) {
 }
 
 // What was typed in the intro's cell, as the start of a notebook of the
-// student's own, with the cursor in it.
-async function carryOn(code) {
+// student's own, with the cursor in it. What there is to know first goes along,
+// unless the code is now something else: it begins as the example does, up to
+// the number to change.
+async function carryOn({ name, about, change, code: example }, code) {
   await work.ready().catch(() => {});
-  const nb = blankNotebook(undefined, [newCell("python", code)]);
+  const still = code.startsWith(example.slice(0, example.indexOf(` = ${change}\n`)));
+  const nb = still ? blankNotebook(name, [newCell("text", about), newCell("python", code)]) : blankNotebook(undefined, [newCell("python", code)]);
   await work.saveNotebook(nb).catch(() => {});
-  go(`#/n/${nb.id}`, () => document.querySelector("#cells .cm-content")?.focus());
+  go(`#/n/${nb.id}`, () => document.querySelector("#cells .cell[data-kind='python'] .cm-content")?.focus());
 }
 
 // The bar of a page with no panel: its name, and Settings, which opens over
