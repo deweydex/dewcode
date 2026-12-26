@@ -19,7 +19,7 @@ import zipfile
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook
+from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook, went_wrong_as_meant
 from mywork import item, lab, open_file
 from playwright.sync_api import expect
 
@@ -144,7 +144,6 @@ def test_a_page_from_someone_else_waits_for_run_the_first_time(page):
     # The other page was only looked at from the first.
     page.evaluate(here, "more.html")
     expect(made).to_contain_text("until you press Run")
-    assert page.errors == []
 
 
 def test_a_drawing_has_an_address_of_its_own(page):
@@ -187,3 +186,5 @@ def test_code_in_a_page_or_in_javascript_cannot_read_other_work(page, site_url, 
     expect(said).to_contain_text("another address", timeout=10000)
     assert said.inner_text().splitlines() == [f"kept from {name}" for name in REACHING]
     assert page.url.startswith(site_url + "#/n/")
+    if kind == "web":
+        went_wrong_as_meant(page, "undefined")   # a refusal, which has no words of its own

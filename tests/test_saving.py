@@ -4,7 +4,7 @@ hold for a notebook and for a file. No Python needed, but for one test."""
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, rename_here, run, set_code, shown, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, output, rename_here, run, set_code, shown, wait_for_notebook
 from mywork import held, item, lab, open_file, words
 from playwright.sync_api import expect
 
@@ -202,7 +202,6 @@ def test_a_notebook_in_two_tabs_shows_in_each_what_was_typed_in_the_other(page):
     expect(cells(other).first).to_have_text("a new cell")
     # Nothing was in question, so there is one notebook.
     expect(page.get_by_role("treeitem")).to_have_count(1)
-    assert page.errors == []
 
 
 def test_a_notebook_changed_in_two_tabs_at_once_is_kept_twice(page):
@@ -223,7 +222,7 @@ def test_a_notebook_changed_in_two_tabs_at_once_is_kept_twice(page):
     assert sum(said) == 1
     here = cells(page).first.inner_text()
     copy.click()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab (other copy)")
+    expect(name_here(page)).to_have_value("Lab (other copy)")
     assert {here, cells(page).first.inner_text()} == {"from the first", "from the second"}
 
 

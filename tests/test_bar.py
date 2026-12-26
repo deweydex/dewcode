@@ -79,7 +79,6 @@ def test_the_bar_and_the_page_line_up_at_every_width(page):
     assert page.locator(".bar").bounding_box()["height"] < 64
     python.hover()
     expect(page.locator("#dewcode-tip")).to_have_text("Python")
-    assert page.errors == []
 
 
 def test_the_panels_buttons_keep_their_places_on_a_page_without_them_all(page):
@@ -141,7 +140,6 @@ def test_the_title_and_run_all_are_in_the_bar_once_the_page_has_scrolled_past_th
     expect(page.locator(".bar .find")).to_be_visible()
     page.get_by_role("button", name="Where to go in dewcode").click()
     expect(page.locator(".nb-line .find")).to_be_visible()
-    assert page.errors == []
 
 
 def test_a_long_line_of_code_does_not_show_through_the_cells_kind(page):

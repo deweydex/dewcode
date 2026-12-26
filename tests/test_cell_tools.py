@@ -127,7 +127,6 @@ def test_each_panel_button_opens_its_part_and_shuts_it_again(page):
         button.click()
         expect(page.locator("#panel")).to_be_hidden()
         expect(button).to_have_attribute("aria-expanded", "false")
-    assert page.errors == []
 
 
 def test_a_small_screen_gets_a_note_that_can_be_closed(page):

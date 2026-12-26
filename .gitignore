@@ -2,5 +2,5 @@ node_modules/
 __pycache__/
 .pytest_cache/
 test-results/
-pyodide-local/
+pyodide-local
 _site/

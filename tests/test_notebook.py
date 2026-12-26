@@ -8,6 +8,7 @@ from helpers import (
     PYTHON_START,
     add_cell,
     download_as,
+    name_here,
     new_notebook,
     output,
     rename_here,
@@ -47,7 +48,7 @@ def test_a_notebook_keeps_its_names_behind_a_page_about_dewcode_and_one_other_no
 
     def back_to(name):
         tree(page).get_by_role("link", name=name, exact=True).click()
-        expect(page.locator(".nb-name:visible")).to_have_value(name)
+        expect(name_here(page)).to_have_value(name)
 
     named("One")
     loop = add_cell(page, "python", "import time\nfor n in range(30):\n    print(n)\n    time.sleep(0.1)")
@@ -74,9 +75,8 @@ def test_a_notebook_keeps_its_names_behind_a_page_about_dewcode_and_one_other_no
     row_menu(page, "Two", "Delete")
     page.goto("#/about")
     page.get_by_role("link", name="Back to my notebook").click()
-    expect(page.locator(".nb-name:visible")).to_have_value("One")
+    expect(name_here(page)).to_have_value("One")
     expect(page.locator(".workbench")).to_have_count(1)
-    assert page.errors == []
 
 
 @needs_python
@@ -109,11 +109,10 @@ def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     code.click()
     page.keyboard.press("End")
     page.keyboard.type("a")
-    page.locator(".nb-name:visible").click()
+    name_here(page).click()
     expect(busy.locator(".cell-count")).to_have_text("[2]", timeout=30_000)
     page.wait_for_timeout(300)
     expect(offered).to_have_count(0)
-    assert page.errors == []
 
 
 @needs_python
@@ -217,7 +216,6 @@ def test_stop_ends_code_that_is_sleeping(page):
     # monotonic(), because the computer may put the clock behind time() right meanwhile.
     set_code(page, cell.locator(".cm-content"), "began = time.monotonic()\ntime.sleep(0.5)\nprint(kept, 0.5 <= time.monotonic() - began < 0.9)")
     assert output(run(page, cell)).strip() == "7 True"
-    assert page.errors == []
 
 
 @needs_python
@@ -246,7 +244,6 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
     page.context.unroute("**/pyodide/**")
     run(page, cell)
     assert output(cell).strip() == "hello"
-    assert page.errors == []
 
 
 def test_stop_pressed_before_python_has_started_takes_the_run_back(page):
@@ -312,7 +309,7 @@ def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
 
 def test_stop_ends_a_javascript_cell_that_would_never_end(page):
     page.goto("#/tour")
-    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
+    expect(name_here(page)).to_have_value("Tour")
     new_notebook(page)   # with the Tour waiting behind it, JavaScript and all
     for endless in ("new Promise(() => {})", "while (true) {}"):
         run(page, add_cell(page, "javascript", "var n = 20"), timeout=10000)
@@ -323,7 +320,6 @@ def test_stop_ends_a_javascript_cell_that_would_never_end(page):
         expect(cell.locator(".output .error")).to_contain_text("Stopped")
         # JavaScript is there again, without the names it had.
         assert output(run(page, add_cell(page, "javascript", "typeof n"), timeout=10000)).strip() == "undefined"
-    assert page.errors == []
 
 
 def test_run_all_misses_no_cell_when_one_is_deleted_meanwhile(page):
@@ -376,9 +372,8 @@ def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_
     assert page.locator(".cell[data-kind=web] iframe").get_attribute("sandbox") == ""
     page.get_by_role("link", name="Open in dewcode to run it").click()
     page.wait_for_selector(".cell")
-    expect(page.locator(".nb-name:visible")).to_have_value("Snapshot")
+    expect(name_here(page)).to_have_value("Snapshot")
     expect(shown(page).locator(".cell")).to_have_count(3)
-    assert page.errors == []
 
 
 def shared_notebook(page):
@@ -564,4 +559,3 @@ def test_code_left_running_in_another_notebook_is_named_and_can_be_stopped(page)
     tree(page).get_by_role("link", name="Counting").click()
     expect(loop.locator(".output .error")).to_contain_text("Stopped")
     expect(page.get_by_role("button", name="Run all")).to_be_visible()
-    assert page.errors == []

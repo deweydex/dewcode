@@ -107,7 +107,6 @@ def test_the_shell_is_as_tall_as_it_was_dragged_to(page, shell):
     page.reload()
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     assert abs(shell.bounding_box()["height"] - dragged + 16) <= 1
-    assert page.errors == []
 
 
 def test_a_file_opened_from_the_notebook_shows_the_notebooks_python(page, shell):
@@ -121,4 +120,3 @@ def test_a_file_opened_from_the_notebook_shows_the_notebooks_python(page, shell)
     page.locator(".bar-back").click()
     expect(page.locator(".var-table:visible")).to_contain_text("names")
     expect(page.get_by_role("button", name="Restart and run all")).to_be_visible()
-    assert page.errors == []

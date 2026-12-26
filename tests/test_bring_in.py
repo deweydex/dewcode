@@ -9,7 +9,7 @@ import re
 import zipfile
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, rename_here, run, shown, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, output, rename_here, run, shown, wait_for_notebook
 from mywork import (
     add_files,
     add_menu,
@@ -51,7 +51,7 @@ def test_a_notebook_added_over_an_unused_one_can_be_run(page, tmp_path):
     path = tmp_path / "Lab.ipynb"
     path.write_text(json.dumps({**NOTEBOOK, "cells": [{**NOTEBOOK["cells"][0], "source": ["print(6 * 7)"]}]}))
     add_files(page, [str(path)])
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     assert "42" in output(run(page, shown(page).locator(".cell")))
 
 
@@ -63,10 +63,10 @@ def test_one_notebook_added_opens_and_several_things_are_added_and_said(page, tm
     add_files(page, [notebook_file(tmp_path / "Sam Okafor - Week 3 - Lab (1).ipynb", name="Lab")])
     page.wait_for_function("h => location.hash !== h", arg=before)
     wait_for_notebook(page)
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     # A file renamed on the computer keeps its new name.
     add_files(page, [notebook_file(tmp_path / "Lab final.ipynb", name="Lab")])
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab final")
+    expect(name_here(page)).to_have_value("Lab final")
     # Several things at once: the page stays, and a notice says what came, a
     # file that only looks like a notebook included.
     here = page.evaluate("location.hash")
@@ -81,7 +81,6 @@ def test_one_notebook_added_opens_and_several_things_are_added_and_said(page, tm
     for name in ("Quiz", "marks.csv", "broken.ipynb", "Week 3"):
         expect(item(page, name)).to_be_visible()
     assert page.evaluate("location.hash") == here
-    assert page.errors == []
 
 
 def test_files_dropped_on_the_page_are_added_and_not_typed_into_a_cell(page):
@@ -97,7 +96,6 @@ def test_files_dropped_on_the_page_are_added_and_not_typed_into_a_cell(page):
         code.dispatch_event(event, {"dataTransfer": data})
     expect(item(page, "marks.csv")).to_be_visible()
     expect(code).to_have_text("x = 1")
-    assert page.errors == []
 
 
 def test_a_folder_from_the_computer_is_copied_in_with_what_it_holds(page, tmp_path):
@@ -120,7 +118,6 @@ def test_a_folder_from_the_computer_is_copied_in_with_what_it_holds(page, tmp_pa
     add_files(page, [str(handout(tmp_path / "Week 3.zip"))], folder="Project")
     expect(page.locator(".toast")).to_contain_text("Added Week 3 to Project")
     expect_inside(page, "Project", ["pages", "Week 3", "notes"])
-    assert page.errors == []
 
 
 def test_download_all_keeps_my_work_and_brings_it_back(page, tmp_path):
@@ -155,7 +152,6 @@ def test_download_all_keeps_my_work_and_brings_it_back(page, tmp_path):
     open_row(page, "Week 3")
     open_row(page, "data")
     expect(item(page, "marks.csv")).to_be_visible()
-    assert page.errors == []
 
 
 def test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts(page):
@@ -180,4 +176,3 @@ def test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts(pa
     page.reload()
     expect(line).to_have_text("Last downloaded: 8 days ago, changed since")
     expect(page.locator(".download-all")).to_have_class(re.compile(r"\bstale\b"))
-    assert page.errors == []

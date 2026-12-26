@@ -5,7 +5,7 @@ file for a teacher's pile."""
 import json
 import zipfile
 
-from helpers import add_cell, download_as
+from helpers import add_cell, download_as, name_here
 from mywork import lab_beside_week_2, row_menu
 from playwright.sync_api import expect
 
@@ -52,7 +52,6 @@ def test_a_notebook_that_uses_files_is_offered_as_a_zip_named_for_the_pile(page,
     dialog = window(page)
     expect(dialog.get_by_label("Your name, for files you hand in")).to_have_value("Sam Okafor")
     expect(dialog.locator(".download-last")).to_have_text("Last downloaded: today")
-    assert page.errors == []
 
 
 def test_the_likeliest_form_is_offered_first_and_a_choice_is_kept(page, tmp_path):
@@ -83,9 +82,8 @@ def test_the_likeliest_form_is_offered_first_and_a_choice_is_kept(page, tmp_path
     assert download_as(page, "The whole of Week 3 (.zip)").suggested_filename == "Week 3.zip"
     # From another notebook's row, it opens at that notebook.
     row_menu(page, "Start", "Download or share…")
-    expect(page.locator(".nb-name:visible")).to_have_value("Start")
+    expect(name_here(page)).to_have_value("Start")
     expect(page.get_by_role("dialog", name="Download or share")).to_be_visible()
-    assert page.errors == []
 
 
 def test_on_a_laptop_the_download_button_is_in_sight_and_stays_put(page, tmp_path):
@@ -103,4 +101,3 @@ def test_on_a_laptop_the_download_button_is_in_sight_and_stays_put(page, tmp_pat
     # What Copy a link says is in sight too.
     dialog.get_by_role("button", name="Copy a link").click()
     expect(dialog.get_by_role("status")).to_be_in_viewport(ratio=1)
-    assert page.errors == []

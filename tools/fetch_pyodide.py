@@ -7,8 +7,8 @@ tests/conftest.py). This fetches Pyodide's release archive, keeps the core
 files, the packages app/config.js names and the ones its examples import, with
 everything they depend on, and drops the rest: about 35 MB rather than 400.
 
-    python3 tools/fetch_pyodide.py            # into ./pyodide-local/
-    DEWCODE_PYODIDE_DIR=pyodide-local python3 -m pytest
+    python3 tools/fetch_pyodide.py            # into ./pyodide-local/, where the tests look
+    python3 -m pytest
 
 The version and the package list are read from app/config.js, so there is one
 place to change them.
