@@ -19,7 +19,7 @@ import zipfile
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook, went_wrong_as_meant
+from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook
 from mywork import item, lab, open_file
 from playwright.sync_api import expect
 
@@ -168,7 +168,10 @@ REACHING = {
     "a window of its own": "() => window.open('SITE').location.href",
     "what dewcode's tabs tell each other": "() => new Promise((yes, no) => { new BroadcastChannel('dewcode-work').onmessage = () => yes('heard'); setTimeout(() => no('nothing'), 1500); })",
 }
+# Refused indexedDB.databases(), Chrome often reports a second refusal, with no
+# reason given, that no code can catch where it is made.
 REACH = """
+self.addEventListener("unhandledrejection", (e) => { if (e.reason === undefined) e.preventDefault(); });
 Promise.all(Object.entries({%s}).map(async ([name, reach]) => {
   try { return "GOT " + name + ": " + await reach(); } catch (e) { return "kept from " + name; }
 })).then((all) => console.log(all.join("\\n")))"""
@@ -186,5 +189,3 @@ def test_code_in_a_page_or_in_javascript_cannot_read_other_work(page, site_url, 
     expect(said).to_contain_text("another address", timeout=10000)
     assert said.inner_text().splitlines() == [f"kept from {name}" for name in REACHING]
     assert page.url.startswith(site_url + "#/n/")
-    if kind == "web":
-        went_wrong_as_meant(page, "undefined")   # a refusal, which has no words of its own
