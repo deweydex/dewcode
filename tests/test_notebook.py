@@ -523,18 +523,23 @@ def test_a_long_line_goes_on_under_its_first_word(page):
     new_notebook(page)
     long = "and so on, " * 20
     cell = add_cell(page, "python", f"if True:\n    # {long}\n    print('{long}')\n# {long}")
-    # Where each row of a line begins, in letters from where the line does.
+    # Where each row of a line begins, in letters from where the line does. A new
+    # row is where the letters go back to the left: how high they stand differs a
+    # little within one, between upright and slanted.
     begins = """(line) => {
-      const letters = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), rows = new Map(), one = new Range();
+      const letters = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), rows = [], one = new Range();
+      let last = Infinity;
       while (letters.nextNode()) {
         for (let at = 0; at < letters.currentNode.length; at++) {
           one.setStart(letters.currentNode, at);
           one.setEnd(letters.currentNode, at + 1);
-          const { top, left, width } = one.getBoundingClientRect();
-          if (width && !rows.has(Math.round(top))) rows.set(Math.round(top), { left, width });
+          const { left, width } = one.getBoundingClientRect();
+          if (!width) continue;
+          if (left < last) rows.push({ left, width });
+          last = left;
         }
       }
-      const [first, ...others] = rows.values();
+      const [first, ...others] = rows;
       return others.map(({ left }) => Math.round((left - first.left) / first.width));
     }"""
     for line, under in ((1, 6), (2, 4), (3, 2)):
