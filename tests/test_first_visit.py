@@ -177,6 +177,22 @@ def test_code_that_goes_wrong_is_not_explained_as_if_it_had_worked(page):
     expect(intro.locator(".output")).to_contain_text("ZeroDivisionError")
 
 
+def test_the_number_stays_the_one_typing_replaces_while_the_page_is_busy(page):
+    page.goto("")
+    code = page.locator("#intro .cm-content")
+    expect(code).to_be_visible()
+    code.evaluate("(code) => { code.focus(); const end = performance.now() + 400; while (performance.now() < end); }")
+    page.wait_for_timeout(100)
+    page.keyboard.type("3")
+    expect(code).to_contain_text("wheels_used = 3")
+    # A click still puts the cursor where it lands.
+    page.locator("#intro .first-run").focus()
+    code.locator(".cm-line").first.click()
+    page.keyboard.press("End")
+    page.keyboard.type("  # first")
+    expect(code.locator(".cm-line").first).to_have_text("import time  # first")
+
+
 @needs_python
 def test_the_number_to_change_is_the_one_typing_replaces(page):
     page.goto("")

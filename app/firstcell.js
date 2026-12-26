@@ -105,6 +105,11 @@ export function firstCell({ onCarryOn }) {
       parent: host, doc, language: "python", label: "Python, a cell to try", matches: false,
       keys: { run: () => go(), runAndNext: () => go(), escape: () => { button.focus(); return true; } },
     });
+    // A browser puts the cursor at the top of what the keyboard comes to, and the
+    // editor puts it back only if it hears of that at once. While Python starts it
+    // may not, and typing would land above the code. So put it back here.
+    const mine = editor;
+    mine.contentDOM.addEventListener("focus", () => mine.focus());
     if (doc === example.code) toChange();
     showStill();
     say("ready");
