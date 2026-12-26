@@ -67,12 +67,12 @@ def test_a_first_visit(page):
     rename_here(page, "My first notebook")
     run(page, shown(page).locator(".cell").first)
     run(page, add_cell(page, "python", "len(name)"))
-    # The next day, dewcode opens at that notebook, with what was typed in it.
+    # The next day, dewcode opens at that notebook, as it was left.
     page.goto("about:blank")
     page.goto("")
     wait_for_notebook(page)
     expect(page.get_by_role("textbox", name="Notebook name")).to_have_value("My first notebook")
-    expect(shown(page).locator(".cell .cm-content").last).to_have_text("len(name)")
+    assert [output(cell).strip() for cell in shown(page).locator(".cell").all()] == ["Hello, Aoife", "5"]
 
 
 @needs_python
@@ -209,5 +209,5 @@ def test_two_computers(page, browser, site_url):
     # Back at the first, where the notebook was left open.
     look(page)
     expect(shown(page).locator(".cell")).to_have_count(2)
-    expect(shown(page).locator(".cell .cm-content").last).to_contain_text("Bob,58")
+    expect(shown(page).locator(".cell .output").last).to_contain_text("Bob,58")
     assert output(run(page, add_cell(page, "python", 'len(open("marks.csv").readlines())'))) == "2"

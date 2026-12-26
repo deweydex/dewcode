@@ -78,7 +78,7 @@ function sizeIn({ width, height } = {}) {
 // Keeps an output, joining a run of print() text into one, as Jupyter does.
 // Gives what is to be drawn: the output without the run and controls it was
 // for, or that a turtle drew it. Batches of a great deal of printing aren't
-// kept: they are on the page, and twice over is too much for an endless loop.
+// kept: a notebook with megabytes in it can take minutes to save.
 export function keepOutput(outputs, { id: _id, widget: _widget, drawing: _drawing, ...o }) {
   if (o.type === "stream" && o.long) return o;
   const last = outputs.at(-1);

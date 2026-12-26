@@ -63,7 +63,8 @@ def test_all_that_a_cell_shows_can_be_on_the_canvas_and_what_is_wrong_stays_with
     with open(download.path(), encoding="utf-8") as file:
         assert json.load(file)["cells"][0]["metadata"]["dewcode"]["output"] == "canvas"
     page.reload()
-    run(page, cell)
+    expect(stub(cell)).to_have_text("Show the output on the Canvas")
+    stub(cell).click()
     expect(there(page)).to_contain_text("A last line")
     expect(stub(cell)).to_have_text("The output is on the Canvas")
 

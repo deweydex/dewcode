@@ -81,6 +81,12 @@ def test_a_drawing_opens_beside_the_code_and_is_kept_under_the_cell(page):
     expect(play(page)).to_have_text("Skip to the end")
     until(page, f"(whole) => ({INK})({RED})[0] < whole", whole)
 
+    # Kept with the notebook, without running anything again.
+    page.wait_for_timeout(800)
+    page.reload()
+    expect(cell.locator(".output img")).to_be_visible()
+    expect(page.locator("#panel")).to_be_hidden()
+
 
 @needs_python
 def test_the_canvas_stays_away_once_put_away_and_comes_back_from_the_reference(page):

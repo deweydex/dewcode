@@ -256,6 +256,8 @@ def test_python_that_cannot_load_is_explained_and_run_tries_again(page, tmp_path
         expect(cell.locator(".output")).to_contain_text("from last week")   # what it showed is not lost
         expect(cell.locator(".cell-count")).to_have_text("[3]")
         expect(page.locator(".stop")).to_be_hidden()
+    page.reload()
+    expect(cell.locator(".output")).to_have_text("from last week")
     # Once it can be reached, Run is all it takes.
     cell.locator(".run-button").click()
     expect(cell.locator(".output")).to_contain_text("Python could not start")
@@ -435,13 +437,13 @@ def test_running_a_shared_notebook_makes_it_your_own(page):
     expect(banner(page)).to_contain_text("This is your own copy now.")
     expect(item(page, "Shared one")).to_have_count(1)
     page.reload()
-    expect(shown(page).locator(".cell .cm-content")).to_contain_text("from a link")
+    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
     # The same link again, as next week: it leads back to the copy.
     page.goto(link)
     expect(banner(page)).to_contain_text("You already have a copy")
     banner(page).get_by_role("link", name="Open my copy").click()
     page.wait_for_url("**/#/n/*")
-    expect(shown(page).locator(".cell .cm-content")).to_contain_text("from a link")
+    expect(shown(page).locator(".cell .output")).to_have_text("from a link")
     expect(item(page, "Shared one")).to_have_count(1)
 
 

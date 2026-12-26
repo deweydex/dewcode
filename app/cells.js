@@ -39,12 +39,6 @@ export function newCell(kind, source = "", extra = {}) {
 export const notRun = () => ({ outputs: [], count: null, ms: null, ok: undefined, stale: false, forgotten: false });
 export const resultOf = ({ outputs, count, ms, ok, stale, forgotten }) => ({ outputs, count, ms, ok, stale, forgotten });
 
-// What is saved of a cell: what was typed. A press of Run brings the rest back.
-export function typed(cell) {
-  const { outputs: _o, count: _c, ms: _m, ok: _k, stale: _s, forgotten: _f, ...rest } = cell;
-  return { ...rest, ...notRun() };
-}
-
 // A text cell's pictures that its words still name, or null if none: a
 // picture whose words were deleted is left behind when the notebook is saved
 // as a file, as Jupyter leaves it.

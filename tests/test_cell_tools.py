@@ -94,7 +94,6 @@ def test_hidden_code_and_output_leave_a_stub_and_survive_a_reload_and_a_copy(pag
     page.get_by_role("button", name="More for this notebook").click()
     page.get_by_role("menuitem", name="Show all hidden code and output").click()
     expect(cell.locator(".cell-editor")).to_be_visible()
-    run(page, cell)
     expect(cell.locator(".output")).to_have_text("shown")
 
     page.goto("/")
