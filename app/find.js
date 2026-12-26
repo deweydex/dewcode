@@ -10,6 +10,7 @@
 //
 // It is built to the combobox pattern: the field keeps focus while the arrow
 // keys move through the results, and each result is read with its folder.
+// Each group lists its best few, with a line under them that shows more.
 // Enter opens a result, or does an action; Shift+Enter shows it in the column
 // without opening it, or shows where an action lives (Show me); Escape closes.
 
@@ -27,6 +28,9 @@ import { OWNERS, available, perform, showMe, wordOf } from "./actions.js";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const KEY = MAC ? "⌘K" : "Ctrl K";
+// How many of each group are listed at first, and how many each "Show more"
+// adds. Only the best answer is given, with no more to show.
+const MORE = 50;
 const LIMIT = { answer: 1, action: 5, notebook: 6, folder: 5, file: 6, heading: 6, example: 8, setting: 4, reference: 5, tour: 4, cell: 8, deleted: 4 };
 const GROUPS = [
   ["answer", "Answer"], ["notebook", "Notebooks"], ["folder", "Folders"], ["file", "Files"], ["heading", "Headings"], ["action", "Do"], ["example", "Examples"],
@@ -111,6 +115,7 @@ export function findView({ column, current, go, examples = [] }) {
   const root = el("div", { class: "find", role: "search" }, opener, el("span", { class: "find-box" }, icon("search"), input, el("kbd", { class: "find-key", "aria-hidden": "true" }, KEY)), list, said);
   let results = [];
   let active = -1;
+  const extra = new Map();   // a group -> how many more of it than usual are listed, until something else is typed
   let moved = false;    // the student chose a result with an arrow
   let data = null;      // what was gathered when the field opened
   let fixed = null;     // the Reference, the Tour and settings: they don't change while the page is open
@@ -220,9 +225,17 @@ export function findView({ column, current, go, examples = [] }) {
       for (const r of fixed.reference) add("reference", r, score(r.words, words, whole));
       for (const t of fixed.tour) add("tour", t, score(t.words, words, whole));
     }
-    const shown = [];
-    for (const [group] of GROUPS) shown.push(...out.filter((r) => r.group === group).sort((a, b) => b.score - a.score).slice(0, LIMIT[group]));
-    return shown;
+    return GROUPS.flatMap(([group]) => firstOf(group, out.filter((r) => r.group === group).sort((a, b) => b.score - a.score)));
+  }
+
+  // A group's best few, or as many as have been asked for, and the line that
+  // shows more. That line is never there for one result: it takes its place.
+  function firstOf(group, all) {
+    const most = LIMIT[group] + (extra.get(group) || 0);
+    const rest = all.length - most;
+    if (group === "answer") return all.slice(0, most);
+    if (rest <= 1) return all;
+    return [...all.slice(0, most), { group, more: rest, label: rest > MORE ? `Show ${MORE} more of ${rest}` : `Show ${rest} more` }];
   }
 
   // A path: what is in the folder it reaches, narrowed by what follows the
@@ -253,7 +266,8 @@ export function findView({ column, current, go, examples = [] }) {
   // keep: the results are drawn again because more was gathered, not because
   // something was typed, so a result an arrow has reached stays chosen.
   function update({ keep = false } = {}) {
-    const same = (a, b) => a.group === b.group && a.label === b.label && a.detail === b.detail && a.id === b.id;
+    if (!keep) extra.clear();
+    const same = (a, b) => (a.more && b.more ? a.group === b.group : a.group === b.group && a.label === b.label && a.detail === b.detail && a.id === b.id);
     const was = keep && moved ? results[active] : null;
     results = input.value.trim() ? find(input.value) : browse();
     // Browsing, nothing is chosen until an arrow chooses it: Enter in an empty field does nothing.
@@ -278,7 +292,7 @@ export function findView({ column, current, go, examples = [] }) {
         list.append(box);
       }
       if (r.group === "none") { box.append(el("p", { class: "find-hint" }, r.label)); return; }
-      const option = el("div", { role: "option", id: `find-${i}`, class: `find-option find-${r.group}${r.action ? " find-action" : ""}`, "aria-selected": String(i === active) },
+      const option = el("div", { role: "option", id: `find-${i}`, class: `find-option find-${r.group}${r.action ? " find-action" : ""}${r.more ? " find-more" : ""}`, "aria-selected": String(i === active) },
         el("span", { class: r.code ? "find-label find-code" : "find-label" }, r.label),
         r.key ? el("kbd", { class: "find-keycap" }, r.key) : null,
         r.detail ? el("span", { class: "find-detail" }, r.detail) : null,
@@ -290,7 +304,7 @@ export function findView({ column, current, go, examples = [] }) {
     if (results.some((r) => r.action)) list.append(el("p", { class: "find-hint find-foot" }, "Enter does it. Shift+Enter shows where it lives, so you can find it there next time."));
     setActive(active);
     open(true);
-    const found = results.filter((r) => r.group !== "none").length;
+    const found = results.reduce((n, r) => n + (r.group === "none" ? 0 : r.more || 1), 0);
     list.setAttribute("role", found ? "listbox" : "group");  // words alone aren't a list to choose from
     if (input.value.trim()) tell(found ? count(found, "result") : "No results");
   }
@@ -330,6 +344,7 @@ export function findView({ column, current, go, examples = [] }) {
   function choose(i, inColumn) {
     const r = results[i];
     if (!r || r.group === "none") return;
+    if (r.more) { showMore(i); return; }
     close({ clear: true });
     if (r.group === "answer" && r.go === "trash") { column.reveal("trash"); return; }
     const action = r.action || r.go;   // an answer can name the action to do
@@ -350,6 +365,15 @@ export function findView({ column, current, go, examples = [] }) {
     else if (r.group === "tour") go("#/tour", (page) => page.goTo({ heading: r.heading }));
     else if (r.group === "setting") withPage((page) => page.openSetting(r.label));
     else if (r.group === "reference") withPage((page) => page.openReference(r.lang, r.entry, r.section), () => { location.hash = "#/reference"; });
+  }
+
+  // More of a group, where its line was; the first of them is now chosen.
+  function showMore(i) {
+    const { group } = results[i];
+    extra.set(group, (extra.get(group) || 0) + MORE);
+    update({ keep: true });
+    moved = true;
+    setActive(i);
   }
 
   // Settings and the Reference open in a notebook's panel; on a page with

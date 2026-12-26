@@ -330,6 +330,7 @@ button, .button { white-space: nowrap; }
 .find-code { font-family: var(--font-code); font-size: 0.85em; }
 .find-detail { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--pencil); }
 .find-path .find-label, .find-folder .find-label, .find-file .find-label { font-family: var(--font-code); font-size: 0.85em; }
+.find-results .find-more .find-label { font-family: inherit; font-size: 0.85rem; color: var(--accent); }
 .find-answer { align-items: flex-start; }
 .find-answer .find-label { white-space: normal; }
 .find-answer .find-detail { color: var(--accent); font-weight: 700; }
