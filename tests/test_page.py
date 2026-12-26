@@ -223,8 +223,8 @@ def test_the_page_is_set_in_characters(page):
         page.wait_for_selector(".cell-prose p")
         page.evaluate("document.fonts.ready")
         m = page.evaluate(MEASURE)
-        assert 79.5 < m["columns"] < 84, (size, m)    # at least 80 characters of code
-        assert 64 < m["prose"] < 76, (size, m)         # about 70 of writing
+        assert 75.5 < m["columns"] < 80, (size, m)    # at least 76 characters of code
+        assert 60 < m["prose"] < 72, (size, m)         # about 66 of writing
         assert m["runUnder"], (size, m)
 
 

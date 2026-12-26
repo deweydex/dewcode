@@ -44,12 +44,13 @@ const post = (msg, transfer) => self.postMessage(msg, transfer || []);
 const status = (text, state = "busy") => post({ type: "status", text, state });
 
 // print() output reaches the page as it is written, not when the cell ends.
+let printed = null;   // app/printer.js, at init
+
 function streamWriter(name) {
   const decoder = new TextDecoder();
   return {
     write(bytes) {
-      const text = decoder.decode(bytes, { stream: true });
-      if (text) post({ type: "stream", id: currentId, name, text });
+      printed.print(name, decoder.decode(bytes, { stream: true }));
       return bytes.length;
     },
   };
@@ -148,6 +149,7 @@ function step(s) {
 }
 
 function finished(msg, ok, started) {
+  printed.flush();
   const vars = JSON.parse(runtime.variables());
   const { changes: changed, transfer } = changes();
   status("Python is ready", "ready");
@@ -199,6 +201,7 @@ function stopped() {
 function readInput(prompt) {
   if (!shared) return undefined;  // Python's None, which null isn't
   Atomics.store(shared.numbers, ANSWERED, 0);
+  printed.flush();
   post({ type: "input", id: currentId, prompt });
   let stop = false;
   until(() => (stop = stopped()) || Atomics.load(shared.numbers, ANSWERED) > 0);
@@ -208,7 +211,7 @@ function readInput(prompt) {
 const text = (bytes, length) => new TextDecoder().decode(bytes.slice(0, length));   // a copy: it won't read shared memory
 
 // Wait this many ms, for time.sleep(). Gives whether Stop was pressed.
-const sleep = (ms) => until(stopped, ms);
+const sleep = (ms) => { printed.flush(); return until(stopped, ms); };
 
 // What the page has told since the last time, waiting up to this many ms for
 // something: JSON for each, a line apart. "\x03" for Stop.
@@ -243,6 +246,7 @@ function width(words, font) {
 // Code is about to run: what was told to the code before it isn't for this.
 function begin(id) {
   currentId = id;
+  printed.begin();
   if (shared) Atomics.store(shared.numbers, TAKEN, Atomics.load(shared.numbers, TOLD));
 }
 
@@ -261,12 +265,16 @@ function stoppable(on) {
 }
 
 function emit(kind, json) {
+  printed.flush();
+  if (kind === "display") printed.shows();
   post({ type: kind, id: currentId, ...JSON.parse(json) });
 }
 
 const handlers = {
   async init(msg) {
     status("Starting Python…");
+    const { printer } = await import("../app/printer.js");
+    printed = printer((o) => post({ ...o, id: currentId }));
     importScripts(msg.indexURL + "pyodide.js");
     pyodide = await loadPyodide({ indexURL: msg.indexURL });
     if (msg.sharedBuffer) {

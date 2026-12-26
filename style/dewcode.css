@@ -58,12 +58,14 @@
   --font-code: "Atkinson Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
   --text-size: 19px;
   /* The page is set in characters. A line of code holds --columns of them
-     (80 unless a reader chooses otherwise); a paragraph of prose holds seven
-     eighths as many, about 70, the comfortable measure for reading. Code is
+     (76 unless a reader chooses otherwise: at 1920 pixels the cells then keep
+     still as the column and a panel open, with room to spare for a window that
+     isn't quite full size); a paragraph of prose holds seven
+     eighths as many, about 66, the comfortable measure for reading. Code is
      set at a share of the text size, so enlarging the text gives the same
      lines, larger. A small laptop, 1366 pixels wide, has room for about 58
      with the column and the panel both open. */
-  --columns: 80;
+  --columns: 76;
   --code-scale: 0.85;
   --code-size: calc(var(--text-size) * var(--code-scale));
   --mono-advance: 0.632;     /* Atkinson Hyperlegible Mono: one column, in em */
@@ -82,7 +84,7 @@
   color-scheme: light;
 }
 /* Some browsers place letters on whole pixels, so a column of code is its
-   width rounded up; the measure allows for that, so 80 characters still fit. */
+   width rounded up; the measure allows for that, so they all still fit. */
 @supports (width: round(up, 1.5px, 1px)) {
   :root { --measure: calc(var(--columns) * round(up, var(--mono-advance) * var(--code-size), 1px) + 1.5rem + 4px + var(--numbers)); }
 }
@@ -634,7 +636,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .math[data-display] { display: block; overflow-x: auto; overflow-y: hidden; }
 .math[data-display] .katex-display { margin: 0.6em 0; }
 .missing-picture { display: inline-block; padding: 0.3em 0.6em; border: 1px dashed var(--rule); border-radius: 4px; color: var(--pencil); font-size: 0.9em; }
-/* Prose keeps to its own measure, about 70 characters; headings, tables,
+/* Prose keeps to its own measure, about 66 characters; headings, tables,
    pictures and code run the full width of the cell. */
 .cell-prose p, .cell-prose li, .cell-prose blockquote, .cell-prose dd { max-width: var(--prose); }
 
@@ -676,6 +678,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 /* Output */
 .output { padding: 0.45rem 0.1rem 0.2rem; font-size: 0.92rem; overflow-x: auto; }
 .output:empty { display: none; }
+/* Code that shows a great deal (app/printer.js) does so in a box of its own, or
+   the next cell would be thousands of lines down and the newest out of sight. */
+:is(.output, .widget-output):has(> .after-long):has(> :not(.note, .error)) { max-height: 24rem; overflow-y: auto; border: 1px solid var(--rule); border-radius: var(--radius); padding: 0 0.75rem; }
+.after-long:not(:last-child) { position: sticky; top: 0; z-index: 1; background: var(--paper); padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+.output [data-long] { content-visibility: auto; contain-intrinsic-size: auto calc(var(--lines) * var(--code-size) * var(--code-line)); }
 .output pre, .output .stream { font-family: var(--font-code); font-size: var(--code-size); margin: 0; white-space: pre-wrap; word-break: break-word; line-height: var(--code-line); }
 .output .result { font-family: var(--font-code); font-size: var(--code-size); white-space: pre-wrap; }
 .output .error {
@@ -1392,7 +1399,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-fold { position: absolute; top: 0.5rem; right: 0.6rem; padding: 0.4em; z-index: 1; }
 
 /* Where to go: one line of links. */
-.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.5rem; }
+.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; }
 .ways :is(a, .link-button) { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1rem; text-decoration: none; }
 .ways :is(a, .link-button):hover { text-decoration: underline; }
 .intro-back { padding-block: 0.8rem; }
