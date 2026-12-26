@@ -167,6 +167,7 @@ def test_what_happened_is_explained_only_for_the_run_that_happened(page):
 def test_code_that_goes_wrong_is_not_explained_as_if_it_had_worked(page):
     page.goto("")
     intro = page.locator("#intro")
+    expect(intro).to_be_visible()
     intro.locator(".cm-content").focus()
     page.keyboard.press("ArrowRight")   # past the number, which stays
     page.keyboard.type("\n1 / 0")
@@ -197,6 +198,7 @@ def test_the_number_stays_the_one_typing_replaces_while_the_page_is_busy(page):
 def test_the_number_to_change_is_the_one_typing_replaces(page):
     page.goto("")
     code = page.locator("#intro .cm-content")
+    expect(code).to_be_visible()   # the welcome page opens once My work is found to be empty
     code.focus()
     page.keyboard.type("3")
     expect(code).to_contain_text("wheels_used = 3")
