@@ -14,7 +14,8 @@ import { el } from "./ui.js";
 // one that can't be used and one that was turned down give way to the last.
 export function titleBlock({ name, label, whereTip, viewsLabel = null, problemWith, rename }) {
   const where = el("code", { "data-tip": whereTip });
-  const input = el("input", { class: "nb-name", value: name, "aria-label": label, spellcheck: "false" });
+  // A long name goes on to a second line, so this is a box of lines; a name has no line breaks in it.
+  const input = el("textarea", { class: "nb-name", rows: "1", "aria-label": label, spellcheck: "false" }, name);
   const note = el("p", { class: "name-note", role: "alert", hidden: "" });
   const saved = el("p", { class: "saved-note", "aria-live": "polite" });
   const views = viewsLabel && el("div", { class: "segmented view-switch", role: "group", "aria-label": viewsLabel });
@@ -25,10 +26,13 @@ export function titleBlock({ name, label, whereTip, viewsLabel = null, problemWi
     note.textContent = problem || "";
     if (problem) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
   }
-  input.addEventListener("input", () => { sayProblem(problemWith(typed())); title.onName(input.value); });
+  input.addEventListener("input", () => {
+    if (/[\r\n]/.test(input.value)) input.value = input.value.replace(/\s*[\r\n]+\s*/g, " ");
+    sayProblem(problemWith(typed())); title.onName(input.value);
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") show(name);
-    if (e.key === "Enter" || e.key === "Escape") input.blur();
+    if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); input.blur(); }
   });
   input.addEventListener("blur", async () => {
     const wanted = typed();

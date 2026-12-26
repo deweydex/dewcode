@@ -202,6 +202,25 @@ function reports(line) {
   new ResizeObserver(() => send({ kind: "size", h: document.documentElement.scrollHeight })).observe(document.documentElement);
 }
 
+// The page's line to dewcode, for stuck.js. What a page says with
+// window.postMessage waits until its script is done; what goes down this line
+// arrives at once.
+function linkUp() {
+  const { port1: line, port2 } = new MessageChannel();
+  parent.postMessage({ dcweb: 1, kind: "line" }, "*", [port2]);
+  line.onmessage = () => line.postMessage("here");
+  for (const name of ["alert", "confirm", "prompt", "print"]) {
+    const wait = window[name];
+    window[name] = (...given) => { line.postMessage("asking"); try { return wait.apply(window, given); } finally { line.postMessage("asked"); } };
+  }
+  addEventListener("load", () => setTimeout(() => line.postMessage("ready")));
+  // The line itself goes by window.postMessage, so it has to be on its way
+  // before a script of the student's can hold the page up. The browser stops
+  // reading the page to fetch this empty script, and the line goes meanwhile.
+  document.write(`<script src="${URL.createObjectURL(new Blob([""], { type: "text/javascript" }))}"></${"script"}>`);
+}
+const LINK = `<script>(${linkUp})();</script>`;
+
 // page: the cell with its files filled in. In a tab of its own the page has
 // its title, and keeps its own height.
 export function framePage(page, title = "") {
@@ -211,7 +230,7 @@ export function framePage(page, title = "") {
   // filling in the number adds no lines.
   const mark = (name) => `\u0000DEWCODE-${name}\u0000`;
   const drawn = assemble(page.source || "", {
-    first: `<script>(${reports})(${mark("LINE")});\n${gives}</script>`,
+    first: `${LINK}<script>(${reports})(${mark("LINE")});\n${gives}</script>`,
     head: `<style>${inStyle(page.css || "")}</style>`,
     foot: js === null ? "" : `<script>${mark("JS")}</script>`, title,
   });

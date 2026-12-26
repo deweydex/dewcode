@@ -9,6 +9,7 @@ import { pathIn } from "./addresses.js";
 import { pageZip } from "./downloads.js";
 import { joinPlans } from "./tree.js";
 import * as work from "./work.js";
+import { stuckWords, watchPage } from "./stuck.js";
 import { ask, download, el, slug, toast } from "./ui.js";
 
 // A link pressed in the page. A cell is one page, so there is nowhere to go.
@@ -37,10 +38,19 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
 #said:empty{display:none}#said button{display:none}#said p{margin:.5rem 0}</style>`);
   doc.close();
   doc.title = title;
-  const frame = el("iframe", { sandbox: "allow-scripts allow-modals allow-forms", title });
-  frame.srcdoc = framePage(page, title);
+  let frame = null;
   const said = el("div", { id: "said", role: "status" }, ...leftOut(page, here()));
-  doc.body.append(frame, said);
+  doc.body.append(said);
+  function show() {
+    frame = el("iframe", { sandbox: "allow-scripts allow-modals allow-forms", title });
+    frame.srcdoc = framePage(page, title);
+    said.before(frame);
+    watchPage(frame, { redraw: show, stopped(alone) {
+      const { text, hint } = stuckWords(alone, true);
+      said.append(el("p", {}, text), el("p", {}, `${hint} Then open the page again.`));
+    } });
+  }
+  show();
   tab.addEventListener("message", (e) => {
     if (e.source !== frame.contentWindow || e.data?.dcweb !== 1) return;
     if (e.data.kind === "missing") sayMissing(said, e.data.path, page, here());

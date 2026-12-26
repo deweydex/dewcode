@@ -543,3 +543,25 @@ def test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_emp
     expect(cells).to_have_count(3)  # at the end, after a cell with code, a new one follows
     page.keyboard.press("Shift+Enter")
     expect(cells).to_have_count(3)  # but not after an empty one
+
+
+@needs_python
+def test_code_left_running_in_another_notebook_is_named_and_can_be_stopped(page):
+    new_notebook(page)
+    rename_here(page, "Counting")
+    loop = add_cell(page, "python", "print('begun')\nwhile True:\n    pass")
+    loop.locator(".run-button").click()
+    expect(loop.locator(".output")).to_contain_text("begun", timeout=PYTHON_START)
+    notice = page.locator(".toast", has_text="Counting is still running.")
+    page.goto("#/about")
+    expect(notice).to_be_visible()
+    # Back in the notebook, its own Stop is there instead.
+    page.get_by_role("link", name="Back to my notebook").click()
+    expect(notice).to_have_count(0)
+    new_notebook(page)
+    notice.get_by_role("button", name="Stop").click()
+    expect(notice).to_have_count(0)
+    tree(page).get_by_role("link", name="Counting").click()
+    expect(loop.locator(".output .error")).to_contain_text("Stopped")
+    expect(page.get_by_role("button", name="Run all")).to_be_visible()
+    assert page.errors == []
