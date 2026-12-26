@@ -546,6 +546,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   background: none; border: 1px dashed var(--rule-strong); border-radius: var(--radius); padding: 0.35rem 0.7rem; margin: 0.2rem 0;
 }
 .hidden-stub:hover { color: var(--ink); border-color: var(--accent); }
+/* One line, too, where what the cell shows is on the canvas. */
+.canvas-stub:not([hidden]) { display: flex; align-items: center; gap: 0.45em; }
 
 /* Under each cell that runs: Run, with ▾ for the cells above and below,
    then what it says about the cell, and Clear at the far end. */
@@ -691,6 +693,12 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .output .error .missing-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.45rem; }
 .output .error .missing button { font-size: 0.85rem; padding: 0.2em 0.6em; border: 1px solid var(--rule-strong); }
 .output img { max-width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; }
+.output .picture-show {
+  display: inline-flex; align-items: center; gap: 0.4em; margin: 0.35rem 0 0.2rem; padding: 0.2em 0.55em;
+  font-size: 0.85rem; color: var(--ink); background: none; border: 1px solid var(--rule-strong); border-radius: var(--radius);
+}
+.output .picture-show:hover { border-color: var(--accent); color: var(--accent); }
+.output .picture-show.shown { color: var(--accent); background: var(--accent-wash); border-color: transparent; }
 .output .note { color: var(--pencil); font-size: 0.85rem; font-family: var(--font-body); }
 .output .old-modules { color: var(--ink); }
 .output .old-modules code { font-family: var(--font-code); }
@@ -901,7 +909,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .picture-show, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -991,11 +999,29 @@ main:focus { outline: none; }
 .canvas-foot { display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.4rem 0.7rem; border-top: 1px solid var(--rule); font-size: 0.88rem; }
 .canvas-foot button { font-size: inherit; }
 .canvas-button { display: inline-flex; align-items: center; gap: 0.4em; }
+.canvas-from { gap: 0; white-space: pre; }
 .canvas-says { color: var(--pencil); line-height: 1.2; }   /* two lines of it fit the foot */
 .canvas-tools { display: flex; align-items: center; margin-left: auto; }
 .canvas-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; min-height: 2rem; padding: 0.2em 0.4em; }
 .canvas-tools button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
-.canvas-button[hidden] { display: none; }
+.canvas-button[hidden], .canvas-tools button[hidden] { display: none; }
+/* On a narrow canvas there is a lot under a drawing, and a cell's number is
+ * enough to say which it is. */
+.canvas-pane { container-type: inline-size; }
+@container (max-width: 30rem) {
+  .canvas-foot { flex-wrap: wrap; column-gap: 0.35rem; padding-inline: 0.5rem; }
+  .canvas-pane.drawn .canvas-from-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .canvas-tools button { min-width: 1.8rem; padding-inline: 0.25em; }
+}
+/* What a cell shows, where that is here: all the room there is, and what is
+ * longer scrolls. Under a drawing, no more than it needs. */
+.canvas-pane .canvas-output { flex: 1; min-height: 0; margin: 0; padding: 0.8rem 1rem; overflow: auto; }
+.canvas-pane.drawn .canvas-output { flex: none; max-height: 40%; border-top: 1px solid var(--rule); padding-block: 0.5rem; }
+.canvas-output:focus-visible { outline-offset: -3px; }
+.canvas-output img[width] { width: min(100%, 50rem); }   /* a chart has dots enough to be larger here */
+.canvas-output .picture + *, .canvas-output * + .picture { margin-top: 0.6rem; }
+.canvas-output .picture-show, .canvas-pane.drawn .canvas-output .of-drawing { display: none; }
+.canvas-pane:not(.drawn) :is(.canvas-button, .canvas-says, .canvas-tools) { display: none; }
 .canvas-empty { padding: 0.9rem 1rem; max-width: 30rem; }
 .canvas-empty p { margin: 0 0 0.8rem; }
 .canvas-empty .ref-code { border-radius: var(--radius); }
@@ -1373,17 +1399,26 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .intro-first { padding-block: 1.8rem 1.1rem; }
 .intro-title { font-size: 2.3rem; line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; margin: 0 0 1.1rem; }
 .intro-title:focus { outline: none; }
-.first-cell { display: grid; grid-template: "code output" 1fr "foot foot" auto / minmax(0, 1fr) 18.5rem; gap: 0.9rem 1.6rem; }
+/* The code and the picture are as high as each other whatever is chosen, and
+   Run stays in sight on a short screen: longer code scrolls. */
+.first-cell { display: grid; grid-template: "choices choices" auto "code output" clamp(13rem, 100vh - 25rem, 20.7rem) "foot foot" auto / minmax(0, 1fr) clamp(15rem, 32cqw, 21rem); gap: 0.9rem 1.6rem; }
+.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.5em; }
+.first-choices button { padding: 0.25em 0.5em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
+.first-choices button:hover { background: var(--accent-wash); }
+.first-choices button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
 .first-code { grid-area: code; border-left: 4px solid var(--k-python); border-radius: var(--radius); }
-.first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; min-height: calc(12 * var(--code-line) * var(--code-size) + 1rem); }
+.first-code .cell-editor { background: var(--paper); border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; height: 100%; overflow: auto; }
 /* The line to change is marked, until the cursor goes to another. */
 .first-cell[data-state="ready"] .first-code .cm-activeLine { background: color-mix(in srgb, var(--mark) 24%, transparent) !important; }
 .first-foot { grid-area: foot; display: flex; align-items: center; gap: 1rem; }
 .first-run { min-width: 6rem; padding: 0.6em 1.1em; justify-content: center; font-size: 1rem; }
 .first-words { margin: 0; line-height: 1.4; }
 .first-foot .link-button { margin-left: auto; text-align: right; text-decoration: none; }
-.first-output { grid-area: output; display: grid; align-content: center; max-height: 24rem; margin: 0; overflow: auto; }
-.first-output img { background: none; }
+.first-output { grid-area: output; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: auto; }
+.first-output .canvas-around { flex: 1; min-height: 12rem; border-radius: var(--radius); overflow: hidden; }
+.first-output .canvas-around canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; touch-action: none; }
+.first-output img { background: none; border-radius: var(--radius); }
+.first-output .first-still { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .intro-first .ways { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--rule-strong); }
 /* The way down to the Tour, when the Tour is the page below. The arrow moves
    for under five seconds and then rests, and moves again under the mouse. */
@@ -1397,8 +1432,7 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 /* The intro's own width, which the column takes from. */
 @container (max-width: 46rem) {
   .intro-inner { padding-left: 1.25rem; }
-  .first-cell { grid-template: "code" auto "foot" auto "output" auto / minmax(0, 1fr); }
-  .first-output { min-height: 0; justify-content: center; }
+  .first-cell { grid-template: "choices" auto "code" 17rem "foot" auto "output" 21rem / minmax(0, 1fr); }
 }
 
 /* ---------- Under a notebook with nothing in it: examples to start from ---------- */

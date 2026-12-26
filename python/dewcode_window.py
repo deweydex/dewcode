@@ -57,6 +57,10 @@ class Page:
         self.wait(ms)
         return []
 
+    def unseen(self) -> bool:
+        """Whether what is drawn is for somewhere that shows only how it ends."""
+        return False
+
     def in_a_hurry(self) -> bool:
         """Whether nobody is watching the turtle walk, or the reader has skipped ahead."""
         return False
@@ -326,6 +330,7 @@ class Canvas(Widget):
         self.sent = 0.0          # when it was last sent anything
         self.started = None      # when it was first,
         self.skipped = 0.0       # and how much waiting there would have been since, if nobody had been in a hurry
+        self.whole = {}          # the items as they were then
         self.pictured = ""       # the picture of it under the code, as dewcode_canvas last made it
         self.options["bg"] = "white"
         self.root.forget()
@@ -506,6 +511,7 @@ class Canvas(Widget):
         if self.fresh:
             frame["new"] = True
         self.fresh, self.changed, self.gone, self.said, self.sent = False, {}, [], about, now
+        self.whole = dict(self.items)
         page.send(frame)
 
     update_idletasks = show

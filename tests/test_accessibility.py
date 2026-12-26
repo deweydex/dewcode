@@ -174,6 +174,14 @@ def a_notebook(page):
     yield "a turtle that listens for keys"
     page.keyboard.press("q")
     expect(page.locator(".canvas-says")).to_have_text("")
+    chart = run(page, add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint('A chart')"))
+    chart.locator(".picture-show").click()
+    expect(chart.locator(".picture-show")).to_have_text("On the Canvas")
+    yield "a chart on the canvas, and under its cell"
+    chart.get_by_role("button", name="More for this cell").click()
+    page.get_by_role("menuitem", name="Show output on the Canvas").click()
+    expect(chart.locator(".canvas-stub")).to_have_text("The output is on the Canvas")
+    yield "all that a cell shows on the canvas"
     add_files(page, [{"name": "ages.py", "mimeType": "text/x-python", "buffer": b"print(ages)"}])
     page.get_by_role("tree").get_by_text("ages.py").click()
     page.locator(".file-cell .run-button").click()

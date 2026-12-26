@@ -134,6 +134,7 @@ export function askIn(output, prompt, answered) {
   field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
   output.append(row);
   field.focus();
+  return field;
 }
 
 // Where notices are put. It is on the page from the start, since a screen
