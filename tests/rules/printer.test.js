@@ -24,6 +24,6 @@ test("a great deal is all passed on, in fewer pieces, with one note", () => {
   flush();
   const streams = said.filter((o) => o.type === "stream");
   assert.equal(streams.map((o) => o.text).join(""), all);
-  assert.ok(streams.length < 15_000);
+  assert.ok(streams.length < 2_000);
   assert.equal(said.filter((o) => o.type === "note").length, 1);
 });

@@ -50,7 +50,7 @@ function batchOf(text, name) {
 // always. It stays at its foot, where the newest is, unless the reader has
 // scrolled up.
 function follows(container, o) {
-  if (!container.querySelector(":scope > :is(.after-long, [data-long])")) return !!o.long;
+  if (!container.lastElementChild?.matches(".after-long, [data-long]")) return !!o.long;
   return container.scrollTop + container.clientHeight >= container.scrollHeight - 20;
 }
 
