@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from conftest import needs_python
 from helpers import (
     PYTHON_START,
@@ -193,6 +194,40 @@ def test_a_running_cell_prints_asks_and_stops(page):
         expect(loop.locator(".cell-count")).not_to_have_text("", timeout=15_000)
     # Python still has its names.
     assert "still here" in output(run(page, add_cell(page, "python", "kept")))
+
+
+@needs_python
+@pytest.mark.parametrize(("kind", "code"), [
+    ("python", "n = 0\nwhile True:\n    n += 1\n    print('line', n)"),
+    ("python", "import sys\nwhile True:\n    print()\n    print('oh', file=sys.stderr)"),
+    ("javascript", "let n = 0;\nwhile (true) console.log('line', ++n);"),
+])
+def test_a_loop_that_prints_for_ever_can_be_stopped(page, kind, code):
+    new_notebook(page)
+    cell = add_cell(page, kind, code)
+    cell.locator(".run-button").click()
+    said = cell.locator(".output .note")
+    expect(said).to_contain_text("If it isn't meant to go on, press Stop.", timeout=30_000)
+    page.get_by_role("button", name="Stop").click(timeout=3_000)
+    expect(cell.locator(".output .error")).to_contain_text("Stopped", timeout=5_000)
+    assert len(output(cell)) < 150_000
+
+
+@needs_python
+def test_a_great_deal_of_printing_keeps_its_beginning_and_its_end(page):
+    new_notebook(page)
+    cell = run(page, add_cell(page, "python", "for n in range(40_000): print('line', n)\nprint('done')\n1 / 0"))
+    first, last = cell.locator(".output .stream").all_inner_texts()
+    assert first.startswith("line 0\nline 1\n")
+    lines = last.splitlines()
+    assert lines[-2:] == ["line 39999", "done"]
+    assert all(line.startswith("line ") for line in lines[:-1])   # begins with a whole one
+    expect(cell.locator(".output > *").last).to_contain_text("ZeroDivisionError")
+    # The next run has all of its own, and one value has its limit too.
+    set_code(page, cell.locator(".cm-content"), "print('few')\nlist(range(100_000))")
+    run(page, cell)
+    expect(cell.locator(".output .stream")).to_have_text("few\n")
+    expect(cell.locator(".output .result")).to_contain_text("… and 588,890 more characters")
 
 
 @needs_python

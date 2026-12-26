@@ -7,6 +7,8 @@ import { INTERACT } from "./formats.js";
 import { renderMarkdown, typeset, latexAsMarkdown } from "./markdown.js";
 import { sanitize } from "./sanitize.js";
 
+const LONG = 100_000;   // characters of one value, about thirty pages
+
 // Adds one more output to what a container shows. controls(o) draws those
 // interact() asks for, and under(o) gives what follows an error's own words.
 export function appendOutput(container, o, { controls = null, under = () => [] } = {}) {
@@ -39,8 +41,11 @@ export function renderDisplay(data, { prose = "cell-prose", still = false } = {}
 
 // Keeps an output, joining a run of print() text into one, as Jupyter does.
 // Gives what is to be drawn: the output without the run and controls it was
-// for, or that a turtle drew it.
+// for, or that a turtle drew it, and without most of a value too long to read:
+// it would be saved with the notebook at every change.
 export function keepOutput(outputs, { id: _id, widget: _widget, drawing: _drawing, ...o }) {
+  const words = o.type === "display" && o.data?.["text/plain"];
+  if (words?.length > LONG) o = { ...o, data: { ...o.data, "text/plain": `${words.slice(0, LONG)}… and ${(words.length - LONG).toLocaleString("en")} more characters` } };
   const last = outputs.at(-1);
   if (o.type === "stream" && last?.type === "stream" && last.name === o.name) last.text += o.text;
   else outputs.push(o);

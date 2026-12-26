@@ -231,6 +231,31 @@ one = {"a": 1}
     ]
 
 
+def test_a_name_of_the_student_s_own_is_listed_even_if_it_is_db(py):
+    assert json.loads(runtime.variables()) == []
+    py.run("db = 5")
+    assert json.loads(runtime.variables()) == [{"name": "db", "type": "int", "value": "5"}]
+
+
+def test_a_large_value_is_counted_and_not_spelt_out_after_every_run(py):
+    py.run("""
+class Slow:
+    asked = 0
+    def __repr__(self):
+        Slow.asked += 1
+        return "slow"
+many = [Slow()] * 1_000_000
+words = {n: n for n in range(1_000_000)}
+text = "x" * 1_000_000
+""")
+    said = {v["name"]: v["value"] for v in json.loads(runtime.variables())}
+    assert said["many"].startswith("1000000 items: [slow, slow, ")
+    assert said["words"].startswith("1000000 items: {0: 0, 1: 1, ")
+    assert said["text"] == "'" + "x" * 76 + "…"
+    py.run("Slow.asked")
+    assert int(py.shown[-1]["text/plain"]) <= 100
+
+
 def test_input_gives_the_code_what_was_typed(py):
     py.typed = ["Ada"]
     py.run("name = input('Name? ')\nname")

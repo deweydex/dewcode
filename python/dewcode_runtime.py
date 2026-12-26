@@ -21,6 +21,7 @@ import html
 import importlib
 import importlib.util
 import io
+import itertools
 import json
 import linecache
 import operator
@@ -612,7 +613,7 @@ def variables() -> str:
     """The student's names, for the list in the panel, as JSON."""
     rows = []
     for name, value in list(user_ns.items()):
-        if name.startswith("_") or name in ("db",) or isinstance(value, types.ModuleType):
+        if name.startswith("_") or value is db or isinstance(value, types.ModuleType):
             continue
         if callable(value) and getattr(value, "__module__", None) == "turtle":
             continue   # from turtle import * brings a hundred of them
@@ -623,6 +624,19 @@ def variables() -> str:
 
 def _count(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _beginning(value):
+    """Enough of it to show in a line. All of a list of a million would be
+    spelt out after every run."""
+    if len(value) <= 100:
+        return value
+    if isinstance(value, dict):
+        return dict(itertools.islice(value.items(), 100))
+    if isinstance(value, (str, bytes, bytearray)):
+        return value[:100]
+    make = tuple if isinstance(value, tuple) else set if isinstance(value, (set, frozenset)) else list
+    return make(itertools.islice(value, 100))
 
 
 def _summary(value) -> str:
@@ -639,11 +653,11 @@ def _summary(value) -> str:
             x, y = value.position()
             return f"at ({x:.0f}, {y:.0f}), facing {value.heading():.0f}"
         if isinstance(value, (list, tuple, set, frozenset, dict)):
-            text = repr(value)
+            text = repr(_beginning(value))
             return f"{_count(len(value), 'item')}: " + (text if len(text) <= 60 else text[:57] + "…")
         if callable(value):
             return "function" if isinstance(value, types.FunctionType) else kind
-        text = repr(value)
+        text = repr(_beginning(value) if isinstance(value, (str, bytes, bytearray)) else value)
         return text if len(text) <= 80 else text[:77] + "…"
     except Exception:
         return kind
