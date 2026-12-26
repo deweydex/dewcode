@@ -10,7 +10,7 @@ window, or stand in for OneDrive.
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, rename_here, run, set_code, shown, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, output, rename_here, run, set_code, shown, wait_for_notebook
 from mywork import item, named_notebook, new_folder, open_row, row_menu
 from playwright.sync_api import expect
 from realfolder import STAND_IN, files, ipynb, keep_in_folder, look, saved, start, wait_files, wait_text, window, write
@@ -54,11 +54,10 @@ def test_the_guide_the_copy_and_every_change_after_it(folder):
     row_menu(page, "Week 3", "Delete")
     wait_files(page)
     # Nothing is left, so the Tour shows: no notebook is made to fill the gap.
-    expect(page.locator(".nb-name:visible")).to_have_value("Tour")
+    expect(name_here(page)).to_have_value("Tour")
     assert files(page) == []
     page.get_by_role("button", name="Undo").click()
     wait_files(page, "Week 3/", "Week 3/What is 2-.ipynb")
-    assert page.errors == []
 
 
 def test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced(folder):
@@ -94,7 +93,6 @@ def test_a_folder_with_work_in_it_comes_in_and_nothing_is_replaced(folder):
     look(page)
     page.wait_for_timeout(500)
     expect(item(page, "Week 3")).to_have_count(0)
-    assert page.errors == []
 
 
 def test_a_folder_that_holds_other_things_loses_none_of_them(folder):
@@ -174,7 +172,6 @@ def test_a_file_open_elsewhere_is_written_deleted_or_moved_once_it_is_closed(fol
     look(page)
     wait_files(page, "Lab.ipynb", "Week 03/", "Week 03/data.csv", "Week 03/essay.docx")
     expect(line).to_have_text("In your dewcode folder")
-    assert page.errors == []
 
 
 @needs_python
@@ -192,7 +189,6 @@ def test_code_reads_and_writes_the_folder(folder):
     reader = add_cell(page, "python", "print(open('data/marks.csv').read())")
     run(page, reader)
     assert "changed outside" in output(reader)
-    assert page.errors == []
 
 
 def test_a_change_in_the_folder_shows_here(folder):
@@ -225,7 +221,6 @@ def test_a_change_in_the_folder_shows_here(folder):
     open_row(page, "Recently deleted")
     page.get_by_role("button", name="Put back data.csv").click()
     wait_files(page, "Week 4/", "Week 4/Lab one.ipynb", "Week 4/data.csv")
-    assert page.errors == []
 
 
 def test_out_of_reach_the_work_goes_on_and_both_changes_are_kept(folder):
@@ -249,7 +244,6 @@ def test_out_of_reach_the_work_goes_on_and_both_changes_are_kept(folder):
     wait_text(page, "Lab (other copy).ipynb", "'there'")
     expect(page.locator(".toast")).to_contain_text("Both are kept: Lab.ipynb is the one from here")
     saved(page)
-    assert page.errors == []
 
 
 def test_changing_and_stopping_leave_the_files_alone(folder):
@@ -270,7 +264,6 @@ def test_changing_and_stopping_leave_the_files_alone(folder):
     page.wait_for_timeout(700)
     assert files(page, "second") == ["Lab.ipynb"]
     expect(item(page, "Lab")).to_be_visible()
-    assert page.errors == []
 
 
 def test_two_tabs_share_the_folder(folder):
@@ -291,7 +284,6 @@ def test_two_tabs_share_the_folder(folder):
     look(page)
     page.wait_for_timeout(800)
     assert files(page) == ["Lab.ipynb", "Second.ipynb", "Week 1/"]
-    assert page.errors == []
 
 
 def test_a_first_save_offers_a_folder_once(folder):

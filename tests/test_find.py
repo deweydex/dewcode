@@ -4,7 +4,7 @@ and lines, settings, the Reference, the Tour and Recently deleted."""
 
 import re
 
-from helpers import add_cell, panel, shown
+from helpers import add_cell, name_here, panel, shown
 from mywork import find, item, lab_beside_week_2, named_notebook, option, row_menu
 from playwright.sync_api import expect
 
@@ -16,7 +16,7 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     results = find(page, "start")
     expect(option(results, "Start").locator(".find-detail")).to_have_text("My work")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name:visible")).to_have_value("Start")
+    expect(name_here(page)).to_have_value("Start")
     # A file comes with its folder; Enter opens it.
     results = find(page, "marks")
     file = option(results, "marks.csv")
@@ -30,7 +30,7 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     line = option(results, "total = 42")
     expect(line.locator(".find-detail")).to_have_text("Lab, cell 1")
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     editor = shown(page).locator(".cell").first.locator(".cm-content")
     expect(editor).to_be_focused()
     assert page.evaluate("getSelection().toString()") == "total = 42"
@@ -41,7 +41,6 @@ def test_find_reaches_files_notebooks_and_lines_with_where_they_are(page, tmp_pa
     expect(page.get_by_role("combobox")).to_have_value("")
     page.keyboard.press("Escape")
     expect(results).to_be_hidden()
-    assert page.errors == []
 
 
 def test_a_slash_looks_inside_a_folder_from_the_notebook_on_show(page, tmp_path):
@@ -62,7 +61,6 @@ def test_a_slash_looks_inside_a_folder_from_the_notebook_on_show(page, tmp_path)
     expect(option(page.get_by_role("listbox"), "Lab")).to_be_visible()
     page.get_by_role("combobox").fill("nowhere/")
     expect(page.get_by_label("Results", exact=True)).to_contain_text("No folder nowhere/ from here.")
-    assert page.errors == []
 
 
 def test_a_result_an_arrow_reached_stays_chosen_as_more_is_found(page):
@@ -109,7 +107,6 @@ def test_a_group_with_more_than_it_lists_says_so_and_shows_them(page):
     page.get_by_role("combobox").fill("row_0")
     expect(lines).to_have_count(9)
     expect(page.get_by_role("option", name=re.compile("^Show"))).to_have_count(0)
-    assert page.errors == []
 
 
 def test_headings_settings_reference_and_answers(page):
@@ -139,7 +136,6 @@ def test_headings_settings_reference_and_answers(page):
     results = find(page, "how do I save")
     expect(results.locator(".find-answer")).to_contain_text("saves itself")
     expect(results.locator(".find-answer .find-detail")).to_have_text("Download or share…")
-    assert page.errors == []
 
 
 def test_what_was_deleted_is_found_and_put_back(page):
@@ -158,4 +154,3 @@ def test_what_was_deleted_is_found_and_put_back(page):
     page.keyboard.press("Enter")
     expect(item(page, "Old essay")).to_be_visible()
     expect(item(page, "Recently deleted")).to_have_count(0)
-    assert page.errors == []

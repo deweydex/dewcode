@@ -113,7 +113,6 @@ def test_a_finished_chart_is_under_its_cell_and_on_the_canvas_when_asked(noteboo
     expect(place(picture)).to_have_text("On the Canvas")
     cell.get_by_role("button", name="Clear").click()
     expect(page.locator(".canvas-empty")).to_be_visible()
-    assert page.errors == []
 
 
 @needs_python
@@ -145,7 +144,6 @@ def test_a_chart_that_changes_plays_on_the_canvas_and_leaves_one_picture(noteboo
     # that says what kind of thing it is.
     cell = run(page, add_cell(page, "python", f"{MOVING}FuncAnimation(figure, move, frames=12, interval=50)"))
     assert output(cell) == "On the Canvas"
-    assert page.errors == []
 
 
 @needs_python
@@ -168,7 +166,6 @@ def test_an_animation_with_no_end_goes_on_until_stop_which_is_no_fault(notebook)
     finish(page, cell)
     assert cell.get_attribute("data-state") == "failed" and "Stopped." in output(cell)
     expect(cell.locator(".output img")).to_have_count(1)
-    assert page.errors == []
 
 
 @needs_python
@@ -179,7 +176,6 @@ def test_a_fault_while_a_chart_plays_is_told_and_what_there_was_is_kept(notebook
     assert "in move" in output(cell) and "ZeroDivisionError" in output(cell) and "never" not in output(cell)
     assert "site-packages" not in output(cell)   # only the student's own lines
     expect(cell.locator(".output img")).to_have_count(1)
-    assert page.errors == []
 
 
 @needs_python
@@ -194,7 +190,6 @@ def test_a_chart_under_a_slider_answers_it_on_the_canvas_too(notebook):
     grow(page, before)
     expect(cell.locator(".picture")).to_have_count(1)
     expect(place(cell.locator(".picture"))).to_have_text("On the Canvas")
-    assert page.errors == []
 
 
 @needs_python
@@ -209,7 +204,6 @@ def test_code_written_for_a_window_elsewhere_runs_as_it_is(notebook):
         assert "after" in output(cell) and cell.get_attribute("data-state") == "ran"
         expect(cell.locator(".output img")).to_have_count(1)
         expect(play(page)).to_have_text("Draw again")
-    assert page.errors == []
 
 
 @needs_python
@@ -227,4 +221,3 @@ def test_nobody_waits_for_a_chart_that_nobody_watches(notebook):
     assert "True" in output(cell)
     expect(page.locator("#panel")).to_be_hidden()
     expect(cell.locator(".output img")).to_have_count(1)
-    assert page.errors == []

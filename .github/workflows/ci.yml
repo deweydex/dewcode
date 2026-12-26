@@ -8,10 +8,13 @@ on:
 permissions:
   contents: read
 
+# Two jobs side by side, so that a misspelt name is known in a minute and
+# doesn't wait for a browser, nor the browser tests for it.
 jobs:
-  checks:
+  quick:
+    name: Rules and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       # This repository's commits have SHA-256 ids, which actions/checkout
       # cannot fetch (it sets up a SHA-1 repository first). The repository is
@@ -38,6 +41,13 @@ jobs:
       - name: Rules
         run: node --test "tests/rules/*.test.js"
 
+      - name: Lint
+        run: |
+          pip install "$(grep '^ruff' requirements-dev.txt)"
+          ruff check .
+          npm ci --prefix tools/lint
+          npm run lint --prefix tools/lint
+
       - name: The committed editor bundle matches vendor-src
         working-directory: vendor-src
         run: |
@@ -45,16 +55,40 @@ jobs:
           npm run build
           git diff --exit-code -- ../vendor
 
+  # The browser tests, shared among three machines (--part, tests/conftest.py).
+  browser:
+    name: Browser tests, ${{ matrix.part }} of 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false   # one failure doesn't hide another
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      # As above: SHA-256 commit ids.
+      - name: Check out
+        env:
+          REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "$REF"
+          git checkout --detach FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # Some of the tests run code in Node.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install the test tools
         run: |
           pip install -r requirements-dev.txt
           python -m playwright install --with-deps --no-shell chromium
-
-      - name: Lint
-        run: |
-          ruff check .
-          npm ci --prefix tools/lint
-          npm run lint --prefix tools/lint
 
       - name: Cache Pyodide
         uses: actions/cache@v4
@@ -66,9 +100,7 @@ jobs:
         run: test -f pyodide-local/pyodide.js || python tools/fetch_pyodide.py
 
       - name: Browser tests
-        env:
-          DEWCODE_PYODIDE_DIR: pyodide-local
-        run: python -m pytest -n 3 --timeout 600
+        run: python -m pytest -n 3 --timeout 600 --part ${{ matrix.part }}/3
 
       # A picture of each page a failed test had open, with its address, its
       # words and its log (tests/conftest.py). On the run's page, under Artifacts.
@@ -76,7 +108,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: failed-tests
+          name: failed-tests-${{ matrix.part }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14

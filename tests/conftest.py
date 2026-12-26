@@ -3,9 +3,9 @@
 The server sends the two headers that make a page cross-origin isolated, as
 the service worker does on GitHub Pages, so input() and Stop work as they do
 for students. It serves Pyodide from a local copy rather than the CDN, so the
-tests don't depend on the network: set DEWCODE_PYODIDE_DIR to a folder holding
-Pyodide's core files and the commonest packages (tools/fetch_pyodide.py makes
-one). Without it, the tests that run Python are skipped.
+tests don't depend on the network: the one tools/fetch_pyodide.py makes in
+pyodide-local/, or the folder DEWCODE_PYODIDE_DIR names. Without either, the
+tests that run Python are skipped.
 
 A test that fails leaves what its pages showed in test-results/, which CI
 keeps with the run: a picture of each page, and beside it the page's address,
@@ -31,7 +31,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # So that a failed assert in a shared step shows its values, as one in a test does.
 pytest.register_assert_rewrite("helpers", "mywork", "realfolder")
-PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR", "")
+FETCHED = ROOT / "pyodide-local"   # where tools/fetch_pyodide.py puts it
+PYODIDE_DIR = os.environ.get("DEWCODE_PYODIDE_DIR") or (str(FETCHED) if (FETCHED / "pyodide.js").exists() else "")
 RESULTS = ROOT / "test-results"
 sys.path.insert(0, str(ROOT / "tools"))
 from gather_site import PUBLISHED, files_kept, fingerprint  # noqa: E402
@@ -172,6 +173,8 @@ def page(browser, site_url):
     context.add_init_script("try { localStorage.setItem('dewcode:install-asked', 'tests'); } catch (e) {}")
     pg = context.new_page()
     refuse_async_waits(pg)
+    # Nothing may go wrong on the page unseen. A test that makes something go
+    # wrong says so with helpers.went_wrong_as_meant.
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.errors = errors
@@ -181,9 +184,10 @@ def page(browser, site_url):
     # nothing anywhere: My work stays in the browser. What a student's own page
     # asks for, in its frame, is up to them.
     sent = []
+    ours = (site_url, "data:", "blob:", "file:") + (() if PYODIDE_DIR else ("https://cdn.jsdelivr.net/pyodide/",))
 
     def note(request):
-        mine = request.method == "GET" and "?" not in request.url and request.url.startswith((site_url, "data:", "blob:", "file:"))
+        mine = request.method == "GET" and "?" not in request.url and request.url.startswith(ours)
         if not mine and not in_a_cell(request):
             sent.append(f"{request.method} {request.url[:200]}")
     context.on("request", note)
@@ -191,6 +195,23 @@ def page(browser, site_url):
     yield pg
     context.close()
     assert sent == []
+    assert errors == [], "something went wrong on the page"
+
+
+# ---------------------------------------------------------------- a part of the tests
+
+def pytest_addoption(parser):
+    parser.addoption("--part", metavar="N/OF", help="run one part of the tests, such as 1/3, so that several machines can share them")
+
+
+def pytest_collection_modifyitems(config, items):
+    """Every OFth test, beginning with the Nth: each file is spread over the
+    parts, so none has all the slow ones."""
+    if part := config.getoption("--part"):
+        n, of = map(int, part.split("/"))
+        if not 1 <= n <= of:
+            raise pytest.UsageError(f"--part {part}: there is no such part")
+        items[:] = items[n - 1::of]
 
 
 # ---------------------------------------------------------------- when a test fails
@@ -226,4 +247,4 @@ def keep_what_it_showed(test: str, browser):
         (folder / f"{n}.txt").write_text("\n\n".join(said), encoding="utf-8")
 
 
-needs_python = pytest.mark.skipif(not PYODIDE_DIR, reason="set DEWCODE_PYODIDE_DIR to a local Pyodide to run Python")
+needs_python = pytest.mark.skipif(not PYODIDE_DIR, reason="run tools/fetch_pyodide.py first, for the Python these need")

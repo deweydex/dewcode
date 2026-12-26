@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, rename_here, restart_python, run, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, output, rename_here, restart_python, run, wait_for_notebook
 from mywork import (
     add_files,
     add_menu,
@@ -42,7 +42,6 @@ def test_a_folder_holds_notebooks_and_new_ones_land_beside_the_one_on_show(page)
     expect(item(page, "Lab 3")).to_be_visible()
     top = tree(page).locator(":scope > [role=treeitem] > .tree-row .tree-name").all_inner_texts()
     assert top[:2] == ["Week 3", "Lab 1"]
-    assert page.errors == []
 
 
 def test_renaming_in_place_refuses_a_name_already_in_the_folder(page):
@@ -65,19 +64,18 @@ def test_renaming_in_place_refuses_a_name_already_in_the_folder(page):
     page.keyboard.type("Lab two")
     page.keyboard.press("Enter")
     expect(item(page, "Lab two")).to_be_visible()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
+    expect(name_here(page)).to_have_value("Lab two")
     # The title can't take a name already there either; it is let go on leaving.
-    page.locator(".nb-name:visible").fill("First")
+    name_here(page).fill("First")
     expect(page.locator(".name-note:visible")).to_be_visible()
-    page.locator(".nb-name:visible").blur()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
+    name_here(page).blur()
+    expect(name_here(page)).to_have_value("Lab two")
     # And an empty title gives way to the last name.
-    page.locator(".nb-name:visible").fill("  ")
-    page.locator(".nb-name:visible").blur()
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab two")
+    name_here(page).fill("  ")
+    name_here(page).blur()
+    expect(name_here(page)).to_have_value("Lab two")
     expect(page.locator(".name-note:visible")).to_have_count(0)
     expect(item(page, "Lab two")).to_be_visible()
-    assert page.errors == []
 
 
 def test_a_new_title_that_breaks_a_path_is_asked_about(page):
@@ -86,7 +84,7 @@ def test_a_new_title_that_breaks_a_path_is_asked_about(page):
     add_cell(page, "python", "words = open('Marks.ipynb').read()")
     page.wait_for_selector(".saved-note:visible:text('Saved in ')")
     item(page, "Marks").locator(".tree-name").click()
-    title = page.locator(".nb-name:visible")
+    title = name_here(page)
     expect(title).to_have_value("Marks")
     warning = page.get_by_role("dialog", name="This will break a path in your code")
     for answer, name in (("Cancel", "Marks"), ("Rename anyway", "Results")):
@@ -98,7 +96,6 @@ def test_a_new_title_that_breaks_a_path_is_asked_about(page):
     # Kept, with nothing else changed.
     page.reload()
     expect(title).to_have_value("Results")
-    assert page.errors == []
 
 
 def test_a_folder_downloads_from_its_own_menu(page):
@@ -113,7 +110,6 @@ def test_a_folder_downloads_from_its_own_menu(page):
     assert download.value.suggested_filename == "Week 3.zip"
     with zipfile.ZipFile(download.value.path()) as inside:
         assert sorted(inside.namelist()) == ["Week 3/Lab 3.ipynb", "Week 3/data/"]
-    assert page.errors == []
 
 
 def test_move_to_and_dragging_move_and_a_name_already_there_is_a_question(page):
@@ -136,7 +132,6 @@ def test_move_to_and_dragging_move_and_a_name_already_there_is_a_question(page):
     dialog = page.get_by_role("dialog", name="Move Week 3 to…")
     expect(dialog.get_by_label("Week 3", exact=True)).to_have_count(0)
     dialog.get_by_role("button", name="Cancel").click()
-    assert page.errors == []
 
 
 def test_deleting_goes_to_recently_deleted_with_undo_and_put_back(page):
@@ -144,13 +139,13 @@ def test_deleting_goes_to_recently_deleted_with_undo_and_put_back(page):
     new_folder(page, "Week 3")
     notebook_here(page, "Week 3", "Lab")
     page.goto("#/")
-    expect(page.locator(".nb-name:visible")).to_have_value("Lab")
+    expect(name_here(page)).to_have_value("Lab")
     # Deleting the folder takes the notebook on show with it; Undo brings both back.
     item(page, "Week 3").focus()
     page.keyboard.press("Delete")
     toast = page.locator(".toast")
     expect(toast).to_contain_text("Week 3")
-    expect(page.locator(".nb-name:visible")).to_have_value("Keep")
+    expect(name_here(page)).to_have_value("Keep")
     toast.get_by_role("button", name="Undo").click()
     expect(item(page, "Week 3")).to_be_visible()
     # Deleted again, it waits in Recently deleted, whole.
@@ -169,7 +164,6 @@ def test_deleting_goes_to_recently_deleted_with_undo_and_put_back(page):
     expect(item(page, "Recently deleted")).to_have_count(0)
     page.reload()
     expect(item(page, "Keep")).to_have_count(0)
-    assert page.errors == []
 
 
 def test_the_keyboard_goes_on_from_the_next_row_after_a_delete(page):
@@ -189,7 +183,6 @@ def test_the_keyboard_goes_on_from_the_next_row_after_a_delete(page):
     expect(item(page, "Beta")).to_have_count(0)
     page.wait_for_timeout(200)
     expect(page.locator(".find-input")).to_be_focused()
-    assert page.errors == []
 
 
 def test_the_tree_answers_the_keyboard(page):
@@ -206,13 +199,12 @@ def test_the_tree_answers_the_keyboard(page):
     page.keyboard.press("End")
     expect(item(page, "Alpha")).to_be_focused()
     page.keyboard.press("Enter")
-    expect(page.locator(".nb-name:visible")).to_have_value("Alpha")
+    expect(name_here(page)).to_have_value("Alpha")
     item(page, "Alpha").focus()
     page.keyboard.press("w")  # type-ahead
     expect(item(page, "Week 3")).to_be_focused()
     # One row of the tree is in the Tab order.
     assert tree(page).locator("[role=treeitem][tabindex='0']").count() == 1
-    assert page.errors == []
 
 
 def test_adding_a_file_with_a_name_already_there_asks(page, tmp_path):
@@ -229,7 +221,6 @@ def test_adding_a_file_with_a_name_already_there_asks(page, tmp_path):
     page.get_by_role("dialog").get_by_role("button", name="Replace it").click()
     open_row(page, "Recently deleted")
     expect(item(page, "Recently deleted").get_by_role("treeitem", name="data.csv")).to_be_visible()
-    assert page.errors == []
 
 
 def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
@@ -248,7 +239,6 @@ def test_moving_a_file_that_code_names_warns_first(page, tmp_path):
     expect(warning).to_contain_text("Lab")
     warning.get_by_role("button", name="Cancel").click()
     expect(tree(page).locator(":scope > [role=treeitem]", has_text="data.csv")).to_be_visible()
-    assert page.errors == []
 
 
 @pytest.mark.parametrize("side, name, wider", [("#column", "Column width", 1), ("#panel", "Panel width", -1)])
@@ -290,7 +280,6 @@ def test_each_side_is_as_wide_as_it_is_dragged_and_stays_so(page, side, name, wi
     # A double-click goes back to the width it came with.
     edge.dblclick()
     assert width() == before
-    assert page.errors == []
 
 
 @needs_python
@@ -343,7 +332,6 @@ def test_python_and_my_work_hold_the_same_files(page, tmp_path):
     # Kept: after a restart, Python starts from what was kept.
     restart_python(page)
     assert python("import os\nprint(open('out/result.txt').read(), os.path.exists('helper.py'))") == "done False"
-    assert page.errors == []
 
 
 def test_with_no_other_folder_move_says_how_to_make_one(page):
@@ -356,7 +344,7 @@ def test_with_no_other_folder_move_says_how_to_make_one(page):
 
 def test_a_long_title_is_shown_whole(page):
     named_notebook(page, "Short")
-    title = page.locator(".nb-name:visible")
+    title = name_here(page)
     one_line = title.bounding_box()["height"]
     name = "Week 3 lab: reading a file of marks and drawing them, with a second part for those who finish early"
     title.fill(name.replace(" and ", "\nand "))   # as pasted from two lines

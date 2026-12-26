@@ -86,7 +86,6 @@ def test_a_drawing_opens_beside_the_code_and_is_kept_under_the_cell(page):
     page.reload()
     expect(cell.locator(".output img")).to_be_visible()
     expect(page.locator("#panel")).to_be_hidden()
-    assert page.errors == []
 
 
 @needs_python
@@ -119,7 +118,6 @@ def test_the_canvas_stays_away_once_put_away_and_comes_back_from_the_reference(p
     canvas_button(page).click()
     run(page, cell)
     expect(page.locator("#panel")).to_be_hidden()
-    assert page.errors == []
 
 
 @needs_python
@@ -137,7 +135,6 @@ def test_the_shell_goes_on_with_the_drawing_and_keeps_the_keyboard(page):
     expect(line).to_be_focused()
     canvas_button(page).click()
     until(page, f"() => {{ const [, left, right, top, bottom] = ({INK})({RED}); return right - left > 80 && bottom - top > 80; }}")   # there, and up
-    assert page.errors == []
 
 
 @needs_python
@@ -153,7 +150,6 @@ def test_a_slider_changes_the_drawing_as_it_moves(page):
     expect(play(page)).to_have_text("Draw again")
     expect(cell.locator("input[type=range]")).to_be_focused()
     expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 5 lines")
-    assert page.errors == []
 
 
 @needs_python
@@ -167,7 +163,6 @@ def test_stop_stops_the_turtle_as_well_as_the_code(page):
     expect(cell.locator(".output")).to_contain_text("Stopped")
     expect(play(page)).to_have_text("Draw again", timeout=1000)
     expect(cell.locator(".output img")).to_be_visible()
-    assert page.errors == []
 
 
 @needs_python
@@ -185,7 +180,6 @@ def test_a_drawing_left_part_way_is_finished_on_coming_back(page):
     expect(play(page)).to_have_text("Draw again", timeout=1000)
     expect(cell.locator(".output img")).to_be_visible()
     until(page, f"() => ({INK})({RED})[0] > 1000")
-    assert page.errors == []
 
 
 @needs_python
@@ -196,7 +190,6 @@ def test_a_python_file_draws_too(page):
     page.locator(".run-all:visible").click()
     expect(drawn(page, "A turtle drawing: 4 lines")).to_be_visible(timeout=180_000)
     until(page, f"() => ({INK})({RED})[0] > 1000")
-    assert page.errors == []
 
 
 @needs_python
@@ -226,7 +219,6 @@ def test_twice_as_far_looks_twice_as_far(page):
     # With no room for it, all of it is in sight, and the percentage says so.
     assert 500 < wide[1600] < page.locator(".canvas-pane canvas").bounding_box()["width"]
     assert 0 < int(tool(page, "Show the whole drawing").inner_text().rstrip("%")) < 50
-    assert page.errors == []
 
 
 @needs_python
@@ -284,7 +276,6 @@ def test_looking_closer_with_the_mouse_the_buttons_and_the_keys(page):
     left = page.evaluate(INK, RED)[1]
     after(lambda: page.keyboard.press("ArrowRight"))
     assert page.evaluate(INK, RED)[1] < left
-    assert page.errors == []
 
 
 @needs_python
@@ -310,7 +301,6 @@ def test_the_view_is_kept_for_the_same_cell_and_let_go_for_another(page):
     run(page, second)
     until(page, f"() => ({INK})({RED})[0] > 1000")
     expect(whole).to_have_text("100%")
-    assert page.errors == []
 
 
 @needs_python
@@ -333,7 +323,6 @@ def test_the_squares_count_the_steps_and_can_be_put_away(page):
     new_notebook(page)
     run(page, add_cell(page, "python", "from turtle import *\ndot(40)"))
     expect(squares).to_have_attribute("aria-pressed", "false")
-    assert page.errors == []
 
 
 @needs_python
@@ -355,7 +344,7 @@ def test_code_can_look_closer_as_it_draws(page):
     play(page).click()   # and again, from where it began
     expect(play(page)).to_have_text("Draw again")
     rest(page)
-    assert red_box(page) == closer and page.errors == []
+    assert red_box(page) == closer
 
 
 @needs_python
@@ -386,7 +375,6 @@ def test_what_code_prints_and_asks_comes_in_step_with_the_turtle(page):
     page.keyboard.press("Enter")
     expect(out).to_contain_text("bye Sam")
     expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 1 line, 1 piece of writing")
-    assert page.errors == []
 
 
 @needs_python
@@ -409,7 +397,6 @@ def test_skipping_to_the_end_has_the_code_go_on_without_waiting(page):
     expect(page.get_by_role("button", name="Stop", exact=True).first).to_be_visible()
     play(page).click()
     expect(play(page)).to_have_text("Draw again")
-    assert page.errors == []
 
 
 STEER = """from turtle import *
@@ -455,6 +442,7 @@ def test_a_turtle_is_steered_with_keys_and_clicks_until_stop(page):
     page.keyboard.press("+")
     expect(tool(page, "Show the whole drawing")).to_have_text("125%")
     page.keyboard.press("0")
+    expect(tool(page, "Show the whole drawing")).to_have_text("100%")   # a click counts from what is on the screen
     page.keyboard.press("Tab")
     expect(around).not_to_be_focused()
     expect(says).to_have_text("Click the drawing to use the keys")
@@ -476,7 +464,6 @@ def test_a_turtle_is_steered_with_keys_and_clicks_until_stop(page):
     left = page.evaluate(INK, RED)[1]
     page.keyboard.press("ArrowRight")
     until(page, f"(was) => ({INK})({RED})[1] < was - 20", left)
-    assert page.errors == []
 
 
 @needs_python
@@ -491,7 +478,6 @@ def test_the_keyboard_goes_back_to_the_code_once_the_turtle_has_no_use_for_it(pa
     expect(cell.locator(".output")).to_contain_text("over")
     expect(cell.locator(".cm-content")).to_be_focused()
     expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 1 line")
-    assert page.errors == []
 
 
 @needs_python
@@ -509,7 +495,6 @@ def test_a_question_takes_the_keyboard_and_listening_again_gives_it_back_to_the_
     expect(page.get_by_role("group", name="The drawing")).to_be_focused()
     page.keyboard.press("ArrowUp")
     until(page, f"() => ({INK})({RED})[0] > 500")
-    assert page.errors == []
 
 
 @needs_python
@@ -523,7 +508,6 @@ def test_code_that_listens_opens_the_canvas_even_where_it_covers_the_code(page):
     until(page, f"() => ({INK})({RED})[0] > 1000")
     page.get_by_role("button", name="Stop", exact=True).first.click()
     expect(cell.locator(".output img")).to_have_attribute("alt", "Picture: A turtle drawing: 1 line")
-    assert page.errors == []
 
 
 @needs_python
@@ -537,7 +521,6 @@ def test_stop_ends_run_all_and_not_only_the_turtle_that_listens(page):
     expect(first.locator(".cell-count")).to_have_text("[1]")
     page.wait_for_timeout(500)
     expect(second.locator(".run-state")).to_have_text("Not run yet")
-    assert page.errors == []
 
 
 @needs_python
@@ -553,7 +536,6 @@ def test_an_animation_goes_on_by_itself_and_stops_at_once(page):
     assert red_box(page) == (about(40), about(40)), "the dot moves, and leaves nothing behind"
     page.get_by_role("button", name="Stop", exact=True).first.click()
     expect(cell.locator(".cell-count")).to_have_text("[1]", timeout=1000)
-    assert page.errors == []
 
 
 @needs_python
@@ -580,4 +562,3 @@ def test_an_empty_canvas_offers_something_to_draw(page):
     run(page, cell)
     expect(drawn(page, "A turtle drawing: 36 lines")).to_be_visible()
     assert "Error" not in output(cell)
-    assert page.errors == []

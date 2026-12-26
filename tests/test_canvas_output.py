@@ -74,7 +74,6 @@ def test_all_that_a_cell_shows_can_be_on_the_canvas_and_what_is_wrong_stays_with
     expect(cell.locator(".output > .error")).to_be_visible()
     expect(stub(cell)).to_be_hidden()
     expect(page.locator(".canvas-empty")).to_be_visible()
-    assert page.errors == []
 
 
 @needs_python
@@ -105,7 +104,6 @@ def test_long_text_scrolls_from_its_beginning_and_follows_code_that_goes_on(note
     run(page, cell)
     expect(there(page)).to_contain_text("line 199")
     assert page.evaluate(BOX)[0] == 0
-    assert page.errors == []
 
 
 @needs_python
@@ -130,7 +128,6 @@ def test_a_question_is_asked_on_the_canvas_which_opens_for_it(notebook):
     run(page, cell)
     expect(stub(cell)).to_have_text("Show the output on the Canvas")
     expect(page.locator("#panel")).to_be_hidden()
-    assert page.errors == []
 
 
 @needs_python
@@ -165,7 +162,6 @@ def test_the_canvas_has_one_cells_things_and_the_others_come_back(notebook):
     expect(page.locator(".canvas-empty")).to_be_visible()
     second.locator(".cell-more").click()
     expect(page.get_by_role("menuitem", name=THERE)).to_have_count(0)
-    assert page.errors == []
 
 
 @needs_python
@@ -184,7 +180,6 @@ def test_a_drawing_has_the_text_of_its_cell_under_it(notebook):
     stub(cell).click()
     expect(easel).to_be_hidden()
     expect(there(page).locator("img")).to_be_visible()
-    assert page.errors == []
 
 
 @needs_python
@@ -200,7 +195,6 @@ def test_text_that_comes_under_a_drawing_leaves_it_the_keyboard(notebook):
     expect(page.get_by_role("group", name="The drawing")).to_be_focused()
     page.get_by_role("button", name="Stop", exact=True).first.click()
     expect(cell).to_have_attribute("data-state", "ran")
-    assert page.errors == []
 
 
 @needs_python
@@ -213,7 +207,6 @@ def test_controls_go_on_working_when_what_a_cell_shows_moves(notebook):
     choose(page, cell, UNDER)
     cell.locator("input[type=range]").press("ArrowRight")
     expect(cell.locator(".widget-output")).to_have_text("8")
-    assert page.errors == []
 
 
 @needs_python
@@ -227,7 +220,6 @@ def test_a_printed_notebook_has_what_the_canvas_has(notebook):
     assert page.evaluate("window.printed") == "on paper too\n"
     expect(there(page)).to_have_text("on paper too")
     expect(cell.locator(".output")).to_be_empty()
-    assert page.errors == []
 
 
 def test_only_code_that_runs_in_python_has_the_choice(notebook):
