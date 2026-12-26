@@ -247,6 +247,23 @@ function putAway({ forFile }) {
   return saved;
 }
 
+// Code goes on in a notebook that was left, which a long calculation wants and
+// a loop left by mistake doesn't. So a notice says which one is running, with
+// Stop, for as long as it runs. A file opened from it has its Stop already.
+const saidRunning = new Map();   // a notebook's page -> takes its notice down
+let looking = null;
+function sayLeftRunning() {
+  const hasItsStop = open && !open.notebook ? waiting[0]?.page : null;
+  const running = waiting.filter(({ page }) => page.busy() && page !== hasItsStop);
+  for (const [page, takeDown] of saidRunning) if (!running.some((one) => one.page === page)) { takeDown(); saidRunning.delete(page); }
+  for (const { page, name } of running) {
+    if (saidRunning.has(page)) continue;
+    saidRunning.set(page, toast(`${name} is still running.`, { action: "Stop", onAction: () => page.lent().handlers().stop.run(), timeout: 0, still: true }));
+  }
+}
+// In a moment, since most code is done sooner than a notice can be read.
+function lookAtLeft() { clearTimeout(looking); looking = setTimeout(sayLeftRunning, 600); }
+
 // ---------------------------------------------------------------- a new notebook
 
 async function makeNotebook() {
@@ -299,7 +316,7 @@ async function showNotebook(head, arg, visit) {
   if (typeof found === "string") { showNotFound(found); return; }
   if (found.mode === "own") work.markOpened(arg);
   column.show(visit.address, { shared: found.mode === "shared" ? { name: found.notebook.name } : null });
-  nowOnShow(openNotebook({ main, column, examples, onCopy: makeOwnCopy, ...found }), visit);
+  nowOnShow(openNotebook({ main, column, examples, onCopy: makeOwnCopy, onBusy: lookAtLeft, ...found }), visit);
 }
 
 // Back to a notebook that waited. What was typed in a file meanwhile is saved
@@ -393,11 +410,12 @@ window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") ap
 await loadExamples();
 column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
 intro = introView({ root: document.getElementById("intro"), toggle: document.querySelector(".wordmark"), carryOn });
-bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("install"));
+bar.insertBefore(findView({ column, current: () => open, go, examples }), barPlace("panel"));
 // Where there is a panel, the page itself opens Settings.
 provide("no panel", { handlers: () => (open ? {} : { settings: { run: openSettings } }), control: () => settingsElsewhere });
 window.addEventListener("hashchange", async () => {
   await route();
+  lookAtLeft();
   // The button that was pressed may be gone with the page it was on. The
   // keyboard then goes to the new page, and not to the top of the window.
   // As dewcode opens, nobody has pressed anything, and Tab starts at the top.

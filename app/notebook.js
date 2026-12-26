@@ -35,9 +35,10 @@ import { menuFrom, provide, wordOf } from "./actions.js";
 // copy My work already has of a shared notebook.
 // column: the column on the left (column.js), which this fills with headings.
 // examples: the ones to offer under a notebook with nothing in it.
+// onBusy(): its code began to run, or is done.
 // unsaved: the notebook as another page left it, with something in it that
 // couldn't be saved, which this page goes on trying to save.
-export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column, examples }) {
+export function openNotebook({ main, notebook, mode = "own", unsaved = false, onCopy, onKept, earlier = null, column, examples, onBusy }) {
   const nb = notebook;
   // Pictures whose words were deleted last time go now, when no undo can want them.
   for (const cell of nb.cells) if (cell.kind === "text" && cell.attachments) { const used = usedPictures(cell); if (used) cell.attachments = used; else delete cell.attachments; }
@@ -65,29 +66,19 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   // ------------------------------------------------------------ the title
 
   // The notebook's name is its file name in its folder, so it can't be one
-  // already there; a name that can't be used is said under it, and let go
-  // when the title is left.
-  const title = titleBlock({ name: nb.name, label: "Notebook name", whereTip: "The folder this notebook's code runs in" });
+  // already there. A shared notebook has no folder until it is kept, and a
+  // name is a change that keeps it.
+  const title = titleBlock({ name: nb.name, label: "Notebook name", whereTip: "The folder this notebook's code runs in",
+    problemWith: (wanted) => (own ? work.tree.nameProblem(wanted, "notebook", folderHere(), nb.id) : null),
+    rename: async (wanted) => {
+      if (own) { await column.rename(nb.id, wanted); return; }
+      takeName(wanted);
+      scheduleSave();
+    } });
   title.input.readOnly = mode === "tour";
   title.saved.hidden = mode === "tour";
   title.saved.textContent = own ? savedWords(nb.id) || "" : "Not saved yet";
   title.where.textContent = runsAt();
-  let savedName = nb.name;   // the name as the store has it
-  const problemWith = (wanted) => (own ? work.tree.nameProblem(wanted, "notebook", folderHere(), nb.id) : null);
-  const typedName = () => title.input.value.trim() || "Untitled notebook";
-  title.input.addEventListener("input", () => {
-    const problem = problemWith(typedName());
-    title.sayProblem(problem);
-    if (problem) return;
-    nb.name = typedName();
-    sayName();
-    scheduleSave();
-  });
-  title.input.addEventListener("blur", () => {
-    if (!problemWith(typedName())) return;
-    title.setName(nb.name);
-    title.sayProblem(null);
-  });
   // Kept in a folder on the computer, it is saved once it is there.
   const offFolder = onFolderChange(() => keeper.saySaved());
   // Renamed or deleted from the column, or from another tab.
@@ -97,17 +88,17 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     if (!item) return;
     if (item.deleted) { deleted = true; keeper.stop(); return; }
     title.where.textContent = runsAt();
-    if (item.name !== savedName) {
-      savedName = nb.name = item.name;
-      if (document.activeElement !== title.input) title.setName(item.name);
-      if (!resting) sayName();
-    }
+    if (item.name !== nb.name) takeName(item.name);
     look();
   });
-  function sayName() {
-    document.title = `${nb.name} · dewcode`;
-    column.setName(nb.name);
+  const keepTyped = () => { const name = own && !deleted && title.beingTyped(); if (name) work.renameAtOnce(nb.id, name); };
+  window.addEventListener("pagehide", keepTyped);
+  function takeName(name) {
+    nb.name = name;
+    title.setName(name);
+    if (!resting) sayName();
   }
+  const sayName = () => { document.title = `${nb.name} · dewcode`; };
 
   // ------------------------------------------------------------ the notebook's buttons, beside its title
 
@@ -142,10 +133,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     changed: () => scheduleSave(),
     onRestart: () => {
       ipynbChanged = false;
-      // The numbers begin again, and what the cells show is from before.
-      for (const cell of nb.cells) if (cell.count) { cell.stale = true; views.get(cell.id)?.showState(); }
+      // What the cells show is from before, and Python has none of their names.
+      for (const cell of nb.cells) if (cell.count && KINDS[cell.kind].inPython) { cell.forgotten = true; views.get(cell.id)?.showState(); }
     },
-    onStop: () => { stopAll = true; javaScript.stop(); },
+    onStop: () => { stopAll = true; javaScript.stop(); }, onBusy,
     panel: () => panel, insertExample,
     goTo: (cell) => {
       views.get(cell.id)?.root.scrollIntoView({ block: "center" });
@@ -165,7 +156,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   const signInFile = runner.newSign();   // on the page of a file opened from here
   const bar = pageBar({ label: "This notebook", title, area, panel, column });
 
-  const isNothing = () => own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(nb.name);
+  const isNothing = () => own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(title.input.value.trim());   // a name just typed may not be taken up yet
 
   // Over the cells: what becomes of changes in a notebook that isn't the student's.
   let above = null;
@@ -180,16 +171,13 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   let deleted = false;   // deleted from the column while open: never saved again
   const mark = newId();
-  const newName = () => (nb.name === savedName ? null : nb.name);
   const keeper = saver({
     id: nb.id, name: () => nb.name, body: () => ({ cells: nb.cells }), holds: () => nb,
     say: (words) => { title.saved.textContent = words; }, saved: () => savedWords(nb.id),
     write: async (body) => {
-      const name = newName();
-      nb.written = await work.save(nb.id, body, { known: nb.written, by: mark, name });
-      if (name) savedName = name;
+      nb.written = await work.save(nb.id, body, { known: nb.written, by: mark });
     },
-    atOnce: async (body) => { nb.written = await work.saveAtOnce(nb.id, body, { by: mark, name: newName() }); },
+    atOnce: async (body) => { nb.written = await work.saveAtOnce(nb.id, body, { by: mark }); },
     done: () => {
       if (disposed) return;
       if (!above) offerOnce();   // one thing asked at a time
@@ -220,9 +208,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       return;
     }
     own = true;
-    savedName = nb.name;
     if (!disposed) {
-      if (document.activeElement !== title.input) title.setName(nb.name);
+      title.setName(nb.name);
       banner.kept();
       onKept(nb);
       if (!resting) { takeBar(); scheduleOutline(); }
@@ -822,6 +809,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       offSettings();
       javaScript.dispose();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", keepTyped);
       clearTimeout(outlineTimer);
       offWork();
       offFolder();

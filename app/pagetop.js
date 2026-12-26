@@ -1,37 +1,55 @@
 // The top of a notebook's page and of a file's: the title with the page's
 // buttons beside it, and the bar while the page is on show.
 
-import { installBarButton } from "./install.js";
 import { el } from "./ui.js";
 
 // The title: the folder the page's file is in; its name, in a box to change;
 // what is wrong with a name typed there; and whether it is saved. Beside the
 // name there is room for the ways to look at a file, if viewsLabel names them,
-// and for the page's buttons (pageBar, below). The page says when a name that
-// was typed is taken up.
-export function titleBlock({ name, label, whereTip, viewsLabel = null }) {
+// and for the page's buttons (pageBar, below).
+//
+// problemWith(name) says why a name can't be used, or null. A name is taken up
+// once, when the title is left, and not letter by letter: it is what other code
+// finds the file by, and rename(name) may ask about that first. An empty name,
+// one that can't be used and one that was turned down give way to the last.
+export function titleBlock({ name, label, whereTip, viewsLabel = null, problemWith, rename }) {
   const where = el("code", { "data-tip": whereTip });
-  const input = el("input", { class: "nb-name", value: name, "aria-label": label, spellcheck: "false" });
+  // A long name goes on to a second line, so this is a box of lines; a name has no line breaks in it.
+  const input = el("textarea", { class: "nb-name", rows: "1", "aria-label": label, spellcheck: "false" }, name);
   const note = el("p", { class: "name-note", role: "alert", hidden: "" });
   const saved = el("p", { class: "saved-note", "aria-live": "polite" });
   const views = viewsLabel && el("div", { class: "segmented view-switch", role: "group", "aria-label": viewsLabel });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
-  input.addEventListener("input", () => title.onName(input.value));
+  const typed = () => input.value.trim();
+  function show(words) { input.value = words; sayProblem(null); title.onName(words); }
+  function sayProblem(problem) {
+    note.hidden = !problem;
+    note.textContent = problem || "";
+    if (problem) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+  }
+  input.addEventListener("input", () => {
+    if (/[\r\n]/.test(input.value)) input.value = input.value.replace(/\s*[\r\n]+\s*/g, " ");
+    sayProblem(problemWith(typed())); title.onName(input.value);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") show(name);
+    if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); input.blur(); }
+  });
+  input.addEventListener("blur", async () => {
+    const wanted = typed();
+    if (wanted && wanted !== name && !problemWith(wanted)) await rename(wanted);
+    if (document.activeElement !== input) show(name);
+  });
   const tools = el("span", { class: "nb-tools" });
   const whereLine = el("p", { class: "nb-where" }, where);
   const line = el("div", { class: "nb-line" }, el("h1", {}, input), views, tools);
   const title = {
     where, whereLine, input, saved, views, tools, line,
     block: el("header", { class: "nb-head" }, whereLine, line, note, saved),
-    // The page has another name now.
-    setName(now) { input.value = now; title.onName(now); },
+    // The page has another name now. What is being typed stays.
+    setName(now) { name = now; if (document.activeElement !== input) show(now); },
+    // A name being typed that could be taken up now, or null.
+    beingTyped: () => (document.activeElement === input && typed() && typed() !== name && !problemWith(typed()) ? typed() : null),
     onName() {},   // the bar's, which shows the name too
-    // Why what is typed can't be the name, said under it; null once it can.
-    sayProblem(problem) {
-      note.hidden = !problem;
-      note.textContent = problem || "";
-      if (problem) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
-    },
   };
   return title;
 }
@@ -46,8 +64,7 @@ export function putOnShow(main, page) {
 }
 
 // The places in the bar that change with the page: "page" holds the page's
-// title and buttons, "install" the button that installs dewcode, and "panel"
-// the buttons that open the panel.
+// title and buttons, and "panel" the buttons that open the panel.
 export const barPlace = (name) => document.getElementById(`bar-${name}`);
 
 // The bar while a notebook's page or a file's is on show. It takes one of
@@ -108,7 +125,7 @@ export function pageBar({ label, title, area, panel, column }) {
     move();
     if (held !== document.activeElement && held.isConnected) held.focus({ preventScroll: true });
   }
-  function findInBar() { if (find.parentElement !== bar) barPlace("install").before(find); }
+  function findInBar() { if (find.parentElement !== bar) barPlace("panel").before(find); }
 
   // On a wide window what is in the bar starts where the title does: at its
   // words, and not its box, which reaches a little to their left.
@@ -148,7 +165,6 @@ export function pageBar({ label, title, area, panel, column }) {
     // The page is on show. onHeading(i) goes to a heading the column lists;
     // onDownload opens Download or share, on a page that has it.
     take({ onHeading, onDownload = null }) {
-      barPlace("install").replaceChildren(installBarButton());
       barPlace("panel").replaceChildren(...Object.values(panel.buttons));
       Object.assign(column, { onHeading, onDownload });
       arrange(shapeNow());
@@ -164,7 +180,7 @@ export function pageBar({ label, title, area, panel, column }) {
       bar.classList.remove("clear");
       keepingFocus(findInBar);
       title.tools.replaceChildren();
-      for (const name of ["page", "install", "panel"]) barPlace(name).replaceChildren();
+      for (const name of ["page", "panel"]) barPlace(name).replaceChildren();
       barPlace("page").style.paddingLeft = "";
       Object.assign(column, { onHeading: null, onDownload: null });
     },

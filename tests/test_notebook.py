@@ -10,6 +10,7 @@ from helpers import (
     download_as,
     new_notebook,
     output,
+    rename_here,
     restart_python,
     run,
     set_code,
@@ -38,7 +39,7 @@ def test_python_cells_share_names_until_python_starts_again(page):
 def test_a_notebook_keeps_its_names_behind_a_page_about_dewcode_and_one_other_notebook(page):
     def named(name):
         new_notebook(page)
-        page.locator(".nb-name:visible").fill(name)
+        rename_here(page, name)
         run(page, add_cell(page, "python", f"here = '{name}'"))
 
     def says(code):
@@ -273,6 +274,25 @@ def test_a_cell_running_as_python_restarts_says_so_and_takes_no_number(page):
     expect(after.locator(".cell-count")).to_have_text("[1]")
 
 
+@needs_python
+def test_what_ran_before_python_restarted_says_so_until_it_runs_again(page):
+    new_notebook(page)
+    python = run(page, add_cell(page, "python", "a = 1"))
+    sql = run(page, add_cell(page, "sql", "select 1"))
+    script = run(page, add_cell(page, "javascript", "1 + 1"))
+    restart_python(page)
+    said = "Python has restarted since this ran"
+    expect(python.locator(".run-state")).to_have_text(said)
+    expect(sql.locator(".run-state")).to_have_text(said)
+    expect(script.locator(".run-state")).not_to_have_text(said)   # JavaScript has its names still
+    # Changed as well, it says that, which is the student's own doing.
+    sql.locator(".cm-content").click()
+    page.keyboard.type(" ")
+    expect(sql.locator(".run-state")).to_have_text("Changed since it ran")
+    python.locator(".run-button").click()
+    expect(python).to_have_attribute("data-state", "ran", timeout=PYTHON_START)
+
+
 def test_javascript_cells_keep_var_names_and_cannot_reach_the_page(page):
     new_notebook(page)
     first = add_cell(page, "javascript", "var n = 20;\nconsole.log('set');\nn + 1")
@@ -333,7 +353,7 @@ def test_a_cell_that_ran_in_another_program_says_when_it_has_changed(page, tmp_p
 
 def test_the_html_copy_shows_the_notebook_runs_nothing_and_links_back(page, tmp_path):
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Snapshot")
+    rename_here(page, "Snapshot")
     add_cell(page, "text", "## Results\n\nWhat the cells gave: $e^{i\\pi} + 1 = 0$.")
     js = add_cell(page, "javascript", "var total = 2 + 3;\ntotal")
     run(page, js)
@@ -366,7 +386,7 @@ def shared_notebook(page):
     the notebook it was made from is deleted first. Deleting it opens the Tour,
     which can be waiting behind, hidden. Returns the link."""
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Shared one")
+    rename_here(page, "Shared one")
     add_cell(page, "javascript", "console.log('from a link')")
     page.get_by_role("button", name="Download or share").click()
     page.locator("dialog button", has_text="Copy a link").click()
@@ -523,3 +543,25 @@ def test_shift_enter_runs_and_moves_on_but_never_adds_an_empty_cell_after_an_emp
     expect(cells).to_have_count(3)  # at the end, after a cell with code, a new one follows
     page.keyboard.press("Shift+Enter")
     expect(cells).to_have_count(3)  # but not after an empty one
+
+
+@needs_python
+def test_code_left_running_in_another_notebook_is_named_and_can_be_stopped(page):
+    new_notebook(page)
+    rename_here(page, "Counting")
+    loop = add_cell(page, "python", "print('begun')\nwhile True:\n    pass")
+    loop.locator(".run-button").click()
+    expect(loop.locator(".output")).to_contain_text("begun", timeout=PYTHON_START)
+    notice = page.locator(".toast", has_text="Counting is still running.")
+    page.goto("#/about")
+    expect(notice).to_be_visible()
+    # Back in the notebook, its own Stop is there instead.
+    page.get_by_role("link", name="Back to my notebook").click()
+    expect(notice).to_have_count(0)
+    new_notebook(page)
+    notice.get_by_role("button", name="Stop").click()
+    expect(notice).to_have_count(0)
+    tree(page).get_by_role("link", name="Counting").click()
+    expect(loop.locator(".output .error")).to_contain_text("Stopped")
+    expect(page.get_by_role("button", name="Run all")).to_be_visible()
+    assert page.errors == []

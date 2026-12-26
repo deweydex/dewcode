@@ -9,7 +9,7 @@ import re
 import zipfile
 
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook
+from helpers import add_cell, new_notebook, output, rename_here, run, shown, wait_for_notebook
 from mywork import (
     add_files,
     add_menu,
@@ -173,7 +173,7 @@ def test_download_all_turns_rust_after_a_week_of_changes_and_never_interrupts(pa
         page.locator(".download-all").click()
     expect(line).to_have_text("Last downloaded: today")
     expect(page.locator(".download-all")).not_to_have_class(re.compile(r"\bstale\b"))
-    page.locator(".nb-name:visible").fill("Start again")
+    rename_here(page, "Start again")
     expect(item(page, "Start again")).to_be_visible()
     expect(page.locator(".saved-note:visible")).to_have_text("Saved in this browser")
     page.clock.fast_forward(8 * 24 * 60 * 60 * 1000)

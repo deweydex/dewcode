@@ -26,6 +26,7 @@
 // changed()    what is under a control of interact()'s is different
 // onRestart()  Python began again, so what cells show is from before
 // onStop()     Stop was pressed
+// onBusy()     code began to run, or is done
 // panel()      the panel the canvas is in, which opens when code draws
 // goTo(cell)   takes the reader to a cell from the canvas, or null for no such way
 // insertExample  as the Reference is given it: for the canvas's own example
@@ -44,7 +45,7 @@ const nothing = () => {};
 
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
-  under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing,
+  under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing, onBusy = nothing,
   panel, goTo = null, insertExample,
 }) {
   let running = false;
@@ -95,6 +96,7 @@ export function codeRunner({
     const had = document.activeElement === runButton || document.activeElement === stopButton;
     stopButton.hidden = !busy();
     runButton.hidden = busy();
+    onBusy();
     if (had) (busy() ? stopButton : runButton.checkVisibility() ? runButton : document.querySelector(".bar [data-panel=python]"))?.focus();
   }
 
@@ -350,7 +352,7 @@ export function codeRunner({
       if (result.why) showOutput(outputOf(cell, NOTE), { ...NOTE, text: result.why });
       neverRan();
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
-    else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source });
+    else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source, forgotten: false });
     viewOf(cell)?.showState(false);
     // What the canvas has of this cell is from before, if the code draws no
     // such thing now.

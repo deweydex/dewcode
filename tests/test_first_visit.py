@@ -2,7 +2,7 @@
 Tour under it; after that, a notebook, ready to be written in."""
 
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, new_notebook, set_code, shown, wait_for_notebook
+from helpers import PYTHON_START, add_cell, new_notebook, rename_here, set_code, shown, wait_for_notebook
 from mywork import add_menu, names
 from playwright.sync_api import expect
 
@@ -103,7 +103,7 @@ def test_choosing_another_stops_the_one_that_runs(page):
 
 def test_a_new_notebook_is_ready_to_write_in_with_examples_under_it_until_something_is_written(page):
     new_notebook(page)
-    page.locator(".nb-name:visible").fill("Mine")
+    rename_here(page, "Mine")
     add_menu(page, "New notebook")
     examples = page.get_by_role("region", name="Or start from an example")
     expect(examples).to_be_visible()

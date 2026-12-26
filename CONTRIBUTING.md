@@ -135,8 +135,8 @@ npm ci --prefix tools/lint && npm run lint --prefix tools/lint
   a save that fails says so.
 - **Nothing half-works.** What a browser can't do is left out, and said.
 - **Nothing leaves the browser** unless the student sends it. What arrives from
-  someone else runs nothing until Run is pressed. One exception is left: an .html
-  file shows its page, script and all, as soon as it is opened.
+  someone else runs nothing until Run is pressed, and that goes
+  for the page an .html file makes too.
 
 **Words.** Students read every message in their first weeks. Say what happened
 and what to do next. Errors don't apologise and aren't vague. One word for each

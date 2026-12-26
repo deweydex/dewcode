@@ -117,22 +117,19 @@ export const run = (plan) => inStudentsTurn(async () => { const made = typeof pl
 // them: a page, code, another tab, or the folder on the computer. A page keeps
 // the name of the one it has on show, so it can tell when there is a newer.
 
-const nextOf = (item, name) => ({
-  updated: Math.max(Date.now(), item.updated + 1),
-  ...(name && name !== item.name && !tree.nameProblem(name, item.kind, item.parent, item.id) ? { name } : {}),
-});
+const later = (item) => Math.max(Date.now(), item.updated + 1);
 
 // Two tabs that save at the same moment take turns, so the second sees what
 // the first wrote. At an http:// address, as on a school's own network, there
 // are no locks, and dewcode does without.
 const inThisTabsTurn = (work) => (navigator.locks ? navigator.locks.request("dewcode-save", work) : work());
 
-// Puts what a page holds in the store: a notebook's { cells } with its name,
-// or a file's bytes. known is the writing the page has on show, and by the
-// page's own mark. If something else has written it since, both versions are
+// Puts what a page holds in the store: a notebook's { cells }, or a file's
+// bytes. known is the writing the page has on show, and by the page's own
+// mark. If something else has written it since, both versions are
 // kept: the page's under the name, the other beside it. Gives the name of this
 // writing, or null if the item has gone.
-export function save(id, body, { known, by, name = null }) {
+export function save(id, body, { known, by }) {
   return inStudentsTurn(() => inThisTabsTurn(async () => {
     await ready();
     const item = await getItem(id);
@@ -140,7 +137,7 @@ export function save(id, body, { known, by, name = null }) {
     const written = `${by} ${newId()}`;
     const file = item.kind === "file";
     const plan = {
-      patches: [{ id, ...nextOf(item, name), ...(file ? { size: body.byteLength } : {}) }],
+      patches: [{ id, updated: later(item), ...(file ? { size: body.byteLength } : {}) }],
       contents: [{ id, body, written }],
       fresh: file ? [id] : [],
     };
@@ -154,7 +151,7 @@ export function save(id, body, { known, by, name = null }) {
       }
     }
     // The tree looks the same for a notebook's cells, so only other tabs hear.
-    await commit({ ...plan, cellsOnly: !file && !plan.patches[0].name });
+    await commit({ ...plan, cellsOnly: !file });
     return written;
   }));
 }
@@ -162,13 +159,21 @@ export function save(id, body, { known, by, name = null }) {
 // The window is closing: written now, in this task, without waiting for the
 // queues, which the page may not live to see drain. Python is going too, so it
 // is told nothing. Gives the name of this writing.
-export function saveAtOnce(id, body, { by, name = null }) {
+export function saveAtOnce(id, body, { by }) {
   const item = tree.get(id);
   if (!isLive(item)) return Promise.resolve(null);
   const written = `${by} ${newId()}`;
-  const record = { ...item, ...nextOf(item, name), written, ...(item.kind === "file" ? { size: body.byteLength } : {}) };
+  const record = { ...item, updated: later(item), written, ...(item.kind === "file" ? { size: body.byteLength } : {}) };
   tree = tree.after({ patches: [record] });
   return write({ items: [record], contents: [{ id, body }] }).then(() => written);
+}
+
+// The same for a name still being typed. There is no time to ask about the
+// code that finds the thing by the name it had.
+export function renameAtOnce(id, name) {
+  const record = { ...tree.get(id), name, updated: later(tree.get(id)) };
+  tree = tree.after({ patches: [record] });
+  return write({ items: [record] });
 }
 
 // A notebook that is new to My work: a blank one, an example, a copy, one

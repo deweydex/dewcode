@@ -43,10 +43,10 @@ const footRow = (name, words, attrs) => el("button", { type: "button", class: "q
 // examples: the examples, as examples/index.json lists them.
 export function columnView({ root, toggle, examples = [] }) {
   // What is on show. route: its address. id: which notebook or file it is, if
-  // it is one in the tree. name: a notebook's, as its title now reads. shared:
-  // { name } of a shared notebook, which has no place in the tree. from: the
-  // notebook a file was opened from, { id, name, hash }.
-  const page = { route: "", id: null, name: "", shared: null, from: null };
+  // it is one in the tree. shared: { name } of a shared notebook, which has no
+  // place in the tree. from: the notebook a file was opened from, { id, name,
+  // hash }.
+  const page = { route: "", id: null, shared: null, from: null };
   let wasLive = false;     // whether it was in the tree at the last look
 
   // Where something new goes: the folder of what is on show, or the top.
@@ -59,7 +59,7 @@ export function columnView({ root, toggle, examples = [] }) {
   const runsIn = () => {
     const item = work.tree.get(page.id);
     if (!isLive(item)) return { folder: null, name: "My work" };
-    if (item.kind === "notebook") return { folder: item.parent, name: page.name || item.name };
+    if (item.kind === "notebook") return { folder: item.parent, name: item.name };
     if (/^(html?|css|js|svg)$/.test(endingOf(item.name))) return { folder: item.parent, name: item.name };
     if (!page.from) return { folder: item.parent, name: work.tree.folderName(item.parent) };
     const notebook = work.tree.get(page.from.id);
@@ -178,7 +178,7 @@ export function columnView({ root, toggle, examples = [] }) {
     recentBox.hidden = work.tree.notebooks().length <= 3 || !list.length;
     recentList.replaceChildren(...list.map(({ id, name, parent }) => el("li", {},
       el("a", { href: `#/n/${id}`, "aria-current": id === page.id ? "page" : undefined },
-        icon("notebook"), el("span", { class: "tree-name" }, (id === page.id && page.name) || name),
+        icon("notebook"), el("span", { class: "tree-name" }, name),
         el("span", { class: "column-sub" }, work.tree.folderName(parent))))));
   }
 
@@ -249,10 +249,10 @@ export function columnView({ root, toggle, examples = [] }) {
     const from = runsIn();
     const relative = work.tree.relativePath(id, from.folder);
     const full = work.tree.pathOf(id);
-    const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, words), el("code", { class: "menu-path" }, path));
+    const line = (words, path) => el("span", { class: "menu-two" }, el("span", {}, ...[words].flat()), el("code", { class: "menu-path" }, path));
     return {
       "copy-path": { run: () => copyText(relative), label: () => line(`Copy path from ${from.name}`, relative), word: () => `Copy path from ${from.name}` },
-      "copy-full-path": { run: () => copyText(full), label: () => line("Copy full path", full) },
+      "copy-full-path": { run: () => copyText(full), label: () => line(["Copy full path", el("span", { class: "menu-aside" }, " (works only in dewcode)")], full) },
     };
   }
 
@@ -279,6 +279,7 @@ export function columnView({ root, toggle, examples = [] }) {
       null,
       { id: "rename", label: wordOf("rename"), run: () => view.startRename(id) },
       { label: wordOf("move"), run: () => chooseMove(id) },
+      { label: "Download (.zip)", run: () => downloadOne(id) },
       null,
       { id: "delete", label: wordOf("delete"), run: () => remove(id), danger: true },
     ];
@@ -366,17 +367,30 @@ export function columnView({ root, toggle, examples = [] }) {
 
   // ---------------------------------------------------------------- keeping it all
 
-  // My work, all of it, as one .zip named for the day.
-  async function downloadAll() {
-    if (!work.tree.inside(null).length) { toast("My work is empty, so there is nothing to download yet."); return; }
+  // A folder and all in it as one .zip, named for whoever hands it in. Gives
+  // the file's name, or null if there was nothing to download.
+  async function downloadFolder(folder, called) {
+    if (!work.tree.inside(folder).length) { toast(`${called} is empty, so there is nothing to download yet.`); return null; }
     try {
-      const blob = await folderZip(null);
-      const file = handInName([loadSettings().yourName, "My work", new Date().toISOString().slice(0, 10)], ".zip");
+      const blob = await folderZip(folder);
+      const file = handInName([loadSettings().yourName, called, folder ? "" : new Date().toISOString().slice(0, 10)], ".zip");
       download(blob, file);
-      keep(ALL_KEY, String(Date.now()));
-      showAllLine();
-      toast(`Downloaded ${file}. Add it to dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
-    } catch (err) { toast(`My work couldn't be downloaded: ${err.message}.`, { timeout: 0 }); }
+      return file;
+    } catch (err) { toast(`${called} couldn't be downloaded: ${err.message}.`, { timeout: 0 }); return null; }
+  }
+
+  async function downloadOne(folder) {
+    const file = await downloadFolder(folder, work.tree.folderName(folder));
+    if (file) toast(`Downloaded ${file}.`);
+  }
+
+  // My work, all of it, with the day in its name.
+  async function downloadAll() {
+    const file = await downloadFolder(null, "My work");
+    if (!file) return;
+    keep(ALL_KEY, String(Date.now()));
+    showAllLine();
+    toast(`Downloaded ${file}. Add it to dewcode on any computer to bring all of My work back.`, { timeout: 9000 });
   }
 
   function showAllLine() {
@@ -451,19 +465,13 @@ export function columnView({ root, toggle, examples = [] }) {
     // A new page: its address and, as above, a shared notebook's name or the
     // notebook a file was opened from.
     show(route, { shared = null, from = null } = {}) {
-      Object.assign(page, { route, id: /^#\/[nf]\//.test(route) ? route.slice(4) : null, name: "", shared, from });
+      Object.assign(page, { route, id: /^#\/[nf]\//.test(route) ? route.slice(4) : null, shared, from });
       wasLive = false;
       column.onHeading = null;
       closeFeedback();
       if (route === "#/tour") helpButton.dataset.here = ""; else delete helpButton.dataset.here;
       view.newPage();
       draw();
-    },
-    // The notebook's title as it is typed.
-    setName(name) {
-      page.name = name;
-      for (const link of root.querySelectorAll(".work-tree .current > .tree-row .tree-name, .recent-list [aria-current] .tree-name")) link.textContent = name || "Untitled notebook";
-      root.querySelector(".work-tree .current > .tree-row .column-more")?.setAttribute("aria-label", `More for ${name}`);
     },
     // The notebook a file was opened from has gone.
     forgetFrom() { page.from = null; },

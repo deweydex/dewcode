@@ -52,7 +52,7 @@ export function programView({ id, name, text, save, move, goToLine, panel, inser
     here: () => ({ name: name(), folder: folder(), move }),
     under: (o, container) => (container === output && o.type === "error" ? lineButton(o.text) : null),
     shell: { paths, apart: true, note: "Type a line of Python to try something on the names the file has made. Nothing typed here goes in the file." },
-    onRestart: () => { if (file.count) { file.stale = true; state.show(); } },
+    onRestart: () => { if (file.count) { file.forgotten = true; state.show(); } },
     panel, insertExample,
   });
   const { engine, shell } = runner;

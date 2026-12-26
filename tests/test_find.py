@@ -82,6 +82,36 @@ def test_a_result_an_arrow_reached_stays_chosen_as_more_is_found(page):
     assert results.locator("[role=option]").first.get_attribute("aria-selected") == "false"
 
 
+def test_a_group_with_more_than_it_lists_says_so_and_shows_them(page):
+    named_notebook(page, "Lab")
+    add_cell(page, "python", "\n".join(f"row_{n:02} = {n}" for n in range(1, 21)))
+    page.wait_for_selector(".saved-note:visible:text('Saved in ')")
+    lines = page.get_by_role("group", name="In cells").get_by_role("option")
+    find(page, "row_")
+    more = page.get_by_role("option", name="Show 12 more")
+    expect(lines).to_have_count(9)
+    # By the keyboard: the first of what it shows is chosen, in its place.
+    page.keyboard.press("ArrowUp")
+    expect(more).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Enter")
+    expect(more).to_have_count(0)
+    expect(lines).to_have_count(20)
+    expect(lines.nth(8)).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Enter")
+    expect(shown(page).locator(".cell").first.locator(".cm-content")).to_be_focused()
+    assert page.evaluate("getSelection().toString()") == "row_09 = 9"
+    # Typed again, it lists the best few again; and the mouse shows more too.
+    find(page, "row_")
+    more.click()
+    expect(lines).to_have_count(20)
+    expect(page.get_by_role("combobox")).to_be_focused()
+    # One more takes the line's place instead.
+    page.get_by_role("combobox").fill("row_0")
+    expect(lines).to_have_count(9)
+    expect(page.get_by_role("option", name=re.compile("^Show"))).to_have_count(0)
+    assert page.errors == []
+
+
 def test_headings_settings_reference_and_answers(page):
     named_notebook(page, "Lab")
     add_cell(page, "text", "## Results\n\nWhat the data said.")
