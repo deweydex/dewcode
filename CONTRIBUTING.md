@@ -2,95 +2,81 @@
 
 The most useful thing most people can send is a report: what you did, what you
 expected, and what happened instead.
-[Open an issue](https://github.com/deweydex/dewcode/issues/new) for that.
-
-This page is for a change to the code. It takes about ten minutes to read.
-
-## See It Run
+[Open an issue](https://github.com/deweydex/dewcode/issues/new) for that. This
+page is for a change to the code.
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000. Each file comes fresh from the disk, so reloading
-the page shows your change. There is nothing to build. To see dewcode as it is
-published, and without the internet, run `python3 tools/gather_site.py _site`,
-serve that folder, and open http://127.0.0.1:8000.
+Open http://localhost:8000, change a file, and reload. There is nothing to build.
 
 ## How It Is Built
 
-dewcode is plain JavaScript modules in `app/`, one stylesheet, and one page,
-`index.html`. The part after `#` in the address says what the page shows, and
-`main.js` reads it. Python runs beside the page, in a worker, so the page never
-waits for it.
+Plain JavaScript modules in `app/`, one stylesheet and one page, `index.html`.
+The part after `#` in the address says what the page shows, and `main.js` reads
+it. Python is [Pyodide](https://pyodide.org). It runs beside the page, in a worker,
+so the page never waits for it.
 
-The code is in four layers. Each uses only the ones before it.
+The code is in four layers, and each uses only the ones before it.
 
-| Layer | What it knows | Files in `app/` |
+| Layer | What it knows | Such as |
 |---|---|---|
-| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `drawing` `zip` `words` `config` |
-| **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
-| **Running** | Code: Python's worker, JavaScript's, and what their code prints | `engine` `javascript` `printer`, with `engine/worker.js` and `python/` |
-| **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
+| **Rules** | What things are and what should happen to them, with no page and no storage | `tree` `cells` `formats` |
+| **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `folder` |
+| **Running** | Code: Python's worker, JavaScript's, and what their code prints | `engine` `javascript`, with `engine/` and `python/` |
+| **Pages** | What is on the screen, and what a press does | `notebook` `filepage` `main` and their parts |
 
-Every file begins with a few lines on what it is for. Read those first.
+`tools/lint/eslint.config.mjs` lists the first two layers' files, and holds them to it.
 
-**Three journeys** go through most of it:
+Every file begins with what it is for, and a reason is written beside the code it
+explains. To find the code behind something on the screen, search `app/` for its
+label. Every button and menu item is a line in `actions.js`.
 
-- **A line is typed.** The cell's editor (`cellview.js`, with `writing.js` for a text
-  cell, which keeps its Markdown out of sight) changes the cell and
-  tells the notebook's saver. Half a second after the last change, `work.js`
-  checks that nothing else wrote the notebook meanwhile. If something did, both
-  versions are kept. The notebook then goes into the browser's storage, other
-  tabs hear about it, and the line under the title says "Saved".
-- **Run is pressed.** `runner.js`, which a notebook and a `.py` file (`program.js`)
-  share, sends the code to the page's own worker. The worker
-  loads any package it imports, then runs it among the names all the cells
-  share. What it prints, shows or fails at comes back as messages, and
-  `outputs.js` draws each as it arrives, under the cell or, where the student has
-  chosen so, on the canvas (`canvaspane.js`). What a turtle draws, and a chart
-  that changes, go to the canvas a frame at a time (`easel.js`), and the finished
-  picture goes with the rest of the output.
-  Stop, the answer to `input()`, and the keys and clicks a turtle listens for go
-  the other way through memory the page and the worker share, since a message
-  would wait until the code had ended.
-  If the code wrote or deleted files, the worker says which, and `work.js` puts
-  them in My work.
-- **A file is moved.** The column asks `tree.js` for a plan: what would change,
-  and which paths in the student's code would no longer find their file. If any
-  would not, the student is asked. `work.js` then carries the plan out in the
-  storage, in Python's copy and in the folder on the computer.
+Three things happen all the time, and between them go through most of the code:
 
-So the page, Python and the folder each hold a copy of My work. `work.js` is
-where they meet, and nothing is thrown away when they differ.
+- **A line is typed.** `cellview.js` (with `writing.js`, for text) changes the cell
+  and tells `saver.js`. Half a second later `work.js` puts the notebook in the
+  browser's storage.
+- **Run is pressed.** `runner.js` sends the code to the worker (`engine.js`). What
+  it prints, shows or fails at comes back as messages, which `outputs.js` draws
+  under the cell, or `canvaspane.js` on the canvas. Files the code wrote go to
+  `work.js`.
+- **A file is moved.** `tree.js` makes a plan, with the paths in the student's code
+  that would stop working, and `work.js` carries it out.
 
-## Find Your Way
-
-The code uses the words on the screen. To find the code behind something, search
-`app/` for its label.
+The page, Python and the folder on the computer each hold a copy of My work.
+`work.js` is where they meet.
 
 | Word | What it is |
 |---|---|
 | My work | the student's folders, notebooks and files: one tree, which Python calls `/work` |
-| the bar | the row along the top, with the mark at its left |
-| the column | My work, on the left |
-| the panel | the Canvas, Python (its state, the names and the shell), Reference and Settings, on the right |
-| the canvas | where a turtle draws and a chart that changes plays, in the panel. The finished picture goes under the cell too, and is what the notebook keeps. A cell can have all its output there |
-| the easel | the part of the canvas a drawing stands on, with the buttons to zoom and to draw it again. The intro has one too, without the buttons. Only the code has this word |
-| the squares | the lines and numbers behind a drawing on the canvas, which count the turtle's steps |
-| the intro | the welcome page, which the mark opens over everything else: ways to start, and some Python to try and what it draws (`firstexamples.js` has the programs, and `style/first/` a picture from each) |
+| the bar, the column, the panel | along the top; on the left, with My work; on the right, with the Canvas, Python, the Reference and Settings |
+| the canvas, the easel | where a drawing or a cell's output shows in the panel; the part of it a drawing stands on |
+| the intro | the welcome page, which the mark opens |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
-| the Tour, the examples | notebooks that come with dewcode, in `notebooks/` and `examples/` |
 
-Every button and menu item is one line in `actions.js`: its word, the other
-words a student might type for it, and where it lives. The menus and Find are
-drawn from that list.
+## Why It Is This Way
+
+- **Nothing to build, and no framework,** so that anyone who can read JavaScript
+  can change dewcode with a text editor.
+- **No accounts and no server.** Nothing to pay for, and nobody's work to leak.
+  The price is that work is on one computer, unless it is in a folder that travels.
+- **What is learned here is right elsewhere.** Where Python or Jupyter has a way of
+  doing something, dewcode does it that way. The turtle is Python's own
+  `turtle.py`, unchanged, and only the window it draws in is dewcode's.
+- **Work is never lost.** When two copies have both changed, both are kept. A
+  delete can be undone, and a save that fails says so.
+- **Nothing from someone else runs until Run is pressed,** and what a cell makes is
+  shown in a frame that can't reach dewcode. Every notebook shares one storage.
+- **No limits on a student's code.** Stop ends a loop that never ends.
+- **One Python for each notebook,** as in Jupyter. The last two keep theirs.
+- **Tested in Chromium only,** as the college's computers have Chrome and Edge.
 
 ## Test a Change
 
-A test checks a promise to a student or a teacher, and its name says the
-promise. There are three kinds, and a promise belongs in the first that can
-hold it.
+A test checks a promise to a student or a teacher, and its name says the promise.
+Put it in the first of these that can hold it:
 
 | Kind | Where | What it needs |
 |---|---|---|
@@ -105,72 +91,31 @@ pip install -r requirements-dev.txt
 python3 -m playwright install chromium
 python3 tools/fetch_pyodide.py       # Python for the tests, about 35 MB
 python3 -m pytest tests/test_folders.py
-```
 
-A test that runs Python in the page is marked `@needs_python`. Python never
-starts in the others, which saves minutes, and without `pyodide-local/` the
-marked ones are skipped.
-
-The turtle is Python's own `turtle.py`, unchanged, on a window that dewcode has in
-`tkinter`'s place. `tools/ask_tkinter.py` runs small programs in tkinter's real
-window and keeps what was on it, and `test_turtle.py` checks that dewcode's holds
-the same. If a program draws something else here, add it there.
-
-See a new test fail before you trust it: break the thing it checks, and run it.
-Steps that tests share, such as adding a cell or a folder, are in `helpers.py`,
-`mywork.py` and `realfolder.py`: look there before writing a selector, so that a
-change to the page is a change in one place. Wait for what a student would see
-(`expect`), not for a time.
-
-Two things are checked in every browser test without asking: that nothing went
-wrong on the page, and that nothing was sent anywhere. A test that makes
-something go wrong says so with `went_wrong_as_meant`.
-
-GitHub runs everything on each pull request. The rules, `ruff` and ESLint take a
-minute; the browser tests are shared among three machines, and take about five:
-
-```bash
 python3 -m ruff check .
 npm ci --prefix tools/lint && npm run lint --prefix tools/lint
 ```
 
-## What to Hold To
+- Mark a test that runs Python in the page `@needs_python`. The others never start it.
+- Look in `helpers.py`, `mywork.py` and `realfolder.py` before writing a selector.
+- Wait for what a student would see (`expect`), not for a time.
+- See a new test fail before you trust it.
+- Every browser test also checks that nothing went wrong on the page and nothing
+  was sent anywhere. One that means something to go wrong says `went_wrong_as_meant`.
 
-- **The first minute matters most.** A student opens dewcode in their first week,
-  has never seen a notebook, and should have run something before reading much.
-- **What is learned here is right elsewhere.** Where Python or Jupyter has a way
-  of doing something, dewcode does it that way.
-- **Work is never lost.** Two versions are both kept, a delete can be undone, and
-  a save that fails says so.
-- **Nothing half-works.** What a browser can't do is left out, and said.
-- **Nothing leaves the browser** unless the student sends it. What arrives from
-  someone else runs nothing until Run is pressed, and that goes
-  for the page an .html file makes too.
+GitHub runs everything on a pull request, in about five minutes. A merge to `main`
+puts the site live; in a copy of your own, first set Pages to publish from **GitHub
+Actions**. `vendor/` is built from `vendor-src/`: change that, run
+`npm ci && npm run build` there, and commit both.
 
-**Words.** Students read every message in their first weeks. Say what happened
-and what to do next. Errors don't apologise and aren't vague. One word for each
-thing: Run, Restart Python, Duplicate, Delete, Download or share, Add files. An
-ellipsis (Rename…) promises a window. Delete is last in every menu.
+## Write for a First Week
 
-**The keyboard.** Everything can be done without a mouse, and no key is the only
-way to do anything.
-
-**Tutorials.** The Tour and the examples teach, so they are friendly and broken
-up: a sentence or two, then steps, a list or a small table, and something to try.
-A word with a note in the Reference is written `<dfn>loop</dfn>`, once, where a
-reader first needs it. dewcode draws it as if with a marker pen, and Jupyter in
-italics. Pages that explain dewcode stay in plain prose.
-
-**Comments.** Say why, and only where a reader would otherwise "fix" it. A reason
-lives beside the code it explains.
-
-## Things the Checks Hold
-
-- Every address outside dewcode is in `app/config.js`.
-- Every cell of the Tour and the examples runs, and every word marked in them has
-  a note in the Reference.
-- `vendor/` is built from `vendor-src/`: change that, run `npm ci && npm run build`
-  there, and commit both.
-- Colours can be read: light and dark pass WCAG AA, with every accent, and high
-  contrast passes AAA.
-- A rule uses no page and no storage, and no part uses a page.
+- **Messages.** Say what happened and what to do next, without apology. One word for
+  each thing: Run, Restart Python, Duplicate, Delete, Download or share, Add files.
+  An ellipsis (Rename…) promises a window.
+- **The keyboard.** Everything can be done without a mouse, and no key is the only
+  way to do anything.
+- **The Tour and the examples** are friendly and broken up: a sentence or two, then
+  steps or a small table, and something to try. A word that has a note in the
+  Reference is written `<dfn>loop</dfn>` where a reader first needs it.
+- **What a browser can't do** is left out, and said.
