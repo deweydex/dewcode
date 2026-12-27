@@ -27,7 +27,7 @@ export function giveFeedback(button) {
   box = el("div", { class: "feedback", role: "dialog", "aria-labelledby": "feedback-title" },
     el("h2", { id: "feedback-title" }, "Give feedback"),
     el("ul", {},
-      door(LINKS.question, "I have a question", "Ask it in the discussions, where others can answer too."),
+      door(LINKS.question, "I have a question", "Ask anything about using dewcode, or teaching with it."),
       door(LINKS.reportError, "Something gives an error", "Tell us what you ran and what it said."),
       door(LINKS.reportPage, "The page is wrong, or I could not follow it", "Say which part, and what you expected.")),
     el("p", {}, "These open GitHub, which asks you to sign in."));
