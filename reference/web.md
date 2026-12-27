@@ -2,6 +2,8 @@
 
 A Web cell has three tabs. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. **JavaScript** says what the page does. Press **Insert** and each example goes into the right tab.
 
+A website has the same three parts, in three files. Press **+** by **My work** and choose **New website**. You get three empty files. Write some HTML, or press **A small working page** to start from one. The page appears on the Canvas, and changes as you type.
+
 ## Colour
 
 ### Picking a colour
@@ -87,6 +89,45 @@ The cell's JavaScript makes the page respond. Put the HTML in the HTML tab and t
 document.getElementById("go").addEventListener("click", () => {
   document.getElementById("message").textContent = "Pressed!";
 });
+```
+
+## A website in files
+
+### Joining the three files
+The page is the HTML file. A `<link>` in its `<head>` brings in the CSS file, and a `<script>` before `</body>` brings in the JavaScript file, once everything above is on the page. If a line is missing, the Canvas says so, and **Add the line** writes the line for you. The names have to match: `style.css` is not `Style.css` on many websites. When you rename a file in My work, dewcode changes the name in your code too.
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <title>My website</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Hello!</h1>
+  <script src="script.js"></script>
+</body>
+</html>
+```
+
+### Point and change
+Which lines make this heading look like this? Press **Point and change** on the Canvas, then press the heading. A new tab gathers its lines from all three files. Press a thing's words twice and you can type on the page itself: links and bold words stay as they are. **Use the page** makes its buttons and links work again.
+```html
+<h1>Press me, then find my CSS</h1>
+```
+
+### Sliders for numbers and colours
+In a CSS file, press a number or a colour. A slider appears, and the page changes as you drag. With the keyboard, press **Alt+Enter** on the line, then use the arrow keys.
+```css
+h1 {
+  font-size: 60px;
+  color: teal;
+}
+```
+
+### Another page
+Make a second HTML file in the same folder, and link to it by its name. Press the link on the Canvas and its files open here.
+```html
+<a href="about.html">About me</a>
 ```
 
 ## Choosing what to style
@@ -187,6 +228,16 @@ p {
   gap: 12px;
   justify-content: center;
   align-items: center;
+}
+```
+
+### Phones and wide screens
+The lines inside `@media` are used only when the page fits what the brackets say. This one gives a narrow screen smaller words. On the Canvas, press the phone above the page to see the page at that width. The line under the page has the widths where your CSS changes, and a press on one shows the page there.
+```css
+@media (max-width: 600px) {
+  h1 {
+    font-size: 32px;
+  }
 }
 ```
 

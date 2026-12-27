@@ -8,8 +8,8 @@ import { pathIn, useOf, inSet, inCss, firstScript } from "./addresses.js";
 const isDocument = (html) => /<html[\s>]/i.test(html);
 
 // Keeps a part from closing the element it is placed in.
-const inStyle = (css) => css.replace(/<\/style/gi, "<\\/style");
-const inScript = (js) => js.replace(/<\/script/gi, "<\\/script");
+export const inStyle = (css) => css.replace(/<\/style/gi, "<\\/style");
+export const inScript = (js) => js.replace(/<\/script/gi, "<\\/script");
 
 // A cell's HTML is usually the inside of <body>. A student who writes a
 // whole page, <html> and all, gets their page with the CSS and JavaScript
@@ -140,21 +140,22 @@ export const stillPage = (page) => assemble(page.source || "", { head: styled(pa
 
 // Separate files, linked the way a site keeps them: [{ name, text }]. taken:
 // names, in small letters, that files the page uses have beside it, so a
-// student's own style.css stays and the CSS tab's goes by style-2.css.
+// student's own style.css stays and the CSS tab's goes by style-2.css. name:
+// what the page is called already, being a file with files of its own.
 // A browser won't let a page opened from a folder read other files with
 // fetch(), so copies of those its JavaScript names (page.files) go in a
 // script, which is used only then.
-export function siteFiles(page, title, taken = new Set()) {
+export function siteFiles(page, title, taken = new Set(), name = null) {
   const free = (name) => { let n = 1; let as = name; while (taken.has(as)) as = name.replace(".", `-${++n}.`); return as; };
-  const out = [{ name: free("index.html"), text: "" }];
+  const out = [{ name: name ?? free("index.html"), text: "" }];
   const add = (name, text) => {
     const as = free(name);
     if (as !== name && !text.trim()) return null;
     out.push({ name: as, text: `${text.replace(/\s+$/, "")}\n` });
     return as;
   };
-  const style = add("style.css", page.css || "");
-  const script = add("script.js", page.js || "");
+  const style = name === null && add("style.css", page.css || "");
+  const script = name === null && add("script.js", page.js || "");
   const copies = page.names?.length && add("files.js", `// Copies of the files this page's JavaScript reads.
 // A browser won't let a page opened from a folder read other files, so then the
 // page reads these. On a website it reads the files themselves, and this script
@@ -175,7 +176,7 @@ if (location.protocol === "file:") ${giving(page, "null")}`);
 // console.log and any error, so they show under the frame. A link would take
 // the frame somewhere it can't show: one to a place in the page goes there,
 // and any other is said under the page.
-function reports(line) {
+function reports(line, own) {
   const send = (m) => parent.postMessage({ dcweb: 1, ...m }, "*");
   const show = (v) => { if (typeof v === "string") return v; try { return JSON.stringify(v) ?? String(v); } catch { return String(v); } };
   for (const level of ["log", "info", "warn", "error"]) {
@@ -184,9 +185,15 @@ function reports(line) {
   }
   // line is where the student's JavaScript starts, so an error in it is
   // counted from its own first line; one in a file is counted from the file's.
+  // own is for a page that is a file: its name, and how many lines dewcode has
+  // put before those that hold its scripts.
   addEventListener("error", (e) => {
     const file = /^data:[^,]*;name=([^;,]*)/.exec((e.filename || "").slice(0, 2000));
-    const where = file ? ` (${decodeURIComponent(file[1])}, line ${e.lineno})` : e.lineno >= line && !/\.m?js([?#]|$)/.test(e.filename) ? ` (JavaScript, line ${e.lineno - line + 1})` : "";
+    const elsewhere = !file && /\.m?js([?#]|$)/.test(e.filename);
+    const where = file ? ` (${decodeURIComponent(file[1])}, line ${e.lineno})`
+      : elsewhere || !e.lineno ? ""
+      : own ? ` (${own.name}, line ${e.lineno - own.before})`
+      : e.lineno >= line ? ` (JavaScript, line ${e.lineno - line + 1})` : "";
     send({ kind: "error", text: String(e.message || e.error).replace(/^Uncaught /, "") + where });
   });
   addEventListener("unhandledrejection", (e) => send({ kind: "error", text: String(e.reason) }));
@@ -222,19 +229,29 @@ function linkUp() {
 const LINK = `<script>(${linkUp})();</script>`;
 
 // page: the cell with its files filled in. In a tab of its own the page has
-// its title, and keeps its own height.
-export function framePage(page, title = "") {
+// its title, and keeps its own height. name: what the page is called, for one
+// that is a file. first: a script of dewcode's own to run before all others.
+export function framePage(page, title = "", { name = "", first = "" } = {}) {
   const gives = giving(page, '(m) => parent.postMessage({ dcweb: 1, ...m }, "*")');
   const js = page.js?.trim() ? inScript(page.js) : null;
   // Where the student's script starts is known once the rest is put together;
   // filling in the number adds no lines.
   const mark = (name) => `\u0000DEWCODE-${name}\u0000`;
+  const before = `${LINK}${first && `<script>${first}</script>`}<script>(${reports})(${mark("LINE")}, ${mark("OWN")});\n${gives}</script>`;
   const drawn = assemble(page.source || "", {
-    first: `${LINK}<script>(${reports})(${mark("LINE")});\n${gives}</script>`,
-    head: `<style>${inStyle(page.css || "")}</style>`,
+    first: before,
+    head: page.css ? `<style>${inStyle(page.css)}</style>` : "",
     foot: js === null ? "" : `<script>${mark("JS")}</script>`, title,
   });
-  const [before, after = ""] = drawn.split(mark("JS"));
-  const line = js === null ? "Infinity" : before.split("\n").length;
-  return before.replace(mark("LINE"), line) + (js ?? "") + after;
+  const [top, after = ""] = drawn.split(mark("JS"));
+  const line = js === null ? "Infinity" : top.split("\n").length;
+  const own = name ? { name, before: linesPutBefore(page.source || "", before, drawn) } : null;
+  return top.replace(mark("LINE"), line).replace(mark("OWN"), () => JSON.stringify(own).replace(/</g, "\\u003c")) + (js ?? "") + after;
+}
+
+// How many lines come before a script of the page's own that aren't its own.
+function linesPutBefore(source, first, drawn) {
+  const lines = (text) => text.split("\n").length - 1;
+  if (!isDocument(source)) return lines(drawn.slice(0, drawn.indexOf(source)));
+  return lines(first) + (/^\s*<!doctype/i.test(source) ? 0 : 1);
 }

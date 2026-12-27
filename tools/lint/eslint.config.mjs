@@ -12,8 +12,8 @@ import globals from "globals";
 // and the ones before it, so that what a rule says can be tested without a
 // page or a browser's storage. What is in neither is a page, a part of one, or
 // what runs code.
-const RULES = ["addresses", "adding", "agree", "cells", "colours", "config", "drawing", "files", "filesused", "formats", "jserrors", "looks", "pythonlines", "sight", "steps", "topics", "tree", "webpage", "words", "zip"];
-const KEEPING = ["disk", "downloads", "folder", "offline", "pagefiles", "saver", "store", "telling", "work"];
+const RULES = ["adding", "addresses", "agree", "cells", "colours", "config", "drawing", "files", "filesused", "formats", "jserrors", "looks", "pagecode", "pythonlines", "sight", "site", "steps", "topics", "tree", "webpage", "words", "zip"];
+const KEEPING = ["disk", "downloads", "folder", "heldfile", "offline", "pagefiles", "saver", "store", "telling", "work"];
 const usesOnly = (files, allowed) => ({
   files: files.map((name) => `app/${name}.js`),
   rules: { "no-restricted-imports": ["error", { patterns: [{ regex: `^\\./(?!(${allowed.join("|")})\\.js$)`, message: "A layer uses only itself and the ones before it: CONTRIBUTING.md." }] }] },
@@ -37,7 +37,7 @@ export default [
   // A page is made of parts, and no part leans on a page: main.js alone
   // imports the pages, so that a part can be read, tested and used without one.
   { files: ["app/**/*.js"], ignores: ["app/main.js"], rules: {
-    "no-restricted-imports": ["error", { paths: ["./main.js", "./notebook.js", "./filepage.js"].map((name) => ({ name, message: "Move what is shared into a part of its own." })) }],
+    "no-restricted-imports": ["error", { paths: ["./main.js", "./notebook.js", "./filepage.js", "./sitepage.js"].map((name) => ({ name, message: "Move what is shared into a part of its own." })) }],
   } },
   usesOnly(RULES, RULES),
   usesOnly(KEEPING, [...RULES, ...KEEPING]),

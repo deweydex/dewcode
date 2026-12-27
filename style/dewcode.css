@@ -130,9 +130,9 @@
   --rule: var(--rule-strong);
   --tint: 70%; --accent: #b4c3ff; --error: #f4a6ac; --mark-ink: #f4bd95;
 }
-:root[data-contrast="high"][data-theme="light"] { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --mark-ink: #7a3c14; }
+:root[data-contrast="high"][data-theme="light"] { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --good: #14583a; --mark-ink: #7a3c14; }
 @media (prefers-color-scheme: light) {
-  :root[data-contrast="high"]:not([data-theme]) { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --mark-ink: #7a3c14; }
+  :root[data-contrast="high"]:not([data-theme]) { --ink: #000; --paper: #fff; --accent: #1a33a0; --error: #8c2028; --good: #14583a; --mark-ink: #7a3c14; }
 }
 
 :root[data-line-numbers="off"] { --numbers: 0rem; }
@@ -430,15 +430,6 @@ button, .button { white-space: nowrap; }
   display: block; max-width: 100%; border-radius: 2px;
   background: repeating-conic-gradient(#fff 0% 25%, #ececec 0% 50%) 0 0 / 16px 16px;
 }
-/* The page an .html file makes, under its text, which scrolls in a box of its
- * own so that both are in sight. */
-.makes-page .cell-editor .cm-editor { max-height: 45vh; }
-.makes-page .cell-editor .cm-scroller { overflow: auto; }
-.file-made { margin-top: 1rem; }
-.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 1.9rem; font-size: 0.85rem; color: var(--pencil); }
-.page-where { flex: 1 1 auto; overflow-wrap: anywhere; }
-.file-made .output { padding-top: 0.2rem; }
-.page-waits { display: flex; align-items: center; gap: 0.6rem; }
 .file-play audio, .file-play video { max-width: 100%; width: 100%; }
 
 /* ---------- A page of words (an address that leads nowhere), and the examples ---------- */
@@ -570,9 +561,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .run-button:hover { color: var(--accent); background: var(--paper-sunk); }
 :root[data-run-word="off"] .cell:not(.current) .run-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :root[data-run-word="off"] .cell:not(.current) .run-button:not(:hover) { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); }
-.page-waits .run-button, .cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
-.page-waits .run-button .icon, .cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
-.page-waits .run-button .icon path, .cell.current .run-button .icon path { fill: currentColor; }
+.cell.current .run-button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); padding: 0.2em 0.75em; border-radius: var(--radius) 0 0 var(--radius); }
+.cell.current .run-button .icon { width: 1.05em; height: 1.05em; }
+.cell.current .run-button .icon path { fill: currentColor; }
 .run-more { display: none; font: inherit; border: 0; padding: 0 0.45em; border-radius: 0 var(--radius) var(--radius) 0; }
 .cell.current .run-more { display: inline-flex; align-items: center; color: var(--accent-ink); background: var(--accent); border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); }
 .cell.current .run-more:hover { filter: brightness(1.12); }
@@ -671,7 +662,7 @@ button.step-value:hover { background: var(--accent-wash); }
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
 .program > .cell { padding-left: 0; }
 .program > .cell::before { display: none; }
-.page-waits .run-button, .cell.current.file-cell .run-button { border-radius: var(--radius); }
+.cell.current.file-cell .run-button { border-radius: var(--radius); }
 
 /* Code sits in a tinted block; its border is a reader's choice, from none to the strongest. */
 :root { --code-border: color-mix(in srgb, var(--rule) 55%, var(--paper)); --code-border-width: 1px; }
@@ -1182,6 +1173,92 @@ main:focus { outline: none; }
 .canvas-empty p { margin: 0 0 0.8rem; }
 .canvas-empty .ref-code { border-radius: var(--radius); }
 .canvas-try { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin: 0.7rem 0 1rem; color: var(--pencil); font-size: 0.9rem; }
+
+/* ---------- A website: its files in tabs, and its page on the Canvas ---------- */
+
+.site-page .nb-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The tabs stay in sight, under the bar, however long the file. */
+.site-tabs { position: sticky; top: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.site-tabs [role="tab"] {
+  flex: none; max-width: 100%; border: 0; border-bottom: 3px solid transparent; border-radius: 0; gap: 0.3em; min-height: 2.5rem; padding: 0.3rem 0.5rem 0.2rem;
+  font-family: var(--font-code); font-size: 0.8rem; color: var(--pencil);
+}
+.site-tabs [role="tab"]:hover { color: var(--ink); }
+.site-tabs [role="tab"]:focus-visible { outline-offset: -3px; }
+.site-tabs [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.site-tabs [data-tab="thing"][role="tab"] { color: var(--mark-ink); }
+.site-tabs [data-tab="thing"][aria-selected="true"] { border-bottom-color: var(--mark); }
+.site-tabs .web-lines { padding-inline: 0.4em; background: var(--gathered); color: var(--ink); }
+.site-files { padding-top: 0.6rem; }
+.site-file[hidden], .site-file > [hidden] { display: none; }
+.site-file > h2 { display: none; }
+.together .site-file { margin-bottom: 1.3rem; }
+.together .site-file > h2 { display: block; margin: 0 0 0.35rem; font-family: var(--font-code); font-size: 0.85rem; }
+.site-file > h2 span { font-family: var(--font-body); font-weight: 400; color: var(--pencil); }
+.file-none { margin: 0; font-size: 0.9rem; color: var(--pencil); }
+.together .cell-editor .cm-editor { min-height: 0; }
+/* What was pressed on the page: where it is there, and what can be done with it. */
+.site-about { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; padding-top: 0.7rem; font-size: 0.85rem; }
+.site-about:empty { display: none; }
+.site-chain { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35em; flex: 1 1 12rem; margin: 0; font-family: var(--font-code); color: var(--pencil); }
+.site-chain strong { color: var(--mark-ink); }
+.site-doings { display: flex; gap: 0.4rem; }
+.site-from { flex: 1 0 100%; margin: 0; color: var(--pencil); }
+.site-word { flex: 1 0 100%; margin: 0; color: var(--mark-ink); }
+/* A line that what was pressed comes from, and one that is for another width. */
+:root { --gathered: color-mix(in srgb, var(--mark) 11%, var(--paper)); }
+.cm-line.gathered { background: var(--gathered); }
+.cm-line.gathered.off { opacity: 0.6; }
+.fold { display: block; width: 100%; border: 0; border-radius: 0; background: none; padding: 0.15rem 0.6rem; font-family: var(--font-body); font-size: 0.85rem; text-align: left; color: var(--pencil); }
+.fold:hover { background: none; color: var(--accent); text-decoration: underline; }
+/* A number or a colour with a slider (app/knobs.js), and the slider. */
+.knob { cursor: pointer; border-bottom: 2px solid color-mix(in srgb, var(--mark) 55%, transparent); }
+.knob:hover, .knob.open { background: color-mix(in srgb, var(--mark) 14%, var(--paper)); border-bottom-color: var(--mark); border-radius: 2px; }
+.knob-colour { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.3em; border: 1px solid var(--pencil); border-radius: 3px; vertical-align: -0.08em; cursor: pointer; }
+.cm-tooltip.knob-box { width: 21rem; max-width: 90vw; padding: 0.7rem 0.9rem; font-family: var(--font-body); font-size: 0.9rem; z-index: 20; }
+.knob-box p { margin: 0; }
+.knob-box code, .knob-box output, .knob-code { font-family: var(--font-code); }
+.knob-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.4em; }
+.knob-title > code { font-weight: 700; }
+.knob-title .link-button { margin-left: auto; }
+.knob-line { display: grid; grid-template-columns: 1fr 4.6rem; align-items: center; gap: 0.6rem; min-height: 2.1rem; }
+.knob-box.colour .knob-line { grid-template-columns: 3.2rem 1fr 2.4rem; }
+.knob-line output { text-align: right; font-weight: 700; }
+.knob-line input { width: 100%; accent-color: var(--accent); }
+.knob-code { display: flex; align-items: center; margin-block: 0.4rem !important; font-size: 1.35rem; font-weight: 700; }
+.knob-code i { width: 2.4rem; height: 2.4rem; margin-right: 0.7rem; border: 1px solid var(--rule-strong); border-radius: var(--radius); }
+.knob-about { color: var(--pencil); font-size: 0.85rem; }
+.knob-box .red { color: var(--error); } .knob-box .green { color: var(--good); } .knob-box .blue { color: var(--accent); }
+.knob-box.colour input { appearance: none; height: 1.6rem; margin: 0; background: none; cursor: pointer; }
+.knob-box.colour input::-webkit-slider-runnable-track { height: 0.6rem; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--track); }
+.knob-box.colour input::-webkit-slider-thumb { appearance: none; width: 1.15rem; height: 1.15rem; margin-top: -0.34rem; border: 3px solid var(--paper); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* The page fills the Canvas, with how to use it above and what it says below.
+ * Lines of HTML and CSS are short, so the page has more of the window here
+ * than a drawing has: what forty-four characters of code leave. */
+.on-site :is(.panel, .panel-handle)[data-part="canvas"] {
+  --panel-width: var(--canvas-width, clamp(20rem, 100vw - var(--left) - 44 * var(--mono-advance) * var(--code-size) - var(--numbers) - var(--gutter) - 3rem, 56vw));
+}
+.panel-part:has(> .site-canvas) { flex: 1; min-height: 0; padding: 0; }
+.panel:has(> .panel-part:not([hidden]) > .site-canvas) { overflow: hidden; }
+.site-canvas { display: flex; flex-direction: column; height: 100%; font-size: 0.88rem; }
+.site-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.55rem 0.7rem; }
+.site-tools > button { min-height: 2rem; padding-inline: 0.4rem; }
+.site-tools .segmented { min-height: 2rem; }
+.site-tools .segmented button:has(.icon) { padding: 0.2rem 0.5rem; }
+.site-tools .segmented .icon { width: 1.3rem; height: 1.3rem; }
+.site-tools > button:last-child { margin-left: auto; }
+.site-stage { position: relative; flex: 1; min-height: 6rem; overflow: hidden; border-block: 1px solid var(--rule); background: var(--paper-sunk); }
+.site-stage .web-frame { position: absolute; top: 0; left: 0; min-height: 0; border: 0; border-radius: 0; transform-origin: 0 0; }
+.site-stage .web-frame.coming { visibility: hidden; }
+.site-note { margin: 0; padding: 1rem; }
+.site-note p { margin: 0 0 0.7rem; }
+.site-starts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.site-width { margin: 0; padding: 0.35rem 0.8rem; color: var(--pencil); }
+.site-says { flex: none; max-height: 38%; overflow-y: auto; }
+.site-says:focus-visible { outline-offset: -3px; }
+.site-says .output { padding: 0.35rem 0.8rem 0.6rem; border-top: 1px solid var(--rule); overflow: visible; }
+.site-says .loose { margin: 0.2rem 0; color: var(--ink); }
 
 /* ---------- The panel's edge, for changing its width ---------- */
 

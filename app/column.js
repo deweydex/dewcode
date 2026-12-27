@@ -46,7 +46,8 @@ export function columnView({ root, toggle, examples = [] }) {
   // it is one in the tree. shared: { name } of a shared notebook, which has no
   // place in the tree. from: the notebook a file was opened from, { id, name,
   // hash }.
-  const page = { route: "", id: null, shared: null, from: null };
+  // site: with a file of a website, the id of the website's page.
+  const page = { route: "", id: null, shared: null, from: null, site: null };
   let wasLive = false;     // whether it was in the tree at the last look
 
   // Where something new goes: the folder of what is on show, or the top.
@@ -168,8 +169,10 @@ export function columnView({ root, toggle, examples = [] }) {
   function leaveIfGone() {
     if (!page.id || !work.tree.items.size) return;
     const live = isLive(work.tree.get(page.id));
-    const { from } = page;
-    if (wasLive && !live && location.hash === page.route) location.hash = from && (!from.id || isLive(work.tree.get(from.id))) ? from.hash : "#/";
+    const { from, site } = page;
+    const goes = wasLive && !live && location.hash === page.route;
+    if (goes && isLive(work.tree.get(site))) location.hash = `#/f/${site}`;
+    else if (goes) location.hash = from && (!from.id || isLive(work.tree.get(from.id))) ? from.hash : "#/";
     wasLive = live;
   }
 
@@ -188,6 +191,7 @@ export function columnView({ root, toggle, examples = [] }) {
     return {
       "new-notebook": { run: () => newNotebook(folder) },
       "new-file": { run: () => newFile(folder) },
+      "new-website": { run: () => newWebsite(folder) },
       "new-folder": { run: () => newFolder(folder) },
       example: { run: () => chooseExample(), when: () => examples.length > 0 },
       // A folder or a .zip from the computer is a handout, a week of its own,
@@ -274,6 +278,7 @@ export function columnView({ root, toggle, examples = [] }) {
       null,
       ["New notebook here", () => newNotebook(id)],
       ["New file here…", () => newFile(id)],
+      ["New website here", () => newWebsite(id)],
       ["New folder here", () => newFolder(id)],
       ["Add files here…", () => chooseFiles(id, id)],
       null,
@@ -306,6 +311,12 @@ export function columnView({ root, toggle, examples = [] }) {
     if (!item) return;
     if (item.kind === "file") asked = { what: "write", id: item.id };
     openMade(`#/${item.kind === "file" ? "f" : "n"}/${item.id}`);
+  }
+
+  async function newWebsite(folder) {
+    const { id } = await things.newWebsite(folder);
+    asked = { what: "write", id };
+    openMade(`#/f/${id}`);
   }
 
   async function newFolder(folder) {
@@ -466,8 +477,8 @@ export function columnView({ root, toggle, examples = [] }) {
     onDownload: null,
     // A new page: its address and, as above, a shared notebook's name or the
     // notebook a file was opened from.
-    show(route, { shared = null, from = null } = {}) {
-      Object.assign(page, { route, id: /^#\/[nf]\//.test(route) ? route.slice(4) : null, shared, from });
+    show(route, { shared = null, from = null, site = null } = {}) {
+      Object.assign(page, { route, id: /^#\/[nf]\//.test(route) ? route.slice(4) : null, shared, from, site });
       wasLive = false;
       column.onHeading = null;
       closeFeedback();

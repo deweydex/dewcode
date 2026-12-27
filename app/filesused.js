@@ -11,7 +11,7 @@
 import { python } from "../vendor/editor.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
 import { fileNameOf, isLive } from "./tree.js";
-import { typeOf } from "./files.js";
+import { readWords, typeOf, writeWords } from "./files.js";
 
 // ------------------------------------------------------------------ Python
 
@@ -183,6 +183,39 @@ export function brokenBy(before, next, cellsOf) {
       if (!target || target.id === notebook.id) continue;
       if (next.resolve(path, notebook.parent)?.id !== target.id) out.push({ notebook: notebook.name, path, name: fileNameOf(target) });
     }
+  }
+  return out;
+}
+
+// The files of websites that name others by paths which that change would leave
+// leading somewhere else, with those paths put right: [{ id, bytes }]. A file
+// that can't be written back as it was, and one that is too long to be read
+// through, stay as they are.
+const FOLLOW_MOST = 2 * 1024 * 1024;
+export async function followed(before, next, bytesFor) {
+  const files = before.inside(null).filter((item) => item.kind === "file" && readsAs(item) && isLive(next.get(item.id)) && (item.size || 0) <= FOLLOW_MOST);
+  const bytes = await bytesFor(files.map(({ id }) => id));
+  // A script's names are looked for from the page it runs in.
+  const runsIn = new Map();
+  for (const page of files.filter((item) => readsAs(item) === inHtml)) {
+    const { found } = await filesOnPage(before, bytesFor, { source: new TextDecoder().decode(bytes.get(page.id)) }, page.parent);
+    for (const { item, how } of found) if (how === "used" && !runsIn.has(item.id)) runsIn.set(item.id, page.id);
+  }
+  const out = [];
+  for (const { id, name } of files) {
+    const words = readWords(bytes.get(id));
+    if (!words?.safe) continue;
+    const read = readsAs({ name });
+    const base = read === inJs ? runsIn.get(id) ?? id : id;
+    const [from, to] = [before.get(base).parent, next.get(base)?.parent ?? null];
+    const text = read(words.text, (address, as) => {
+      const target = lookup(before, address, from)?.item;
+      if (!target || !isLive(next.get(target.id)) || lookup(next, address, to)?.item?.id === target.id) return null;
+      const path = pathIn(address)?.startsWith("/") ? next.pathOf(target.id) : next.relativePath(target.id, to);
+      if (as === "name" && /["'`\\]/.test(path)) return null;   // it would end the string it stands in
+      return path.replace(/[%?#]/g, encodeURIComponent) + (/[?#][^]*$/.exec(address)?.[0] ?? "");
+    });
+    if (text !== words.text) out.push({ id, bytes: writeWords(text, words.encoding) });
   }
   return out;
 }
