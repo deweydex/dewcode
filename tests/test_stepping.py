@@ -47,6 +47,12 @@ def test_a_run_is_gone_through_a_line_at_a_time(page):
     press(player, "Back a step")
     assert names(player) == {"total": "4", "price": "12"}
 
+    # On paper it is the cell, with all it showed.
+    page.emulate_media(media="print")
+    expect(player).to_be_hidden()
+    expect(cell.locator(":scope > .cell-body > .output")).to_be_visible()
+    page.emulate_media(media="screen")
+
     # Played, it goes on by itself to the end, and there it stops.
     player.get_by_role("slider", name="How fast it plays").fill("100")
     press(player, "Play")
