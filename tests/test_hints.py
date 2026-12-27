@@ -5,6 +5,7 @@ browser and no Pyodide; test_runtime.py checks that a cell's error comes with it
 import sqlite3
 import sys
 import warnings
+from contextlib import closing
 
 import pytest
 from conftest import ROOT
@@ -136,8 +137,8 @@ def test_what_cannot_help_is_left_out():
     ("select (1", "may not be closed"),
 ])
 def test_what_is_said_under_an_error_in_sql(sql, says):
-    db = sqlite3.connect(":memory:")
-    db.execute("create table books (title text, year int)")
-    with pytest.raises(sqlite3.Error) as error:
-        db.execute(sql)
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("create table books (title text, year int)")
+        with pytest.raises(sqlite3.Error) as error:
+            db.execute(sql)
     assert says in hint_for(error.value, tables={"books": ["title", "year"]})

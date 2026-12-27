@@ -654,12 +654,30 @@ def _table(columns, rows, limit: int = 200) -> dict:
 
 
 def _tables() -> dict[str, list[str]]:
-    """The tables in db, each with the names of its columns."""
+    """The tables and views in db, each with the names of its columns."""
     try:
-        names = [name for (name,) in db.execute("select name from sqlite_master where type in ('table', 'view') and name not like 'sqlite_%'")]
-        return {name: [column for (column,) in db.execute("select name from pragma_table_info(?)", (name,))] for name in names}
+        ask = db.cursor()
+        ask.row_factory = None   # the student may have given db another
+        names = [str(name) for (name,) in ask.execute("select name from sqlite_master where type in ('table', 'view') and name not like 'sqlite_%' order by lower(name)").fetchall()]
+        return {name: [str(column) for (column,) in ask.execute("select name from pragma_table_info(?)", (name,))] for name in names}
     except sqlite3.Error:   # the student has closed it
         return {}
+
+
+def tables() -> str:
+    """The same for the panel, as JSON, with how many rows each table has. A
+    view has null: to count its rows is to run it."""
+    rows = []
+    for name, columns in _tables().items():
+        ask = db.cursor()
+        ask.row_factory = None
+        try:
+            (kind,) = ask.execute("select type from sqlite_master where name = ?", (name,)).fetchone()
+            many = ask.execute('select count(*) from "{}"'.format(name.replace('"', '""'))).fetchone()[0] if kind == "table" else None
+        except sqlite3.Error:
+            many = None
+        rows.append({"name": name, "columns": columns, "rows": many})
+    return json.dumps(rows)
 
 
 # ---------------------------------------------------------------- errors

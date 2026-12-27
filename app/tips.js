@@ -13,15 +13,18 @@ const PAUSE = 450;
 let tip = null;
 let owner = null;
 let timer = 0;
+let pressed = null;   // says no more until the pointer has been elsewhere: what it does is on show
 
 export function startTips() {
   tip = el("div", { class: "tip", id: "dewcode-tip", role: "tooltip", popover: "manual" });
   document.body.append(tip);
+  const over = (e) => e.target.closest?.("[data-tip], [data-word-tip]");
   document.addEventListener("pointerover", (e) => {
-    const target = e.target.closest?.("[data-tip], [data-word-tip]");
+    const target = over(e);
     if (target === owner) return;
     hide();
-    if (target && e.pointerType === "mouse") timer = setTimeout(() => show(target), PAUSE);
+    if (target !== pressed) pressed = null;
+    if (target && !pressed && e.pointerType === "mouse") timer = setTimeout(() => show(target), PAUSE);
   });
   document.addEventListener("focusin", (e) => {
     const target = e.target.closest?.("[data-tip], [data-word-tip]");
@@ -29,7 +32,7 @@ export function startTips() {
     if (target && target === e.target && target.matches(":focus-visible")) show(target);
   });
   document.addEventListener("focusout", hide);
-  document.addEventListener("pointerdown", hide);
+  document.addEventListener("pointerdown", (e) => { hide(); pressed = over(e); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && owner) hide(); });
   document.addEventListener("scroll", hide, { capture: true, passive: true });
   document.documentElement.addEventListener("pointerleave", hide);

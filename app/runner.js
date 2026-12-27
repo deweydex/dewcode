@@ -64,7 +64,7 @@ export function codeRunner({
   const engine = new Engine({
     files, onChanges,
     onStatus: showStatus,
-    onVariables: (variables, inUse) => pane.ran(variables, inUse),
+    onVariables: (variables, inUse, tables) => pane.ran(variables, inUse, tables),
     onRestart: () => {
       controls.forget();
       runs = 0;
@@ -443,21 +443,22 @@ export function codeRunner({
   const offSettings = onSettings(({ stepThrough: on }) => { if (!on) closeSteps(); });
 
   // From the first step, or from the line that failed.
+  // Asked for again, it closes.
   function stepThrough(cell, fromError = false) {
+    if (stepping?.cell === cell && !fromError) { closeSteps(cell, true); return; }
     if (stillRunning() || !canStep(cell)) return;
     closeSteps();
     uncover(cell);
-    const { root, foot, editors: [editor] } = viewOf(cell);
+    const { root, foot, stepButton, editors: [editor] } = viewOf(cell);
     const { steps, frames: all, newAt: before } = recordings.get(cell);
     const run = stepsOf(steps);
     if (run.draws && all) panel().open("canvas");
     const view = steppingView({
-      run, editor, outputs: cell.outputs, close: () => closeSteps(cell, true),
+      run, editor, foot, way: stepButton, outputs: cell.outputs, close: () => closeSteps(cell, true),
       draw: (n) => { if (all) canvas.stepTo(cell, all, Math.max(0, n - before)); },
     });
     stepping = { cell, view, frames: run.draws && all };
     root.classList.add("stepped");
-    foot.after(view.root);
     view.go(fromError ? run.lastError : 0);
     view.focus();
   }

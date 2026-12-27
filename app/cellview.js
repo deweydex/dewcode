@@ -56,7 +56,7 @@ export function cellView(cell, acts) {
   const stepButton = stepLink(acts.step);
   const foot = el("div", { class: "cell-foot" },
     el("span", { class: "run-group" }, runButton, runMore),
-    state.words, stepButton,
+    stepButton, state.words,
     el("span", { class: "run-hint", "aria-hidden": "true" }, el("kbd", {}, "Shift+Enter"), " runs it and moves on"),
     state.clearButton);
 

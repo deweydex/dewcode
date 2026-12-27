@@ -1,13 +1,14 @@
 // Stepping through a cell's run: the code with the line that has just run
-// marked, and under it the names, what was printed and, on the canvas, the
-// drawing, all as they were then. The buttons are a music player's, and stand
-// where Run was.
+// marked and what it changed beside it, and under the code the names, what was
+// printed and, on the canvas, the drawing, all as they were then. The controls
+// come out beside Step through, in the row Run is in.
 //
-//   const stepping = steppingView({ run, outputs, editor, draw, close });
-//   foot.after(stepping.root);
+//   const stepping = steppingView({ run, outputs, editor, foot, way, draw, close });
 //   stepping.go(n);         // to the step n, counted from 0
-//   stepping.dispose();     // takes the marks off the code
+//   stepping.dispose();     // puts the row back, and takes the marks off the code
 //
+// foot: the row under the code. way: the button in it that opened this. It is
+// beside Run, so that it stays under the pointer, for the press that closes.
 // run: what there is to see at each step (steps.js). outputs: all the cell
 // showed. editor: the one its code is in. draw(n): shows the drawing as it was
 // after n frames. close() is for a press of Close, or Escape anywhere on the page.
@@ -20,12 +21,8 @@ import { createEditor, markLines } from "./editor.js";
 import { INTERACT } from "./formats.js";
 import { renderDisplay } from "./outputs.js";
 import { outputAt } from "./steps.js";
-import { gliding, loadSettings, updateSettings } from "./settings.js";
+import { gliding, loadSettings, stepTime } from "./settings.js";
 import { el, icon } from "./ui.js";
-
-const SLOWEST = 3000;   // ms from one step to the next as it plays, and
-const FASTEST = 30;
-const msFor = (pace) => SLOWEST * (FASTEST / SLOWEST) ** (pace / 100);   // each part of the way is as many times faster
 
 const MISSING = {
   long: "This code took more steps than there is room to keep, so the ones before this are missing.",
@@ -33,30 +30,22 @@ const MISSING = {
 };
 const number = (n) => n.toLocaleString("en");
 
-export function steppingView({ run, outputs, editor, draw, close }) {
+export function steppingView({ run, outputs, editor, foot, way, draw, close }) {
   const total = run.count;
   const cutShort = !!run.at(total - 1).missing;   // the last is then not the next step, but how it ended
   let n = -1;
+  let tallest = 0;
   let playing = 0;    // what will bring the next step, while it plays
 
   const move = (name, tip, key, act) => el("button", { type: "button", class: "step-button", "aria-label": tip, "data-tip": tip, "data-key": key, onclick: act }, icon(name));
-  const by = (to) => () => { pause(); go(to()); };
-  const firstButton = move("step-first", "First step", "Home", by(() => 0));
-  const backButton = move("step-back", "Back a step", "\u2190", by(() => n - 1));
-  const onButton = move("step-on", "Forward a step", "\u2192", by(() => n + 1));
-  const lastButton = move("step-last", "Last step", "End", by(() => total - 1));
+  const by = (change) => () => { pause(); go(n + change); };
+  const backButton = move("step-back", "Back a step", "\u2190", by(-1));
+  const onButton = move("step-on", "Forward a step", "\u2192", by(1));
   const playButton = move("run", "Play", null, () => (playing ? pause() : play()));
-  playButton.classList.add("step-play");
-
-  const slider = el("input", { type: "range", class: "step-at", min: "0", max: String(total - 1), step: "1", "aria-label": "Step", oninput: () => { pause(); go(Number(slider.value)); } });
   const count = el("span", { class: "step-count" });
-  const pace = el("input", { type: "range", min: "0", max: "100", step: "5", value: String(loadSettings().stepPace), "aria-label": "How fast it plays", oninput: () => {
-    updateSettings({ stepPace: Number(pace.value) });
-    sayPace();
-    if (playing) { clearTimeout(playing); later(); }
-  } });
-  const sayPace = () => pace.setAttribute("aria-valuetext", `A step every ${(msFor(Number(pace.value)) / 1000).toFixed(2)} seconds`);
-  sayPace();
+  const slider = el("input", { type: "range", class: "step-at", min: "0", max: String(total - 1), step: "1", "aria-label": "Step", oninput: () => { pause(); go(Number(slider.value)); } });
+  const controls = el("div", { class: "step-controls" }, backButton, count, onButton, slider, playButton,
+    el("button", { type: "button", class: "step-close", "data-tip": "Back to all the cell showed", "data-key": "Esc", onclick: close }, icon("close"), "Close"));
 
   const problem = el("p", { class: "step-error" });
   const missing = el("p", { class: "note" });
@@ -67,13 +56,11 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   const soFar = el("div", {}, el("p", { class: "step-caption" }, "Shown so far"), output);
   const said = el("p", { class: "visually-hidden", "aria-live": "polite" });
   const shown = el("div", { class: "step-shown" }, problem, missing, elsewhere, el("div", { class: "step-sides" }, names, outputs.some(({ type }) => type !== "error") ? soFar : null));
-  const root = el("div", { class: "stepping", role: "group", "aria-label": "Stepping through this cell", onkeydown: keys },
-    el("div", { class: "step-row" }, slider, count),
-    el("div", { class: "step-row" },
-      el("div", { class: "step-moves" }, firstButton, backButton, playButton, onButton, lastButton),
-      el("button", { type: "button", class: "step-close", "data-tip": "Back to the cell and all it showed", onclick: close }, icon("close"), "Close", el("kbd", { "aria-hidden": "true" }, "Esc")),
-      el("label", { class: "step-pace" }, el("span", { "aria-hidden": "true" }, "Slower"), pace, el("span", { "aria-hidden": "true" }, "Faster"))),
-    shown, said);
+  const root = el("div", { class: "stepping", role: "group", "aria-label": "Stepping through this cell", onkeydown: keys });
+  foot.replaceWith(root);
+  root.append(foot, shown, said);   // one box, which stays in sight under long code
+  way.after(controls);
+  way.setAttribute("aria-expanded", "true");
 
   // ------------------------------------------------------------ playing
 
@@ -81,7 +68,7 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     playing = setTimeout(() => {
       go(n + 1);
       if (n === total - 1) pause(); else later();
-    }, msFor(Number(pace.value)));
+    }, stepTime(loadSettings().stepPace));
   }
 
   function play() {
@@ -107,13 +94,12 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   // The arrows, Home and End are the browser's own on a slider, and these.
   function keys(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest(".cm-editor")) return;
-    const onSlider = e.target.matches("input");
     if (e.key === " " && !e.target.matches("button")) playButton.click();
-    else if (onSlider) return;
+    else if (e.target.matches("input")) return;
     else if (e.key === "ArrowLeft") backButton.click();
     else if (e.key === "ArrowRight") onButton.click();
-    else if (e.key === "Home") firstButton.click();
-    else if (e.key === "End") lastButton.click();
+    else if (e.key === "Home") { pause(); go(0); }
+    else if (e.key === "End") { pause(); go(total - 1); }
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -140,10 +126,10 @@ export function steppingView({ run, outputs, editor, draw, close }) {
 
     slider.value = String(n);
     const last = cutShort ? total - 1 : total;
-    count.textContent = step.missing ? "The end" : `Step ${number(n + 1)} of ${number(last)}`;
+    count.textContent = step.missing ? "The end" : `${number(n + 1)} of ${number(last)}`;
     slider.setAttribute("aria-valuetext", count.textContent);
-    for (const button of [firstButton, backButton]) button.setAttribute("aria-disabled", String(n === 0));   // and it keeps the keyboard
-    for (const button of [onButton, lastButton]) button.setAttribute("aria-disabled", String(n === total - 1));
+    backButton.setAttribute("aria-disabled", String(n === 0));   // and it keeps the keyboard
+    onButton.setAttribute("aria-disabled", String(n === total - 1));
 
     markCode(step);
     problem.textContent = step.error || "";
@@ -152,6 +138,9 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     showOutput(step, before);
     if (run.draws) draw(step.drawn);
     if (!playing) said.textContent = inWords(step);
+    // What is under the cell keeps its place as the names come and go.
+    tallest = Math.max(tallest, shown.offsetHeight);
+    shown.style.minHeight = root.classList.contains("over-code") ? "" : `${tallest}px`;
     // With many names, the one that is new is to be seen among them.
     const news = shown.scrollHeight > shown.clientHeight && names.querySelector(".changed");
     if (news) shown.scrollTop += news.getBoundingClientRect().top - shown.getBoundingClientRect().top - shown.clientHeight / 3;
@@ -160,8 +149,19 @@ export function steppingView({ run, outputs, editor, draw, close }) {
 
   const lineClass = ({ error, test }) => `step-line${error ? " bad" : ""}${test === null || test === undefined ? "" : test ? " was-true" : " was-false"}`;
 
+  // What the line changed, in a few words to go beside it. The names under the
+  // code have all of it.
+  function beside({ tables }) {
+    const short = (text) => (text.length > 28 ? `${text.slice(0, 27)}\u2026` : text);
+    const is = (value) => (/^(function|class|module)$/.test(value) ? `a ${value}` : short(value));
+    const said = tables.flatMap(({ rows, back }) => [
+      ...rows.filter((row) => row.changed).map(({ name, value, was }) => `${name} is ${is(value)}${was ? `, was ${short(was)}` : ""}`),
+      ...(back !== null ? [`gives back ${short(back)}`] : [])]);
+    return said.slice(0, 2).join("; ") + (said.length > 2 ? "\u2026" : "");
+  }
+
   function markCode(step) {
-    const here = step.lines && !step.elsewhere ? [[...step.lines, lineClass(step)]] : [];
+    const here = step.lines && !step.elsewhere ? [[...step.lines, lineClass(step), beside(step)]] : [];
     markLines(editor, [...step.waiting.map((lines) => [...lines, "step-waits"]), ...here]);
     elsewhere.hidden = !step.elsewhere;
     if (step.elsewhere) showElsewhere(step);
@@ -172,8 +172,10 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   // window under code that is longer than it. Under shorter code, as much of
   // the names as there is room for is in sight too, with the code whole.
   function bringIntoSight(line) {
+    window.scrollTo({ top: scrollY, behavior: "instant" });   // stops a glide to the step before, which would carry the page on past this one
     const code = editor.dom.getBoundingClientRect();
-    const at = line && editor.coordsAtPos(editor.state.doc.line(Math.min(line, editor.state.doc.lines)).from);
+    const block = line && editor.lineBlockAt(editor.state.doc.line(Math.min(line, editor.state.doc.lines)).from);   // known for a line far out of sight too
+    const at = block && { top: editor.documentTop + block.top, bottom: editor.documentTop + block.bottom };
     const top = (document.querySelector(".bar")?.getBoundingClientRect().bottom || 0) + 24;
     const player = root.getBoundingClientRect();
     const bottom = Math.min(player.top, innerHeight - 24);
@@ -186,12 +188,13 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   // be anywhere, and may have changed since.
   const others = new Map();   // the code -> an editor to read it in
   let other = null;
-  function showElsewhere({ elsewhere: code, lines, error, test, tables }) {
+  function showElsewhere(step) {
+    const { elsewhere: code, lines, tables } = step;
     if (!others.has(code)) others.set(code, createEditor({ parent: elsewhere, doc: code.source, language: "python", readOnly: true, label: `Code from ${code.title}` }));
     const view = others.get(code);
     if (other !== view) { other?.dom.setAttribute("hidden", ""); view.dom.removeAttribute("hidden"); other = view; }
     where.textContent = `${tables.at(-1).title}, from ${code.title}`;
-    markLines(view, [[...lines, lineClass({ error, test })]]);
+    markLines(view, [[...lines, lineClass(step), beside(step)]]);
     const { top } = view.coordsAtPos(view.state.doc.line(lines[0]).from) || {};
     if (top !== undefined) view.scrollDOM.scrollTop += top - view.scrollDOM.getBoundingClientRect().top - view.scrollDOM.clientHeight / 3;
   }
@@ -242,7 +245,11 @@ export function steppingView({ run, outputs, editor, draw, close }) {
       document.removeEventListener("keydown", escape);
       markLines(editor, []);
       for (const view of others.values()) view.destroy();
-      root.remove();
+      const held = foot.contains(document.activeElement) && document.activeElement;   // Run, say, which has just been pressed
+      controls.remove();
+      way.removeAttribute("aria-expanded");
+      root.replaceWith(foot);
+      if (held) held.focus({ preventScroll: true });
     },
   };
 }

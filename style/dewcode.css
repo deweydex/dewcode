@@ -557,7 +557,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .canvas-stub:not([hidden]) { display: flex; align-items: center; gap: 0.45em; }
 
 /* Under each cell that runs: Run, with ▾ for the cells above and below,
-   then what it says about the cell, and Clear at the far end. */
+   Step through once it has run, what it says about the cell, and Clear at the
+   far end. */
 .cell-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.3rem 0 0.1rem; font-size: 0.8rem; color: var(--pencil); min-height: 1.9rem; }
 .run-group { display: inline-flex; align-items: stretch; }
 .run-button {
@@ -590,32 +591,31 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-clear { margin-left: auto; font-size: 0.78rem; padding: 0.15em 0.45em; color: var(--pencil); }
 .cell.code-hidden .cell-foot { display: none; }
 
-/* Stepping through a run (app/stepping.js) takes the place of Run and of what
-   the cell showed: a player, and the names, what was printed and the error as
-   they were at the step it is at. */
+/* Stepping through a run (app/stepping.js): its controls come out beside Step
+   through, and the names, what was printed and the error, as they were at the
+   step it is at, take the place of what the cell showed. */
 .cell-step { border: 0; padding: 0.25em 0.5em; font-size: 0.78rem; color: var(--accent); }
 .cell-step:hover { background: var(--paper-sunk); }
+.cell-step[aria-expanded="true"] { background: var(--accent-wash); }
+.stepping > .cell-foot > :is(.run-meta, .cell-clear) { display: none; }
 /* On paper the cell is as if it were closed. */
-@media screen { .cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-stub) { display: none; } }
-.stepping { margin: 0.35rem 0 0.1rem; padding: 0.35rem 0 0.2rem; background: var(--paper); }
+@media screen { .cell.stepped > .cell-body > :is(.output, .hidden-stub, .canvas-stub) { display: none; } }
+.stepping { background: var(--paper); }
 /* Under code longer than the window it stays at the window's foot. */
 .stepping.over-code { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--rule); }
 .stepping.over-code .step-shown { max-height: 38vh; overflow-y: auto; }
-.step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
-.step-row input[type="range"] { accent-color: var(--accent); margin: 0; }
-.step-at { flex: 1; min-width: 8rem; }
-.step-count { font-size: 0.8rem; color: var(--pencil); font-variant-numeric: tabular-nums; min-width: 7.5em; text-align: right; }
-.step-moves { display: inline-flex; align-items: center; gap: 0.35rem; }
-.step-button { justify-content: center; width: 2.4rem; height: 2.2rem; padding: 0; border-color: transparent; }
+.step-controls { display: flex; align-items: center; gap: 0.15rem; background: var(--accent-wash); border-radius: var(--radius); animation: step-out var(--move) ease-out; }
+.step-controls button { border: 0; background: none; }
+.step-controls button:hover { background: var(--paper); }
+.step-button { justify-content: center; width: 2.3rem; height: 1.9rem; padding: 0; }
 .step-button .icon { width: 1.3rem; height: 1.3rem; }
-.step-button:hover { background: var(--paper-sunk); border-color: transparent; }
 .step-button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
-.step-play { width: 3.4rem; color: var(--accent-ink); background: var(--accent); }
-.step-play:hover { background: var(--accent); filter: brightness(1.08); }
-.step-pace { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.78rem; color: var(--pencil); }
-.step-pace input { width: 6.5rem; }
-.step-close { font-size: 0.85rem; padding: 0.3em 0.7em; }
-.step-close kbd { font-size: 0.72rem; color: var(--pencil); }
+.step-count { font-size: 0.8rem; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 4.6em; text-align: center; }
+.step-at { width: 7rem; accent-color: var(--accent); margin: 0 0.3rem; }
+.step-close { font-size: 0.8rem; padding: 0.35em 0.7em; }
+.step-shown { animation: step-in calc(2 * var(--move)) ease-out; }
+@keyframes step-out { from { clip-path: inset(0 100% 0 0); opacity: 0; } to { clip-path: inset(0); } }
+@keyframes step-in { from { opacity: 0; } }
 [data-step-through="off"] .output .error .step-from-here { display: none; }
 
 .step-shown > :is(.step-error, .note, .step-where):empty { display: none; }
@@ -657,6 +657,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-line.step-line:is(.was-true, .was-false):not(:has(+ .step-line))::after { margin-left: 1.5em; color: var(--pencil); font-family: var(--font-body); font-size: 0.9em; font-style: italic; }
 .cm-line.step-line.was-true:not(:has(+ .step-line))::after { content: "true"; }
 .cm-line.step-line.was-false:not(:has(+ .step-line))::after { content: "false"; }
+/* What a line changed is beside it. It takes no room, so the line never folds
+   for it: where there is too little left it is cut short. */
+.cm-line.step-line[data-beside] { overflow-x: clip; overflow-clip-margin: content-box; }
+.cm-line.step-line[data-beside]:not(.was-true, .was-false)::after { content: attr(data-beside); display: inline-block; text-indent: 0; white-space: nowrap; margin: 0 -100rem 0 1.5em; padding: 0 0.5em; line-height: 1.35; border-radius: 4px; background: color-mix(in srgb, var(--mark) 20%, var(--paper)); color: var(--ink); font-family: var(--font-body); font-size: 0.88em; }
 .cm-line.step-line.bad { background: var(--error-wash) !important; box-shadow: inset 3px 0 0 var(--error); }
 
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
@@ -941,6 +945,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .name-line .name { font-family: var(--font-code); font-size: 0.9rem; flex: none; max-width: 45%; overflow-wrap: anywhere; }
 .name-line .value { font-family: var(--font-code); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .names .type, .python-more .type { color: var(--pencil); font-size: 0.85rem; white-space: nowrap; }
+.db-table { border-bottom: 1px solid var(--rule); padding: 0.35rem 0.3rem 0.35rem 1.35rem; font-size: 0.85rem; }
+.db-table b { font-family: var(--font-code); font-size: 0.9rem; margin-right: 0.4rem; }
+.db-table p { margin: 0; font-family: var(--font-code); overflow-wrap: anywhere; }
 .names summary { cursor: pointer; list-style: none; position: relative; }
 .names summary::-webkit-details-marker { display: none; }
 .names summary:hover { background: var(--paper-sunk); }

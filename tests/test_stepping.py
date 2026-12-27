@@ -18,7 +18,7 @@ PRICES = "total = 0\nfor price in [4, 12, 7]:\n    total = total + price\n    pr
 def step_through(cell):
     cell.get_by_role("button", name="Step through").click()
     player = cell.get_by_role("group", name="Stepping through this cell")
-    expect(player).to_contain_text("Step 1 of")
+    expect(player).to_contain_text("1 of")
     return player
 
 
@@ -45,6 +45,7 @@ def test_a_run_is_gone_through_a_line_at_a_time(page):
         press(player, "Forward a step")
     expect(marked(cell)).to_have_text("    total = total + price")
     assert names(player) == {"total": "16", "price": "12"}
+    expect(marked(cell)).to_have_attribute("data-beside", "total is 16, was 4")
     expect(player.locator(".output")).to_have_text("So far 4\n")
     press(player, "Back a step")
     assert names(player) == {"total": "4", "price": "12"}
@@ -56,13 +57,24 @@ def test_a_run_is_gone_through_a_line_at_a_time(page):
     page.emulate_media(media="screen")
 
     # Played, it goes on by itself to the end, and there it stops.
-    player.get_by_role("slider", name="How fast it plays").fill("100")
+    page.evaluate("async () => (await import('/app/settings.js')).updateSettings({ stepPace: 100 })")
     press(player, "Play")
-    expect(player).to_contain_text("Step 11 of 11")
+    expect(player).to_contain_text("11 of 11")
     expect(player.get_by_role("button", name="Play", exact=True)).to_be_visible()
 
-    # Closed, the cell is as it was. Escape closes it from anywhere.
+    # Closed, the cell is as it was, with the keyboard where it was opened from.
     press(player, "Close")
+    expect(player).to_have_count(0)
+    expect(cell.get_by_role("button", name="Step through")).to_be_focused()
+    left = cell.get_by_role("button", name="Step through").bounding_box()["x"]
+    step_through(cell)
+    assert player.get_by_role("button", name="Step through").bounding_box()["x"] == left   # still under the pointer
+    press(player, "Step through")
+    expect(player).to_have_count(0)
+    # Escape closes it from anywhere, and so does Run.
+    step_through(cell)
+    press(player, "Run")
+    expect(cell.locator(".cell-count")).to_have_text("[2]")
     expect(player).to_have_count(0)
     step_through(cell)
     page.get_by_role("heading", name="My work").click()
@@ -110,6 +122,16 @@ def test_a_drawing_is_as_it_was_at_that_step(page):
     page.wait_for_function(f"() => ({INK})({RED})[0] >= {whole * 0.99}")
 
 
+def test_the_line_is_in_sight_in_code_longer_than_the_window(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "\n".join(f"n{i} = {i}" for i in range(80)))
+    run(page, cell)
+    step_through(cell)
+    page.keyboard.press("End")
+    expect(marked(cell)).to_have_text("n79 = 79")
+    expect(marked(cell)).to_be_in_viewport()
+
+
 def test_it_can_be_turned_off(page):
     new_notebook(page)
     cell = add_cell(page, "python", "people = 0\nprint(10 / people)")
@@ -136,5 +158,5 @@ def test_a_py_file_is_stepped_through_too(page):
     page.locator(".run-all:visible").click()
     program = page.locator(".file-cell")
     player = step_through(program)
-    press(player, "Last step")
+    page.keyboard.press("End")
     assert names(player) == {"total": "23", "price": "7"}

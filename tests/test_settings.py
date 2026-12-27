@@ -2,7 +2,7 @@
 is helped, and the ways it all goes with them. No Python needed."""
 
 import pytest
-from helpers import add_cell, name_here, new_notebook, open_settings, panel, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, open_settings, panel, until, wait_for_notebook
 from playwright.sync_api import expect
 from realfolder import STAND_IN, keep_in_folder, wait_text, window
 
@@ -54,7 +54,7 @@ def test_a_new_notebook_and_dewcode_open_as_the_reader_chose(page):
     left = page.url.split("/")[-1]
     page.goto(mine)
     wait_for_notebook(page)
-    assert not page.evaluate("async (id) => (await import('/app/work.js')).tree.items.has(id)", left)
+    until(page, "async (id) => !(await import('/app/work.js')).tree.items.has(id)", left)
     page.goto("about:blank")
     page.goto("/")
     page.wait_for_function("() => location.hash.startsWith('#/n/')")

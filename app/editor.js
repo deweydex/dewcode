@@ -257,11 +257,11 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   return view;
 }
 
-// Marks whole lines: [[first, last, the class for them], …], counted from 1. An
-// empty list takes the marks off.
+// Marks whole lines: [[first, last, the class for them, words to go beside the
+// last], …], counted from 1. An empty list takes the marks off.
 export function markLines(view, marks) {
   const { doc } = view.state;
-  const lines = marks.flatMap(([first, last, name]) => Array.from({ length: Math.min(last, doc.lines) - first + 1 }, (_, i) => Decoration.line({ class: name }).range(doc.line(first + i).from)));
+  const lines = marks.flatMap(([first, last, name, beside]) => Array.from({ length: Math.min(last, doc.lines) - first + 1 }, (_, i) => Decoration.line({ class: name, attributes: beside && first + i === last ? { "data-beside": beside } : {} }).range(doc.line(first + i).from)));
   view.dispatch({ effects: marked.reconfigure(lines.length ? EditorView.decorations.of(Decoration.set(lines, true)) : []) });
 }
 

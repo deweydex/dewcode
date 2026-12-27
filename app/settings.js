@@ -53,7 +53,7 @@ const DEFAULTS = {
   squares: true,       // whether the canvas has numbered squares behind the drawing
   shellHeight: null,   // and the shell's height in it
   stepThrough: true,   // whether a run is recorded, to go through afterwards (app/stepping.js)
-  stepPace: 25,         // how fast Play goes through a cell's steps, 0 to 100 (app/stepping.js)
+  stepPace: 25,         // how fast Play goes through a cell's steps, 0 to 100 (stepTime)
   paneFiles: false,      // in the Python panel: the files code has written,
   panePackages: false,   // the libraries it has loaded,
   paneOthers: false,     // and the other notebooks whose variables are still there
@@ -252,3 +252,7 @@ export function onSettings(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+
+// How long Play stays at each step, in ms, at a pace from 0 to 100: each part
+// of the way is as many times faster.
+export const stepTime = (pace) => 3000 * 0.01 ** (pace / 100);
