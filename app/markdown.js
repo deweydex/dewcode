@@ -18,6 +18,9 @@ const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/
 const INLINE = /^\$(?![\s$])((?:\\[\s\S]|[^\\$\n]|\n(?![ \t]*\n))*?[^\s\\$])\$(?!\d)/;
 const INLINE_DISPLAY = /^\$\$((?:\\[\s\S]|[^\\$])+?)\$\$/;
 const BLOCK = /^ {0,3}\$\$([\s\S]+?)\$\$[ \t]*(?:\n+|$)/;
+// The same forms, for the editor (writing.js).
+export const INLINE_MATHS = [INLINE_DISPLAY, INLINE];
+export const MATHS_BLOCKS = /^ {0,3}\$\$[\s\S]+?\$\$[ \t]*$/gm;
 
 const mathBlock = {
   name: "mathBlock",
@@ -90,13 +93,14 @@ export const latexAsMarkdown = (tex) => (/\$/.test(tex) ? tex : `$$\n${tex.trim(
 export const hasMaths = (source) => /\$/.test(source || "");
 
 let loading = null;
+let loaded = null;
 // KaTeX, loaded once. With styles: true its styles and fonts join the page too.
 export function loadKatex({ styles = true } = {}) {
   if (styles && !document.querySelector("link[data-katex]")) {
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "vendor/katex/katex.css" }));
     document.head.lastElementChild.dataset.katex = "";
   }
-  loading ||= import("../vendor/katex.js").then((m) => m.katex).catch((err) => { loading = null; throw err; });
+  loading ||= import("../vendor/katex.js").then((m) => (loaded = m.katex)).catch((err) => { loading = null; throw err; });
   return loading;
 }
 
@@ -104,11 +108,12 @@ const OPTIONS = { throwOnError: false, trust: false, strict: "ignore", errorColo
 
 const undrawn = (root) => root.querySelectorAll(".math:not([data-typeset])");
 
-// Draw the maths marked inside root. Resolves once it is drawn.
+// Draw the maths marked inside root: at once if KaTeX is here, so that nothing
+// under it moves. Resolves once it is drawn.
 export async function typeset(root) {
   if (!undrawn(root).length) return;
-  let katex;
-  try { katex = await loadKatex(); } catch { return; }
+  let katex = document.querySelector("link[data-katex]") && loaded;
+  try { katex ||= await loadKatex(); } catch { return; }
   for (const mark of undrawn(root)) drawMaths(katex, mark, "htmlAndMathml");
 }
 

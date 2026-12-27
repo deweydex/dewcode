@@ -92,6 +92,7 @@ export function settingsPanel(rerender) {
     toggle("runNumber", "Cell run order"),
     toggle("runTimes", "Cell run time"),
     toggle("runWhen", "Time of last run"),
+    segmented("marks", [["cursor", "By the cursor"], ["always", "Always"]], "Formatting marks in text"),
     segmented("webView", [["tabs", "Tabs"], ["split", "Side by side"]], "Web cells"),
     el("h3", {}, "Handing in"),
     text("yourName", "Your name"),

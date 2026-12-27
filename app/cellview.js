@@ -3,17 +3,18 @@
 // pressed; what is then done is the notebook's to do (acts, below).
 
 import { createEditor } from "./editor.js";
+import { writing, openWriting } from "./writing.js";
 import { renderMarkdown, typeset } from "./markdown.js";
 import { KINDS } from "./cells.js";
 import { loadSettings, updateSettings } from "./settings.js";
 import { count } from "./words.js";
-import { el, icon, toast } from "./ui.js";
+import { el, icon } from "./ui.js";
 
 const HINTS = {
   python: "Write Python here.",
   sql: "Write SQL here.",
   javascript: "Write JavaScript here.",
-  text: "Write notes here. # makes a heading, **two stars** make bold, $x^2$ is maths, and a picture can be pasted in.",
+  text: "Write here. # and a space begin a heading, - and a space a list. Select words to format them.",
 };
 
 const button = (name, attrs, ...inside) => el("button", { type: "button", class: name, ...attrs }, ...inside);
@@ -41,12 +42,8 @@ export function cellView(cell, acts) {
 
   // The corner, at the cell's top right, inside it: its kind (a button that
   // changes it) and ⋯. Light on other cells, full strength on this one.
-  // A text cell changes only from its Edit button, so its words can be
-  // selected and copied like any page's. While it is being edited the button
-  // reads Display, and shows the words written out again.
-  const textButton = text ? button("text-toggle", { onclick: () => (isWritten() ? edit() : display()) }, "Display") : null;
   const moreButton = button("cell-more", { "aria-label": "More for this cell", "data-tip": "More for this cell", "aria-haspopup": "menu", onclick: () => acts.menu("cell", moreButton) }, icon("more"));
-  const corner = el("div", { class: "cell-corner" }, textButton,
+  const corner = el("div", { class: "cell-corner" },
     button("cell-kind", { "aria-haspopup": "menu", "aria-label": `${label} cell: change its kind`, "data-tip": "Change the kind of cell", onclick: (e) => acts.menu("kind", e.currentTarget) }, label),
     moreButton);
 
@@ -68,7 +65,7 @@ export function cellView(cell, acts) {
 
   const shared = {
     paths: acts.paths, onFocus: acts.work,
-    keys: { run: acts.run, runAndNext: acts.runAndNext, escape: text ? () => { if (!cell.source.trim()) return false; display(); return true; } : null },
+    keys: { run: acts.run, runAndNext: acts.runAndNext, escape: text ? finish : null },
   };
   const parts = cell.kind === "web" ? webParts(cell, { ...shared, edited: acts.edited }) : null;
   const editors = parts?.editors || [];
@@ -78,12 +75,13 @@ export function cellView(cell, acts) {
     editors.push(createEditor({ ...shared, parent: host, doc: cell.source, language: cell.kind, hint: HINTS[cell.kind],
       paths: cell.kind === "python" || cell.kind === "javascript" ? acts.paths : null,
       complete: cell.kind === "python" ? acts.complete : null, pictures: text ? acts.picture : null,
+      words: text ? writing({ attachments: () => cell.attachments }) : null,
       onChange: (words) => { cell.source = words; acts.edited(); } }));
   }
 
-  // Clicking the words makes the cell the current one, and nothing more. From
-  // the keyboard, Enter on the words edits them, as the button does.
-  const prose = text ? el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit", onpointerdown: acts.work,
+  // The words as they are read. Pressed, or Enter from the keyboard, they are
+  // open to be written in (writing.js), looking as they did. A link is followed.
+  const prose = text ? el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit", onmousedown: press,
     onkeydown: (e) => { if (e.key === "Enter" && e.target === prose) { e.preventDefault(); edit(); } } }) : null;
 
   root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot] : []), canvasStub, output, outputStub));
@@ -102,28 +100,46 @@ export function cellView(cell, acts) {
 
   const isWritten = () => root.classList.contains("rendered");
 
+  let read = null;   // the Markdown the words to read were made from
+
   // A text cell's words, written out. An empty one has nothing to show, so it
   // stays open.
   function write() {
     if (!cell.source.trim()) return;
-    prose.replaceChildren(renderMarkdown(cell.source, cell.attachments));
-    typeset(prose);
+    if (cell.source !== read) {                            // only looked at, the words are there already
+      prose.replaceChildren(renderMarkdown(cell.source, cell.attachments));
+      typeset(prose);
+      read = cell.source;
+    }
     root.classList.add("rendered");
-    textButton.textContent = "Edit";
     acts.written();
   }
 
   function edit() {
+    const was = root.getBoundingClientRect().top;
+    openWriting(editors[0], true);
     root.classList.remove("rendered");
-    textButton.textContent = "Display";
     editors[0].focus();
+    editors[0].coordsAtPos(0);                             // it measures its lines, and may scroll the page as it does
+    scrollBy(0, root.getBoundingClientRect().top - was);
   }
 
-  // From the button, or Escape: the keyboard stays on the cell, on its words.
-  function display() {
-    if (!cell.source.trim()) { editors[0].focus(); toast("Write something first: an empty text cell has nothing to display."); return; }
+  // The editor takes the place of the words under the mouse, and the press is
+  // handed on to it: the cursor goes where it was, and a drag selects.
+  function press(e) {
+    if (e.button !== 0 || e.target.closest("a, button, summary, input, video, audio")) { acts.work(); return; }
+    e.preventDefault();
+    acts.work();
+    edit();
+    editors[0].contentDOM.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, detail: e.detail, clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey }));
+  }
+
+  // Escape: the words are read again, and the keyboard stays on them.
+  function finish() {
+    if (!cell.source.trim()) return false;
     write();
     prose.focus();
+    return true;
   }
 
   function showHidden() {
@@ -136,7 +152,7 @@ export function cellView(cell, acts) {
   }
 
   showHidden();
-  if (text) write();
+  if (text) { if (cell.source.trim()) write(); else openWriting(editors[0], false); }
   state.show();
 
   return {

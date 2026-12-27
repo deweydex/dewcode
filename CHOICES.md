@@ -62,6 +62,15 @@ selected there and may stand elsewhere with another meaning. *What would change
 it:* a way to know a name's own uses from the same letters elsewhere, as Thonny
 does.
 
+**Text is written where it is read.** A click in the words puts the cursor there,
+and nothing moves. The Markdown is out of sight except round the words the cursor
+is in, and what is saved is what was typed, to the letter: the editor changes how
+the text looks and never the text. Editors that build a document of their own
+write the Markdown afresh when they save, and a teacher's file would come back
+different. The price is that a table is edited as its Markdown. *What would change
+it:* students who are to be taught Markdown, for whom Settings can keep the marks
+in sight.
+
 **A drawing can have a billion lines.** Memory runs out before that, so in
 practice there is no limit, and Stop is what ends a loop that never ends. The
 limit used to be 100,000 lines, which a careful program could meet too.

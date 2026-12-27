@@ -72,7 +72,7 @@ def test_the_current_notebook_unfolds_to_its_headings_and_follows_the_reading(pa
     expect(column(page).locator("[aria-current=location]")).to_have_text("Step 1a")
 
     # Editing a heading changes the list.
-    shown(page).locator(".cell[data-kind=text]").first.get_by_role("button", name="Edit").click()
+    shown(page).locator(".cell-prose").first.click()
     page.keyboard.press("ControlOrMeta+Home")
     page.keyboard.press("End")
     page.keyboard.insert_text(" begins")

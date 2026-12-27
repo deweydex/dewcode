@@ -37,7 +37,8 @@ Every file begins with a few lines on what it is for. Read those first.
 
 **Three journeys** go through most of it:
 
-- **A line is typed.** The cell's editor (`cellview.js`) changes the cell and
+- **A line is typed.** The cell's editor (`cellview.js`, with `writing.js` for a text
+  cell, which keeps its Markdown out of sight) changes the cell and
   tells the notebook's saver. Half a second after the last change, `work.js`
   checks that nothing else wrote the notebook meanwhile. If something did, both
   versions are kept. The notebook then goes into the browser's storage, other
