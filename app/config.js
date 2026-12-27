@@ -16,8 +16,8 @@ export const LINKS = {
   source: "https://github.com/deweydex/dewcode",
   newIssue: "https://github.com/deweydex/dewcode/issues/new",
   // Give feedback's three doors: a question, an error, a page that is wrong
-  // or hard to follow. The two reports open the forms in .github/ISSUE_TEMPLATE.
-  question: "https://github.com/deweydex/dewcode/discussions/new?category=q-a",
+  // or hard to follow. Each opens a form in .github/ISSUE_TEMPLATE.
+  question: "https://github.com/deweydex/dewcode/issues/new?template=question.yml",
   reportError: "https://github.com/deweydex/dewcode/issues/new?template=error.yml",
   reportPage: "https://github.com/deweydex/dewcode/issues/new?template=page.yml",
   contributing: "https://github.com/deweydex/dewcode/blob/main/CONTRIBUTING.md",
