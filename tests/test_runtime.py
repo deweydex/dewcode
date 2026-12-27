@@ -233,16 +233,13 @@ one = {"a": 1}
 
 def test_what_is_in_a_value_that_is_folded_away(py):
     py.run("""
-import pandas as pd
 class Dog:
     def __init__(self): self.name, self.friends = "Rex", [1]
 marks = {"Aoife": 71, "Ben": [1, 2]}
 many = list(range(250))
 bag = {7}
 rex = Dog()
-table = pd.DataFrame({"name": ["Aoife", "Ben"], "mark": [71, 58]})
 poem = "a" * 6000
-grid = table[["mark"]].to_numpy()
 """)
     def inside(name):
         return json.loads(runtime.whole_of(name))
@@ -250,11 +247,8 @@ grid = table[["mark"]].to_numpy()
     assert (len(inside("many")["rows"]), inside("many")["rows"][99], inside("many")["more"]) == (100, ["99", "99"], 150)
     assert inside("bag")["rows"] == [["", "7"]]
     assert inside("rex")["rows"] == [["name", "'Rex'"], ["friends", "[1]"]]
-    assert inside("table") == {"head": ["", "name", "mark"], "rows": [["0", "Aoife", "71"], ["1", "Ben", "58"]], "more": 0, "moreColumns": 0}
     assert (len(inside("poem")["text"]), inside("poem")["more"]) == (5000, 1000)
-    assert inside("grid")["rows"] == [["0", "71"], ["1", "58"]]
     assert inside("gone") is None
-    assert "pd" not in [name for name, _ in json.loads(runtime.libraries_in_use())["libraries"]]
 
 
 def test_a_name_of_the_student_s_own_is_listed_even_if_it_is_db(py):

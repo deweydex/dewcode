@@ -83,7 +83,7 @@ def test_a_notebook_keeps_its_names_behind_a_page_about_dewcode_and_one_other_no
 @needs_python
 def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     new_notebook(page)
-    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ntotal = 41"))
+    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ntotal = 41\ngrid = scores.to_numpy()"))
     # In Python's panel, the student's own names, and not what they imported.
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     rows = page.locator(".names li")
@@ -95,6 +95,9 @@ def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     expect(whole).to_be_hidden()
     rows.filter(has_text="scores").locator("summary").click()
     expect(whole.locator("tbody tr")).to_have_count(3)
+    assert whole.locator("tr").all_inner_texts() == ["\ta", "0\t1", "1\t2", "2\t3"]
+    rows.filter(has_text="grid").locator("summary").click()
+    expect(rows.filter(has_text="grid").locator(".whole tr")).to_have_text(["01", "12", "23"])
     run(page, add_cell(page, "python", "scores.loc[3] = 4"))
     expect(whole.locator("tbody tr")).to_have_count(4)
     assert "pd" not in [row.split()[0] for row in rows.all_inner_texts() if row.strip()]
