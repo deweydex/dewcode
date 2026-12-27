@@ -488,8 +488,8 @@ def end(error: BaseException | None = None) -> Recording | None:
     """It has run. Gives the recording, if there was one."""
     global _now
     recording, _now = _now, None
-    _stop_watching()
-    if recording:
+    if recording:   # there is none of code that couldn't be read, or that isn't kept
+        _stop_watching()
         recording.finish(error)
     return recording
 

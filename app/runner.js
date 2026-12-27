@@ -468,10 +468,11 @@ export function codeRunner({
     if (back) page?.stepButton.focus();
   }
 
-  // Under an error, the way back through the lines before it.
+  // Under an error, the way back through the lines before it. To be stopped is none.
   function offerStepBack(cell) {
     const error = canStep(cell) && viewOf(cell)?.output.querySelector(":scope > .error");
-    if (!error || cell.ok !== false || error.querySelector(".step-from-here")) return;
+    const stopped = cell.outputs.some(({ ename }) => ename === "KeyboardInterrupt");
+    if (!error || stopped || cell.ok !== false || error.querySelector(".step-from-here")) return;
     error.append(el("p", { class: "missing-actions step-from-here" }, el("button", { type: "button", onclick: () => stepThrough(cell, true) }, icon("step-back"), "Step back from here")));
   }
 

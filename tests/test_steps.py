@@ -4,6 +4,7 @@ the page."""
 
 import ast
 import json
+import subprocess
 import sys
 import textwrap
 import time
@@ -94,6 +95,12 @@ def test_an_error_is_at_the_line_that_met_it():
     """)
     assert kept["steps"][-1]["bad"] == "ZeroDivisionError: division by zero"
     assert lines(kept)[-1] == 2
+
+
+def test_code_that_never_began_has_no_steps():
+    """With a mistake in how it is written, as the first cell of a day may be."""
+    script = "import dewcode_steps as steps; assert steps.end(SyntaxError()) is None"
+    subprocess.run([sys.executable, "-c", script], cwd=ROOT / "python", check=True)
 
 
 def test_a_long_run_goes_on_at_full_speed_and_ends_as_it_would_have():
