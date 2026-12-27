@@ -123,7 +123,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const program = !isProgram(name) ? null : programView({
     id, name: () => name, text: () => text, save: () => keeper.flush(), move: column.move,
     goToLine: (n, select) => { if (!editor) setView("text"); goToLine(n, select); },
-    panel: () => panel, insertExample,
+    editor: () => editor, panel: () => panel, insertExample,
   });
   // The file's own Python, or that of the notebook it was opened from.
   const python = program ? { root: program.runner.pane.root, sign: program.runner.newSign() } : from?.python;

@@ -38,6 +38,7 @@ const LANGUAGES = {
 
 const gutters = new Compartment();
 const activeLine = new Compartment();
+const marked = new Compartment();
 const editors = new Map();   // each editor on the page: { language, writes (it is a text cell's) }
 
 // Lines of code are numbered, not lines of a note.
@@ -117,6 +118,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     EditorState.tabSize.of(4),
     gutters.of(gutterExtension(s, language)),
     activeLine.of(activeExtension(s, !!words)),
+    marked.of([]),
     words || LANGUAGES[language](),
     EditorView.lineWrapping,
     ...(language === "text" ? [] : [underFirstWord]),
@@ -239,6 +241,14 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;
+}
+
+// Marks whole lines: [[first, last, the class for them], …], counted from 1. An
+// empty list takes the marks off.
+export function markLines(view, marks) {
+  const { doc } = view.state;
+  const lines = marks.flatMap(([first, last, name]) => Array.from({ length: Math.min(last, doc.lines) - first + 1 }, (_, i) => Decoration.line({ class: name }).range(doc.line(first + i).from)));
+  view.dispatch({ effects: marked.reconfigure(lines.length ? EditorView.decorations.of(Decoration.set(lines, true)) : []) });
 }
 
 // What a row dragged from the column carries (dropping.js): its id.

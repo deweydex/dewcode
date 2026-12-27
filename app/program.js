@@ -6,10 +6,10 @@
 // from a terminal. Python starts when the student begins to write or run, not
 // when they only look.
 //
-//   const program = programView({ id, name, text, save, move, goToLine, panel, insertExample });
+//   const program = programView({ id, name, text, save, move, goToLine, editor, panel, insertExample });
 //   program.host.append(…the editor…);  body.append(program.root);
 
-import { runState } from "./cellview.js";
+import { runState, stepLink } from "./cellview.js";
 import * as work from "./work.js";
 import { codeRunner } from "./runner.js";
 import { onSettings } from "./settings.js";
@@ -20,8 +20,8 @@ import { el, icon } from "./ui.js";
 // text in My work, where this file's own code finds it. move: puts a file where
 // the code looked for it (app/missing.js). goToLine(n): to line n of the text,
 // counted from 0.
-// panel() and insertExample: as in app/runner.js.
-export function programView({ id, name, text, save, move, goToLine, panel, insertExample }) {
+// editor(): the one the text is in. panel() and insertExample: as in app/runner.js.
+export function programView({ id, name, text, save, move, goToLine, editor, panel, insertExample }) {
   // It runs as a cell does, though what it showed isn't kept with the file.
   const file = { kind: "python", get source() { return text(); }, outputs: [] };
   let ran = null;   // the text as it was when it last ran
@@ -34,9 +34,11 @@ export function programView({ id, name, text, save, move, goToLine, panel, inser
   const output = el("div", { class: "output", "aria-live": "polite" });
   const cell = el("section", { class: "cell current file-cell", "data-kind": "python", "aria-label": "The file, and what it shows" });
   const state = runState(file, cell, { tip: "Clear what the file showed", clear: () => runner.clear(file), numbered: false });
+  const stepButton = stepLink(() => runner.stepThrough(file));
+  const showState = (running) => { state.show(running); stepButton.hidden = !runner.canStep(file); };
   const foot = el("div", { class: "cell-foot" },
     el("button", { type: "button", class: "run-button", "data-tip": "Run the file from the top", "data-key": "Shift+Enter", onclick: () => run() }, icon("run"), "Run"),
-    state.words,
+    state.words, stepButton,
     el("span", { class: "run-hint", "aria-hidden": "true" }, el("kbd", {}, "Shift+Enter"), " runs the whole file"),
     state.clearButton);
   cell.append(el("div", { class: "cell-body" }, host, foot, output));
@@ -44,18 +46,18 @@ export function programView({ id, name, text, save, move, goToLine, panel, inser
   const runner = codeRunner({
     files: () => work.pythonFiles(id),
     onChanges: (changes) => work.fromPython(engine, changes),
-    runButton: barButton, viewOf: () => ({ output, root: cell, showState: state.show }),
+    runButton: barButton, viewOf: () => ({ output, root: cell, foot, editors: [editor()], stepButton, showState }),
     here: () => ({ name: name(), folder: folder(), move }),
     under: (o, container) => (container === output && o.type === "error" ? lineButton(o.text) : null),
     shell: { paths, apart: true, note: "Type a line of Python to try something on the names the file has made. Nothing typed here goes in the file." },
-    onRestart: () => { if (file.count) { file.forgotten = true; state.show(); } },
+    onRestart: () => { if (file.count) { file.forgotten = true; showState(); } },
     panel, insertExample,
   });
   const { engine, shell } = runner;
   work.usePython(engine, { file: id });
   runner.showStatus("Python starts when you run the file", "none");
-  state.show();
-  const offSettings = onSettings(state.show);
+  showState();
+  const offSettings = onSettings(() => showState());
 
   const root = el("div", { class: "program" }, cell, shell.root);
   shell.root.addEventListener("focusin", () => engine.start());
@@ -90,7 +92,8 @@ export function programView({ id, name, text, save, move, goToLine, panel, inser
     // The text is different, by the student's hand or another's.
     edited() {
       file.stale = !!file.count && text() !== ran;
-      state.show();
+      if (file.stale) runner.closeSteps(file);
+      showState();
     },
     dispose() {
       offSettings();

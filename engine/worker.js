@@ -12,7 +12,8 @@
  * sys.path, so open("data.csv") and import helper find what sits beside the
  * notebook. The notebook's own .ipynb is read-only to code. After each cell
  * and each widget call, done carries what the code changed, so the page can
- * keep it; change carries what the student changed in the column. modules says
+ * keep it, and after a cell each step the code took (python/dewcode_steps.py).
+ * change carries what the student changed in the column. modules says
  * which imported modules have changed since Python read them: before and after
  * each cell, and after each change (python/dewcode_modules.py finds them).
  *
@@ -150,10 +151,11 @@ function step(s) {
 
 function finished(msg, ok, started) {
   printed.flush();
+  const ms = Math.round(performance.now() - started - runtime.steps_cost());   // what the code took
   const vars = JSON.parse(runtime.variables());
   const { changes: changed, transfer } = changes();
   status("Python is ready", "ready");
-  post({ type: "done", id: msg.id, ok, ms: Math.round(performance.now() - started), vars, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
+  post({ type: "done", id: msg.id, ok, ms, steps: runtime.steps_taken(), vars, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
   currentId = null;
 }
 

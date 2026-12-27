@@ -10,6 +10,8 @@
 //   canvas.pictured(words);       // the picture of it is made, and this is what it shows
 //   canvas.ended();               // the code has finished, or was stopped
 //   canvas.look(cell, n, picture) // the nth picture under a cell, { data, size, words }
+//   canvas.frames(cell)           // those of its drawing, if they are all there, to step through:
+//   canvas.stepTo(cell, frames, n) // the drawing as it was after n of them, or with no n all of it
 //   canvas.outputOf(cell)         // where that cell's output goes, for one whose output is here
 //   canvas.begin(cell);           // its code is about to run. Before that is emptied, or the
 //                                 // browser puts the new text where the old was scrolled to
@@ -126,6 +128,15 @@ export function canvasPane({ insert, more, tell, hurry, goTo = null, changed }) 
       front = cell;
       arrange();
       easel.look(picture, same);
+    },
+    frames: (cell) => (drawn?.cell === cell && drawn.n === null ? easel.whole() : null),
+    stepTo(cell, frames, n) {
+      if (front !== cell || drawn?.cell !== cell || drawn.n !== null) {
+        drawn = { cell, n: null };
+        front = cell;
+        arrange();
+      }
+      easel.stepTo(frames, n);
     },
     outputOf(cell) {
       if (!outputs.has(cell)) outputs.set(cell, newOutput());

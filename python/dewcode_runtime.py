@@ -21,7 +21,6 @@ import html
 import importlib
 import importlib.util
 import io
-import itertools
 import json
 import linecache
 import operator
@@ -37,10 +36,13 @@ import types
 
 import dewcode_canvas as canvas
 import dewcode_modules as modules
+import dewcode_steps as steps
 import dewcode_widgets as widgets
 import dewcode_window as window
+from _pyodide import _base as pyodide_code
 from dewcode_hints import hint_for
-from pyodide.code import eval_code_async
+from dewcode_values import summary
+from pyodide.code import CodeRunner
 
 _emit = None          # emit(kind, json_text)            } what the page gives
 _read_input = None    # read_input(prompt) -> str | None   } setup(), before
@@ -50,6 +52,7 @@ _wait = None          # wait(ms) -> whether Stop ended it  } or None, where it c
 _file = None          # the name of the .py file this Python runs, if it runs one and not cells
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
+_steps = None         # what the cell that has just run did, a step at a time
 _missed = ""          # libraries this cell imports that couldn't be fetched
 
 # The student's names. Every Python cell runs in this one namespace, so a name
@@ -61,6 +64,8 @@ user_ns: dict = {"__name__": "__main__", "__builtins__": builtins}
 db = sqlite3.connect(":memory:")
 db.set_progress_handler(lambda: 0, 100_000)
 user_ns["db"] = db
+steps.hidden.append(db)
+steps.settle = canvas.keep_up
 
 
 def setup(emit, read_input, stoppable, wait=None, events=None, hurried=None, width=None) -> None:
@@ -72,6 +77,7 @@ def setup(emit, read_input, stoppable, wait=None, events=None, hurried=None, wid
     _wait = wait
     if wait is not None:
         time.sleep = _sleep
+    _count_printing()
     builtins.input = _input
     builtins.display = display
     _install_ipython()
@@ -132,6 +138,8 @@ def _send(kind: str, payload: dict) -> None:
     target = widgets.current_target()
     if target is not None:
         payload = {**payload, "widget": target}
+    else:
+        steps.showed(drawing=kind == "draw")
     _emit(kind, json.dumps(payload))
 
 
@@ -337,6 +345,7 @@ def _input(prompt: str = "") -> str:
         )
     if answer == "\x03":
         raise KeyboardInterrupt
+    steps.printed(f"{prompt}{answer}\n")   # which the page writes, and not Python
     return str(answer)
 
 
@@ -386,6 +395,15 @@ def _sleep(seconds, /) -> None:
     _keep_up()
     if _wait(seconds * 1000):
         raise KeyboardInterrupt
+
+
+def _count_printing() -> None:
+    """A step says how much had been printed by then."""
+    for stream in (sys.stdout, sys.stderr):
+        def write(text, was=stream.write):
+            steps.printed(text)
+            return was(text)
+        stream.write = write
 
 
 def _flush_stdout() -> None:
@@ -458,8 +476,26 @@ def changed_modules() -> str:
     return "[]"
 
 
-async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
-    """Run a Python cell. True when it finished without an error."""
+def _compiled(code: str, filename: str, keep: bool):
+    """The code, ready to run. keep: with what it does recorded, a step at a time."""
+    runner = CodeRunner(code, filename=filename, flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+    if runner.ast.body:
+        # The last line's value comes back from Pyodide in an error of its own,
+        # which is on line 1 unless it is told.
+        for node in ast.walk(pyodide_code._raise_template_ast):
+            ast.copy_location(node, runner.ast.body[-1])
+    text = steps.text_of(code, runner.ast, filename.strip("<>")) if keep else None
+    runner.compile()
+    if keep:
+        steps.begin(runner.code, text, user_ns)
+    return runner
+
+
+async def run_cell(code: str, filename: str, is_file: bool = False, keep: bool = True) -> bool:
+    """Run a Python cell. True when it finished without an error. keep: its
+    steps, for the reader to go through (dewcode_steps.py)."""
+    global _steps
+    _steps = None
     if _placed not in sys.path:
         sys.path.insert(0, _placed)
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
@@ -470,8 +506,14 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     if _charts():
         _charts().begin()
     try:
+        try:
+            with _stop_allowed():
+                result = await _compiled(code, filename, keep and not goes_on).run_async(user_ns)
+        except BaseException as exc:
+            _steps = steps.end(exc)
+            raise
+        _steps = steps.end()
         with _stop_allowed():
-            result = await eval_code_async(code, globals=user_ns, filename=filename)
             show_figures()
     except BaseException as exc:
         _show_pictures(stopped=isinstance(exc, KeyboardInterrupt))
@@ -494,6 +536,19 @@ async def run_cell(code: str, filename: str, is_file: bool = False) -> bool:
     return True
 
 
+def steps_cost() -> float:
+    """How many ms of the last run went on keeping its steps."""
+    return _steps.cost * 1000 if _steps else 0.0
+
+
+def steps_taken() -> str | None:
+    """The steps of the cell that has just run, as JSON (dewcode_steps.py), or
+    None for one with nothing to step through. Only once: they can be long."""
+    global _steps
+    taken, _steps = _steps, None
+    return taken.as_json() if taken and len(taken.steps) > 1 else None
+
+
 async def run_file(code: str, filename: str) -> bool:
     """Run a .py file from nothing, as anywhere else Python runs one: a value on
     a line of its own isn't shown, and __file__ is its path. Its names stay
@@ -511,6 +566,7 @@ def _start_afresh() -> None:
     user_ns.clear()
     user_ns.update({"__name__": "__main__", "__builtins__": builtins})
     modules.forget()
+    steps.forget()
     widgets.forget()
     canvas.forget()
     os.chdir(_placed)
@@ -530,7 +586,7 @@ async def run_aside(code: str, filename: str) -> bool:
     global user_ns
     notebook_ns, user_ns = user_ns, {"__name__": "__main__", "__builtins__": builtins}
     try:
-        return await run_cell(code, filename)
+        return await run_cell(code, filename, keep=False)
     finally:
         user_ns = notebook_ns
 
@@ -626,50 +682,9 @@ def variables() -> str:
             continue
         if callable(value) and getattr(value, "__module__", None) == "turtle":
             continue   # from turtle import * brings a hundred of them
-        rows.append({"name": name, "type": type(value).__name__, "value": _summary(value)})
+        rows.append({"name": name, "type": type(value).__name__, "value": summary(value)})
     rows.sort(key=lambda r: r["name"].lower())
     return json.dumps(rows)
-
-
-def _count(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word}s"
-
-
-def _beginning(value):
-    """Enough of it to show in a line. All of a list of a million would be
-    spelt out after every run."""
-    if len(value) <= 100:
-        return value
-    if isinstance(value, dict):
-        return dict(itertools.islice(value.items(), 100))
-    if isinstance(value, (str, bytes, bytearray)):
-        return value[:100]
-    make = tuple if isinstance(value, tuple) else set if isinstance(value, (set, frozenset)) else list
-    return make(itertools.islice(value, 100))
-
-
-def _summary(value) -> str:
-    kind = type(value).__name__
-    try:
-        if kind == "DataFrame":
-            r, c = value.shape
-            return f"{_count(r, 'row')}, {_count(c, 'column')}: " + ", ".join(map(str, list(value.columns)[:6]))
-        if kind == "Series":
-            return _count(len(value), "value")
-        if kind == "ndarray":
-            return f"shape {value.shape}, {value.dtype}"
-        if kind == "Turtle" and type(value).__module__ == "turtle":
-            x, y = value.position()
-            return f"at ({x:.0f}, {y:.0f}), facing {value.heading():.0f}"
-        if isinstance(value, (list, tuple, set, frozenset, dict)):
-            text = repr(_beginning(value))
-            return f"{_count(len(value), 'item')}: " + (text if len(text) <= 60 else text[:57] + "…")
-        if callable(value):
-            return "function" if isinstance(value, types.FunctionType) else kind
-        text = repr(_beginning(value) if isinstance(value, (str, bytes, bytearray)) else value)
-        return text if len(text) <= 80 else text[:77] + "…"
-    except Exception:
-        return kind
 
 
 def complete(code: str, line: int, column: int) -> str:

@@ -10,6 +10,9 @@
 //   easel.pictured(words);      // the picture is made, and this is what it shows
 //   easel.ended();              // the code has finished, or was stopped
 //   easel.look(picture, same);  // a picture, { data, size, words }
+//   easel.whole()               // all the frames of what the code drew, or null if they aren't there
+//   easel.stepTo(frames, n);    // the drawing as it was after n of them, for a reader who steps
+//                               // through the code (stepping.js). With no n, all of it as it was
 //   easel.inSight()             // whether what the code draws can be seen there now
 //
 // fill: the drawing is part of the page, and this is how it fills the room
@@ -77,6 +80,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
   let skipped = false;   // and is not to wait for the turtle, since the reader has skipped ahead
   let waiting = false;   // it does wait for it, so there is something to skip
   let replay = null;     // { times, next, from } while it is played again
+  let stepped = null;    // { frames, n, before } while it is as it was at a step. before: the view the reader had
   let words = "";        // what it shows, for a screen reader
   let held = null;       // the view the reader has chosen, once they have (sight.js),
   let seen = null;       // and the one there is
@@ -399,7 +403,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
 
   function showButton() {
     const long = ms > BRIEF;
-    const label = replay ? "skip" : running ? long && (waiting || skipped) && !drawing.waits && "skip" : long && whole && "again";
+    const label = stepped ? null : replay ? "skip" : running ? long && (waiting || skipped) && !drawing.waits && "skip" : long && whole && "again";
     if (!label && document.activeElement === button) around.focus({ preventScroll: true });   // so that the keyboard isn't dropped
     button.hidden = !label;
     if (label && button.dataset.does !== label) button.replaceChildren(...(label === "skip" ? ["Skip to the end"] : [icon("restart"), "Draw again"]));
@@ -452,7 +456,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
     frames = [];
     whole = true;
     weight = 0;
-    replay = null;
+    replay = stepped = null;
     skipped = looking = false;
     words = "";
     squares.hidden = !!picture;   // which count a turtle's steps
@@ -507,6 +511,27 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
       paintSoon();
     },
     pictured(what) { if (!looking) words = what; },
+    whole: () => (whole && frames.length && !looking ? frames : null),
+    stepTo(all, n = null) {
+      if (stepped?.frames !== all) {
+        // The place the whole of it is seen from, so that it keeps still.
+        const [before, about] = [held, words];
+        begin(!!all[0].picture, true);
+        words = about;
+        for (const frame of all) put(frame);
+        frames = all;
+        if (!held && fit()) held = seen;
+        stepped = { frames: all, n: all.length, before };
+      }
+      const to = n === null ? all.length : Math.max(0, Math.min(all.length, n));
+      if (to < stepped.n) { fromNothing(); stepped.n = 0; }
+      while (stepped.n < to) put(all[stepped.n++]);
+      if (n === null) { held = stepped.before; stepped = null; }
+      fitted = false;
+      canvas.setAttribute("aria-label", stepped ? "The drawing as it was at this step" : words || "Nothing is drawn yet");
+      showButton();
+      paintSoon();
+    },
     ended() {
       if (!running) return;
       running = false;

@@ -132,6 +132,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       for (const cell of nb.cells) if (cell.count && KINDS[cell.kind].inPython) { cell.forgotten = true; views.get(cell.id)?.showState(); }
     },
     onStop: () => { stopAll = true; javaScript.stop(); }, onBusy,
+    uncover: (cell) => { if (cell.hideCode) setHidden(cell, "hideCode", false); },
     panel: () => panel, insertExample,
     goTo: (cell) => {
       views.get(cell.id)?.root.scrollIntoView({ block: "center" });
@@ -276,6 +277,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       run: () => runCell(cell),
       runAndNext: () => { runCell(cell); focusNext(cell); },
       clear: () => { runner.clear(cell); scheduleSave(); },
+      canStep: () => runner.canStep(cell),
+      step: () => runner.stepThrough(cell),
       work: () => setCurrent(cell),
       edited: () => edited(cell),
       written: () => headings.look(),
@@ -299,6 +302,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   function edited(cell) {
     if (startersHere.isConnected !== untouched()) layout();
+    runner.closeSteps(cell);   // they are of the code as it was
     if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
     if (cell.kind === "text") headings.look();
     scheduleSave();
@@ -477,6 +481,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   function setHidden(cell, key, hidden) {
+    runner.closeSteps(cell);
     if (hidden) cell[key] = true;
     else delete cell[key];
     views.get(cell.id)?.showHidden();
@@ -487,6 +492,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // Has what a cell shows on the canvas, or under the cell. Neither is hidden.
   function setOnCanvas(cell, on) {
+    runner.closeSteps(cell);
     if (cell.hideOutput) setHidden(cell, "hideOutput", false);
     runner.setOnCanvas(cell, on);
     scheduleSave();
@@ -547,6 +553,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       "run-cell": { run: () => runCell(cell), when: runs },
       "run-above": { run: () => runCells(nb.cells.slice(0, i() + 1)), when: runs },
       "run-below": { run: () => runCells(nb.cells.slice(i())), when: runs },
+      "step-through": { run: () => runner.stepThrough(cell), when: () => runner.canStep(cell) && !runner.busy() },
       clear: { run: () => { runner.clear(cell); scheduleSave(); }, when: () => runs() && !views.get(cell.id)?.clearButton.hidden },
       "hide-code": { run: () => setHidden(cell, "hideCode", !cell.hideCode), when: runs, word: () => (cell.hideCode ? "Show code" : "Hide code") },
       "hide-output": { run: () => setHidden(cell, "hideOutput", !cell.hideOutput), when: () => runs() && !cell.onCanvas, word: () => (cell.hideOutput ? "Show output" : "Hide output") },
@@ -662,7 +669,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       const view = current && views.get(current.id);
       if (name.startsWith("restart")) panel.open("python");
       return { "run-all": runAllButton, stop: runner.stopButton, ...panel.buttons, shell: panel.buttons.python, restart: runner.pane.restartButton, "restart-run-all": runner.pane.againButton,
-        "run-cell": view?.runButton, clear: view?.clearButton }[name] || null;
+        "run-cell": view?.runButton, "step-through": view?.stepButton, clear: view?.clearButton }[name] || null;
     },
   };
   let unprovide = provide("page", doings);

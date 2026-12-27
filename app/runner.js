@@ -14,8 +14,9 @@
 // files        what Python starts with, and
 // onChanges    what the code changed in My work, as in app/engine.js
 // runButton    the bar's Run, which gives its place to Stop while code runs
-// viewOf(cell) where it is drawn, { output, root, showState }, or undefined; and
-//              sayOnCanvas(words), for cells that can have their output there
+// viewOf(cell) where it is drawn, { output, root, foot, editors, stepButton,
+//              showState }, or undefined; and sayOnCanvas(words), for cells
+//              that can have their output there
 // shell        { note, paths, apart }: the words over an empty shell, its paths,
 //              and whether the page has it apart from the panel
 // again        starts Python again and runs everything, or null
@@ -27,6 +28,7 @@
 // onRestart()  Python began again, so what cells show is from before
 // onStop()     Stop was pressed
 // onBusy()     code began to run, or is done
+// uncover(cell) its code is to be seen, if it is hidden
 // panel()      the panel the canvas is in, which opens when code draws
 // goTo(cell)   takes the reader to a cell from the canvas, or null for no such way
 // insertExample  as the Reference is given it: for the canvas's own example
@@ -39,6 +41,8 @@ import { missingFile } from "./missing.js";
 import { appendOutput, keepOutput } from "./outputs.js";
 import { pythonPane } from "./pythonpane.js";
 import { shellView } from "./shell.js";
+import { stepsOf } from "./steps.js";
+import { steppingView } from "./stepping.js";
 import { askIn, el, icon, toast } from "./ui.js";
 
 const nothing = () => {};
@@ -46,10 +50,12 @@ const nothing = () => {};
 export function codeRunner({
   files, onChanges, runButton, viewOf, shell: { note, paths, apart = false }, again = null, here,
   under = () => null, own = () => null, neverRan = nothing, changed = nothing, onRestart = nothing, onStop = nothing, onBusy = nothing,
-  panel, goTo = null, insertExample,
+  uncover = nothing, panel, goTo = null, insertExample,
 }) {
   let running = false;
-  let drew = false;       // and has begun a drawing on the canvas
+  let drew = false;       // and has begun a drawing on the canvas,
+  let frames = 0;         // has sent so many frames of what it draws,
+  let newAt = 0;          // and had sent so many when the drawing there now began
   let linesRunning = 0;   // the shell's, which wait for one another in Python
   let runs = 0;           // since Python last started
 
@@ -131,9 +137,11 @@ export function codeRunner({
     for (const o of cell.outputs || []) showOutput(outputOf(cell, o), o, cell);
     canvas.arrange();
     showPlaces(cell);
+    offerStepBack(cell);
   }
 
   function collect(cell, o) {
+    if (o.type === "draw" && o.widget == null) frames++;
     if (drawn(o, cell)) return;
     if (controls.receive(o)) { picturesChanged(cell); return; }
     // The shell's lines go on with one drawing: where the canvas is in sight,
@@ -178,7 +186,7 @@ export function codeRunner({
   function drawn(o, cell) {
     if (o.drawing) canvas.pictured(o.data["text/plain"]);
     if (o.type !== "draw") return false;
-    if (o.new) drew = true;
+    if (o.new) { drew = true; newAt = frames - 1; }
     // The canvas opening would hide the panel's shell while the student types there.
     if (o.new && (apart || !cell.output)) panel().offer("canvas", isOnCanvas(cell));
     // And code that waits for a key or a click can't go on without it.
@@ -330,11 +338,13 @@ export function codeRunner({
     syncStop();
     const { root } = viewOf(cell);
     const { outputs, source } = cell;
+    closeSteps();
     letGo(cell);
     cell.outputs = [];
     canvas.begin(cell);
     empty(cell);
     drew = false;
+    frames = 0;
     root.classList.remove("failed");
     const lasts = setTimeout(() => viewOf(cell)?.showState(true), 400);   // most code is done sooner, and the words would only flash
     let result;
@@ -353,6 +363,11 @@ export function codeRunner({
       neverRan();
     } else if (result.restarted) Object.assign(cell, { ...notRun(), outputs: cell.outputs });
     else Object.assign(cell, { count: ++runs, at: Date.now(), ms: result.ms, ok: result.ok, stale: cell.source !== source, forgotten: false });
+    if (!result.neverRan) {
+      recordings.delete(cell);
+      if (result.steps) recordings.set(cell, { steps: result.steps, source, frames: canvas.frames(cell), newAt });
+      offerStepBack(cell);
+    }
     viewOf(cell)?.showState(false);
     // What the canvas has of this cell is from before, if the code draws no
     // such thing now.
@@ -396,16 +411,68 @@ export function codeRunner({
 
   // The cell is no longer on the page, or not as it was.
   function drop(cell) {
+    closeSteps(cell);
     letGo(cell);
     canvas.leave(cell);
   }
 
   function clear(cell) {
+    closeSteps(cell);
+    recordings.delete(cell);
     letGo(cell);
     Object.assign(cell, notRun());
     canvas.leave(cell);
     renderOutputs(cell);
     viewOf(cell)?.showState();
+  }
+
+  // ------------------------------------------------------------ stepping through a run
+
+  // What each cell's last run did, a step at a time, for as long as its page is
+  // open: { steps, source, frames, newAt }. It is of the code as it was then.
+  const recordings = new WeakMap();
+  let stepping = null;   // { cell, view }
+
+  const canStep = (cell) => recordings.get(cell)?.source === cell.source && !!cell.count;
+
+  // From the first step, or from the line that failed.
+  function stepThrough(cell, fromError = false) {
+    if (stillRunning() || !canStep(cell)) return;
+    closeSteps();
+    uncover(cell);
+    const { root, foot, editors: [editor] } = viewOf(cell);
+    const { steps, frames: all, newAt: before } = recordings.get(cell);
+    const run = stepsOf(steps);
+    if (run.draws && all) panel().open("canvas");
+    const view = steppingView({
+      run, editor, outputs: cell.outputs, close: () => closeSteps(cell, true),
+      draw: (n) => { if (all) canvas.stepTo(cell, all, Math.max(0, n - before)); },
+    });
+    stepping = { cell, view, frames: run.draws && all };
+    root.classList.add("stepped");
+    foot.after(view.root);
+    view.go(fromError ? run.lastError : 0);
+    view.focus();
+  }
+
+  // cell: only if it is that one. back: the reader closed it, so the keyboard
+  // goes back to where it was opened from.
+  function closeSteps(cell = null, back = false) {
+    if (!stepping || (cell && stepping.cell !== cell)) return;
+    const { cell: its, view, frames: all } = stepping;
+    stepping = null;
+    view.dispose();
+    const page = viewOf(its);
+    page?.root.classList.remove("stepped");
+    if (all) canvas.stepTo(its, all);
+    if (back) page?.stepButton.focus();
+  }
+
+  // Under an error, the way back through the lines before it.
+  function offerStepBack(cell) {
+    const error = canStep(cell) && viewOf(cell)?.output.querySelector(":scope > .error");
+    if (!error || cell.ok !== false || error.querySelector(".step-from-here")) return;
+    error.append(el("p", { class: "missing-actions step-from-here" }, el("button", { type: "button", onclick: () => stepThrough(cell, true) }, icon("step-back"), "Step back from here")));
   }
 
   // ------------------------------------------------------------ names, and the shell
@@ -426,6 +493,7 @@ export function codeRunner({
   return {
     engine, statusLine, stopButton, pane, canvas, newSign, shell, complete,
     showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, setOnCanvas, showOnCanvas, toPaper, fromPaper, drop, clear,
+    canStep, stepThrough, closeSteps,
     dispose() {
       shell.dispose();
       canvas.dispose();

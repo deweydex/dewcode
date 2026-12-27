@@ -89,6 +89,8 @@ const ACTIONS = [
     also: "run before execute above" },
   { id: "run-below", word: "Run this and all below", owner: "cell", where: "The ▾ beside Run", place: { menu: "run", group: 1 },
     also: "run after execute below rest" },
+  { id: "step-through", word: "Step through", owner: "cell", where: "This cell's foot, once it has run", place: { control: "step-through" },
+    also: "debug debugger trace line by line slow motion walk through one step at a time python tutor thonny bug watch variables" },
   { id: "clear", word: "Clear", owner: "cell", where: "This cell's foot, when it has output", place: { control: "clear" },
     also: "clear output erase result" },
   { id: "hide-code", word: "Hide code", owner: "cell", where: "This cell's ⋯", place: { menu: "cell", group: 1 },
