@@ -190,7 +190,7 @@ export function cellView(cell, acts) {
 
 // The way into a cell's run, a step at a time (stepping.js). It is there once
 // there is a run to go through.
-export const stepLink = (step) => button("cell-step", { hidden: "", "data-tip": "Go through what it did, a line at a time", onclick: step }, icon("step-on"), "Step through");
+export const stepLink = (step) => button("cell-step", { hidden: "", "data-tip": "Go through the run, a line at a time", onclick: step }, icon("step-on"), "Step through");
 
 // The words beside Run, and Clear: the order the cell ran in, then how long it
 // took and when, or that it is running, changed since it ran, ran before

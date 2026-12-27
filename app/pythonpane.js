@@ -77,8 +77,17 @@ export function pythonPane({ whole, shell, restart, again }) {
   }
   const letGo = onSettings(drawMore);
   panes.add(drawMore);
+  const root = el("div", { class: "python-pane" }, ...parts);
+  let guest = null;
   const pane = {
-    root: el("div", { class: "python-pane" }, ...parts),
+    root,
+    // Something else has all of its place for a while (app/stepping.js), or null.
+    lodge(other) {
+      guest?.remove();
+      guest = other;
+      root.classList.toggle("lent", !!guest);
+      if (guest) root.append(guest);
+    },
     restartButton, againButton,
     say(words) { status.textContent = words; },
     // A run is over, or Python has started again and has no variables.

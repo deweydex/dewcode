@@ -40,10 +40,10 @@ const gutters = new Compartment();
 const activeLine = new Compartment();
 const marked = new Compartment();
 const typing = new Compartment();
-const editors = new Map();   // each editor on the page: { language, writes (it is a text cell's), sources (of names to suggest) }
+const editors = new Map();   // each editor on the page: { language, writes (it is a text cell's), sources (of names to suggest), from (its first line's number) }
 
 // Lines of code are numbered, not lines of a note.
-function gutterExtension(s, language) { return s.lineNumbers && language !== "text" ? [lineNumbers(), highlightActiveLineGutter()] : []; }
+function gutterExtension(s, language, from = 1) { return s.lineNumbers && language !== "text" ? [lineNumbers({ formatNumber: (n) => String(n + from - 1) }), highlightActiveLineGutter()] : []; }
 // A line of code is marked, not a whole paragraph.
 function activeExtension(s, writes) { return s.activeLine && !writes ? highlightActiveLine() : []; }
 
@@ -84,8 +84,8 @@ function typingExtension(s, sources, writes) {
 }
 
 onSettings((s) => {
-  for (const [view, { language, writes, sources }] of editors) {
-    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language)), activeLine.reconfigure(activeExtension(s, writes)), typing.reconfigure(typingExtension(s, sources, writes))] });
+  for (const [view, { language, writes, sources, from }] of editors) {
+    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language, from)), activeLine.reconfigure(activeExtension(s, writes)), typing.reconfigure(typingExtension(s, sources, writes))] });
     if (writes) redrawWriting(view);
   }
 });
@@ -103,7 +103,8 @@ onSettings((s) => {
 // label: what a screen reader calls the editor. indent: what one step in is,
 // where it isn't four spaces. readOnly: words to select and copy, not to change.
 // matches: whether a word that is selected is marked wherever else it stands.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, words, label, indent = "    ", readOnly = false, matches = true }) {
+// from: the number of its first line, where it is a part of longer code.
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, words, label, indent = "    ", readOnly = false, matches = true, from = 1 }) {
   const s = loadSettings();
   // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
@@ -131,7 +132,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     indentUnit.of(indent),
     EditorState.readOnly.of(readOnly),
     EditorState.tabSize.of(4),
-    gutters.of(gutterExtension(s, language)),
+    gutters.of(gutterExtension(s, language, from)),
     activeLine.of(activeExtension(s, !!words)),
     marked.of([]),
     words || LANGUAGES[language](),
@@ -251,7 +252,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     }));
   }
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
-  editors.set(view, { language, writes: !!words, sources });
+  editors.set(view, { language, writes: !!words, sources, from });
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;

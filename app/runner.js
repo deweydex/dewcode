@@ -437,7 +437,7 @@ export function codeRunner({
   // What each cell's last run did, a step at a time, for as long as its page is
   // open: { steps, source, frames, newAt }. It is of the code as it was then.
   const recordings = new WeakMap();
-  let stepping = null;   // { cell, view }
+  let stepping = null;   // { cell, view, frames, leave }
 
   const canStep = (cell) => loadSettings().stepThrough && recordings.get(cell)?.source === cell.source && !!cell.count;
   const offSettings = onSettings(({ stepThrough: on }) => { if (!on) closeSteps(); });
@@ -449,15 +449,19 @@ export function codeRunner({
     if (stillRunning() || !canStep(cell)) return;
     closeSteps();
     uncover(cell);
-    const { root, foot, stepButton, editors: [editor] } = viewOf(cell);
+    const { root, output, stepButton, editors: [editor] } = viewOf(cell);
     const { steps, frames: all, newAt: before } = recordings.get(cell);
     const run = stepsOf(steps);
-    if (run.draws && all) panel().open("canvas");
+    const drawing = run.draws && all;
     const view = steppingView({
-      run, editor, foot, way: stepButton, outputs: cell.outputs, close: () => closeSteps(cell, true),
-      draw: (n) => { if (all) canvas.stepTo(cell, all, Math.max(0, n - before)); },
+      run, editor, output, way: stepButton, outputs: cell.outputs, close: () => closeSteps(cell, true), covered: panel().covers,
+      draw: (n) => { if (drawing) canvas.stepTo(cell, all, Math.max(0, n - before)); },
     });
-    stepping = { cell, view, frames: run.draws && all };
+    // In the panel, with the drawing if there is one, and the panel is then as it was.
+    const [part, id] = drawing ? [canvas, "canvas"] : [pane, "python"];
+    part.lodge(view.root);
+    const giveBack = panel().hold(id, () => closeSteps(cell, true));
+    stepping = { cell, view, frames: drawing, leave: () => { part.lodge(null); giveBack(); } };
     root.classList.add("stepped");
     view.go(fromError ? run.lastError : 0);
     view.focus();
@@ -467,11 +471,12 @@ export function codeRunner({
   // goes back to where it was opened from.
   function closeSteps(cell = null, back = false) {
     if (!stepping || (cell && stepping.cell !== cell)) return;
-    const { cell: its, view, frames: all } = stepping;
+    const { cell: its, view, frames: all, leave } = stepping;
     stepping = null;
     const page = viewOf(its);
     const elsewhere = document.activeElement !== document.body && !view.root.contains(document.activeElement);   // in the code, say, where it stays
     view.dispose();
+    leave();
     page?.root.classList.remove("stepped");
     if (all) canvas.stepTo(its, all);
     if (back && !elsewhere) page?.stepButton.focus();
