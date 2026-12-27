@@ -83,12 +83,23 @@ def test_a_notebook_keeps_its_names_behind_a_page_about_dewcode_and_one_other_no
 @needs_python
 def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     new_notebook(page)
-    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ntotal = 41"))
+    run(page, add_cell(page, "python", "import pandas as pd\nscores = pd.DataFrame({'a': [1, 2, 3]})\ntotal = 41\ngrid = scores.to_numpy()"))
     # In Python's panel, the student's own names, and not what they imported.
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
-    rows = page.locator(".var-table tr")
+    rows = page.locator(".names li")
     expect(rows.filter(has_text="scores")).to_contain_text("3 rows, 1 column:")
     expect(rows.filter(has_text="total")).to_contain_text("41")
+    # What is short is beside its name; a table is folded, and opens to all of it.
+    expect(rows.filter(has_text="total").locator("details")).to_have_count(0)
+    whole = rows.filter(has_text="scores").locator(".whole")
+    expect(whole).to_be_hidden()
+    rows.filter(has_text="scores").locator("summary").click()
+    expect(whole.locator("tbody tr")).to_have_count(3)
+    assert whole.locator("tr").all_inner_texts() == ["\ta", "0\t1", "1\t2", "2\t3"]
+    rows.filter(has_text="grid").locator("summary").click()
+    expect(rows.filter(has_text="grid").locator(".whole tr")).to_have_text(["01", "12", "23"])
+    run(page, add_cell(page, "python", "scores.loc[3] = 4"))
+    expect(whole.locator("tbody tr")).to_have_count(4)
     assert "pd" not in [row.split()[0] for row in rows.all_inner_texts() if row.strip()]
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
     code = add_cell(page, "python", "").locator(".cm-content")
@@ -111,9 +122,21 @@ def test_names_are_suggested_and_listed_and_not_in_the_way(page):
     page.keyboard.press("End")
     page.keyboard.type("a")
     name_here(page).click()
-    expect(busy.locator(".cell-count")).to_have_text("[2]", timeout=30_000)
+    expect(busy.locator(".cell-count")).to_have_text("[3]", timeout=30_000)
     page.wait_for_timeout(300)
     expect(offered).to_have_count(0)
+    # Only on Tab, for a reader who asked for that: once for the list, and once to take the first.
+    page.evaluate("async () => (await import('/app/settings.js')).updateSettings({ suggest: 'tab' })")
+    more = add_cell(page, "python", "").locator(".cm-content")
+    more.click()
+    page.keyboard.type("scor")
+    page.wait_for_timeout(300)
+    expect(offered).to_have_count(0)
+    page.keyboard.press("Tab")
+    expect(offered.first).to_have_text("scores")
+    page.wait_for_timeout(100)   # the list takes no key in its first moment
+    page.keyboard.press("Tab")
+    expect(more).to_have_text("scores")
 
 
 @needs_python

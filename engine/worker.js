@@ -153,11 +153,15 @@ function finished(msg, ok, started) {
   printed.flush();
   const ms = Math.round(performance.now() - started - runtime.steps_cost());   // what the code took
   const vars = JSON.parse(runtime.variables());
+  const inUse = JSON.parse(runtime.libraries_in_use());
   const { changes: changed, transfer } = changes();
   status("Python is ready", "ready");
-  post({ type: "done", id: msg.id, ok, ms, steps: runtime.steps_taken(), vars, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
+  post({ type: "done", id: msg.id, ok, ms, steps: runtime.steps_taken(), vars, inUse, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
   currentId = null;
 }
+
+// Libraries that Pyodide hasn't, and dewcode brings: each with what it needs.
+const BROUGHT = { openpyxl: ["et_xmlfile-2.0.0-py3-none-any.whl", "openpyxl-3.1.5-py2.py3-none-any.whl"] };
 
 // The libraries Pyodide has are loaded as code first imports them. names is
 // what runtime.libraries() found. Gives the ones that couldn't be fetched.
@@ -173,6 +177,10 @@ async function loadLibraries(names) {
       },
       errorCallback(line) { missed.push(...(/error occurred while loading (.+):/.exec(line)?.slice(1) || [])); },
     });
+    for (const name of names.filter((one) => Object.hasOwn(BROUGHT, one))) {
+      status(`Loading ${name}…`);
+      await pyodide.loadPackage(BROUGHT[name].map((file) => new URL(`../vendor/wheels/${file}`, self.location).href), { messageCallback() {}, errorCallback() { missed.push(name); } });
+    }
   } catch { /* the import fails, and Python says so */ }
   return missed;
 }
@@ -290,6 +298,9 @@ const handlers = {
     pyodide.setStdout(streamWriter("stdout"));
     pyodide.setStderr(streamWriter("stderr"));
 
+    // Without a word about each file it fetches, which %pip would put in a cell's output.
+    const load = pyodide.loadPackage;
+    pyodide.loadPackage = (names, options) => load(names, options || { messageCallback() {} });
     await pyodide.loadPackage(msg.preload, { messageCallback() {}, errorCallback() {} });
 
     const FS = pyodide.FS;
@@ -378,6 +389,7 @@ const handlers = {
     const value = runtime ? JSON.parse(runtime.complete(msg.code, msg.line, msg.column)) : [];
     post({ type: "reply", ask: msg.ask, value });
   },
+  whole(msg) { post({ type: "reply", ask: msg.ask, value: runtime ? JSON.parse(runtime.whole_of(msg.name)) : null }); },
 };
 
 self.onmessage = (event) => {

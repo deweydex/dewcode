@@ -16,7 +16,7 @@
 // Two tabs share one folder: they take turns, and tell each other.
 
 import * as store from "./store.js";
-import { look, pull, push, Changed, FOLDER } from "./disk.js";
+import { look, pull, push, Changed, FOLDER, SETTINGS } from "./disk.js";
 import { here } from "./offline.js";
 import * as work from "./work.js";
 import { isWaiting, anyWaiting, flushAll } from "./saver.js";
@@ -41,6 +41,13 @@ export const state = () => now;
 export const inUse = () => now.kind !== "none";
 export function onFolderChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export function lendBusy(fn) { busy = fn; }
+
+// The settings are kept in the folder too, lent by main.js: { changed(), when
+// they last were; write(), as the text of a file; read(text); take(settings,
+// changed) }.
+let settings = null;
+export function lendSettings(their) { settings = their; }
+export function settingsChanged() { if (now.kind === "on") soon("push", 400); }
 
 const tell = () => { for (const fn of listeners) fn(now); };
 function set(change) { now = { ...now, ...change }; tell(); }
@@ -221,9 +228,28 @@ async function pass(looking, { onStep, first = false } = {}) {
     kept = sent.held;
     break;
   }
+  await sameSettings(first).catch((err) => console.warn("dewcode could not keep the settings in the folder:", err));
   set({ kind: "on", error: "", held: kept, ...(seen ? { left: seen.left } : {}) });
   if (kept.length) tryAgain();
   return seen;
+}
+
+// Whichever settings were changed last are the settings, here and in the
+// folder. In a folder just chosen it is the folder's: this may be another
+// computer, where somebody else has been.
+async function sameSettings(first) {
+  if (!settings) return;
+  let kept = null;
+  try { kept = settings.read(await (await (await handle.getFileHandle(SETTINGS)).getFile()).text()); } catch (err) { if (err.name !== "NotFoundError") throw err; }
+  const here = settings.changed();
+  if (kept && (first || kept.changed > here)) {
+    if (kept.changed !== here) settings.take(kept.settings, kept.changed);
+  } else if (here > (kept?.changed ?? 0)) {
+    wrote.set(SETTINGS, Date.now());
+    const file = await (await handle.getFileHandle(SETTINGS, { create: true })).createWritable();
+    await file.write(settings.write());
+    await file.close();
+  }
 }
 
 function report(seen, first) {

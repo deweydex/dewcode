@@ -207,7 +207,7 @@ export function columnView({ root, toggle, examples = [] }) {
     };
   }
 
-  let asked = null;   // what the next page to open should do: { what: "download" or "write", id }
+  let asked = null;   // what the next page to open should do: { what: "download", "write" or { code }, id }
 
   // What a notebook's row menu and the bar's ⋯ share: the same words, in the same order.
   function notebookHandlers(id) {
@@ -295,7 +295,7 @@ export function columnView({ root, toggle, examples = [] }) {
 
   async function newNotebook(folder) {
     if (folder === here() && !page.id) { openMade("#/new"); return; }
-    const nb = freshNotebook(undefined, folder);
+    const nb = freshNotebook(undefined, folder, loadSettings());
     await work.saveNotebook(nb);
     openMade(`#/n/${nb.id}`);
   }
@@ -352,8 +352,9 @@ export function columnView({ root, toggle, examples = [] }) {
     await add(folder, null, null);
   });
 
-  // One notebook added on its own opens, since that is what it was added for.
-  // Otherwise the page stays as it is, and the column shows what came.
+  // One notebook added on its own opens, since that is what it was added for,
+  // and so does one file where the student has nothing of theirs open, as on
+  // the welcome page. Otherwise the page stays as it is, and the column shows what came.
   async function add(given, folder, apart) {
     const { added, alone } = await bringIn(given, folder, apart);
     view.openRows(...added.flatMap(({ item, packed }) => (item.kind === "folder" ? [item.parent, item.id] : [item, ...packed].map((one) => one.parent))));
@@ -361,6 +362,7 @@ export function columnView({ root, toggle, examples = [] }) {
     const [{ item }] = added;
     if (item.kind === "folder") view.focusRow(item.id);
     else if (alone && item.kind === "notebook") location.hash = `#/n/${item.id}`;
+    else if (alone && !page.id) location.hash = `#/f/${item.id}`;
   }
 
   dropPlaces({ tree: view.tree, top: workHead, here, move, add });
@@ -484,8 +486,10 @@ export function columnView({ root, toggle, examples = [] }) {
       ...menuFrom("help", helpHandlers()).filter((i) => i?.id !== "find"),
       { id: "feedback", label: wordOf("feedback"), run: () => giveFeedback(anchor) },
     ],
+    // Goes to a notebook and puts code in a cell of it.
+    putIn(id, code) { asked = { what: { code }, id }; location.hash = `#/n/${id}`; },
     // What a page should do once it is up, if it was opened for that: show
-    // Download or share… ("download"), or be ready to "write" in.
+    // Download or share… ("download"), be ready to "write" in, or put { code } in a cell.
     takeAsked(id) {
       if (asked?.id !== id) return null;
       const { what } = asked;

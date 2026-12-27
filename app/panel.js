@@ -12,6 +12,7 @@
 // language   () => the Reference's language, until the reader chooses one
 // insert     () => what takes an example from the Reference (app/reference.js),
 //            or null where the page has no place for one
+// cells      as Settings has it (app/settingspanel.js)
 
 import { wordOf } from "./actions.js";
 import { draggableEdge } from "./edge.js";
@@ -28,12 +29,12 @@ export function panelButton(id, onclick, sign = null) {
   }, sign || icon({ canvas: "canvas", reference: "book", settings: "settings" }[id]), el("span", { class: "bar-word" }, wordOf(id)));
 }
 
-export function sidePanel({ own = {}, language, insert }) {
+export function sidePanel({ own = {}, language, insert, cells }) {
   // What draws each part in the box it is given, in the order of their buttons.
   const parts = {
     ...Object.fromEntries(Object.entries(own).map(([id, { root }]) => [id, (box) => box.append(root)])),
     reference: drawReference,
-    settings: (box) => box.append(settingsPanel(draw)),
+    settings: (box) => box.append(settingsPanel({ cells })),
   };
   let active = Object.keys(parts)[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
@@ -134,8 +135,8 @@ export function sidePanel({ own = {}, language, insert }) {
     // Reference: the panel opens at it, in its language.
     openSetting(label) {
       open("settings");
-      const control = [...aside.querySelectorAll(".setting [aria-label]")].find((c) => c.getAttribute("aria-label") === label);
-      const target = control?.matches("input, select, button") ? control : control?.querySelector("button, input, select");
+      const setting = [...aside.querySelectorAll(".setting")].find((one) => one.dataset.name === label);
+      const target = setting?.querySelector("input, select, button:not(.put-back)");
       target?.scrollIntoView({ block: "nearest" });
       target?.focus();
     },

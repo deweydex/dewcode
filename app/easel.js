@@ -38,7 +38,7 @@
 // and run the same cell, and let go for another's drawing.
 
 import { boxOf, LEFT_OF, newDrawing, standsAt, timesOf } from "./drawing.js";
-import { loadSettings, onDark, onSettings, updateSettings } from "./settings.js";
+import { isStill, loadSettings, onDark, onSettings, updateSettings } from "./settings.js";
 import { inkOn, moved, nearness, placeAt, rulings } from "./sight.js";
 import { el, icon } from "./ui.js";
 
@@ -65,9 +65,9 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
   const tools = el("div", { class: "canvas-tools" }, squares,
     tool("Zoom out", "Zoom out", () => look(moved(seen, 1 / CLOSER)), icon("minus")), near,
     tool("Zoom in", "Zoom in", () => look(moved(seen, CLOSER)), icon("new")));
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   const pen = canvas.getContext("2d");
+  let still = isStill();
   const ink = document.createElement("canvas").getContext("2d");   // the items that keep still, so that each picture paints only what moves
 
   let drawing = null;
@@ -223,7 +223,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
       due = 0;
       if (!drawing || !inSight()) return;
       if (replay) play();
-      else if (still.matches && running && !drawing.waits && performance.now() - painted < SELDOM) { paintSoon(); return; }
+      else if (still && running && !drawing.waits && performance.now() - painted < SELDOM) { paintSoon(); return; }
       show();
       if (replay) paintSoon();
     });
@@ -389,6 +389,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
   });
 
   function showSquares({ squares: wanted }) {
+    still = isStill();
     const on = wanted && canHaveSquares;
     if (on === hasSquares) return;
     hasSquares = on;
@@ -397,7 +398,8 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
   }
   showSquares(loadSettings());
   const letGo = onSettings(showSquares);
-  const letDark = fill && onDark(() => { if (drawing) paintSoon(); });   // the page's ink is another now
+  const inkChanged = () => { if (drawing) paintSoon(); };
+  const letInk = fill && [onDark(inkChanged), onSettings(inkChanged)];
 
   // ------------------------------------------------------------ playing
 
@@ -492,7 +494,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
       keep(frame);
       put(frame);
       // Nobody waits for a turtle that nobody sees.
-      const watched = !skipped && !still.matches && inSight();
+      const watched = !skipped && !still && inSight();
       waiting = hurry(!watched) && watched;
       lendKeyboard();
       sayWhatItHears();
@@ -543,6 +545,6 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true, fill })
       if (held && !drawing.isIn(held, canvas.clientWidth, canvas.clientHeight)) look(null);
       else paintSoon();
     },
-    dispose() { letGo(); letDark?.(); },
+    dispose() { letGo(); if (letInk) for (const go of letInk) go(); },
   };
 }

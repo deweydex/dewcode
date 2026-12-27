@@ -11,10 +11,12 @@
 //     elsewhere   the code those lines are in, { title, source }, or null for the cell's own
 //     waiting     the lines of the cell that wait for a function they called: [[first, last], …]
 //     tables      the cell's names, then those of each function called and not yet done, the newest last:
-//                 { title, from, back, rows: [{ name, value, was, changed }] }
+//                 { title, from, back, rows: [{ name, value, was, changed, inside }] }
+//                 inside: it changed where what is shown of it doesn't reach
 //                 from: the title of the code it is in, if that isn't this cell's. back: what it gives back
 //     between     how many calls there are between the cell and the tables after it, and not among them
 //     error       the error that line met
+//     test        how the test on an if or a while came out, or null
 //     missing     why the steps before this one weren't kept, "long" or "clock"
 //     printed, shown, drawn   how much there was by then: letters, things and frames
 //
@@ -74,7 +76,7 @@ export function stepsOf(json) {
       const now = lit(which);
       return Object.entries(names).map(([name, value]) => {
         const before = old?.[name];
-        return { name, value, changed: now.has(name), was: now.has(name) && before !== undefined && before !== value ? before : null };
+        return { name, value, changed: now.has(name), was: now.has(name) && before !== undefined && before !== value ? before : null, inside: now.has(name) && before === value };
       });
     };
     const calls = [];
@@ -104,6 +106,7 @@ export function stepsOf(json) {
       tables: [{ title: null, from: null, rows: rows(cell.names, 0, was.cell.names), back: null }, ...calls],
       between: deep - calls.length,
       error: step.bad || null,
+      test: step.test ?? null,
       missing: step.after || null,
       printed: last ? Infinity : counts.printed,   // and what is shown once the code has run, as its last value is
       shown: last ? Infinity : counts.shown,

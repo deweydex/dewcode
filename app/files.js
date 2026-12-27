@@ -258,6 +258,7 @@ export function codeToRead(file, path, { encoding = "utf-8", separator = "," } =
     const name = nameFor(file, "table");
     return `import pandas as pd\n${name} = pd.read_csv(${quoted}${sep}${enc})\n${name}.head()`;
   }
+  if (ending === "xlsx") { const name = nameFor(file, "table"); return `import pandas as pd\n${name} = pd.read_excel(${quoted})\n${name}.head()`; }
   if (ending === "json" || ending === "geojson") { const name = nameFor(file, "data"); return `import json\n${name} = json.load(open(${quoted}${how}))\n${name}`; }
   if (ending === "txt" || ending === "md" || ending === "log") { const name = nameFor(file, "words"); return `${name} = open(${quoted}${how}).read()\nprint(${name})`; }
   if (["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(ending)) { const name = nameFor(file, "picture"); return `from PIL import Image\n${name} = Image.open(${quoted})\n${name}`; }

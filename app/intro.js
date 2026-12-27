@@ -13,6 +13,7 @@ import { perform } from "./actions.js";
 import * as work from "./work.js";
 import { firstCell } from "./firstcell.js";
 import { words } from "./pages.js";
+import { gliding, loadSettings } from "./settings.js";
 
 const KEY = "dewcode:intro";   // whether it was last left open or folded
 const isPlain = (address) => /^(#\/?)?$/.test(new URL(address).hash);
@@ -38,7 +39,7 @@ export function introView({ root, mark, carryOn }) {
     e.preventDefault();
     e.stopPropagation();   // this stays open above it
     const main = document.getElementById("main");
-    main.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    main.scrollIntoView({ behavior: gliding() });
     main.focus({ preventScroll: true });
   });
   root.querySelector(".doors").append(
@@ -90,7 +91,9 @@ export function introView({ root, mark, carryOn }) {
 
   let last = null;
   try { last = localStorage.getItem(KEY); } catch { /* storage refused: treat as a first visit */ }
-  if (last ? last === "open" : /^(#\/?(tour)?)?$/.test(location.hash)) {
+  // A reader may have asked for this page each time dewcode opens.
+  if (loadSettings().opensAt === "welcome" && isPlain(location.href)) setOpen(true, { remember: false });
+  else if (last ? last === "open" : /^(#\/?(tour)?)?$/.test(location.hash)) {
     work.ready().catch(() => {}).then(() => { if (!work.tree.items.size) setOpen(true, { remember: false }); });
   }
 

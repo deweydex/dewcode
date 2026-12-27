@@ -44,6 +44,7 @@ import { loadSettings, onSettings } from "./settings.js";
 import { shellView } from "./shell.js";
 import { stepsOf } from "./steps.js";
 import { steppingView } from "./stepping.js";
+import { wroteLine } from "./wrote.js";
 import { askIn, el, icon, toast } from "./ui.js";
 
 const nothing = () => {};
@@ -63,7 +64,7 @@ export function codeRunner({
   const engine = new Engine({
     files, onChanges,
     onStatus: showStatus,
-    onVariables: showNames,
+    onVariables: (variables, inUse) => pane.ran(variables, inUse),
     onRestart: () => {
       controls.forget();
       runs = 0;
@@ -375,6 +376,10 @@ export function codeRunner({
     if (result.ok && (canvas.drawn()?.n === null ? !drew : !enlarged(cell))) canvas.undraw(cell);
     canvas.arrange();
     showPlaces(cell);
+    if (result.wrote?.length) {
+      outputOf(cell, NOTE)?.append(wroteLine(result.wrote));
+      pane.wrote(result.wrote);
+    }
     sayOldModules(cell, result.oldModules);
     return result;
   }
@@ -481,18 +486,9 @@ export function codeRunner({
 
   // ------------------------------------------------------------ names, and the shell
 
-  // Both stay as they are while the panel shows something else.
-  const names = el("div");
-  function showNames(variables) {
-    if (!variables.length) { names.replaceChildren(el("p", { class: "panel-note" }, "Names your code makes appear here after it runs.")); return; }
-    names.replaceChildren(el("table", { class: "var-table" }, ...variables.map(({ name, type, value }) =>
-      el("tr", {}, el("td", {}, name), el("td", {}, el("div", { class: "type" }, type), el("div", { class: "value" }, value))))));
-  }
-  showNames([]);
-
   const complete = (code, line, column) => engine.complete(code, line, column);
   const shell = shellView({ run: runLine, ready: () => linesRunning > 0 || !stillRunning(), note, complete, paths });
-  const pane = pythonPane({ names, shell: apart ? null : shell.root, restart: () => restart(), again });
+  const pane = pythonPane({ whole: (name) => engine.whole(name), shell: apart ? null : shell.root, restart: () => restart(), again });
 
   return {
     engine, statusLine, stopButton, pane, canvas, newSign, shell, complete,
@@ -500,6 +496,7 @@ export function codeRunner({
     canStep, stepThrough, closeSteps,
     dispose() {
       offSettings();
+      pane.dispose();
       closeSteps();
       shell.dispose();
       canvas.dispose();

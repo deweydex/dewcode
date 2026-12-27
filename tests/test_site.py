@@ -92,7 +92,7 @@ def test_a_theme_chosen_wins_over_the_computers(browser, site_url):
         return page.evaluate("(name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()", name)
 
     assert drawn("--paper") == "#131a29"
-    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({ theme: 'light', accent: 'moss', panelWidth: 420 }))")
+    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({ look: 'dew', accent: '#2f6b2f', panelWidth: 420 }))")
     page.reload()
     assert [drawn("--paper"), drawn("--accent"), drawn("--panel-width")] == ["#fbfcfe", "#2f6b2f", "420px"]
     context.close()
@@ -100,7 +100,7 @@ def test_a_theme_chosen_wins_over_the_computers(browser, site_url):
 
 def test_the_look_chosen_is_there_before_the_page_draws(page):
     page.goto("/")
-    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({theme: 'dark', textSize: 20}))")
+    page.evaluate("localStorage.setItem('dewcode:settings', JSON.stringify({look: 'plum', textSize: 20}))")
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     # The look as <body> arrives, which is before any of the page's modules run.
@@ -109,11 +109,11 @@ def test_the_look_chosen_is_there_before_the_page_draws(page):
         if (!document.body) return;
         watch.disconnect();
         const root = document.documentElement;
-        window.firstLook = [root.dataset.theme, root.style.getPropertyValue("--text-size")];
+        window.firstLook = [root.dataset.theme, root.style.getPropertyValue("--text-size"), root.style.getPropertyValue("--paper")];
       }).observe(document, { childList: true, subtree: true });
     """)
     page.reload()
-    assert page.evaluate("window.firstLook") == ["dark", "20px"]
+    assert page.evaluate("window.firstLook") == ["dark", "20px", "#2a1b33"]
 
 
 @pytest.mark.parametrize("fault, says", [

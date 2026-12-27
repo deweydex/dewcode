@@ -51,6 +51,23 @@ def test_each_line_is_a_step_with_what_it_changed():
     assert values(kept, "price") == ["4", "12"]
 
 
+def test_the_test_on_an_if_or_a_while_says_how_it_came_out():
+    kept, _ = recorded("""
+        n = 0
+        while n < 2:
+            if n == 1:
+                last = True
+            elif n == 0:
+                last = False
+            n = n + 1
+        if n: n = 5
+        if n > 9:
+            n = 9
+    """)
+    assert [(step["line"], step["test"]) for step in kept["steps"] if "test" in step] == [
+        (2, True), (3, False), (5, True), (2, True), (3, True), (2, False)]
+
+
 def test_a_function_is_gone_into_and_gives_back():
     kept, _ = recorded("""
         def double(n):

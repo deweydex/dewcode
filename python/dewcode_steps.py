@@ -19,6 +19,7 @@ but the line are left out where there is nothing to say:
     kept    the names it had already, for a function that goes on after a yield
     names   [[which table, name, its value in a line, or null for one that is gone], …].
             Table 0 is the cell's, and each function gone into has the next
+    test    whether the test on an if, elif or while was true, where that is known
     back    what a function gives back, on the step that leaves it
     left    how many more functions are left after this step, as an error passes through them
     bad     the error that this line met
@@ -74,6 +75,7 @@ class _Text:
         self.source, self.title = source, title
         self.first = {}    # a line inside a statement -> the one it begins at
         self.last = {}     # the line a statement begins at -> where it ends, or its heading does
+        self.tests = {}    # the line of an if or a while -> the lines to do where its test is true
         for node in ast.walk(tree):
             if not isinstance(node, (ast.stmt, ast.ExceptHandler, ast.match_case)):
                 continue
@@ -82,6 +84,8 @@ class _Text:
             ends = max(begins, body[0].lineno - 1) if body else node.end_lineno
             if ends > begins:
                 self.last[begins] = max(ends, self.last.get(begins, 0))
+            if isinstance(node, (ast.If, ast.While)) and body[0].lineno > node.test.end_lineno:
+                self.tests[begins] = range(body[0].lineno, body[-1].end_lineno + 1)
             for line in range(begins, ends + 1):
                 self.first[line] = max(begins, self.first.get(line, 0))
             for line in getattr(node, "decorator_list", ()):
@@ -136,7 +140,8 @@ class Recording:
         first = table.text.first.get(line, line)
         if first == table.line and not table.bad:
             return
-        self._done(table)
+        told = table.text.tests.get(table.line) if not table.bad else None   # where it went says how the test came out
+        self._done(table, **({} if told is None else {"test": first in told}))
         table.line = table.at = first
 
     def start(self, code, _where):

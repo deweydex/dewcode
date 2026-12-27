@@ -94,7 +94,10 @@ def run(page, cell, timeout: int = PYTHON_START):
 
 
 def output(cell) -> str:
-    return cell.locator(".output").inner_text()
+    """What is under a cell, without the lines that name the files its code wrote."""
+    shown = cell.locator(".output").inner_text()
+    wrote = cell.locator(".output .wrote")
+    return shown.replace(wrote.inner_text(), "").rstrip("\n") if wrote.count() else shown
 
 
 def restart_python(page):

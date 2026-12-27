@@ -25,8 +25,24 @@ export function blankNotebook(name = "Untitled notebook", cells = [], parent = n
   return { id: newId(), parent, name, updated: Date.now(), cells };
 }
 
-// A new notebook of a student's: one Python cell, ready to be written in.
-export const freshNotebook = (name, parent) => blankNotebook(name, [newCell("python")], parent);
+// The cells a new notebook of a student's has: one Python cell, ready to be
+// written in, or as they chose in Settings (newStarts and myCells there).
+function startingCells({ newStarts, myCells = [] }) {
+  if (newStarts === "mine" && myCells.length) return myCells.map(({ kind, source, css, js }) => newCell(kind, source, { ...(css && { css }), ...(js && { js }) }));
+  if (newStarts === "title") return [newCell("text", "# Title\n\nWhat this notebook is about."), newCell("python")];
+  return [newCell("python")];
+}
+const saysOf = (cells) => JSON.stringify(cells.map(({ kind, source, css = "", js = "" }) => [kind, source, css, js]));
+const made = new Map();   // the notebooks made since dewcode opened: id -> what their cells said
+export function freshNotebook(name, parent, settings = {}) {
+  const nb = blankNotebook(name, startingCells(settings), parent);
+  made.set(nb.id, saysOf(nb.cells));
+  return nb;
+}
+
+// Whether a notebook is still as it was made. One that only says the same may
+// be the one the student took their cells from.
+export const isFresh = ({ id, cells }) => made.get(id) === saysOf(cells) && !cells.some((cell) => cell.outputs.length);
 
 // Nothing has been written in it, and nothing has come of running it.
 export const isBlank = (cell) => ![cell.source, cell.css, cell.js].some((part) => part?.trim()) && !cell.outputs.length;

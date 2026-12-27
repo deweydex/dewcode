@@ -9,6 +9,7 @@ import { blankNotebook, freshNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";
+import { loadSettings } from "./settings.js";
 import { readWords, kindOf, endingOf } from "./files.js";
 import { el, icon, ask, toast, download, slug } from "./ui.js";
 
@@ -49,7 +50,7 @@ export async function newFile(folder) {
   if (answer !== "make") return null;
   const name = input.value.trim();
   const { item } = await work.run(() => (endingOf(name) === "ipynb"
-    ? work.tree.planNewNotebook(freshNotebook(name.slice(0, -6), folder))
+    ? work.tree.planNewNotebook(freshNotebook(name.slice(0, -6), folder, loadSettings()))
     : work.tree.planNewFile(folder, work.tree.freeName(name, "file", folder), new Uint8Array())));
   return item;
 }

@@ -14,6 +14,7 @@
 // chosen(cell)  the cell of the heading that was gone to
 
 import { headingsIn } from "./markdown.js";
+import { gliding } from "./settings.js";
 
 const LOOK_AFTER = 250;    // ms, so that typing isn't held up
 const UNDER_BAR = 48;      // px under the bar: a heading above this line is being read
@@ -50,7 +51,7 @@ export function headingsOf({ cells, viewOf, column, chosen }) {
     const heading = headings[i];
     const place = heading && placeOf(heading);
     if (!place) return;
-    place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    place.scrollIntoView({ block: "start", behavior: gliding() });
     chosen(heading.cell);
     const view = viewOf(heading.cell);
     (view.isWritten() ? view.prose : view.editors[0])?.focus({ preventScroll: true });

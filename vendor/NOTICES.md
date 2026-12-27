@@ -1,6 +1,8 @@
 # Notices for the bundled libraries
 `vendor/editor.js`, `vendor/markdown.js`, `vendor/katex.js` and `vendor/katex/` are built from these packages by `vendor-src/`. Each is under the licence below.
 
+`vendor/wheels/` holds two Python libraries as they come from PyPI, for reading and writing Excel files: openpyxl and et_xmlfile, both under the MIT licence. Each licence is inside its own file.
+
 ## @codemirror/autocomplete 6.20.4
 
 Licence: MIT

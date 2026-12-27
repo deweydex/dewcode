@@ -29,8 +29,8 @@ import { isLive } from "./tree.js";
 import { planExample } from "./adding.js";
 import * as work from "./work.js";
 import { fromIpynb, fromShareCode } from "./formats.js";
-import { el, toast } from "./ui.js";
-import { applySettings, loadSettings } from "./settings.js";
+import { ask, el, toast } from "./ui.js";
+import { loadSettings, applySettings, settingsFile, settingsIn, settingsFromElsewhere, takeSettings, onSettings } from "./settings.js";
 import { columnView } from "./column.js";
 import { introView } from "./intro.js";
 import { PAGES, frame, goToSection, words } from "./pages.js";
@@ -40,9 +40,10 @@ import { barPlace, putOnShow } from "./pagetop.js";
 import { panelButton } from "./panel.js";
 import { startTips } from "./tips.js";
 import { startOffline, keepForOffline, installed } from "./offline.js";
-import { startFolder, lendBusy, whereKept } from "./folder.js";
+import { startFolder, lendBusy, lendSettings, settingsChanged, whereKept } from "./folder.js";
 import { findView } from "./find.js";
 import { left, startSaving } from "./saver.js";
+import { lendOthers, othersChanged } from "./pythonpane.js";
 import { lendNotice } from "./telling.js";
 import { earlierCopy, rememberCopy } from "./sharebanner.js";
 
@@ -196,10 +197,11 @@ async function route() {
   const [head, ...rest] = visit.address.replace(/^#\/?/, "").split("/");
   const arg = rest.join("/");
   if (aboutOnShow() !== head) { leavePage?.(); leavePage = null; }
-  const saved = putAway({ forFile: head === "f" });
+  const saved = putAway({ forFile: head === "f", to: visit.address });
   window.scrollTo(0, 0);
 
-  if (head === "") { leadTo(visit, await newest()); return; }
+  if (head === "settings") { await offerSettings(arg); leadTo(visit, "#/"); return; }
+  if (head === "") { leadTo(visit, !opened && loadSettings().opensAt === "new" ? "#/new" : await newest()); return; }
   if (head === "new") { leadTo(visit, `#/n/${await makeNotebook()}`); return; }
   if (head === "start") {
     const example = examples.find((s) => s.file === arg);
@@ -233,9 +235,10 @@ const letGoDownTo = (most) => letGoOf((one) => waiting.indexOf(one) >= most);
 // left: it waits, so its variables and outputs are there when the student
 // comes back. Losing them for a look at a file, the Reference or another
 // notebook would teach students not to look. One with nothing to come back to
-// waits only behind a file, which may be what its code is to be about. Gives a
+// waits only behind a file, which may be what its code is to be about, and is
+// kept if this is the way back to it: to is the address being gone to. Gives a
 // promise, once a file that was being written in is saved.
-function putAway({ forFile }) {
+function putAway({ forFile, to = null }) {
   const leaving = open;
   open = null;
   intro.notebook(null);
@@ -246,8 +249,9 @@ function putAway({ forFile }) {
     leaving.rest();
     waiting.unshift({ page: leaving, hash: shownAt, id: leaving.own() ? leaving.notebook.id : null, name });
   }
-  if (!forFile) letGoOf(({ page }) => page.isOver());
+  if (!forFile) letGoOf(({ page, hash }) => page.isOver() && hash !== to);
   letGoDownTo(ALIVE);
+  othersChanged();
   return saved;
 }
 
@@ -268,11 +272,24 @@ function sayLeftRunning() {
 // In a moment, since most code is done sooner than a notice can be read.
 function lookAtLeft() { clearTimeout(looking); looking = setTimeout(sayLeftRunning, 600); }
 
+// ---------------------------------------------------------------- settings that came in a link
+
+async function offerSettings(code) {
+  const given = settingsIn(code);
+  const window = given
+    ? { title: "Use the settings in this link?", body: [el("p", {}, "They take the place of the settings in this browser. Your notebooks and files aren't touched.")],
+      buttons: [{ label: "Use these settings", value: "use" }, { label: "Keep mine", value: "keep" }] }
+    : { title: "This link isn't whole", body: [el("p", {}, "Part of it is missing, so there are no settings to take from it. Copy the link again, all of it.")], buttons: [{ label: "Close", value: "keep" }] };
+  if (await ask(window) !== "use") return;
+  takeSettings(given);
+  toast("dewcode is set as in the link now.");
+}
+
 // ---------------------------------------------------------------- a new notebook
 
 async function makeNotebook() {
   await work.ready().catch(() => {});
-  const nb = freshNotebook(undefined, column.here());
+  const nb = freshNotebook(undefined, column.here(), loadSettings());
   await work.saveNotebook(nb).catch(() => {});
   return nb.id;
 }
@@ -341,6 +358,7 @@ function nowOnShow(page, visit) {
   open = page;
   shownAt = visit.address;
   if (page.notebook) intro.notebook(page);
+  othersChanged();
   doPending(visit.address);
 }
 
@@ -410,7 +428,7 @@ lendNotice((words, { still }) => toast(words, { timeout: 0, still }));
 startSaving();
 applySettings(loadSettings());
 // A setting changed in another dewcode tab applies here too.
-window.addEventListener("storage", (e) => { if (e.key === "dewcode:settings") applySettings(loadSettings()); });
+window.addEventListener("storage", (e) => { settingsFromElsewhere(e.key); });
 await loadExamples();
 column = columnView({ root: document.getElementById("column"), toggle: document.querySelector(".column-toggle"), examples });
 intro = introView({ root: document.getElementById("intro"), mark: document.querySelector(".bar .wordmark"), carryOn });
@@ -437,6 +455,11 @@ work.onChange(() => queueMicrotask(() => {
   if (last !== waiting[0]) open?.notebookGone?.();
 }));
 // The folder on the computer waits for a notebook whose code is running.
+lendSettings({ ...settingsFile, take: takeSettings });
+onSettings(settingsChanged);
+// For a Python panel: the other notebooks whose variables are still there.
+lendOthers((pane) => waiting.filter(({ page }) => page.lent().pane !== pane && page.lent().pane.hasNames())
+  .map((one) => ({ name: one.name, hash: one.hash, letGo: () => { letGoOf((other) => other === one); othersChanged(); } })));
 lendBusy((id) => [open, ...waiting.map(({ page }) => page)].some((page) => page?.busy?.() && page.own() && page.notebook.id === id));
 startFolder();
 await route();
