@@ -584,7 +584,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
    they were at the step it is at. */
 .cell-step { border: 0; padding: 0.25em 0.5em; font-size: 0.78rem; color: var(--accent); }
 .cell-step:hover { background: var(--paper-sunk); }
-.cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-stub) { display: none; }
+/* On paper the cell is as if it were closed. */
+@media screen { .cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-stub) { display: none; } }
 .stepping { margin: 0.35rem 0 0.1rem; padding: 0.35rem 0 0.2rem; background: var(--paper); }
 /* Under code longer than the window it stays at the window's foot. */
 .stepping.over-code { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--rule); }

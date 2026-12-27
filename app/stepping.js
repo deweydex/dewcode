@@ -144,6 +144,7 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     // With many names, the one that is new is to be seen among them.
     const news = shown.scrollHeight > shown.clientHeight && names.querySelector(".changed");
     if (news) shown.scrollTop += news.getBoundingClientRect().top - shown.getBoundingClientRect().top - shown.clientHeight / 3;
+    bringIntoSight(step.elsewhere ? step.waiting.at(0)?.[0] : step.lines?.[0]);
   }
 
   const lineClass = (step) => (step.error ? "step-line bad" : "step-line");
@@ -154,17 +155,19 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     elsewhere.hidden = !step.elsewhere;
     if (step.elsewhere) showElsewhere(step);
     root.classList.toggle("over-code", editor.dom.offsetHeight > innerHeight * 0.45);
-    const line = step.elsewhere ? step.waiting.at(0)?.[0] : step.lines?.[0];
-    if (line) bringIntoSight(line);
   }
 
   // The line is between the bar and the buttons, which stay at the foot of the
-  // window under code that is longer than it.
+  // window under code that is longer than it. Under shorter code, as much of
+  // the names as there is room for is in sight too, with the code whole.
   function bringIntoSight(line) {
-    const at = editor.coordsAtPos(editor.state.doc.line(Math.min(line, editor.state.doc.lines)).from) || editor.dom.getBoundingClientRect();
+    const code = editor.dom.getBoundingClientRect();
+    const at = line && editor.coordsAtPos(editor.state.doc.line(Math.min(line, editor.state.doc.lines)).from);
     const top = (document.querySelector(".bar")?.getBoundingClientRect().bottom || 0) + 24;
-    const bottom = Math.min(root.getBoundingClientRect().top, innerHeight - 24);
-    const off = at.top < top ? at.top - top : at.bottom > bottom ? at.bottom - bottom : 0;
+    const player = root.getBoundingClientRect();
+    const bottom = Math.min(player.top, innerHeight - 24);
+    const below = Math.min(player.bottom - innerHeight + 12, code.top - top);
+    const off = at && at.top < top ? at.top - top : at && at.bottom > bottom ? at.bottom - bottom : Math.max(0, below);
     if (off && root.isConnected) window.scrollBy({ top: off, behavior: playing ? "auto" : "smooth" });
   }
 
