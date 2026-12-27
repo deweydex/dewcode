@@ -41,7 +41,8 @@ Three things happen all the time, and between them go through most of the code:
 - **Run is pressed.** `runner.js` sends the code to the worker (`engine.js`). What
   it prints, shows or fails at comes back as messages, which `outputs.js` draws
   under the cell, or `canvaspane.js` on the canvas. Files the code wrote go to
-  `work.js`.
+  `work.js`. What each line did comes back too (`python/dewcode_steps.py`), and
+  waits for the student to press Step through (`stepping.js`).
 - **A file is moved.** `tree.js` makes a plan, with the paths in the student's code
   that would stop working, and `work.js` carries it out.
 
@@ -81,7 +82,7 @@ Put it in the first of these that can hold it:
 | Kind | Where | What it needs |
 |---|---|---|
 | A rule | `tests/rules/` | Node. All of them take a second |
-| Python's own | `tests/test_runtime.py`, `test_turtle.py`, `test_widgets.py`, `test_jupyter.py` | Python |
+| Python's own | `tests/test_runtime.py`, `test_steps.py`, `test_turtle.py`, `test_widgets.py`, `test_jupyter.py` | Python |
 | A page | the other `tests/test_*.py` | a browser. A file takes about a minute |
 
 ```bash

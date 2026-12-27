@@ -19,7 +19,8 @@ const HINTS = {
 
 const button = (name, attrs, ...inside) => el("button", { type: "button", class: name, ...attrs }, ...inside);
 
-// acts: run(), runAndNext(), clear(), work() (this is the cell being worked
+// acts: run(), runAndNext(), clear(), step() (go through its run a step at a
+// time, which canStep() says it has), work() (this is the cell being worked
 // on), edited(), written() (its words have been written out), hide(key, yes),
 // toCanvas() (what the cell shows is on the canvas, and is to be seen),
 // drag(event), move(by), menu(name, button) (its "cell", "run" or "kind"
@@ -52,9 +53,10 @@ export function cellView(cell, acts) {
   // filled Run, with ▾ beside it for the cells above and below.
   const runButton = button("run-button", { "data-tip": "Run this cell", "data-key": "Shift+Enter", onclick: acts.run }, icon("run"), el("span", { class: "run-word" }, "Run"));
   const runMore = button("run-more", { "aria-label": "Run more", "aria-haspopup": "menu", "data-tip": "Run this with the cells above or below", onclick: () => acts.menu("run", runMore) }, el("span", { "aria-hidden": "true" }, "\u25be"));
+  const stepButton = stepLink(acts.step);
   const foot = el("div", { class: "cell-foot" },
     el("span", { class: "run-group" }, runButton, runMore),
-    state.words,
+    state.words, stepButton,
     el("span", { class: "run-hint", "aria-hidden": "true" }, el("kbd", {}, "Shift+Enter"), " runs it and moves on"),
     state.clearButton);
 
@@ -151,18 +153,24 @@ export function cellView(cell, acts) {
     outputStub.hidden = !cell.hideOutput;
   }
 
+  // Its state in words, and whether there is a run to step through.
+  function showState(running) {
+    state.show(running);
+    stepButton.hidden = !acts.canStep();
+  }
+
   showHidden();
   if (text) { if (cell.source.trim()) write(); else openWriting(editors[0], false); }
-  state.show();
+  showState();
 
   return {
-    root, output, foot, grip, editors, prose, moreButton, runButton, runMore, clearButton: state.clearButton,
+    root, output, foot, grip, editors, prose, moreButton, runButton, runMore, stepButton, clearButton: state.clearButton,
     page: null,   // a Web cell's page, once it has run (webframe.js)
-    isWritten, write, showHidden, showState: state.show,
+    isWritten, write, showHidden, showState,
     // A Web cell's part, brought to the front: 0 is its HTML, 1 its CSS and 2
     // its JavaScript. Gives its editor.
     showPart: parts?.show,
-    showSettings() { state.show(); parts?.showSettings(); },
+    showSettings() { showState(); parts?.showSettings(); },
     // The keyboard goes to the code, or to what stands for it.
     focus() {
       acts.work();
@@ -179,6 +187,10 @@ export function cellView(cell, acts) {
     dispose() { this.page?.dispose(); for (const editor of editors) editor.destroy(); },
   };
 }
+
+// The way into a cell's run, a step at a time (stepping.js). It is there once
+// there is a run to go through.
+export const stepLink = (step) => button("cell-step", { hidden: "", "data-tip": "Go through what it did, a line at a time", onclick: step }, icon("step-on"), "Step through");
 
 // The words beside Run, and Clear: the order the cell ran in, then how long it
 // took and when, or that it is running, changed since it ran, ran before

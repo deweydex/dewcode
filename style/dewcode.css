@@ -579,6 +579,71 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-clear { margin-left: auto; font-size: 0.78rem; padding: 0.15em 0.45em; color: var(--pencil); }
 .cell.code-hidden .cell-foot { display: none; }
 
+/* Stepping through a run (app/stepping.js) takes the place of Run and of what
+   the cell showed: a player, and the names, what was printed and the error as
+   they were at the step it is at. */
+.cell-step { border: 0; padding: 0.25em 0.5em; font-size: 0.78rem; color: var(--accent); }
+.cell-step:hover { background: var(--paper-sunk); }
+/* On paper the cell is as if it were closed. */
+@media screen { .cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-stub) { display: none; } }
+.stepping { margin: 0.35rem 0 0.1rem; padding: 0.35rem 0 0.2rem; background: var(--paper); }
+/* Under code longer than the window it stays at the window's foot. */
+.stepping.over-code { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--rule); }
+.stepping.over-code .step-shown { max-height: 38vh; overflow-y: auto; }
+.step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
+.step-row input[type="range"] { accent-color: var(--accent); margin: 0; }
+.step-at { flex: 1; min-width: 8rem; }
+.step-count { font-size: 0.8rem; color: var(--pencil); font-variant-numeric: tabular-nums; min-width: 7.5em; text-align: right; }
+.step-moves { display: inline-flex; align-items: center; gap: 0.35rem; }
+.step-button { justify-content: center; width: 2.4rem; height: 2.2rem; padding: 0; border-color: transparent; }
+.step-button .icon { width: 1.3rem; height: 1.3rem; }
+.step-button:hover { background: var(--paper-sunk); border-color: transparent; }
+.step-button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.step-play { width: 3.4rem; color: var(--accent-ink); background: var(--accent); }
+.step-play:hover { background: var(--accent); filter: brightness(1.08); }
+.step-pace { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.78rem; color: var(--pencil); }
+.step-pace input { width: 6.5rem; }
+.step-close { font-size: 0.85rem; padding: 0.3em 0.7em; }
+.step-close kbd { font-size: 0.72rem; color: var(--pencil); }
+[data-step-through="off"] .output .error .step-from-here { display: none; }
+
+.step-shown > :is(.step-error, .note, .step-where):empty { display: none; }
+/* The names keep to the left, so that what is printed keeps still as they come and go. */
+.step-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0 1.5rem; margin-top: 0.6rem; }
+.step-sides .output { padding-top: 0; }
+.step-caption { margin: 0 0 0.15rem; font-size: 0.8rem; color: var(--pencil); }
+.none > .step-caption { visibility: hidden; }
+.step-error { margin: 0.55rem 0 0; font-family: var(--font-code); font-size: var(--code-size); line-height: var(--code-line); white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--error-wash); border-left: 3px solid var(--error); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.4rem 0.75rem; }
+.step-shown > .note { margin: 0.55rem 0 0; font-size: 0.85rem; color: var(--pencil); }
+.step-where { margin: 0.55rem 0 0.2rem; font-size: 0.8rem; color: var(--pencil); }
+.step-elsewhere .cm-editor { background: var(--paper-sunk); border: var(--code-border-width) solid var(--code-border); border-radius: var(--radius); max-height: 14rem; }
+.step-names { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 2rem; }
+.step-table { border-collapse: collapse; font-family: var(--font-code); font-size: var(--code-size); line-height: 1.45; max-width: 100%; }
+.step-table caption { text-align: left; font-family: var(--font-body); font-size: 0.8rem; color: var(--pencil); padding: 0 0 0.15rem 0.4rem; white-space: nowrap; }
+.step-table th { font-weight: 700; text-align: left; vertical-align: top; padding: 0.12rem 0.9rem 0.12rem 0.4rem; border-left: 2px solid var(--rule-strong); }
+.step-table td { padding: 0.12rem 0.5rem 0.12rem 0; overflow-wrap: anywhere; }
+.step-table .step-none { font-family: var(--font-body); font-size: 0.85rem; color: var(--pencil); padding-left: 0.4rem; border-left: 2px solid var(--rule-strong); }
+.step-table .step-back { font-family: var(--font-body); font-weight: 400; font-style: italic; }
+.step-was { margin-left: 0.7em; color: var(--pencil); font-family: var(--font-body); font-size: 0.85em; font-style: italic; }
+.step-between { align-self: center; margin: 0; font-size: 0.8rem; color: var(--pencil); }
+/* What this step made or changed, as if with a marker pen. */
+.stepping { --new: color-mix(in srgb, var(--mark) 24%, transparent); }
+.step-table .changed > * { background: var(--new); }
+.step-table .changed > th { border-left-color: var(--mark); }
+.stepping .output mark { background: var(--new); color: inherit; }
+.stepping .output .step-new { background: var(--new); }
+.stepping .output .step-new:not(.result, .stream) { outline: 2px solid var(--new); outline-offset: -2px; }
+
+/* The line that has just run; one that waits for a function it called; and one
+   that failed. */
+.stepped :is(.cm-activeLine, .cm-matchingBracket) { background: none !important; outline: none; }
+.cell.stepped .cell-corner { --behind: var(--paper-sunk); }
+.cell.stepped:has(> .cell-body > .cell-editor .step-line:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent) 16%, var(--paper-sunk)); }
+.cm-line.step-line { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
+.cm-line.step-waits { background: color-mix(in srgb, var(--accent) 6%, transparent) !important; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+.cm-line.step-line.bad { background: var(--error-wash) !important; box-shadow: inset 3px 0 0 var(--error); }
+
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
 .program > .cell { padding-left: 0; }
 .program > .cell::before { display: none; }
@@ -694,7 +759,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .output .error .missing code { font-family: var(--font-code); font-size: 0.92em; overflow-wrap: anywhere; }
 .output .error .missing ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .output .error .missing li + li { margin-top: 0.2rem; }
-.output .error .missing-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.45rem; }
+.output .error .missing-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.45rem 0 0; }
 .output .error .missing button { font-size: 0.85rem; padding: 0.2em 0.6em; border: 1px solid var(--rule-strong); }
 .output img { max-width: 100%; height: auto; display: block; background: #fff; border-radius: 4px; }
 .output .picture-show {
@@ -950,7 +1015,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .picture-show, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .stepping, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .picture-show, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }

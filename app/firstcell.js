@@ -185,11 +185,11 @@ export function firstCell({ onCarryOn }) {
     let wrong = false;
     mine.began = true;
     say("running");
-    const slow = setTimeout(() => { mine.stop = () => engine.stop(); runOrStop(); }, SLOW);
+    const slow = setTimeout(() => { mine.stop = () => { mine.stopped = true; engine.stop(); }; runOrStop(); }, SLOW);
     const { restarted } = await engine.run({ kind: "python", code: editor.state.doc.toString(), number: count + 1, aside: true }, {
       onOutput: (o) => {
         // Some of these only end with Stop, which is no fault.
-        if (given() || o.ename === "KeyboardInterrupt") return;
+        if (given() || o.ename === "KeyboardInterrupt" || mine.stopped && o.type === "error") return;
         if (o.type === "draw") {
           if (!shown || !output.contains(easel.around)) { clear(); output.append(easel.around); }
           easel.take(o, mine);

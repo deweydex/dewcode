@@ -11,8 +11,9 @@
 //   engine.restart();   // forget every name and table; Python that could not start tries again
 //   await engine.change(steps);   // the student changed the tree in the column
 //
-// A run gives { ok, ms, oldModules }, the last being the files changed since
-// Python read them (python/dewcode_modules.py), and says so when it was cut short:
+// A run gives { ok, ms, steps, oldModules }. steps is what each of its lines did,
+// for app/steps.js to read, or null; oldModules are the files changed since
+// Python read them (python/dewcode_modules.py). It says so when it was cut short:
 //   restarted   Python was started again under it, or stopped by itself
 //   neverRan    it was stopped, or Python could not start, before its turn
 //               came. why: what to tell the student, if there is something.
@@ -25,7 +26,7 @@
 import { PYODIDE_URL, PRELOADED } from "./config.js";
 
 const WORKER_URL = new URL("../engine/worker.js", import.meta.url);
-const PYTHON_URLS = ["dewcode_colours.py", "dewcode_window.py", "dewcode_canvas.py", "stdlib/turtle.py", "dewcode_charts.py", "dewcode_widgets.py", "dewcode_modules.py", "dewcode_hints.py", "dewcode_runtime.py"]
+const PYTHON_URLS = ["dewcode_colours.py", "dewcode_window.py", "dewcode_canvas.py", "stdlib/turtle.py", "dewcode_charts.py", "dewcode_widgets.py", "dewcode_modules.py", "dewcode_hints.py", "dewcode_values.py", "dewcode_steps.py", "dewcode_runtime.py"]
   .map((name) => new URL(`../python/${name}`, import.meta.url).href);
 
 // What a student is told when Python could not start.
@@ -160,7 +161,7 @@ export class Engine {
       case "done":
         if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
         this.onVariables(msg.vars || []);
-        this.finish(msg.id, { ok: msg.ok, ms: msg.ms, oldModules: msg.oldModules });
+        this.finish(msg.id, { ok: msg.ok, ms: msg.ms, steps: msg.steps ?? null, oldModules: msg.oldModules });
         return;
       case "input":
         this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));
@@ -189,15 +190,16 @@ export class Engine {
 
   // own: { path, bytes }, the notebook's .ipynb as it now stands, when it has
   // changed since Python last had it. aside: in names of its own, which the
-  // notebook's cells never see. shell: a line from the shell, not a cell.
-  run({ kind, code, number, own = null, aside = false, shell = false }, handlers) {
-    return this.send({ type: "run", kind, code, number, filename: `<${shell ? "shell" : "cell"} ${number}>`, own, aside, shell }, handlers);
+  // notebook's cells never see. shell: a line from the shell, not a cell. keep:
+  // the steps it takes come back too, to go through.
+  run({ kind, code, number, own = null, aside = false, shell = false, keep = true }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<${shell ? "shell" : "cell"} ${number}>`, own, aside, shell, keep }, handlers);
   }
 
   // A .py file, from nothing: names made before it are gone, and it reads its
   // modules as they now are.
-  runFile({ code, filename }, handlers) {
-    return this.send({ type: "run", kind: "python", file: true, code, filename }, handlers);
+  runFile({ code, filename, keep = true }, handlers) {
+    return this.send({ type: "run", kind: "python", file: true, code, filename, keep }, handlers);
   }
 
   callWidget(widget, values, handlers) {
