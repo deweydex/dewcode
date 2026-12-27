@@ -4,13 +4,16 @@
 // and asks comes in step. The canvas (canvaspane.js) has it, with what else a
 // cell shows.
 //
-//   const easel = easelView({ tell, hurry });
+//   const easel = easelView({ tell, hurry, squares, fill });
 //   root.append(easel.around, …easel.button, easel.says, easel.tools…);
 //   easel.take(frame, same);    // what has changed on it, as Python sends it (drawing.js)
 //   easel.pictured(words);      // the picture is made, and this is what it shows
 //   easel.ended();              // the code has finished, or was stopped
 //   easel.look(picture, same);  // a picture, { data, size, words }
 //   easel.inSight()             // whether what the code draws can be seen there now
+//
+// fill: the drawing is part of the page, and this is how it fills the room
+// (drawing.js's view). Without it a step is one px, as on a computer.
 //
 // same: whether this is from where the last was, so that the reader still looks
 // from the place they chose.
@@ -22,7 +25,9 @@
 // and gives whether it can.
 //
 // Its paper is white in the dark theme too, as a chart's is: a line drawn in
-// black is seen, and the colours are those the student will see elsewhere.
+// black is seen, and the colours are those the student will see elsewhere. As
+// part of the page it has the page's own paper instead, and black is the page's
+// ink, until the code chooses a colour for its paper.
 //
 // The mouse's wheel scrolls the page over the canvas, as it does everywhere:
 // with Ctrl it looks closer, as two fingers on a trackpad do. Dragging moves
@@ -30,12 +35,12 @@
 // and run the same cell, and let go for another's drawing.
 
 import { boxOf, LEFT_OF, newDrawing, standsAt, timesOf } from "./drawing.js";
-import { loadSettings, onSettings, updateSettings } from "./settings.js";
+import { loadSettings, onDark, onSettings, updateSettings } from "./settings.js";
 import { inkOn, moved, nearness, placeAt, rulings } from "./sight.js";
 import { el, icon } from "./ui.js";
 
 const AROUND = 24;   // px left clear round a drawing, and
-const BESIDE = 6;    // round a picture, which has some of its own
+const BESIDE = 6;    // round a picture, which has some of its own, or a drawing that is to fill the room
 const CLOSER = 1.25;  // how much one press of + does
 const MOVE = 60;     // px, and one press of an arrow
 const MOST = 20_000;   // frames kept, to play a drawing again, and
@@ -46,7 +51,7 @@ const BRIEF = 500;   // ms: a drawing over sooner has nothing to skip, or to see
 const SELDOM = 400;  // ms from one picture to the next, for a reader who asks for less movement
 const LOOK_ROUND = "The arrow keys move round it, and plus and minus zoom";
 
-export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
+export function easelView({ tell, hurry, squares: canHaveSquares = true, fill }) {
   const canvas = el("canvas", { role: "img" });
   const button = el("button", { type: "button", class: "canvas-button", onclick: () => (replay ? toEnd() : running ? skip() : again()) });
   const says = el("span", { class: "canvas-says", role: "status" });
@@ -83,6 +88,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
   let inked = [];        // and those that are ink now, the lowest first
   let due = 0;           // the next picture, once it is asked for
   let painted = 0;       // when the last was
+  let pageInk = null;    // the page's colour for words, where its paper is the drawing's
 
   const inSight = () => around.isConnected && around.checkVisibility();
 
@@ -103,6 +109,9 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
     return drawing.picture ? latest : null;   // a chart stays as it was until the next is ready, and doesn't blink
   }
 
+  const isPage = () => fill && drawing.paper === "white";
+  const inkFor = (colour) => (pageInk && /^(black|#000000)$/i.test(colour) ? pageInk : colour);
+
   function paint(on, item) {
     const { kind, at, fill, outline, width } = item;
     const box = boxOf(item);
@@ -113,7 +122,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
       if (picture) on.drawImage(picture, box[0], box[1], box[2] - box[0], box[3] - box[1]);
       return;
     }
-    on.fillStyle = fill;
+    on.fillStyle = inkFor(fill);
     if (kind === "text") {
       const { font, lines, anchor } = item;
       const one = lines.length === 1;
@@ -131,13 +140,13 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
     for (let i = 0; i < at.length; i += 2) on.lineTo(at[i], at[i + 1]);
     on.lineWidth = width;
     if (kind === "line") {
-      on.strokeStyle = fill;
+      on.strokeStyle = inkFor(fill);
       on.stroke();
       return;
     }
     on.closePath();
     if (fill) on.fill("evenodd");
-    if (outline && width) { on.strokeStyle = outline; on.stroke(); }
+    if (outline && width) { on.strokeStyle = inkFor(outline); on.stroke(); }
   }
 
   // The canvas as it is looked at, for what is painted on it next.
@@ -153,8 +162,8 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
     if (!wide || !high) return false;
     const px = window.devicePixelRatio || 1;
     const dots = [Math.round(wide * px), Math.round(high * px)];
-    const clear = 2 * (drawing.picture ? BESIDE : AROUND);
-    seen = held || drawing.view(wide - clear, high - clear);
+    const clear = 2 * (drawing.picture || fill ? BESIDE : AROUND);
+    seen = held || drawing.view(wide - clear, high - clear, fill);
     // A line one px wide is sharp with its middle in the middle of a dot.
     const middle = dots.map((n) => Math.floor(n / 2) + (px % 2) / 2);
     const now = { ...seen, scale: seen.scale * px, middle };
@@ -191,10 +200,12 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
     turn++;
     painted = performance.now();
     const { width, height } = canvas;
+    const now = isPage() ? getComputedStyle(canvas).color : null;
+    if (now !== pageInk) { pageInk = now; inked = []; }
     const moving = settle();
     pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.fillStyle = drawing.paper;
-    pen.fillRect(0, 0, width, height);
+    if (isPage()) pen.clearRect(0, 0, width, height);
+    else { pen.fillStyle = drawing.paper; pen.fillRect(0, 0, width, height); }
     const ruled = hasSquares && !drawing.picture && rule(width, height);
     pen.drawImage(ink.canvas, 0, 0);
     lookFrom(pen);
@@ -382,6 +393,7 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
   }
   showSquares(loadSettings());
   const letGo = onSettings(showSquares);
+  const letDark = fill && onDark(() => { if (drawing) paintSoon(); });   // the page's ink is another now
 
   // ------------------------------------------------------------ playing
 
@@ -506,6 +518,6 @@ export function easelView({ tell, hurry, squares: canHaveSquares = true }) {
       if (held && !drawing.isIn(held, canvas.clientWidth, canvas.clientHeight)) look(null);
       else paintSoon();
     },
-    dispose: letGo,
+    dispose() { letGo(); letDark?.(); },
   };
 }

@@ -50,6 +50,15 @@ test("the view moves no more than a drawing needs, so that it doesn't jump as th
   assert.deepEqual([drawing.view(600, 400), drawing.items.size], [was, 0]);
 });
 
+test("a drawing that is to fill the room is larger where there is room, and stays the same size as it grows", () => {
+  const fill = { largest: 3, least: 400 };
+  assert.deepEqual(newDrawing().view(800, 800, fill), { x: 0, y: 0, scale: 2 });
+  for (const far of [10, 100, 200]) assert.deepEqual(drawingOf(line(0, 0, far, 0)).view(800, 800, fill), { x: 0, y: 0, scale: 2 });
+  assert.equal(drawingOf(line(0, 0, 50, 0)).view(2000, 2000, fill).scale, 3);
+  // What goes further than that is in sight all the same.
+  assert.equal(drawingOf(line(-200, 0, 600, 0)).view(800, 800, fill).scale, 1);
+});
+
 test("a dot, words and a picture are in sight too, and not what can't be seen", () => {
   assert.equal(drawingOf({ ...line(0, 0, 0, 0), width: 800 }).view(600, 400).scale, 0.5);
   assert.deepEqual(["sw", "s", "se"].map((anchor) => boxOf(words(anchor, "…"))[0]), [0, -350, -700]);

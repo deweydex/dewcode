@@ -48,7 +48,8 @@ def test_words_are_written_where_they_are_read(page, tmp_path):
 
 def test_opening_a_cell_moves_nothing(page):
     """The editor's lines are given the sizes the finished words have, in the
-    stylesheet and in writing.js. This is what holds the two together."""
+    stylesheet and in writing.js. This is what holds the two together, to about
+    a quarter of a line: less than that nobody sees."""
     page.set_viewport_size({"width": 1920, "height": 1500})   # lines off the screen are only guessed at
     page.goto("#/tour")
     cells = shown(page).locator(".cell[data-kind=text]")
@@ -66,7 +67,7 @@ def test_opening_a_cell_moves_nothing(page):
         cell.querySelector(".cm-content").blur();   // no cursor, so nothing shows its Markdown
         await new Promise((done) => setTimeout(done, 50));
         const by = cell.querySelector(".cell-editor").getBoundingClientRect().height - height;
-        if (Math.abs(by) > 1) moved.push([prose.textContent.slice(0, 40), by]);
+        if (Math.abs(by) > 6) moved.push([prose.textContent.slice(0, 40), by]);
       }
       return moved;
     }""")

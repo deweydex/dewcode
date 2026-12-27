@@ -762,7 +762,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cm-editor.cm-focused { outline: none; }
 .cm-scroller { font-family: var(--font-code) !important; line-height: var(--code-line) !important; }
 .cm-content { padding: 0.55rem 0 !important; caret-color: var(--ink); }
-.cm-line { padding: 0 0.75rem !important; }
+/* Where a line is folded, the rest of it begins under its first word (editor.js). */
+.cm-line { --side: 0.75rem; padding: 0 var(--side) 0 calc(var(--side) + var(--under, 0) * 1ch) !important; text-indent: calc(var(--under, 0) * -1ch); }
 .cm-cursor { border-left-width: var(--cursor-width) !important; border-left-color: var(--ink) !important; }
 .cm-lineNumbers .cm-gutterElement { min-width: var(--numbers) !important; padding: 0 0.2rem 0 0.4rem !important; }
 .cm-gutters { background: transparent !important; border: none !important; color: var(--pencil) !important; }
@@ -869,7 +870,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .shell-host { flex: 1; min-width: 0; }
 .shell-host .cm-gutters { display: none; }
 .shell-host .cm-content { padding: 0 !important; }
-.shell-host .cm-line { padding: 0 !important; }
+.shell-host .cm-line { --side: 0px; }
 .shell-host .cm-activeLine { background: none !important; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
 .panel-note { color: var(--pencil); font-size: 0.9rem; }
@@ -1444,37 +1445,44 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 .doors .door:hover { background: var(--accent-wash); border-color: var(--accent); }
 .door b { display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.15rem; font-size: 1rem; color: var(--accent); }
 .door span { color: var(--pencil); }
-/* The three are as high as each other whatever is chosen, and Run stays in
-   sight: what is longer scrolls. */
+/* The story, the code and the picture are as high as each other whatever is
+   chosen, and all in sight on a short screen: a longer story or program scrolls,
+   and fades out at its end. The picture is as large as it can be, since that is
+   what there is to watch. */
 .first-cell {
-  flex: 1; min-height: 0; display: grid; margin-top: 0.8rem; border-top: 1px solid var(--rule);
-  grid-template: "choices choices choices" auto "about code output" minmax(0, 1fr) "about foot output" 4.6rem / minmax(15rem, 21fr) minmax(0, 38fr) minmax(0, 41fr);
-  column-gap: 1.8rem;
+  flex: 1; min-height: 0; display: grid; margin-top: 0.7rem; border-top: 1px solid var(--rule); padding: 0 0.9rem 0.9rem 0;
+  grid-template: "choices choices choices" auto "story code output" minmax(0, 1fr) "foot code output" auto / minmax(16rem, 18rem) 28.4rem minmax(18rem, 1fr);
+  gap: 0.7rem 1.4rem;
 }
-.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.3rem; margin: 0 0 0 -0.55em; padding: 0.7rem var(--edge) 0.7rem 0; }
-.first-choices button { padding: 0.25em 0.55em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 1rem; }
+.first-choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 0.2rem 0.15rem; margin-left: -0.42em; padding-top: 0.6rem; }
+.first-choices button { padding: 0.25em 0.42em; border: 0; border-radius: var(--radius); background: none; color: var(--accent); font-size: 0.95rem; }
 .first-choices button:hover { background: var(--accent-wash); }
 .first-choices button[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
-.first-about { grid-area: about; min-height: 0; overflow-y: auto; padding: 0.3rem 0.6rem 1rem 0; line-height: 1.5; font-size: 0.95rem; }
-.first-about p { margin: 0 0 0.75em; }
-.first-code { grid-area: code; min-height: 0; }
-.first-code .cell-editor { height: 100%; overflow: auto; background: none; border: 0; }
+.first-story { grid-area: story; overflow: auto; font-size: 0.95rem; line-height: 1.45; }
+.first-title { font-size: 1.35rem; line-height: 1.2; letter-spacing: -0.01em; margin: 0.1rem 0 0.5rem; }
+.first-story p { margin: 0 0 0.6rem; }
+/* What to do now stays in sight above Run, and a longer story goes behind it.
+   What happened is long itself, and scrolls with the rest. */
+.first-cell:not([data-state="again"]) .first-words { position: sticky; bottom: 0; margin-top: -0.6rem; padding-top: 1.2rem; background: linear-gradient(to top, var(--paper) calc(100% - 1rem), transparent); }
+.first-code { grid-area: code; min-width: 0; min-height: 0; }
+:root:not([data-line-numbers="off"]) .first-code { --numbers: calc(2 * var(--mono-advance) * var(--code-size) + 0.7rem); }
+.first-code { --code-size: 0.78rem; }
+/* No box round the code, unless the reader has asked for a border. */
+:root:not([data-borders="clear"], [data-borders="strong"], [data-borders="highest"]) .first-code .cell-editor { border: 0; }
+.first-code .cell-editor { height: 100%; background: none; overflow: auto; border-radius: var(--radius); mask-image: linear-gradient(to top, transparent, #000 1.6rem); }
 .first-code .cm-gutters { background: none; }
-/* The line to change is marked, until the cursor goes to another. */
-.first-cell[data-state="ready"] .first-code .cm-activeLine { background: color-mix(in srgb, var(--mark) 24%, transparent) !important; }
+.first-code .cm-content { padding: 0 0 1.6rem !important; }
+/* The line to change is marked once there is something to change it for, until
+   the cursor goes to another. */
+.first-cell[data-state="again"]:has(.first-change) .first-code .cm-activeLine { background: color-mix(in srgb, var(--mark) 24%, transparent) !important; }
 .first-foot { grid-area: foot; display: flex; align-items: center; gap: 1rem; }
 .first-run { min-width: 6rem; padding: 0.6em 1.1em; justify-content: center; font-size: 1rem; }
-.first-words { margin: 0; line-height: 1.35; }
-.first-foot .link-button { margin-left: auto; text-align: right; text-decoration: none; }
-.first-output { grid-area: output; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: auto; }
+.first-foot .link-button { text-align: left; text-decoration: none; font-size: 0.95rem; line-height: 1.3; white-space: normal; }
+.first-output { grid-area: output; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: auto; min-width: 0; }
 .first-output .canvas-around { flex: 1; min-height: 12rem; overflow: hidden; }
-.first-output .canvas-around canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; touch-action: none; }
+.first-output .canvas-around canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); cursor: grab; touch-action: none; }
 .first-output img { background: none; }
-.first-output .first-still { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
-/* A drawing is on white. In the light theme its white becomes the page's own
-   paper; in the dark one it stays a white sheet, as a student's colours need. */
-:root[data-theme="light"] .first-output :is(canvas, img) { mix-blend-mode: multiply; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .first-output :is(canvas, img) { mix-blend-mode: multiply; } }
+.first-output .first-still { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; }
 
 /* The way down to the Tour, when the Tour is the page below. The arrow moves
    for under five seconds and then rests, and moves again under the mouse. */
@@ -1485,29 +1493,32 @@ dialog.examples { width: min(48rem, 94vw); max-width: none; }
 /* The same, under another name: an animation starts again only if its name changes. */
 @keyframes down-again { 40% { transform: translateY(0.28rem); } 60% { transform: translateY(-0.12rem); } }
 
+@container (min-width: 96rem) {
+  .first-cell { grid-template-columns: 22rem 31.6rem minmax(20rem, 1fr); column-gap: 1.8rem; }
+  .first-story { font-size: 1rem; }
+  .first-code { --code-size: calc(var(--text-size) * var(--code-scale)); }
+}
 @container (max-width: 96rem) {
   .first-top { column-gap: 1.1rem; }
   .doors { gap: 0.5rem; }
   .doors .door { width: 8.6rem; padding: 0.55rem 0.7rem; }
 }
 @container (max-width: 80rem) {
-  .first-top { grid-template: "mark doors close" auto "title title title" auto "lede lede lede" auto / 1fr auto auto; }
-  .intro-title { font-size: 1.8rem; }
+  .first-top { grid-template: "mark mark doors close" auto "title lede lede lede" auto / auto 1fr auto auto; align-items: baseline; }
+  .first-top .doors, .intro-close { align-self: start; }
+  .intro-title { font-size: 1.7rem; }
   .first-lede { max-width: none; }
   .doors .door { width: auto; }
   .door b { margin: 0; }
   .door span { display: none; }
-  .first-cell { grid-template-columns: minmax(14rem, 18fr) minmax(0, 44fr) minmax(0, 34fr); }
 }
 @container (max-width: 66rem) {
   .first-top { grid-template: "mark close" auto "title title" auto "lede lede" auto "doors doors" auto / 1fr auto; }
   .doors { flex-wrap: wrap; margin-top: 0.6rem; }
-  .first-cell { grid-template: "choices choices" auto "about about" auto "code output" 26rem "foot output" 4.6rem / minmax(0, 1fr) minmax(0, 1fr); }
-  .first-about { columns: 2; column-gap: 1.8rem; padding-right: var(--edge); overflow: visible; }
+  .first-cell { grid-template: "choices choices" auto "story output" auto "foot output" auto "code output" minmax(14rem, 1fr) / minmax(0, 1fr) minmax(0, 1fr); min-height: 44rem; }
 }
 @container (max-width: 46rem) {
-  .first-cell { grid-template: "choices" auto "about" auto "code" 17rem "foot" auto "output" 21rem / minmax(0, 1fr); padding-right: var(--edge); }
-  .first-about { columns: auto; padding-right: 0; }
+  .first-cell { grid-template: "choices" auto "story" auto "foot" auto "output" 24rem "code" 22rem / minmax(0, 1fr); }
 }
 
 /* ---------- Under a notebook with nothing in it: examples to start from ---------- */

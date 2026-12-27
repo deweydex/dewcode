@@ -21,8 +21,8 @@ const isPlain = (address) => /^(#\/?)?$/.test(new URL(address).hash);
 const link = (name, href, says) => el("a", { class: "door", href }, el("b", {}, name), el("span", {}, says));
 const button = (name, action, says) => el("button", { type: "button", class: "door", onclick: () => perform(action) }, el("b", {}, name), el("span", {}, says));
 
-// mark: the one in the bar. carryOn(example, code): a notebook of the student's
-// own, starting with what they typed.
+// mark: the one in the bar. carryOn({ code, name, before, after }): a
+// notebook of the student's own, starting with what they typed.
 export function introView({ root, mark, carryOn }) {
   root.replaceChildren(words("intro"));
   root.setAttribute("aria-labelledby", "intro-title");

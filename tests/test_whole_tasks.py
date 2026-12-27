@@ -24,7 +24,7 @@ from helpers import (
 )
 from mywork import add_files, item, made, new_folder, open_row, picture, title
 from playwright.sync_api import expect
-from realfolder import STAND_IN, files, keep_in_folder, look, saved, start, wait_text, window, write
+from realfolder import STAND_IN, keep_in_folder, look, saved, start, wait_text, window, write
 
 
 def code(source):
@@ -178,9 +178,8 @@ def test_a_web_page(page, tmp_path):
 
 def carry(here, there):
     """What a syncing program does with the folder: there becomes as it is here."""
-    for path in files(here):
-        if not path.endswith("/"):
-            write(there, path, here.evaluate("(p) => disk.read(p)", path))
+    for path, text in here.evaluate("disk.whole()"):
+        write(there, path, text)
 
 
 @needs_python

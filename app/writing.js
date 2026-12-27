@@ -76,10 +76,12 @@ function blocksIn(state) {
       const heading = /^(?:ATX|Setext)Heading(\d)$/.exec(name);
       if (name === "BulletList" || name === "OrderedList") {
         const list = place.list ?? from;
+        let number = null;   // counted on from the first, as they are when read
         for (let item = node.firstChild; item; item = item.nextSibling) {
           if (item.name !== "ListItem" || inFormula(item)) continue;
           const mark = item.firstChild;
-          found.items.push({ mark: { from: mark.from, to: mark.to }, depth: place.depth + 1, ordered: name === "OrderedList" });
+          number = number === null ? Number.parseInt(doc.sliceString(mark.from, mark.to), 10) : number + 1;
+          found.items.push({ mark: { from: mark.from, to: mark.to }, depth: place.depth + 1, number: name === "OrderedList" ? number : null });
           if (!mark.nextSibling) found.blocks.push({ kind: "p", from: mark.to, to: mark.to, depth: place.depth + 1, list });
           walk(item, { depth: place.depth + 1, list, quoted: place.quoted });
         }
@@ -205,14 +207,14 @@ function draw(state, open, attachments) {
     });
   }
 
-  for (const { mark: at, depth, ordered } of items) {
+  for (const { mark: at, depth, number } of items) {
     const l = doc.lineAt(at.from);
     line(l.from, { class: "item" });
     if (always) continue;
     const before = doc.sliceString(l.from, at.from);
     const from = before.trim() ? at.from : l.from;         // not over a quote's mark, or an item's in the same line
     const to = Math.min(at.to + 1, l.to);
-    const text = ordered ? doc.sliceString(at.from, at.to) : BULLETS[Math.min(depth, 3) - 1];
+    const text = number === null ? BULLETS[Math.min(depth, 3) - 1] : `${number}.`;
     add(Decoration.replace({ widget: new ItemMark(text) }), from, to);
     steps.push(hidden.range(from, to));
   }
@@ -357,8 +359,22 @@ const tab = (by) => (view) => {
   const item = itemOf(state, state.doc.lineAt(state.selection.main.from));
   if (!item) return false;
   if (by > 0 && item.prevSibling?.name !== "ListItem") return true;
-  return (by > 0 ? indentMore : indentLess)(view);
+  (by > 0 ? indentMore : indentLess)(view);
+  numbered(view);
+  return true;
 };
+
+// An item that has moved in or out takes its number from the list it is now in.
+function numbered(view) {
+  const { state } = view;
+  ensureSyntaxTree(state, state.doc.length, 100);
+  const item = itemOf(state, state.doc.lineAt(state.selection.main.from));
+  if (item?.parent.name !== "OrderedList") return;
+  const numberOf = (one) => Number.parseInt(state.sliceDoc(one.firstChild.from, one.firstChild.to), 10);
+  const before = item.prevSibling?.name === "ListItem" ? numberOf(item.prevSibling) : 0;
+  const { from, to } = item.firstChild;
+  if (numberOf(item) !== before + 1) view.dispatch({ changes: { from, to: to - 1, insert: String(before + 1) }, userEvent: "input" });
+}
 
 // ------------------------------------------------------------ formatting
 
