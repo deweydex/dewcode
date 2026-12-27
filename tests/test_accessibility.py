@@ -151,7 +151,7 @@ def a_notebook(page):
     yield "each kind of cell with its output, the names and the shell"
     open_settings(page)
     yield "Settings"
-    shown(page).locator(".cell").first.get_by_role("button", name="Edit").click()
+    shown(page).locator(".cell-prose").first.dblclick()
     page.locator(".bar-panel").get_by_role("button", name="Reference").click()
     page.locator(".panel summary").first.click()
     yield "words being written, and the Reference beside them"

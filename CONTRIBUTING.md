@@ -35,8 +35,9 @@ label. Every button and menu item is a line in `actions.js`.
 
 Three things happen all the time, and between them go through most of the code:
 
-- **A line is typed.** `cellview.js` changes the cell and tells `saver.js`. Half a
-  second later `work.js` puts the notebook in the browser's storage.
+- **A line is typed.** `cellview.js` (with `writing.js`, for text) changes the cell
+  and tells `saver.js`. Half a second later `work.js` puts the notebook in the
+  browser's storage.
 - **Run is pressed.** `runner.js` sends the code to the worker (`engine.js`). What
   it prints, shows or fails at comes back as messages, which `outputs.js` draws
   under the cell, or `canvaspane.js` on the canvas. Files the code wrote go to

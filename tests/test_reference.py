@@ -1,6 +1,6 @@
 """The Reference: its notes are well formed and their examples run; the panel
 tab opens on the right language, finds, and inserts; the colour picker; the
-page of its own. Also text cells, which now open only from their Edit button."""
+page of its own."""
 
 import json
 import re
@@ -175,34 +175,3 @@ def test_insert_puts_an_example_in_the_current_cell_or_a_new_one(page):
     page.get_by_role("button", name="Insert the hex code").click()
     expect(css).to_contain_text("#008080")
     expect(shown(page).locator(".cell")).to_have_count(2)
-
-
-def test_a_text_cell_opens_only_from_its_edit_button(page):
-    new_notebook(page)
-    cell = add_cell(page, "text", "# Notes\n\nWords to point at.")
-    button = cell.locator(".text-toggle")
-    expect(button).to_have_text("Display")
-    button.click()
-    expect(cell).to_have_class(re.compile(r"\brendered\b"))
-    expect(button).to_have_text("Edit")
-    expect(cell.locator(".cell-prose")).to_be_focused()
-
-    # Clicking the words selects them; the cell stays written out.
-    words = cell.locator(".cell-prose p").bounding_box()
-    page.mouse.move(words["x"] + 2, words["y"] + words["height"] / 2)
-    page.mouse.down()
-    page.mouse.move(words["x"] + 80, words["y"] + words["height"] / 2, steps=5)
-    page.mouse.up()
-    expect(cell).to_have_class(re.compile(r"\brendered\b"))
-    assert page.evaluate("getSelection().toString()").startswith("Words")
-
-    button.click()
-    expect(cell).not_to_have_class(re.compile(r"\brendered\b"))
-    expect(button).to_have_text("Display")
-    expect(cell.locator(".cm-content")).to_be_focused()
-
-    # From the keyboard, Enter on the words opens them too.
-    page.keyboard.press("Escape")
-    cell.locator(".cell-prose").focus()
-    page.keyboard.press("Enter")
-    expect(cell.locator(".cm-content")).to_be_focused()

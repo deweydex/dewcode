@@ -40,6 +40,8 @@ const PATHS = {
   book: "M12 6.5c-1.8-1.4-4.5-2-8-2v13c3.5 0 6.2.6 8 2 1.8-1.4 4.5-2 8-2v-13c-3.5 0-6.2.6-8 2zM12 6.5v13",
   squares: "M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16",
   minus: "M6 12h12",
+  list: "M5 6.5h.01M5 12h.01M5 17.5h.01M9.5 6.5H20M9.5 12H20M9.5 17.5H20",
+  numbers: "M4 5l1.5-1v5M3.8 14.6c.4-1.6 3-1.4 2.6.3L4 18.5h2.8M10.5 6.5H20M10.5 12H20M10.5 17.5H20",
   canvas: "M4 4.5h16v15H4zM7.5 14.5c.6-3.6 2-6 3.6-6 2.6 0-.6 6.8 2 6.8 1.5 0 2.4-1.8 3.4-4.3",
   settings: "M12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18.6 12.0L21.2 12.0M16.7 16.7L18.5 18.5M12.0 18.6L12.0 21.2M7.3 16.7L5.5 18.5M5.4 12.0L2.8 12.0M7.3 7.3L5.5 5.5M12.0 5.4L12.0 2.8M16.7 7.3L18.5 5.5",
   tour: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6M12 17h.01",
@@ -182,6 +184,19 @@ export function slug(text) {
   return String(text).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 }
 
+let pressed = false;
+addEventListener("pointerdown", () => { pressed = true; }, true);
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { pressed = false; }, true);
+
+// For what changes a height as the keyboard leaves it: now, or if that is
+// because something else is being pressed, just after. A button that moves
+// between the press and the release is never clicked.
+export function onceReleased(act) {
+  if (!pressed) { act(); return; }
+  const later = () => { for (const end of ["pointerup", "pointercancel"]) removeEventListener(end, later); setTimeout(act); };
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, later);
+}
+
 // Keys, from Help: what the keyboard does in a notebook.
 export function openKeys() {
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd" : "Ctrl";
@@ -189,6 +204,7 @@ export function openKeys() {
     ["Shift+Enter", "Run the cell and move to the next one"],
     [`${mod}+Enter`, "Run the cell and stay in it"],
     ["Escape", "Finish editing a text cell"],
+    [`${mod}+B, ${mod}+I`, "Bold and italic, in a text cell"],
     ["Tab", "Indent the line"],
     ["Escape, then Tab", "Leave the code for the next button"],
     ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
