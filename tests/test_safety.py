@@ -20,7 +20,7 @@ import zipfile
 import pytest
 from conftest import needs_python
 from helpers import add_cell, new_notebook, output, run, shown, wait_for_notebook
-from mywork import item, lab, open_file
+from mywork import item, lab, open_file, run_site
 from playwright.sync_api import expect
 
 OPENED = {
@@ -125,7 +125,7 @@ def test_a_page_from_someone_else_waits_for_run_the_first_time(page):
     item(page, "Site").wait_for()
     here = "async (name) => { const { tree } = await import('/app/work.js'); location.hash = `#/f/${tree.inside(null).find((i) => i.name === name).id}`; }"
     page.evaluate(here, "index.html")
-    made = page.locator(".file-made")
+    made = page.locator(".site-canvas")
     expect(made).to_contain_text("until you press Run")
     # Typing in it is not running it.
     page.locator(".file-page .cm-content").click()
@@ -133,12 +133,14 @@ def test_a_page_from_someone_else_waits_for_run_the_first_time(page):
     page.keyboard.type("<p>Mine</p>")
     page.locator(".file-page .saved-note", has_text="Saved in this browser").wait_for()
     expect(made.locator("iframe")).to_have_count(0)
-    made.get_by_role("button", name="Run").click()
+    run_site(page)
     expect(made.locator(".stream")).to_have_text("it ran\n")
     # A link in a page that runs is followed at once.
-    made.frame_locator("iframe").get_by_role("link", name="More").dispatch_event("click")
-    expect(made.frame_locator("iframe").get_by_role("heading")).to_have_text("More")
+    made.frame_locator("iframe:not(.coming)").get_by_role("link", name="More").dispatch_event("click")
+    expect(made.frame_locator("iframe:not(.coming)").get_by_role("heading")).to_have_text("More")
     # Once run, it shows as it opens, on another visit too.
+    page.get_by_role("button", name="‹ index.html").click()
+    expect(made.frame_locator("iframe:not(.coming)").get_by_role("heading")).to_have_text("Home")
     page.reload()
     expect(made.locator(".stream")).to_have_text("it ran\n")
     # The other page was only looked at from the first.

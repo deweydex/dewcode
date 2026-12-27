@@ -12,11 +12,13 @@ import * as work from "./work.js";
 import { inHtml, inCss, inJs, pathIn } from "./addresses.js";
 import { filesOnPage, lookup, readsAs } from "./filesused.js";
 import { typeOf } from "./files.js";
+import { readCode } from "./pagecode.js";
+import { inScript, inStyle } from "./webpage.js";
 
 // How much a page can carry before drawing it takes too long to wait for.
 export const PAGE_MOST = 25 * 1024 * 1024;
 
-const base64 = (bytes) => new Promise((resolve, reject) => {
+export const base64 = (bytes) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(",") + 1));
   reader.onerror = () => reject(reader.error);
@@ -53,17 +55,26 @@ export async function readByScript(names) {
   return listed(kept, async (item) => halves(item, await base64(bytes.get(item.id))));
 }
 
+// What files hold, in base64, by id.
+async function packed(items) {
+  const bytes = await work.bytesFor(items.map((item) => item.id));
+  return new Map(await Promise.all(items.map(async ({ id }) => [id, await base64(bytes.get(id))])));
+}
+
 // The cell with its files inside it, for the page drawn under it, in a tab,
 // or in one .html:
 //   source, css, js   the cell's three parts, addresses filled in
 //   files, names      what its JavaScript names: files is [[start, end]], the
 //                     two halves of a data: address, and names is [[address, n]]
 //   missing, tooBig   what could not go in
+//   given             each address in the HTML, and what went in its place
+// bytesFor(ids) and pack(items) give what files hold, pack in base64, by id: a
+// page that is drawn as its files are typed has them at hand (sitecanvas.js).
 // blank: a file that isn't there is given an address with nothing in it, so
 // the browser doesn't ask dewcode's own site for it. still: for a page that
 // runs nothing, so its scripts are left as they are.
-export async function filledIn(cell, folder, { blank = false, still = false } = {}) {
-  const { found, missing, names, texts } = await filesOnPage(work.tree, work.bytesFor, cell, folder);
+export async function filledIn(cell, folder, { blank = false, still = false, bytesFor = work.bytesFor, pack = packed } = {}) {
+  const { found, missing, names, texts } = await filesOnPage(work.tree, bytesFor, cell, folder);
   const used = found.filter((f) => f.how === "used" && !(still && readsAs(f.item) === inJs)).map((f) => f.item);
   const usable = new Set();
   const tooBig = [];
@@ -75,15 +86,13 @@ export async function filledIn(cell, folder, { blank = false, still = false } = 
   }
   // Stylesheets and pages are packed once their own addresses are filled in.
   const fillsIn = (item) => readsAs(item) === inCss || readsAs(item) === inHtml;
-  const raw = used.filter((i) => usable.has(i.id) && !fillsIn(i));
-  const bytes = await work.bytesFor(raw.map((i) => i.id));
-  const packed = new Map(await Promise.all(raw.map(async (i) => [i.id, await base64(bytes.get(i.id))])));
+  const raw = await pack(used.filter((i) => usable.has(i.id) && !fillsIn(i)));
 
   const made = new Map();
   const inside = new Set();   // being filled in now: two that name each other stop there
   async function halvesOf(item) {
     if (made.has(item.id)) return made.get(item.id);
-    let body = packed.get(item.id);
+    let body = raw.get(item.id);
     if (body === undefined) {
       inside.add(item.id);
       body = await base64(new TextEncoder().encode(await fill(readsAs(item), texts.get(item.id), item.parent)));
@@ -93,10 +102,9 @@ export async function filledIn(cell, folder, { blank = false, still = false } = 
     return made.get(item.id);
   }
   // The text is read twice: for the files it names, then to put them in.
-  async function fill(read, text, base) {
+  async function fill(read, text, base, ready = new Map()) {
     const addresses = new Set();
     read(text, (address, as) => { if (as === "file") addresses.add(address); });
-    const ready = new Map();
     for (const address of addresses) {
       const at = lookup(work.tree, address, base);
       if (!at) continue;
@@ -108,12 +116,45 @@ export async function filledIn(cell, folder, { blank = false, still = false } = 
     return read(text, (address, as) => (as === "file" ? ready.get(address) : null));
   }
 
-  const given = await listed(still ? [] : [...names].filter(([, item]) => usable.has(item.id)), halvesOf);
+  const forScript = await listed(still ? [] : [...names].filter(([, item]) => usable.has(item.id)), halvesOf);
+  const given = new Map();
   return {
-    ...given, missing, tooBig, js: cell.js || "",
-    source: await fill(inHtml, cell.source || "", folder), css: await fill(inCss, cell.css || "", folder),
+    ...forScript, missing, tooBig, given, js: cell.js || "",
+    source: await fill(inHtml, cell.source || "", folder, given), css: await fill(inCss, cell.css || "", folder),
   };
 }
+
+// A page that is a file, as one file: filled in, for onePage in webpage.js.
+// Its stylesheets and scripts are written inside it, to be read and changed
+// there, and what else it uses goes in as data: addresses. textOf(id) gives a
+// file's text.
+export async function asOneFile(html, folder, textOf) {
+  const { things } = readCode("html", html);
+  let source = html;
+  let late = "";   // scripts that wait for the whole page
+  for (const { tag, attributes, from, to } of [...things].reverse()) {
+    const address = tag === "script" ? attributes.src : tag === "link" && /\bstylesheet\b/i.test(attributes.rel || "") ? attributes.href : null;
+    const item = address && lookup(work.tree, address, folder)?.item;
+    // A module keeps its address, since what it imports is found from there.
+    if (!item || attributes.type === "module") continue;
+    const text = tag === "link" ? inCss(await textOf(item.id), addressesFrom(item.parent, folder)) : await textOf(item.id);
+    const before = /[ \t]*$/.exec(source.slice(0, from))[0];
+    const lines = text.trimEnd().split("\n").map((line) => (line && `${before}  ${line}`)).join("\n");
+    const kept = Object.entries(attributes).filter(([name]) => !["rel", "href", "src", "defer", "async", "integrity", "crossorigin"].includes(name)).map(([name, value]) => ` ${name}="${value}"`).join("");
+    const inside = tag === "link" ? `<style${kept}>\n${inStyle(lines)}\n${before}</style>` : `<script${kept}>\n${inScript(lines)}\n${before}</script>`;
+    const waits = tag === "script" && ("defer" in attributes || "async" in attributes);
+    if (waits) late = `${before}${inside}\n${late}`;
+    source = source.slice(0, waits ? from - before.length : from) + (waits ? "" : inside) + source.slice(waits ? to + (source[to] === "\n" ? 1 : 0) : to);
+  }
+  if (late) source = /<\/body>/i.test(source) ? source.replace(/[ \t]*<\/body>(?![\s\S]*<\/body>)/i, (end) => late + end) : `${source}\n${late}`;
+  return filledIn({ source }, folder);
+}
+
+// An address in a file in one folder, as a page in another would write it.
+const addressesFrom = (from, to) => (address) => {
+  const item = from === to ? null : lookup(work.tree, address, from)?.item;
+  return item ? work.tree.relativePath(item.id, to).split("/").map(encodeURIComponent).join("/") : null;
+};
 
 // The cell's three parts for a page kept in a new folder inside this one: each
 // address that finds a file has a ../ put before it, so it finds it still.

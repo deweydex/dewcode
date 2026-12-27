@@ -23,6 +23,11 @@ export const REFERENCES = [
 // What kind of cell an example belongs in, by its fence's language.
 export const KIND_FOR = { python: "python", sql: "sql", javascript: "javascript", html: "web", css: "web" };
 
+// For a file: the notes that open first, by its ending, and which examples can
+// go into it, by its language.
+export const REFERENCE_FOR = { py: "python", sql: "sql", js: "javascript", html: "web", htm: "web", css: "web" };
+export const TAKES = { python: ["python"], sql: ["sql"], javascript: ["javascript"], html: ["html"], css: ["css"] };
+
 const loaded = new Map();
 
 export function loadReference(id) {

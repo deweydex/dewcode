@@ -103,7 +103,8 @@ onSettings((s) => {
 // label: what a screen reader calls the editor. indent: what one step in is,
 // where it isn't four spaces. readOnly: words to select and copy, not to change.
 // matches: whether a word that is selected is marked wherever else it stands.
-export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, words, label, indent = "    ", readOnly = false, matches = true }) {
+// more: extensions of the page's own (sitepage.js).
+export function createEditor({ parent, doc, language, keys = {}, onChange, onFocus, hint, complete, paths, pictures, words, label, indent = "    ", readOnly = false, matches = true, more = [] }) {
   const s = loadSettings();
   // Where nothing runs (a file), these keys are left to make a new line.
   const runKeys = Prec.highest(keymap.of([
@@ -122,6 +123,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
   ]));
   const extensions = [
     runKeys,
+    more,
     history(),
     drawSelection(),
     indentOnInput(),

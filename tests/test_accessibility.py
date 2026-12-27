@@ -12,8 +12,18 @@ from pathlib import Path
 
 import pytest
 from conftest import needs_python
-from helpers import PYTHON_START, add_cell, name_here, new_notebook, open_settings, run, shown
-from mywork import add_files, item, lab, open_file, picture, row_menu, view
+from helpers import (
+    PYTHON_START,
+    add_cell,
+    name_here,
+    new_notebook,
+    open_settings,
+    press_in_page,
+    run,
+    shown,
+    went_wrong_as_meant,
+)
+from mywork import add_files, item, lab, made, open_file, picture, row_menu, run_site, view, words
 from playwright.sync_api import expect
 
 AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
@@ -63,6 +73,11 @@ def faults(page, screen):
 # ---------------------------------------------------------------- the screens
 # Each walk goes from screen to screen in one page, naming each as it arrives.
 
+SITE = b"""<link rel="stylesheet" href="look.css"><link rel="stylesheet" href="gone.css">
+<h1 class="title">Hello</h1><script>console.log("hello"); wrong();</script>"""
+LOOK = b"h1 { font-size: 40px; color: teal; }\n.tilte { margin: 0; }\n@media (max-width: 700px) { h1 { color: navy; } }\n"
+
+
 def pages_about_dewcode(page):
     page.goto("")
     expect(page.locator("#intro .cm-content")).to_be_visible()
@@ -74,7 +89,7 @@ def pages_about_dewcode(page):
 
 
 def my_work(page):
-    lab(page, ("marks.csv", b"name,mark\nAoife,71\n"), ("page.html", b"<h1>Hello</h1>"), ("notes.md", b"# Notes"), ("dot.png", picture(4, 4)))
+    lab(page, ("marks.csv", b"name,mark\nAoife,71\n"), ("page.html", SITE), ("look.css", LOOK), ("notes.md", b"# Notes"), ("dot.png", picture(4, 4)))
     row_menu(page, "notes.md", "Delete")
     item(page, "Recently deleted").locator(".tree-row").click()
     yield "the column, with Recently deleted open"
@@ -120,9 +135,22 @@ def my_work(page):
     yield "a picture"
     open_file(page, "page.html")
     yield "a page that waits for Run"
-    page.locator(".file-made").get_by_role("button", name="Run").click()
-    page.locator(".file-page iframe").wait_for()
-    yield "an .html file, and the page it makes"
+    run_site(page)
+    expect(page.locator(".site-says")).to_contain_text("looks for .tilte")
+    yield "a website, with what is missing from it"
+    page.get_by_role("button", name="Point and change").click()
+    press_in_page(made(page).get_by_role("heading"))
+    page.get_by_role("tab", name="h1.title").wait_for()
+    yield "the lines that one thing on the page comes from"
+    open_file(page, "look.css")
+    for size_or_colour in ("40px", "teal"):
+        words(page, "look.css").locator(".knob", has_text=size_or_colour).click()
+        page.get_by_role("slider").first.wait_for()
+        yield f"a slider for {size_or_colour}"
+    page.keyboard.press("Escape")
+    page.get_by_role("combobox", name="Screen").select_option("1280")
+    yield "a website as a laptop shows it"
+    went_wrong_as_meant(page, "wrong is not defined")
     page.set_viewport_size({"width": 390, "height": 800})
     yield "a narrow window"
 

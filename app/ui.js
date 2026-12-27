@@ -211,6 +211,7 @@ export function openKeys() {
     [`${mod}+B, ${mod}+I`, "Bold and italic, in a text cell"],
     ["Tab", "Indent the line"],
     ["Escape, then Tab", "Leave the code for the next button"],
+    ["Alt+Enter", "In a website's CSS, a slider for a number or a colour; in its HTML, the lines of the thing you are on"],
     ["Ctrl+Space", "Suggest names in Python; Enter takes one"],
     [`${mod}+F`, "Find and replace in the cell"],
     [`${mod}+Z`, "Undo typing in a cell"],

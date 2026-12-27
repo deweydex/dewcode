@@ -37,12 +37,15 @@ export async function notebookZip(nb, files) {
 // code uses, so it opens in a browser with no dewcode. Where a path climbs
 // (../images/cat.png), the .zip starts from the folder that holds them all and
 // the page is in its own folder there: { blob, index }, index the page's path.
-export async function pageZip(cell, folder, title) {
+// name: what the page is called, for one that is a file (sitepage.js).
+export async function pageZip(cell, folder, title, name = null) {
   const { found, names } = await filesOnPage(work.tree, work.bytesFor, cell, folder);
-  const ids = found.map((f) => f.item.id);
+  // A page that another links back to is in there already.
+  const itself = name && work.tree.resolve(name, folder);
+  const ids = found.map((f) => f.item.id).filter((id) => id !== itself?.id);
   const { top } = laidOut(ids, folder);
   const here = folder === top ? "" : `${work.tree.relativePath(folder, top)}/`;
-  const files = found.map((f) => ({ name: work.tree.relativePath(f.item.id, top), id: f.item.id }));
+  const files = ids.map((id) => ({ name: work.tree.relativePath(id, top), id }));
   // An address that only dewcode understands, a full /work path or a name with
   // a bare # or %, is written as a browser needs it.
   const plain = (address) => {
@@ -53,7 +56,7 @@ export async function pageZip(cell, folder, title) {
   const page = { source: inHtml(cell.source || "", plain), css: inCss(cell.css || "", plain), js: inJs(cell.js || "", plain) };
   const read = await readByScript(new Map([...names].map(([address, item]) => [plain(address) ?? address, item])));
   const taken = new Set(files.filter((f) => f.name.startsWith(here)).map((f) => f.name.slice(here.length).toLowerCase()));
-  const parts = siteFiles({ ...page, ...read }, title, taken).map((f) => ({ ...f, name: here + f.name }));
+  const parts = siteFiles({ ...page, ...read }, title, taken, name).map((f) => ({ ...f, name: here + f.name }));
   const bytes = await work.bytesFor(ids);
   return { blob: await zip([...parts, ...files.map((f) => ({ name: f.name, bytes: bytes.get(f.id) }))]), index: parts[0].name };
 }

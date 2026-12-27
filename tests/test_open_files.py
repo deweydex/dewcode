@@ -6,7 +6,7 @@ import re
 
 from conftest import needs_python
 from helpers import add_cell, name_here, new_notebook, output, press_in_page, run, set_code, shown, wait_for_notebook
-from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, title, tree, view, words
+from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, run_site, title, tree, view, words
 from playwright.sync_api import expect
 from realfolder import STAND_IN, ipynb, look, start, wait_text, write
 
@@ -388,7 +388,7 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
         ("about.html", b'<h1>About us</h1><script>console.log("about ran")</script><a href="index.html">Home</a>'),
         ("style.css", b"h1 { color: rgb(1, 2, 3); }\n"), ("cat.png", picture(12, 7)))
     open_file(page, "index.html")
-    page.locator(".file-made").get_by_role("button", name="Run").click()   # it was added, so it waits
+    run_site(page)   # it was added, so it waits
     heading = made(page).get_by_role("heading")
     expect(heading).to_have_text("Home")
     expect(heading).to_have_css("color", "rgb(1, 2, 3)")
@@ -396,24 +396,22 @@ def test_an_html_file_shows_the_page_it_makes_and_links_go_between_pages(page):
     # What is typed shows.
     set_code(page, words(page, "index.html"), '<link rel="stylesheet" href="style.css"><h1>Start</h1><a href="about.html#us">About</a> <a href="gone.html">Gone</a>')
     expect(heading).to_have_text("Start")
-    # A link shows the other page in its place, and there is a way back.
-    press_in_page(made(page).get_by_role("link", name="About"))
-    expect(heading).to_have_text("About us")
-    expect(page.locator(".file-made .stream")).to_have_text("about ran\n")
-    expect(title(page)).to_have_value("index.html")
-    press_in_page(made(page).get_by_role("link", name="Home"))
-    expect(heading).to_have_text("Start")
     press_in_page(made(page).get_by_role("link", name="Gone"))
-    expect(page.locator(".file-made .link-note")).to_contain_text("there is no page there")
-    expect(heading).to_have_text("Start")
+    expect(page.locator(".site-says")).to_contain_text("there is no page there")
+    # A link goes to the other page, and its files, and there is a way back.
     press_in_page(made(page).get_by_role("link", name="About"))
     expect(heading).to_have_text("About us")
-    page.get_by_role("link", name="Change about.html").click()
+    expect(page.locator(".site-says .stream")).to_have_text("about ran\n")
     expect(title(page)).to_have_value("about.html")
-    page.locator(".file-made").get_by_role("button", name="Run").click()
+    page.get_by_role("button", name="‹ index.html").click()
+    expect(heading).to_have_text("Start")
+    expect(title(page)).to_have_value("index.html")
+    # The browser's own Back goes there too.
+    page.go_back()
     expect(heading).to_have_text("About us")
+    expect(title(page)).to_have_value("about.html")
     # The page stays closed off: its script can't reach dewcode or My work.
-    assert "allow-same-origin" not in page.locator(".file-made iframe").get_attribute("sandbox")
+    assert "allow-same-origin" not in page.locator(".site-canvas iframe").get_attribute("sandbox")
 
 
 def test_a_web_cell_becomes_a_folder_of_real_files(page):

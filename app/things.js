@@ -11,6 +11,7 @@ import { toIpynb, fromIpynb, fromPy } from "./formats.js";
 import { contentOf } from "./saver.js";
 import { loadSettings } from "./settings.js";
 import { readWords, kindOf, endingOf } from "./files.js";
+import { NEW_SITE } from "./site.js";
 import { el, icon, ask, toast, download, slug } from "./ui.js";
 
 // ------------------------------------------------------------------ made, and copied
@@ -53,6 +54,20 @@ export async function newFile(folder) {
     ? work.tree.planNewNotebook(freshNotebook(name.slice(0, -6), folder, loadSettings()))
     : work.tree.planNewFile(folder, work.tree.freeName(name, "file", folder), new Uint8Array())));
   return item;
+}
+
+// A folder with a page, a stylesheet and a script in it, joined and working, to
+// be changed into a website of the student's own. Gives the page.
+export async function newWebsite(folder) {
+  const write = new TextEncoder();
+  let page;
+  await work.run(() => {
+    const made = work.tree.planNewFolder(folder, "My website");
+    const files = NEW_SITE.map(([name, text]) => work.tree.planNewFile(made.item.id, name, write.encode(text)));
+    page = files[0].item;
+    return joinPlans(made, ...files);
+  });
+  return page;
 }
 
 export async function duplicate(id) {

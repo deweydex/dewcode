@@ -8,7 +8,9 @@
 //   panel.open("python");
 //
 // own        the parts of the page's own, by their names in app/actions.js: what
-//            each shows, and the sign on its button
+//            each shows, and the sign on its button. stays: it is never taken
+//            out of the panel, only hidden, for one with a web page in it,
+//            which would start again
 // language   () => the Reference's language, until the reader chooses one
 // insert     () => what takes an example from the Reference (app/reference.js),
 //            or null where the page has no place for one
@@ -36,6 +38,7 @@ export function sidePanel({ own = {}, language, insert, cells }) {
     reference: drawReference,
     settings: (box) => box.append(settingsPanel({ cells })),
   };
+  const stays = new Map();   // id -> the box of a part that stays, once it has been shown
   let active = Object.keys(parts)[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
   const putAway = new Set();   // the parts the reader has shut, or left to watch Python's
@@ -92,10 +95,16 @@ export function sidePanel({ own = {}, language, insert, cells }) {
     // Drawn again when a setting is chosen in it: the keyboard stays on its control.
     const controls = () => [...aside.querySelectorAll("button, input, select, summary, a")];
     const at = controls().indexOf(document.activeElement);
-    const box = el("div", { class: "panel-part" });
+    const kept = stays.get(active);
+    const box = kept || el("div", { class: "panel-part" });
     aside.setAttribute("aria-label", wordOf(active));
-    aside.replaceChildren(box);
-    parts[active](box);
+    for (const one of [...aside.children]) if (![...stays.values()].includes(one)) one.remove();
+    for (const one of stays.values()) one.hidden = one !== box;
+    if (!kept) {
+      aside.append(box);
+      parts[active](box);
+      if (own[active]?.stays) stays.set(active, box);
+    }
     if (at >= 0) controls()[at]?.focus({ preventScroll: true });
   }
 
