@@ -1,0 +1,12 @@
+name: I have a question
+description: Anything about using dewcode, or teaching with it.
+title: "Question: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+      description: If you were in the middle of something, say what, and leave out anything you'd rather not share.
+    validations:
+      required: true
