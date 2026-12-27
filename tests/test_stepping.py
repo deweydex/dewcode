@@ -2,8 +2,10 @@
 the code, the names, what was printed and the drawing as they were then.
 What each step holds is checked in test_steps.py and rules/steps.test.js."""
 
+import re
+
 from conftest import needs_python
-from helpers import add_cell, new_notebook, output, run
+from helpers import add_cell, new_notebook, open_settings, output, run
 from mywork import lab, open_file
 from playwright.sync_api import expect
 from test_canvas import INK, RED, SQUARE
@@ -59,8 +61,12 @@ def test_a_run_is_gone_through_a_line_at_a_time(page):
     expect(player).to_contain_text("Step 11 of 11")
     expect(player.get_by_role("button", name="Play", exact=True)).to_be_visible()
 
-    # Closed, the cell is as it was.
+    # Closed, the cell is as it was. Escape closes it from anywhere.
     press(player, "Close")
+    expect(player).to_have_count(0)
+    step_through(cell)
+    page.get_by_role("heading", name="My work").click()
+    page.keyboard.press("Escape")
     expect(player).to_have_count(0)
     expect(marked(cell)).to_have_count(0)
     assert output(cell).split("\n")[:3] == ["So far 4", "So far 16", "So far 23"]
@@ -102,6 +108,26 @@ def test_a_drawing_is_as_it_was_at_that_step(page):
     page.wait_for_function(f"() => {{ const ink = ({INK})({RED})[0]; return ink > 0 && ink < {whole * 0.7}; }}")
     press(player, "Close")
     page.wait_for_function(f"() => ({INK})({RED})[0] >= {whole * 0.99}")
+
+
+def test_it_can_be_turned_off(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "people = 0\nprint(10 / people)")
+    run(page, cell)
+    player = step_through(cell)
+    open_settings(page)
+    setting = page.get_by_role("checkbox", name="Step through")
+    expect(setting).to_be_checked()
+    setting.uncheck()
+    ways_in = cell.get_by_role("button", name=re.compile("Step (through|back)"))
+    expect(player).to_have_count(0)
+    expect(ways_in).to_have_count(0)
+    run(page, cell)
+    expect(cell.locator(".error")).to_contain_text("ZeroDivisionError")
+    expect(ways_in).to_have_count(0)
+    setting.check()
+    run(page, cell)
+    expect(ways_in).to_have_count(2)
 
 
 def test_a_py_file_is_stepped_through_too(page):

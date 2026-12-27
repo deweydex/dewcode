@@ -17,7 +17,7 @@ import { webFrame } from "./webframe.js";
 import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
 import { dragCell } from "./dragcell.js";
-import { onSettings } from "./settings.js";
+import { loadSettings, onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu, toast, onceReleased } from "./ui.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
@@ -594,7 +594,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     const { ok } = await runner.carryOut(cell, async (handlers) => {
       if (cell.kind === "web") { await renderWeb(cell, views.get(cell.id)); return { ok: true, ms: 0 }; }
       if (cell.kind === "javascript") return javaScript.run(cell.source, handlers.onOutput);
-      return engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb() }, handlers);
+      return engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb(), keep: loadSettings().stepThrough }, handlers);
     });
     scheduleSave();
     return ok;

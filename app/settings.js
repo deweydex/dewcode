@@ -36,6 +36,7 @@ const DEFAULTS = {
   canvasWidth: null,   // and the panel's while it shows the canvas, which wants more room
   squares: true,       // whether the canvas has numbered squares behind the drawing
   shellHeight: null,   // and the shell's height in it
+  stepThrough: true,   // whether a run is recorded, to go through afterwards (app/stepping.js)
   stepPace: 25,         // how fast Play goes through a cell's steps, 0 to 100 (app/stepping.js)
   yourName: "",           // put at the front of files handed in: Sam Okafor - Week 3 - Lab.zip
   downloadForm: null,       // the form last chosen in Download or share, chosen first next time
@@ -72,6 +73,7 @@ function lookOf(s) {
     "data-run-word": s.runWord ? null : "off",
     "data-corner-labels": s.cornerLabels ? null : "current",
     "data-run-number": s.runNumber ? null : "off",
+    "data-step-through": s.stepThrough ? null : "off",
     "--text-size": `${s.textSize}px`,
     "--code-scale": String(s.codeScale),
     "--code-line": String(s.lineSpacing),

@@ -10,7 +10,7 @@
 //
 // run: what there is to see at each step (steps.js). outputs: all the cell
 // showed. editor: the one its code is in. draw(n): shows the drawing as it was
-// after n frames. close() is for a press of Close, or Escape.
+// after n frames. close() is for a press of Close, or Escape anywhere on the page.
 //
 // It is a recording of the run there was, so nothing here runs any code. A
 // debugger wants to know where to stop before the code runs, when a beginner
@@ -71,8 +71,8 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     el("div", { class: "step-row" }, slider, count),
     el("div", { class: "step-row" },
       el("div", { class: "step-moves" }, firstButton, backButton, playButton, onButton, lastButton),
-      el("label", { class: "step-pace" }, el("span", { "aria-hidden": "true" }, "Slower"), pace, el("span", { "aria-hidden": "true" }, "Faster")),
-      el("button", { type: "button", class: "quiet step-close", "data-tip": "Back to the cell and all it showed", "data-key": "Escape", onclick: close }, icon("close"), "Close")),
+      el("button", { type: "button", class: "step-close", "data-tip": "Back to the cell and all it showed", onclick: close }, icon("close"), "Close", el("kbd", { "aria-hidden": "true" }, "Esc")),
+      el("label", { class: "step-pace" }, el("span", { "aria-hidden": "true" }, "Slower"), pace, el("span", { "aria-hidden": "true" }, "Faster"))),
     shown, said);
 
   // ------------------------------------------------------------ playing
@@ -108,8 +108,7 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   function keys(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest(".cm-editor")) return;
     const onSlider = e.target.matches("input");
-    if (e.key === "Escape") close();
-    else if (e.key === " " && !e.target.matches("button")) playButton.click();
+    if (e.key === " " && !e.target.matches("button")) playButton.click();
     else if (onSlider) return;
     else if (e.key === "ArrowLeft") backButton.click();
     else if (e.key === "ArrowRight") onButton.click();
@@ -119,6 +118,16 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     e.preventDefault();
     e.stopPropagation();
   }
+
+  // Escape closes it wherever the keyboard is, but for what has an Escape of its
+  // own: a menu, a window, a panel, another cell being written in.
+  function escape(e) {
+    if (e.key !== "Escape" || e.defaultPrevented || !root.offsetParent) return;
+    const code = e.target.closest(".cm-editor");
+    if (e.target.closest(".menu, dialog, .panel") || (code && code !== editor.dom && !root.contains(code))) return;
+    close();
+  }
+  document.addEventListener("keydown", escape);
 
   // ------------------------------------------------------------ a step
 
@@ -230,6 +239,7 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     focus: () => (n === 0 ? playButton : backButton).focus({ preventScroll: true }),
     dispose() {
       pause();
+      document.removeEventListener("keydown", escape);
       markLines(editor, []);
       for (const view of others.values()) view.destroy();
       root.remove();

@@ -190,15 +190,16 @@ export class Engine {
 
   // own: { path, bytes }, the notebook's .ipynb as it now stands, when it has
   // changed since Python last had it. aside: in names of its own, which the
-  // notebook's cells never see. shell: a line from the shell, not a cell.
-  run({ kind, code, number, own = null, aside = false, shell = false }, handlers) {
-    return this.send({ type: "run", kind, code, number, filename: `<${shell ? "shell" : "cell"} ${number}>`, own, aside, shell }, handlers);
+  // notebook's cells never see. shell: a line from the shell, not a cell. keep:
+  // the steps it takes come back too, to go through.
+  run({ kind, code, number, own = null, aside = false, shell = false, keep = true }, handlers) {
+    return this.send({ type: "run", kind, code, number, filename: `<${shell ? "shell" : "cell"} ${number}>`, own, aside, shell, keep }, handlers);
   }
 
   // A .py file, from nothing: names made before it are gone, and it reads its
   // modules as they now are.
-  runFile({ code, filename }, handlers) {
-    return this.send({ type: "run", kind: "python", file: true, code, filename }, handlers);
+  runFile({ code, filename, keep = true }, handlers) {
+    return this.send({ type: "run", kind: "python", file: true, code, filename, keep }, handlers);
   }
 
   callWidget(widget, values, handlers) {

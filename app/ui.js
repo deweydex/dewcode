@@ -207,7 +207,7 @@ export function openKeys() {
   const rows = [
     ["Shift+Enter", "Run the cell and move to the next one"],
     [`${mod}+Enter`, "Run the cell and stay in it"],
-    ["Escape", "Finish editing a text cell"],
+    ["Escape", "Finish editing a text cell, or close Step through"],
     [`${mod}+B, ${mod}+I`, "Bold and italic, in a text cell"],
     ["Tab", "Indent the line"],
     ["Escape, then Tab", "Leave the code for the next button"],

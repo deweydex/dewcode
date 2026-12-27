@@ -549,14 +549,14 @@ def steps_taken() -> str | None:
     return taken.as_json() if taken and len(taken.steps) > 1 else None
 
 
-async def run_file(code: str, filename: str) -> bool:
+async def run_file(code: str, filename: str, keep: bool = True) -> bool:
     """Run a .py file from nothing, as anywhere else Python runs one: a value on
     a line of its own isn't shown, and __file__ is its path. Its names stay
     after it, for the shell and the list of variables.
     """
     _start_afresh()
     user_ns["__file__"] = os.path.join(_placed, filename)
-    return await run_cell(code, filename, is_file=True)
+    return await run_cell(code, filename, is_file=True, keep=keep)
 
 
 def _start_afresh() -> None:

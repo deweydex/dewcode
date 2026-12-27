@@ -601,9 +601,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .step-button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
 .step-play { width: 3.4rem; color: var(--accent-ink); background: var(--accent); }
 .step-play:hover { background: var(--accent); filter: brightness(1.08); }
-.step-pace { display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.78rem; color: var(--pencil); }
+.step-pace { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.78rem; color: var(--pencil); }
 .step-pace input { width: 6.5rem; }
-.step-close { margin-left: auto; }
+.step-close { font-size: 0.85rem; padding: 0.3em 0.7em; }
+.step-close kbd { font-size: 0.72rem; color: var(--pencil); }
+[data-step-through="off"] .output .error .step-from-here { display: none; }
 
 .step-shown > :is(.step-error, .note, .step-where):empty { display: none; }
 /* The names keep to the left, so that what is printed keeps still as they come and go. */

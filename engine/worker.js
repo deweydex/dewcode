@@ -336,9 +336,9 @@ const handlers = {
     status(msg.file ? `Running ${msg.filename}` : msg.shell ? "Running" : `Running cell ${msg.number}`);
     let ok;
     if (msg.kind === "sql") ok = runtime.run_sql(msg.code, msg.filename);
-    else if (msg.file) ok = await runtime.run_file(msg.code, msg.filename);
+    else if (msg.file) ok = await runtime.run_file(msg.code, msg.filename, msg.keep);
     else if (msg.aside) ok = await runtime.run_aside(msg.code, msg.filename);
-    else ok = await runtime.run_cell(msg.code, msg.filename);
+    else ok = await runtime.run_cell(msg.code, msg.filename, false, msg.keep);
     stoppable(false);  // in case a Stop landed while Python was turning it off
     finished(msg, ok, started);
   },

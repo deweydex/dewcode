@@ -12,7 +12,7 @@
 import { runState, stepLink } from "./cellview.js";
 import * as work from "./work.js";
 import { codeRunner } from "./runner.js";
-import { onSettings } from "./settings.js";
+import { loadSettings, onSettings } from "./settings.js";
 import { wordOf } from "./actions.js";
 import { el, icon } from "./ui.js";
 
@@ -70,7 +70,7 @@ export function programView({ id, name, text, save, move, goToLine, editor, pane
     const show = () => { if (output.getBoundingClientRect().bottom > innerHeight - 48) foot.scrollIntoView({ block: "center" }); };
     const done = runner.carryOut(file, async (hears) => {
       await save();
-      return engine.runFile({ code, filename: name() }, hears);
+      return engine.runFile({ code, filename: name(), keep: loadSettings().stepThrough }, hears);
     });
     show();
     const { ok, neverRan } = await done;

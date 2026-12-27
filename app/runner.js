@@ -40,6 +40,7 @@ import { interactControls } from "./interact.js";
 import { missingFile } from "./missing.js";
 import { appendOutput, keepOutput } from "./outputs.js";
 import { pythonPane } from "./pythonpane.js";
+import { loadSettings, onSettings } from "./settings.js";
 import { shellView } from "./shell.js";
 import { stepsOf } from "./steps.js";
 import { steppingView } from "./stepping.js";
@@ -433,7 +434,8 @@ export function codeRunner({
   const recordings = new WeakMap();
   let stepping = null;   // { cell, view }
 
-  const canStep = (cell) => recordings.get(cell)?.source === cell.source && !!cell.count;
+  const canStep = (cell) => loadSettings().stepThrough && recordings.get(cell)?.source === cell.source && !!cell.count;
+  const offSettings = onSettings(({ stepThrough: on }) => { if (!on) closeSteps(); });
 
   // From the first step, or from the line that failed.
   function stepThrough(cell, fromError = false) {
@@ -461,11 +463,12 @@ export function codeRunner({
     if (!stepping || (cell && stepping.cell !== cell)) return;
     const { cell: its, view, frames: all } = stepping;
     stepping = null;
-    view.dispose();
     const page = viewOf(its);
+    const elsewhere = document.activeElement !== document.body && !view.root.contains(document.activeElement);   // in the code, say, where it stays
+    view.dispose();
     page?.root.classList.remove("stepped");
     if (all) canvas.stepTo(its, all);
-    if (back) page?.stepButton.focus();
+    if (back && !elsewhere) page?.stepButton.focus();
   }
 
   // Under an error, the way back through the lines before it. To be stopped is none.
@@ -496,6 +499,8 @@ export function codeRunner({
     showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, setOnCanvas, showOnCanvas, toPaper, fromPaper, drop, clear,
     canStep, stepThrough, closeSteps,
     dispose() {
+      offSettings();
+      closeSteps();
       shell.dispose();
       canvas.dispose();
       engine.terminate();
