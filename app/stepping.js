@@ -12,7 +12,9 @@
 // showed. editor: the one its code is in. draw(n): shows the drawing as it was
 // after n frames. close() is for a press of Close, or Escape.
 //
-// It is a recording of the run there was, so nothing here runs any code.
+// It is a recording of the run there was, so nothing here runs any code. A
+// debugger wants to know where to stop before the code runs, when a beginner
+// can't say yet; this waits until there is something to wonder about.
 
 import { createEditor, markLines } from "./editor.js";
 import { INTERACT } from "./formats.js";
