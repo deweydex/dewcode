@@ -11,14 +11,15 @@
 // inpage.js carries the changes out, inside the page.
 
 import { inCss, inSet, useOf } from "./addresses.js";
-import { STAMP } from "./pagecode.js";
+import { OWN_CSS, STAMP } from "./pagecode.js";
 
 // at: which page. source: its HTML as the file has it, numbered (stamped in
-// pagecode.js). page: the same with its files filled in (pagefiles.js).
-export function pictureOf(at, source, { given, files, names }) {
+// pagecode.js). page: the same with its files filled in (pagefiles.js), and the
+// CSS and JavaScript of a Web cell.
+export function pictureOf(at, source, { given, files, names, css = "", js = "" }) {
   const doc = new DOMParser().parseFromString(source, "text/html");
   const scripted = [...doc.querySelectorAll("*")].some((element) => element.localName === "script" || element.getAttributeNames().some((name) => name.startsWith("on")));
-  return { at, doc, given, scripted, data: [...files.flat(), ...names.flat()] };
+  return { at, doc, given, css, js, scripted: scripted || !!js.trim(), data: [...files.flat(), ...names.flat()] };
 }
 
 // What an attribute holds, once the files it names are in it.
@@ -42,9 +43,9 @@ const LOOKS = /^(style|src|srcset|sizes|href|alt|title|width|height|placeholder|
 //   { n, css }                what a <style> says
 // n is the element's number.
 export function changesBetween(was, now) {
-  if (was.at !== now.at || was.data.length !== now.data.length || was.data.some((one, i) => one !== now.data[i])) return null;
+  if (was.at !== now.at || was.js !== now.js || was.data.length !== now.data.length || was.data.some((one, i) => one !== now.data[i])) return null;
   const scripted = was.scripted || now.scripted;
-  const changes = [];
+  const changes = was.css === now.css ? [] : [{ n: OWN_CSS, css: now.css }];
 
   // Whether everything that is different can be changed in place.
   function goesOn(one, other) {

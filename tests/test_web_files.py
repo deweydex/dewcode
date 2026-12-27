@@ -37,7 +37,7 @@ def lab(page, tmp_path):
 
 
 def page_of(cell):
-    return cell.locator("iframe.web-frame").content_frame
+    return cell.locator("iframe.web-frame:not(.coming)").content_frame
 
 
 def width(picture):
@@ -101,7 +101,7 @@ def test_a_page_uses_the_files_its_code_names(lab):
     assert paper_behind(shown.locator("#marks")) == PAPER
     expect(cell.locator(".output .error")).to_have_count(0)
     # The page is closed off as it always was.
-    assert cell.locator("iframe.web-frame").get_attribute("sandbox") == "allow-scripts allow-modals"
+    assert cell.locator("iframe.web-frame:not(.coming)").get_attribute("sandbox") == "allow-scripts allow-modals"
 
 
 def test_javascript_reads_and_shows_files_however_it_names_them(lab):

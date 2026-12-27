@@ -1,6 +1,6 @@
 // A website's page: an .html file open with the stylesheets and scripts it uses,
 // a tab for each, and beside them the page they make, on the Canvas
-// (sitecanvas.js), which keeps up as they are typed. Pressing any of them in My
+// (shownpage.js), which keeps up as they are typed. Pressing any of them in My
 // work opens it here, at its tab; site.js says which files belong together.
 //
 // Point and change, on the Canvas, joins the two. A press on anything on the page
@@ -13,23 +13,24 @@
 // Each file keeps itself (heldfile.js), as one does on a page of its own, and
 // the title is the name of the file whose tab was turned to last.
 
-import { EditorView, historyKeymap, keymap } from "../vendor/editor.js";
+import { EditorView } from "../vendor/editor.js";
 import { menuFrom, provide } from "./actions.js";
+import { pathIn } from "./addresses.js";
+import { codeBehind } from "./behind.js";
 import { pageZip } from "./downloads.js";
 import { createEditor, insertAtCursor } from "./editor.js";
-import { differenceOf, endingOf, indentOf, languageOf } from "./files.js";
+import { endingOf, indentOf, languageOf } from "./files.js";
 import { filesOnPage } from "./filesused.js";
 import { onFolderChange } from "./folder.js";
-import { gatherLines, gathering } from "./gathering.js";
 import { heldFile, takeUp } from "./heldfile.js";
 import { sliders } from "./knobs.js";
-import { readCode, rewritten, thingAt } from "./pagecode.js";
+import { readCode } from "./pagecode.js";
 import { asOneFile } from "./pagefiles.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
+import { shownPage } from "./shownpage.js";
 import { sidePanel } from "./panel.js";
 import { REFERENCE_FOR, TAKES } from "./reference.js";
-import { barePage, lineFor, pageFor, SMALL_PAGE, wholeSite } from "./site.js";
-import { siteCanvas } from "./sitecanvas.js";
+import { barePage, lineFor, pageFor, pagesIn, SMALL_PAGE, wholeSite } from "./site.js";
 import { isLive } from "./tree.js";
 import { download, el, icon, menu, slug, toast } from "./ui.js";
 import { onePage, pageTitle } from "./webpage.js";
@@ -39,10 +40,6 @@ import * as work from "./work.js";
 const HINTS = { html: "Write HTML here.", css: "Write CSS here.", javascript: "Write JavaScript here." };
 const NOTHING_READ = { things: [], rules: [], media: [], asks: [], strings: "", whole: true };
 const READ_MOST = 400_000;   // letters: a longer file is a library, and not read for what is in it
-const A_FEW = 8;             // lines: a thing with more in it has only its first and last gathered
-const ONE_STEP = 500;        // ms: changes closer together than this are undone together, as in an editor
-
-const undo = historyKeymap.find(({ key }) => key === "Mod-z").run;
 
 // What is needed to open a file as part of a website: { page, files, unused },
 // page being the id of the page it goes with, files what takeUp gives for each,
@@ -65,24 +62,19 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   let { unused } = site;         // those of them the page has no line for yet
   let last = id;                 // the file whose tab was turned to last
   let tab = id;                  // the tab on show: that file's, or "thing"
-  let chosen = null;             // what was pressed on the page, as inpage.js tells of it
-  let chosenAt = null;           // where it starts in the HTML
-  let under = null;              // what is pointed at
   let byUs = false;              // the editors are being changed from elsewhere, not by the student
-  let steps = [];                // which file each change was to, for undoing from the page
-  let stepped = 0;
   let trail = [];                // the pages gone through by links, on the way here
   const ran = new Set();         // pages that were on the Canvas, or are to be, by a link pressed there
   let disposed = false;
 
   // ---------------------------------------------------------------- the files
 
-  const files = new Map();   // id -> { id, name, language, held, read, view, slide, box, heading, none }
+  const files = new Map();   // id -> { id, name, language, text, held, read, view, slide, box, host, heading, none }
 
   function hold({ id: which, bytes, written, unsaved }) {
     if (files.has(which)) return;
     const { name } = work.tree.get(which);
-    const file = { id: which, name, language: languageOf(name), read: NOTHING_READ, view: null, slide: null };
+    const file = { id: which, name, language: languageOf(name), read: NOTHING_READ, view: null, slide: null, get text() { return this.held.text; } };
     file.held = heldFile({ id: which, bytes, written, name: () => file.name,
       say: (words) => { title.saved.textContent = words; },
       onSaved: () => {},
@@ -108,7 +100,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   }
 
   function readAgain(file) {
-    const { text } = file.held;
+    const { text } = file;
     file.read = text.length > READ_MOST ? NOTHING_READ : readCode(file.language, text);
   }
   const pageFile = () => files.get(pageId);
@@ -140,7 +132,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     const sameUse = [...without].join() === [...unused].join();
     order = now;
     unused = without;
-    if (!same) drawFiles(); else if (!sameUse && tab === "thing") mark(true);
+    if (!same) drawFiles(); else if (!sameUse && tab === "thing") behind.mark(true);
     if (!same || !sameUse) canvas.update("typed");
   }
 
@@ -197,40 +189,44 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   // ---------------------------------------------------------------- the page
 
   const tabs = el("div", { class: "site-tabs", role: "tablist", "aria-label": "The website's files" });
-  const about = el("div", { class: "site-about" });
   const boxes = el("div", { class: "site-files", id: "site-files", role: "tabpanel" });
-  const page = el("div", { class: "notebook file-page site-page" }, title.block, el("div", { class: "file-body" }, tabs, about, boxes));
+  const page = el("div", { class: "notebook file-page site-page" }, title.block, el("div", { class: "file-body" }, tabs, boxes));
   const area = el("div", { class: "notebook-area" }, page);
   const back = el("button", { type: "button", class: "quiet small site-back", hidden: "", onclick: () => goTo(back.dataset.to) });
 
-  const canvas = siteCanvas({
+  const behind = codeBehind({
+    canvas: () => canvas,
+    files: () => order.map((one) => files.get(one)),
+    html: pageFile, nameOf: callOf, shown: shownEditor,
+    together: () => tab === "thing",
+    show: (key) => show(key ?? last), turnTo, drawTabs, noneOf,
+    roof: () => tabs.offsetHeight,
+  });
+  tabs.after(behind.about);
+  const canvas = shownPage({
     back,
     page: () => pageId,
+    here: () => ({ name: pageFile().name, page: pageFile().name, folder: work.tree.get(pageId)?.parent ?? null }),
+    title: () => `${pageFile().name}, the page`,
+    isThere: () => isLive(work.tree.get(pageId)),
+    isEmpty: () => !pageFile().text.trim(),
     files: () => order.filter((one) => !unused.has(one)).map((one) => files.get(one)).map((file) => ({ id: file.id, name: callOf(file), text: file.held.text, read: file.read })),
-    textOf: (one) => files.get(one)?.held.text ?? null,
+    textOf: (one) => files.get(one)?.text ?? null,
+    idOf: (name) => work.tree.resolve(pathIn(name) ?? "", work.tree.get(pageId).parent)?.id,
     waits: () => !!work.tree.get(pageId)?.arrived && !ran.has(pageId),
     run: () => work.run({ patches: [{ id: pageId, arrived: false }] }),   // the change draws it
-    chosen: () => chosen && { n: chosen.n, steps: chosen.steps },
+    chosen: behind.pressed,
     goTo,
-    show: (which, at) => { turnTo(which); goToPlace(files.get(which), at); },
+    // The pages beside this one, whose names a stylesheet may be for.
+    others: () => pagesIn(work.tree, work.tree.get(pageId).parent).filter((one) => one.id !== pageId),
+    show: (which, at) => { turnTo(which); behind.goTo(files.get(which), at); },
     put: (which, start, end, insert) => putIn(files.get(which), start, end, insert),
     make: makeFile,
     // The files with something in them that the page has no line for.
     unused: () => [...unused].map((one) => files.get(one)).filter((file) => file?.held.text.trim()).map((file) => ({ id: file.id, name: callOf(file) })),
     join: writeLine,
     starts,
-    heard: {
-      under(now) { under = now?.n === undefined || (now.n === null && !now.chain) ? null : now; drawTabs(); if (tab !== "thing") mark(); },
-      chosen(now) { choose(now); show("thing"); },
-      still(now) { choose(now); drawTabs(); drawAbout(); mark(true); },
-      gone() { if (chosen) letGo(); },
-      writing() { typed = { text: pageFile().held.text, things: pageFile().read.things }; drawAbout("Type on the page. Enter keeps the words, and Escape puts them back."); },
-      wrote: writeWords,
-      written(now) { choose(now); drawAbout(); },
-      notItsWords(now) { choose(now); show("thing"); drawAbout(canvas.wordsOf(now) ? null : "A script changed these words as the page ran, so they are changed there."); },
-      escape() { letGo(true); },
-      undo: undoLast,
-    },
+    heard: behind.heard,
   });
 
   const panel = sidePanel({ own: { canvas: { root: canvas.root, stays: true }, ...(from?.python && { python: from.python }) },
@@ -254,14 +250,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     file.view = createEditor({
       parent: file.host, doc, language: doc.length < held.text.length ? "plain" : file.language, label: `${file.name}, its text`, readOnly: held.looking,
       indent: indentOf(held.text, "  "), hint: HINTS[file.language], paths,
-      more: [gathering, file.slide?.extension || [],
-        EditorView.updateListener.of((update) => { if (update.docChanged) changed(file, update); }),
-        EditorView.domEventHandlers({
-          mousemove(e, view) { if (canvas.pointing && !e.buttons) light(file, view.posAtCoords({ x: e.clientX, y: e.clientY }, false)); },
-          mouseleave() { light(null); },
-        }),
-        // Where there is no number or colour for a slider.
-        keymap.of([{ key: "Alt-Enter", run: (view) => pointFrom(file, view.state.selection.main.head) }])],
+      more: [behind.extensions(file), EditorView.updateListener.of((update) => { if (update.docChanged) changed(file, update); })],
     });
     return file;
   }
@@ -274,41 +263,12 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   }
 
   function changed(file, update) {
-    if (!byUs) {
-      file.held.type(update.state.doc.toString());
-      const undoing = update.transactions.some((one) => one.isUserEvent("undo"));
-      if (!undoing && (steps.at(-1) !== file.id || performance.now() - stepped > ONE_STEP)) steps.push(file.id);
-      stepped = performance.now();
-    }
+    if (!byUs) file.held.type(update.state.doc.toString());
     readAgain(file);
-    if (file.id === pageId && chosen) {
-      if (chosenAt !== null) chosenAt = update.changes.mapPos(chosenAt, 1);
-      chosen.n = file.read.things.find((thing) => thing.from === chosenAt)?.n ?? null;
-    }
-    drawCounts();
+    behind.changed(file, update, byUs);
     if (byUs) return;
     canvas.update("typed");
     sortOut();
-  }
-
-  // Undo pressed on the page takes back the last change to any of the files.
-  function undoLast() {
-    while (steps.length) {
-      const file = files.get(steps.pop());
-      const was = file?.held.text;
-      if (file?.view) undo(file.view);
-      if (file && file.held.text !== was) return;
-    }
-  }
-
-  // Words typed on the page, into the HTML they came from. The numbers of the
-  // tags among them are those the page had when the typing began.
-  let typed = null;
-  function writeWords(n, now) {
-    const { held, read } = pageFile();
-    const place = read.things[n]?.words;
-    const change = place && typed && differenceOf(held.text.slice(place.from, place.to), rewritten(typed.text, typed.things, n, now));
-    if (change) shownEditor(pageFile()).view.dispatch({ changes: { from: place.from + change.from, to: place.from + change.to, insert: change.insert }, userEvent: "input.type.page" });
   }
 
   // A file that the page asks for and My work has not, made with nothing in it.
@@ -330,7 +290,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     const { from: at, insert } = lineFor(pathTo(which), pageFile().held.text, pageFile().read.things);
     putIn(pageFile(), at, at, insert);
     turnTo(pageId);
-    goToPlace(pageFile(), at + insert.length - insert.trimStart().length);
+    behind.goTo(pageFile(), at + insert.length - insert.trimStart().length);
   }
 
   // What a page with nothing in it can start from: [{ words, run }].
@@ -380,38 +340,16 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     drawBoxes();
   }
 
-  // How many lines of a file what is pointed at, or was pressed, comes from.
-  const lineAt = (file, at) => file.held.text.slice(0, at).split("\n").length;
-  function linesOf(about) {
-    const mine = new Map(order.map((one) => [one, new Set()]));
-    const off = new Set();
-    if (!about) return { mine, off };
-    const add = (which, start, end, on = true) => {
-      const file = files.get(which);
-      if (!file || !mine.has(which)) return;
-      for (let n = lineAt(file, start); n <= lineAt(file, end); n++) { mine.get(which).add(n); if (!on) off.add(`${which} ${n}`); }
-    };
-    const thing = pageFile().read.things[about.n];
-    if (thing) {
-      if (lineAt(pageFile(), thing.to) - lineAt(pageFile(), thing.from) < A_FEW) add(pageId, thing.from, thing.to);
-      else { add(pageId, thing.from, thing.head); add(pageId, thing.to, thing.to); }
-    }
-    for (const { file, from: start, to, on } of about.rules) add(file, start, to, on);
-    for (const { file, spans } of about.asks) for (const span of spans) add(file, span.from, span.to);
-    const words = canvas.wordsOf(about);
-    if (words?.file) add(words.file, words.from, words.from);
-    return { mine, off };
-  }
-
   function drawTabs() {
-    const now = chosen || under ? linesOf(under || chosen).mine : null;
+    const what = behind.under || behind.chosen;
+    const now = what ? behind.linesOf(what).mine : null;
     const make = (key, words, lines) => {
       const button = el("button", { type: "button", role: "tab", "data-tab": key, "aria-selected": String(tab === key), "aria-controls": "site-files", tabindex: tab === key ? null : "-1",
         onclick: () => (key === "thing" ? show(key) : turnTo(key)) }, words, lines ? el("span", { class: "web-lines", "data-tip": count(lines, "line") }, lines) : null);
       return button;
     };
     const held = document.activeElement?.closest?.(".site-tabs [role=tab]")?.dataset.tab;
-    tabs.replaceChildren(...(chosen ? [make("thing", chosen.name)] : []), ...order.map((one) => make(one, callOf(files.get(one)), now?.get(one)?.size)));
+    tabs.replaceChildren(...(behind.chosen ? [make("thing", behind.chosen.name)] : []), ...order.map((one) => make(one, callOf(files.get(one)), now?.get(one)?.size)));
     if (held) tabs.querySelector(`[data-tab="${CSS.escape(held)}"]`)?.focus();
   }
   tabs.addEventListener("keydown", (e) => {
@@ -424,12 +362,6 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     tabs.querySelector("[aria-selected=true]")?.focus();
   });
 
-  const drawCounts = () => { if (tab === "thing") for (const one of order) drawHeading(files.get(one)); };
-  function drawHeading(file, mine = null) {
-    if (mine !== null) file.mine = mine;
-    file.heading.replaceChildren(callOf(file), el("span", {}, file.mine && file.view ? ` ${count(file.mine, "line")} of ${file.view.state.doc.lines}` : ""));
-  }
-
   // Which files are on show, and how much of each.
   function drawBoxes() {
     const together = tab === "thing";
@@ -439,40 +371,12 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
       file.box.hidden = !together && one !== tab;
       if (!file.box.hidden) shownEditor(file);
     }
-    boxes.setAttribute("aria-label", together ? `${chosen.name}, its code` : callOf(files.get(tab)));
-    drawAbout();
-    mark();
+    boxes.setAttribute("aria-label", together ? `${behind.chosen.name}, its code` : callOf(files.get(tab)));
+    behind.drawAbout();
+    behind.mark();
   }
 
-  let marked = "";
-  // Marks the lines of what is pointed at or was pressed, and with its own tab on
-  // show folds the rest. keep: what is folded stays so if it is the same thing, so
-  // that a fold opened by hand stays open as the code is changed.
-  function mark(keep = false) {
-    const together = tab === "thing";
-    const about = together ? chosen : under || chosen;
-    const { mine, off } = linesOf(about);
-    const now = JSON.stringify([together, about?.n ?? null, about?.steps, about?.rules.map(({ file, selector, on }) => [file, selector, on]), about?.asks.map(({ file, selector }) => [file, selector])]);
-    const same = keep && now === marked;
-    marked = now;
-    for (const one of order) {
-      const file = files.get(one);
-      if (!file.view) continue;
-      const own = mine.get(one);
-      const none = together && !own.size;
-      file.host.hidden = none;
-      file.none.hidden = !none;
-      if (none) file.none.textContent = noneOf(file);
-      drawHeading(file, own.size);
-      gatherLines(file.view, { mine: own, off: new Set([...own].filter((n) => off.has(`${one} ${n}`))), folded: same ? null : together && !none });
-      file.view.requestMeasure();
-    }
-  }
-  const noneOf = (file) => (unused.has(file.id) ? `${callOf(pageFile())} has no line for this file yet.` : {
-    html: "Nothing here is this on the page: a script made it as the page ran.",
-    css: "No rule here is for this. Its colours and letters come from what is around it.",
-    javascript: "Nothing here asks for this.",
-  })[file.language];
+  function noneOf(file) { return unused.has(file.id) ? `${callOf(pageFile())} has no line for this file yet.` : null; }
 
   // Turns to a file's tab, and says whether there is one.
   function turnTo(which) {
@@ -484,13 +388,13 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   function show(key) {
     for (const { view, slide } of files.values()) if (view) slide?.close(view);
     const was = tab;
-    tab = key === "thing" && !chosen ? last : key;
+    tab = key === "thing" && !behind.chosen ? last : key;
     drawTabs();
     drawBoxes();
-    if (tab === "thing" || was === tab || !chosen) return;
-    const [first] = linesOf(chosen).mine.get(tab);
+    if (tab === "thing" || was === tab || !behind.chosen) return;
+    const [first] = behind.linesOf(behind.chosen).mine.get(tab);
     const { view } = files.get(tab);
-    if (first) goToPlace(files.get(tab), view.state.doc.line(first).from, false);
+    if (first) behind.goTo(files.get(tab), view.state.doc.line(first).from, false);
   }
   // What goes with the file whose tab is on show: its name, and whether it is saved.
   function sayFile() {
@@ -500,81 +404,6 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     document.title = `${file.name} \u00b7 dewcode`;
     file.held.keeper.saySaved();
     panel.newReference();
-  }
-
-  // Goes to a place in a file, a little under the bar. A line far off is only
-  // roughly measured until it is on the page, so it is placed again once it is.
-  function goToPlace(file, at, focus = true) {
-    const { view } = file;
-    if (!view) return;
-    const place = () => {
-      if (!file.view) return;
-      const top = document.querySelector(".bar").getBoundingClientRect().bottom + tabs.offsetHeight;
-      const line = view.documentTop + view.lineBlockAt(at).top;
-      if (focus || line < top || line > innerHeight - 60) window.scrollBy(0, line - top - 40);
-    };
-    if (focus) { view.dispatch({ selection: { anchor: Math.min(at, view.state.doc.length) } }); view.focus(); }
-    place();
-    requestAnimationFrame(() => requestAnimationFrame(place));
-  }
-
-  // ---------------------------------------------------------------- what was pressed on the page
-
-  function choose(now) {
-    chosen = now;
-    under = null;
-    chosenAt = pageFile().read.things[now.n]?.from ?? null;
-  }
-  function letGo(tell = false) {
-    chosen = under = null;
-    if (tell) canvas.choose(null);
-    if (tab === "thing") show(last); else { drawTabs(); mark(); }
-  }
-  // From the code, with the keyboard: the thing its cursor is in is pressed.
-  function pointFrom(file, at) {
-    const thing = file.id === pageId && thingAt(file.read.things, at);
-    if (!thing) return false;
-    if (!canvas.pointing) canvas.point(true);
-    canvas.choose(thing.n);
-    return true;
-  }
-
-  // Where it is on the page, from the outside in, and what can be done with it.
-  function drawAbout(words = null) {
-    if (tab !== "thing" || !chosen) { about.replaceChildren(); return; }
-    const { chain } = chosen;
-    const names = chain.flatMap(({ n: number, name }, i) => [i ? el("span", { "aria-hidden": "true" }, "\u203a") : null,
-      i === chain.length - 1 ? el("strong", {}, name) : number === null ? el("span", {}, name) : el("button", { type: "button", class: "link-button", onclick: () => canvas.choose(number) }, name)]);
-    const place = canvas.wordsOf(chosen);
-    const line = place?.file && el("button", { type: "button", class: "link-button", onclick: () => { turnTo(place.file); goToPlace(files.get(place.file), place.from); } },
-      `${callOf(files.get(place.file))}, line ${lineAt(files.get(place.file), place.from)}`);
-    about.replaceChildren(
-      el("p", { class: "site-chain" }, ...names),
-      el("span", { class: "site-doings" },
-        place?.here ? el("button", { type: "button", class: "small", onclick: () => canvas.write(chosen) }, "Write on the page") : null,
-        el("button", { type: "button", class: "small quiet", onclick: () => letGo(true) }, "Done")),
-      words ? el("p", { class: "site-word", role: "status" }, words)
-        : line ? el("p", { class: "site-from" }, ...(place.here ? ["These words are in ", line, "."] : ["A script made these words as the page ran, from ", line, "."])) : "");
-  }
-
-  // Pointing at a line lights up, on the page, what the line is about.
-  let lit = "{}";
-  function light(file, at) {
-    let what = {};
-    if (file?.id === pageId) {
-      const thing = thingAt(file.read.things, at);
-      if (thing && !["html", "body", "head"].includes(thing.tag)) what = { n: thing.n };
-    }
-    if (file && what.n === undefined) {
-      const line = file.view.state.doc.lineAt(at);
-      const rule = file.read.rules.findLast((one) => one.from <= at && at <= one.to);
-      const ask = file.read.asks.find(({ spans }) => spans.some((span) => span.from <= line.to && span.to >= line.from));
-      const selector = rule?.selector ?? ask?.selector;
-      if (selector && !/^(html|body|:root|\*)$/.test(selector.trim())) what = { selector };
-    }
-    if (JSON.stringify(what) === lit) return;
-    lit = JSON.stringify(what);
-    canvas.glow(what);
   }
 
   // ---------------------------------------------------------------- from page to page
@@ -594,7 +423,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     next.files.forEach(hold);
     pageId = to;
     last = to;
-    chosen = under = null;
+    behind.forget();
     order = next.files.map((file) => file.id).filter((one) => files.has(one));
     ({ unused } = next);
     sayFile();

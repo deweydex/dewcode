@@ -58,6 +58,7 @@ export function sidePanel({ own = {}, language, insert, cells }) {
     handle.hidden = !on;
     showPressed();
     draw();
+    if (!resting) panel.onTurn();
   }
   function open(id) {
     // Something is looked up in the Reference and Settings, and then left. The
@@ -73,6 +74,12 @@ export function sidePanel({ own = {}, language, insert, cells }) {
   // asked: they have said that this is where to show it.
   function offer(id, asked = false) {
     if (!resting && !shows(id) && (asked || !putAway.has(id)) && !covers()) open(id);
+  }
+  // There is nothing in it any more. It may open by itself again.
+  function close(id) {
+    if (!shows(id)) return;
+    setOpen(false);
+    putAway.delete(id);
   }
   const covers = () => matchMedia("(max-width: 60rem)").matches;
   // The code is to be seen.
@@ -128,8 +135,9 @@ export function sidePanel({ own = {}, language, insert, cells }) {
     box.append(reference);
   }
 
-  return {
-    aside, handle, buttons, open, offer, uncover,
+  const panel = {
+    aside, handle, buttons, open, offer, close, uncover, shows,
+    onTurn() {},   // the bar's: the panel was opened or shut, or shows another part
     // The page no longer has this part.
     drop(id) {
       if (shows(id)) setOpen(false);
@@ -157,7 +165,7 @@ export function sidePanel({ own = {}, language, insert, cells }) {
     // Out of the way of the panel of the page in front, and back as it was.
     rest() {
       resting = true;
-      aside.replaceChildren();
+      for (const box of [...aside.children]) if (![...stays.values()].includes(box)) box.remove();
       aside.id = "";
     },
     wake() {
@@ -167,4 +175,5 @@ export function sidePanel({ own = {}, language, insert, cells }) {
       draw();
     },
   };
+  return panel;
 }

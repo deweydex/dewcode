@@ -171,9 +171,8 @@ if (location.protocol === "file:") ${giving(page, "null")}`);
 
 // ------------------------------------------------------------ the page drawn here
 
-// Drawn in a sandboxed frame. A small script ahead of the student's tells
-// dewcode the page's height, and passes on what the page prints with
-// console.log and any error, so they show under the frame. A link would take
+// Drawn in a sandboxed frame. A small script ahead of the student's passes on
+// what the page prints with console.log and any error, so they show under it. A link would take
 // the frame somewhere it can't show: one to a place in the page goes there,
 // and any other is said under the page.
 function reports(line, own) {
@@ -206,7 +205,6 @@ function reports(line, own) {
     const id = decodeURIComponent(to.slice(1));
     (id && (document.getElementById(id) || document.getElementsByName(id)[0]) || document.documentElement).scrollIntoView();
   });
-  new ResizeObserver(() => send({ kind: "size", h: document.documentElement.scrollHeight })).observe(document.documentElement);
 }
 
 // The page's line to dewcode, for stuck.js. What a page says with
@@ -231,7 +229,9 @@ const LINK = `<script>(${linkUp})();</script>`;
 // page: the cell with its files filled in. In a tab of its own the page has
 // its title, and keeps its own height. name: what the page is called, for one
 // that is a file. first: a script of dewcode's own to run before all others.
-export function framePage(page, title = "", { name = "", first = "" } = {}) {
+// style: attributes for the <style> of a cell's CSS, which is there then with
+// nothing in it too, so that it can be given some while the page runs.
+export function framePage(page, title = "", { name = "", first = "", style = "" } = {}) {
   const gives = giving(page, '(m) => parent.postMessage({ dcweb: 1, ...m }, "*")');
   const js = page.js?.trim() ? inScript(page.js) : null;
   // Where the student's script starts is known once the rest is put together;
@@ -240,7 +240,7 @@ export function framePage(page, title = "", { name = "", first = "" } = {}) {
   const before = `${LINK}${first && `<script>${first}</script>`}<script>(${reports})(${mark("LINE")}, ${mark("OWN")});\n${gives}</script>`;
   const drawn = assemble(page.source || "", {
     first: before,
-    head: page.css ? `<style>${inStyle(page.css)}</style>` : "",
+    head: page.css || style ? `<style${style}>${inStyle(page.css || "")}</style>` : "",
     foot: js === null ? "" : `<script>${mark("JS")}</script>`, title,
   });
   const [top, after = ""] = drawn.split(mark("JS"));

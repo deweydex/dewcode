@@ -6,9 +6,10 @@ import { createEditor } from "./editor.js";
 import { writing, openWriting } from "./writing.js";
 import { renderMarkdown, typeset } from "./markdown.js";
 import { KINDS } from "./cells.js";
-import { loadSettings, updateSettings } from "./settings.js";
+import { loadSettings } from "./settings.js";
 import { count } from "./words.js";
 import { el, icon } from "./ui.js";
+import { webParts } from "./webparts.js";
 
 const HINTS = {
   python: "Write Python here.",
@@ -22,14 +23,15 @@ const button = (name, attrs, ...inside) => el("button", { type: "button", class:
 // acts: run(), runAndNext(), clear(), step() (go through its run a step at a
 // time, which canStep() says it has), work() (this is the cell being worked
 // on), edited(), written() (its words have been written out), hide(key, yes),
-// toCanvas() (what the cell shows is on the canvas, and is to be seen),
-// drag(event), move(by), menu(name, button) (its "cell", "run" or "kind"
-// menu), and what its editor is given: paths, complete and picture (editor.js).
+// toCanvas() (what the cell shows is on the canvas, and is to be seen), place(on)
+// (it is wanted there, or under the cell again), drag(event), move(by), menu(name, button) (its "cell", "run" or "kind"
+// menu), what its editor is given: paths, complete and picture (editor.js), and
+// for a Web cell, web, as webparts.js has it.
 export function cellView(cell, acts) {
   const { label, runs } = KINDS[cell.kind];
   const text = cell.kind === "text";
   const root = el("section", { class: "cell", "data-kind": cell.kind, "data-id": cell.id });
-  const output = el("div", { class: "output", "aria-live": "polite" });
+  const output = el("div", { class: "output", "aria-live": cell.kind === "web" ? null : "polite" });
   const state = runState(cell, root, { tip: "Clear what the cell showed", clear: acts.clear });
 
   // The grip, to the left of the cell: drag it, or Tab to it and use the arrows.
@@ -63,13 +65,14 @@ export function cellView(cell, acts) {
   const stub = (key) => button("hidden-stub", { onclick: () => acts.hide(key, false) });
   const codeStub = stub("hideCode");
   const outputStub = stub("hideOutput");
-  const canvasStub = button("hidden-stub canvas-stub", { hidden: "", onclick: acts.toCanvas }, icon("canvas"), el("span"));
+  const canvasStub = button("canvas-stub", { onclick: acts.toCanvas }, icon("canvas"), el("span"));
+  const canvasLine = el("div", { class: "canvas-line", hidden: "" }, canvasStub, button("link-button", { onclick: () => acts.place(false) }, "Put it back here"));
 
   const shared = {
     paths: acts.paths, onFocus: acts.work,
     keys: { run: acts.run, runAndNext: acts.runAndNext, escape: text ? finish : null },
   };
-  const parts = cell.kind === "web" ? webParts(cell, { ...shared, edited: acts.edited }) : null;
+  const parts = cell.kind === "web" ? webParts(cell, { ...shared, ...acts.web, edited: acts.edited, place: acts.place }) : null;
   const editors = parts?.editors || [];
   const host = parts?.root || el("div", { class: "cell-editor" });
   if (parts) corner.prepend(parts.viewButton);
@@ -86,7 +89,7 @@ export function cellView(cell, acts) {
   const prose = text ? el("div", { class: "cell-prose", tabindex: "0", role: "group", "aria-label": "Text, press Enter to edit", onmousedown: press,
     onkeydown: (e) => { if (e.key === "Enter" && e.target === prose) { e.preventDefault(); edit(); } } }) : null;
 
-  root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot] : []), canvasStub, output, outputStub));
+  root.append(grip, el("div", { class: "cell-body" }, corner, codeStub, host, prose, ...(runs ? [foot] : []), canvasLine, output, outputStub));
   root.addEventListener("focusin", acts.work);
   // Right-click on a cell's corner, foot or margin, or the menu key there,
   // opens its ⋯. In code and output the browser's own menu stays, for copy
@@ -165,7 +168,7 @@ export function cellView(cell, acts) {
 
   return {
     root, output, foot, grip, editors, prose, moreButton, runButton, runMore, stepButton, clearButton: state.clearButton,
-    page: null,   // a Web cell's page, once it has run (webframe.js)
+    page: parts?.page,   // a Web cell's
     isWritten, write, showHidden, showState,
     // A Web cell's part, brought to the front: 0 is its HTML, 1 its CSS and 2
     // its JavaScript. Gives its editor.
@@ -180,11 +183,11 @@ export function cellView(cell, acts) {
     },
     // In place of what is on the canvas: words that say so, or null.
     sayOnCanvas(words) {
-      canvasStub.hidden = !words;
+      canvasLine.hidden = !words;
       canvasStub.lastElementChild.textContent = words || "";
     },
     focusStub: (key) => (key === "hideCode" ? codeStub : outputStub).focus(),
-    dispose() { this.page?.dispose(); for (const editor of editors) editor.destroy(); },
+    dispose() { if (parts) parts.dispose(); else for (const editor of editors) editor.destroy(); },
   };
 }
 
@@ -194,7 +197,8 @@ export const stepLink = (step) => button("cell-step", { hidden: "", "data-tip": 
 
 // The words beside Run, and Clear: the order the cell ran in, then how long it
 // took and when, or that it is running, changed since it ran, ran before
-// Python restarted, failed, or hasn't run. The state is always in words as
+// Python restarted, failed, or hasn't run. A Web cell's page keeps up with its
+// code, so of that there is only whether it has begun. The state is always in words as
 // well as colour. A .py file has them too (program.js), without a number.
 export function runState(cell, root, { tip, clear, numbered = true }) {
   const number = numbered ? el("span", { class: "cell-count" }) : null;
@@ -204,13 +208,13 @@ export function runState(cell, root, { tip, clear, numbered = true }) {
   let running = false;
   function show(now = running) {
     running = now;
-    const state = running ? "running" : !KINDS[cell.kind].runs ? "" : cell.stale && cell.count ? "changed" : cell.forgotten && cell.count ? "forgotten" : cell.ok === false ? "failed" : cell.count ? "ran" : "none";
+    const state = running ? "running" : !KINDS[cell.kind].runs ? "" : cell.kind === "web" ? (!cell.live ? "none" : cell.count ? "ran" : "") : cell.stale && cell.count ? "changed" : cell.forgotten && cell.count ? "forgotten" : cell.ok === false ? "failed" : cell.count ? "ran" : "none";
     said.textContent = { "": "", running: "Running", changed: "Changed since it ran", forgotten: "Python has restarted since this ran", failed: "Failed", none: cell.outputs?.length ? "" : "Not run yet", ran: howItRan(cell) }[state];
     said.className = `run-state ${state}`;
     root.dataset.state = state;
     root.classList.toggle("failed", cell.ok === false);
     const cleared = document.activeElement === clearButton;
-    clearButton.hidden = !(cell.outputs?.length || cell.count);
+    clearButton.hidden = !(cell.outputs?.length || cell.count || cell.live);
     if (cleared && clearButton.hidden) root.querySelector(".run-button").focus();   // Clear has gone, and the keyboard was on it
     if (!number) return;
     number.textContent = cell.count ? `[${cell.count}]` : "";
@@ -225,66 +229,4 @@ function howItRan({ kind, ms, at }) {
     runTimes && ms != null && kind !== "web" && (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`),
     runWhen && at && `at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
   ].filter(Boolean).join(", ");
-}
-
-const WEB_PARTS = [
-  ["HTML", "html", "source", "HTML: what's on the page"],
-  ["CSS", "css", "css", "CSS: how it looks"],
-  ["JavaScript", "javascript", "js", "JavaScript: what the page does"],
-];
-
-// A Web cell's three parts, as tabs or side by side: a setting, and a button
-// in the corner, by the kind, as the choice is about the whole cell. Each tab
-// says how many lines its part holds, so a part with code in it is never out
-// of sight. Side by side, each part is named over its own box.
-function webParts(cell, { keys, paths, onFocus, edited }) {
-  const tabs = el("div", { class: "web-tabs", role: "tablist", "aria-label": "The page's parts" });
-  const panes = el("div", { class: "web-panes" });
-  const editors = [];
-  let active = 0;
-
-  function show(i) {
-    active = i;
-    [...tabs.children].forEach((tab, j) => { tab.setAttribute("aria-selected", String(j === i)); tab.tabIndex = j === i ? 0 : -1; });
-    [...panes.children].forEach((pane, j) => pane.classList.toggle("active", j === i));
-    return editors[i];
-  }
-
-  WEB_PARTS.forEach(([label, language, field, hint], i) => {
-    const id = `${cell.id}-${language}`;
-    const lines = el("span", { class: "web-lines" });
-    const countLines = () => {
-      const code = (cell[field] || "").trimEnd();
-      const n = code ? code.split("\n").length : 0;
-      lines.textContent = n || "";
-      lines.dataset.tip = n ? count(n, "line") : "";
-    };
-    countLines();
-    const tab = button(undefined, { role: "tab", id: `tab-${id}`, "aria-controls": `pane-${id}`, onclick: () => show(i).focus() }, label, lines);
-    tab.addEventListener("keydown", (e) => {
-      const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (!by) return;
-      e.preventDefault();
-      const next = (i + by + WEB_PARTS.length) % WEB_PARTS.length;
-      show(next);
-      tabs.children[next].focus();
-    });
-    tabs.append(tab);
-    const host = el("div", { class: "cell-editor" });
-    panes.append(el("div", { class: "web-pane", id: `pane-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, el("div", { class: "web-pane-label", "aria-hidden": "true" }, label), host));
-    editors.push(createEditor({ parent: host, doc: cell[field] || "", language, keys, paths, hint,
-      onFocus: () => { onFocus(); if (active !== i) show(i); },
-      onChange: (words) => { cell[field] = words; countLines(); edited(); } }));
-  });
-
-  const isSplit = () => loadSettings().webView === "split";
-  const viewButton = button("web-view", { onclick: () => updateSettings({ webView: isSplit() ? "tabs" : "split" }) });
-  function showSettings() {
-    viewButton.replaceChildren(icon(isSplit() ? "tabs" : "split"));
-    viewButton.setAttribute("aria-label", isSplit() ? "Show as tabs" : "Side by side");
-    viewButton.dataset.tip = isSplit() ? "Show as tabs, one part at a time" : "Side by side: all three parts at once";
-  }
-  showSettings();
-  show(0);
-  return { root: el("div", { class: "web-editors" }, el("div", { class: "web-bar" }, tabs), panes), editors, viewButton, show, showSettings };
 }

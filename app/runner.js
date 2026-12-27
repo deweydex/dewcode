@@ -15,8 +15,8 @@
 // onChanges    what the code changed in My work, as in app/engine.js
 // runButton    the bar's Run, which gives its place to Stop while code runs
 // viewOf(cell) where it is drawn, { output, root, foot, editors, stepButton,
-//              showState }, or undefined; and sayOnCanvas(words), for cells
-//              that can have their output there
+//              showState }, or undefined; sayOnCanvas(words), for cells that
+//              can have their output there; and page, a Web cell's (webparts.js)
 // shell        { note, paths, apart }: the words over an empty shell, its paths,
 //              and whether the page has it apart from the panel
 // again        starts Python again and runs everything, or null
@@ -45,7 +45,7 @@ import { shellView } from "./shell.js";
 import { stepsOf } from "./steps.js";
 import { steppingView } from "./stepping.js";
 import { wroteLine } from "./wrote.js";
-import { askIn, el, icon, toast } from "./ui.js";
+import { askIn, el, icon, moveInto, toast } from "./ui.js";
 
 const nothing = () => {};
 
@@ -129,12 +129,14 @@ export function codeRunner({
   const outputOf = (cell, o = null) => cell.output || (isOnCanvas(cell) && !(o && ofCode(o)) ? canvas.outputOf(cell) : viewOf(cell)?.output);
 
   function empty(cell) {
+    if (viewOf(cell)?.page) return;   // which draws itself
     viewOf(cell)?.output.replaceChildren();
     if (isOnCanvas(cell)) canvas.outputOf(cell).replaceChildren();
   }
 
   function renderOutputs(cell) {
     if (!viewOf(cell)) return;
+    if (viewOf(cell).page) { placePage(cell); return; }
     empty(cell);
     for (const o of cell.outputs || []) showOutput(outputOf(cell, o), o, cell);
     canvas.arrange();
@@ -242,8 +244,10 @@ export function codeRunner({
       button.classList.toggle("shown", picture === there);
       button.lastElementChild.textContent = picture === there ? "On the Canvas" : "Show on the Canvas";
     }
-    viewOf(cell)?.sayOnCanvas?.(!isOnCanvas(cell) || !canvas.outputOf(cell).childElementCount ? null
-      : canvas.shows(cell) ? "The output is on the Canvas" : "Show the output on the Canvas");
+    const page = viewOf(cell)?.page;
+    const what = page ? "page" : "output";
+    viewOf(cell)?.sayOnCanvas?.(!isOnCanvas(cell) || !(page ? page.isOn() : canvas.outputOf(cell).childElementCount) ? null
+      : canvas.shows(cell) ? `The ${what} is on the Canvas` : `Show the ${what} on the Canvas`);
   }
 
   function showOnCanvas(cell) {
@@ -251,10 +255,45 @@ export function codeRunner({
     canvas.bring(cell);
   }
 
+  // A Web cell's page draws itself, and keeps up with its code. Here it is put
+  // under the code or on the canvas, or taken from both, as the cell has it.
+  function placePage(cell) {
+    const { page, output } = viewOf(cell);
+    const there = isOnCanvas(cell) && page.isOn();
+    if (there) canvas.house(cell, page.root);
+    else {
+      if (page.root.parentNode !== output) moveInto(output, page.root);
+      canvas.leave(cell);
+    }
+    page.place(there);
+    page.show();
+    showPlaces(cell);
+  }
+  // From its beginning, for Run.
+  async function runPage(cell) {
+    cell.live = true;
+    if (isOnCanvas(cell)) panel().offer("canvas", true);
+    placePage(cell);
+    if (isOnCanvas(cell)) canvas.bring(cell);
+    await viewOf(cell).page.run();
+    return { ok: true, ms: 0 };
+  }
+  // The canvas has the page of the Web cell that is being worked on.
+  function follow(cell) {
+    if (canvas.houses(cell) && canvas.front() !== cell) canvas.bring(cell);
+  }
+
   // What a cell shows is on the canvas from now on, or under it again. What
   // there is of it goes there as it is, since controls that were drawn afresh
   // would have no function to call.
   function setOnCanvas(cell, on) {
+    if (viewOf(cell)?.page) {
+      if (on) cell.onCanvas = true; else delete cell.onCanvas;
+      if (on && viewOf(cell).page.isOn()) panel().open("canvas");   // before it goes there, so that it goes on
+      placePage(cell);
+      if (on) canvas.bring(cell); else if (!canvas.front()) panel().close("canvas");
+      return;
+    }
     if (canvas.drawn()?.cell === cell && canvas.drawn().n !== null) canvas.leave(cell);
     const from = outputOf(cell);
     if (on) cell.onCanvas = true;
@@ -270,12 +309,14 @@ export function codeRunner({
   const printed = new Map();   // a cell -> what is under it only for that
   function toPaper(cells) {
     for (const cell of cells.filter(isOnCanvas)) {
+      const { page, output } = viewOf(cell) || {};
+      if (page) { moveInto(output, page.root); page.place(false); printed.set(cell, null); continue; }
       printed.set(cell, [...canvas.outputOf(cell).children]);
       viewOf(cell)?.output.prepend(...printed.get(cell));
     }
   }
   function fromPaper() {
-    for (const [cell, shown] of printed) canvas.outputOf(cell).prepend(...shown);
+    for (const [cell, shown] of printed) if (shown) canvas.outputOf(cell).prepend(...shown); else placePage(cell);
     printed.clear();
   }
 
@@ -492,7 +533,7 @@ export function codeRunner({
 
   return {
     engine, statusLine, stopButton, pane, canvas, newSign, shell, complete,
-    showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, setOnCanvas, showOnCanvas, toPaper, fromPaper, drop, clear,
+    showStatus, busy, stillRunning, carryOut, stop, restart, collect, showOutput, renderOutputs, runPage, follow, setOnCanvas, showOnCanvas, toPaper, fromPaper, drop, clear,
     canStep, stepThrough, closeSteps,
     dispose() {
       offSettings();

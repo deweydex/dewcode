@@ -222,9 +222,9 @@ def test_a_printed_notebook_has_what_the_canvas_has(notebook):
     expect(cell.locator(".output")).to_be_empty()
 
 
-def test_only_code_that_runs_in_python_has_the_choice(notebook):
+def test_words_and_javascript_have_nothing_for_the_canvas(notebook):
     page = notebook
-    for kind, has in (("python", 1), ("sql", 1), ("javascript", 0), ("text", 0)):
+    for kind, has in (("python", 1), ("sql", 1), ("web", 1), ("javascript", 0), ("text", 0)):
         cell = add_cell(page, kind, "1")
         page.keyboard.press("Escape")
         cell.locator(".cell-more").click()

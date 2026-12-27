@@ -22,7 +22,7 @@ from helpers import (
     shown,
     wait_for_notebook,
 )
-from mywork import add_files, item, made, new_folder, open_row, picture, title
+from mywork import add_files, item, made, new_folder, open_row, picture, see_my_work, title
 from playwright.sync_api import expect
 from realfolder import STAND_IN, keep_in_folder, look, saved, start, wait_text, window, write
 
@@ -161,12 +161,13 @@ def test_a_web_page(page, tmp_path):
         assert shown.get_by_role("img", name="A cat").evaluate("(i) => i.decode().then(() => i.naturalWidth)") == 12
 
     run(page, cell)
-    expect_whole(cell.locator("iframe.web-frame").content_frame)
+    expect_whole(cell.locator("iframe.web-frame:not(.coming)").content_frame)
     cell.get_by_role("button", name="More for this cell").click()
     page.get_by_role("menuitem", name="Make a project of it").click()
     expect(title(page)).to_have_value("index.html")
     expect_whole(made(page))
     # All of it, on a computer that has no dewcode.
+    see_my_work(page)
     with page.expect_download() as info:
         page.get_by_role("button", name="Download all").click()
     info.value.save_as(tmp_path / "site.zip")

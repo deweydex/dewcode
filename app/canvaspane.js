@@ -17,6 +17,8 @@
 //                                 // browser puts the new text where the old was scrolled to
 //   canvas.bring(cell);           // that cell's things are what is seen, or there is more of them
 //   canvas.undraw(cell);          // what is drawn there is no longer that cell's
+//   canvas.house(cell, root)      // that Web cell's page is here from now on, and
+//   canvas.houses(cell)           // whether it is
 //   canvas.leave(cell);           // the cell shows nothing now
 //
 // It has one cell's things at a time, the last that brought any: front() gives
@@ -32,7 +34,7 @@
 
 import { easelView } from "./easel.js";
 import { highlightInto } from "./editor.js";
-import { el } from "./ui.js";
+import { el, moveInto } from "./ui.js";
 
 const EXAMPLE = `import turtle
 
@@ -66,18 +68,22 @@ export function canvasPane({ insert, more, tell, hurry, goTo = null, changed }) 
   let drawn = null;   // what is on the easel: { cell, n }, the nth picture under that cell, or null for what its code draws
   let following = 0;  // the next picture of the screen, if its end is to be in sight by then
   const outputs = new WeakMap();   // a cell whose output is here -> { box, at, atEnd, began }
+  const pages = new Map();         // a Web cell whose page is here -> it. All of them stay, hidden but for one, as a page taken out begins again
 
   // What is seen: the front cell's drawing, if the easel has it, and its output
   // if that is here. What stays isn't touched, or it would lose the keyboard.
   function arrange() {
-    const drawing = !!front && drawn?.cell === front;
+    const page = pages.get(front);
+    const drawing = !page && !!front && drawn?.cell === front;
     const place = front && outputs.get(front);
     const box = place?.box;
     // The picture of a drawing is for when the drawing itself has gone.
     const written = !!box && [...box.children].some((shown) => !(drawing && shown.matches(".of-drawing")));
-    const parts = drawing || written ? [...(drawing ? [easel.around] : []), ...(written ? [box] : []), foot] : [empty];
+    const parts = page ? [] : drawing || written ? [...(drawing ? [easel.around] : []), ...(written ? [box] : []), foot] : [empty];
     const back = written && box.parentNode !== root;
-    for (const part of [...root.children]) if (!parts.includes(part)) part.remove();
+    const housed = [...pages.values()];
+    for (const part of [...root.children]) if (!parts.includes(part) && !housed.includes(part)) part.remove();
+    for (const one of housed) one.classList.toggle("behind", one !== page);
     parts.forEach((part, i) => { if (root.children[i] !== part) root.insertBefore(part, root.children[i] || null); });
     if (back) box.scrollTop = place.at;   // as it was left
     root.classList.toggle("drawn", drawing);
@@ -168,9 +174,19 @@ export function canvasPane({ insert, more, tell, hurry, goTo = null, changed }) 
     },
     leave(cell) {
       if (drawn?.cell === cell) drawn = null;
-      if (front === cell) front = drawn?.cell ?? null;
+      if (pages.get(cell)?.parentNode === root) pages.get(cell).remove();
+      pages.delete(cell);
+      if (front === cell) front = drawn?.cell ?? [...pages.keys()].at(-1) ?? null;
       arrange();
     },
+    house(cell, page) {
+      if (pages.get(cell) === page && page.parentNode === root) return;
+      pages.set(cell, page);
+      moveInto(root, page);
+      front ??= cell;
+      arrange();
+    },
+    houses: (cell) => pages.has(cell),
     dispose: () => easel.dispose(),
   };
 }

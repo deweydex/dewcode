@@ -13,7 +13,7 @@ LONG_ENOUGH = 20_000
 
 
 def inside(cell):
-    return cell.locator("iframe.web-frame").content_frame
+    return cell.locator("iframe.web-frame:not(.coming)").content_frame
 
 
 def run_web(cell):
@@ -82,6 +82,7 @@ def test_a_page_waiting_for_an_answer_is_left_alone(page, counter):
 
 def test_a_loop_in_a_tab_of_its_own_is_stopped_there(page, counter):
     stuck = add_cell(page, "web", "<p>Mine</p>", js=FOREVER)
+    expect(stuck.locator(".error")).to_contain_text(STOPPED, timeout=LONG_ENOUGH)   # under the cell, as it was typed
     stuck.get_by_role("button", name="More for this cell").click()
     with page.expect_popup() as opened:
         page.get_by_role("menuitem", name="Open the page in a new tab").click()

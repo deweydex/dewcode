@@ -6,7 +6,22 @@ import re
 
 from conftest import needs_python
 from helpers import add_cell, name_here, new_notebook, output, press_in_page, run, set_code, shown, wait_for_notebook
-from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, run_site, title, tree, view, words
+from mywork import (
+    give_files,
+    held,
+    item,
+    lab,
+    made,
+    open_file,
+    picture,
+    row_menu,
+    run_site,
+    see_my_work,
+    title,
+    tree,
+    view,
+    words,
+)
 from playwright.sync_api import expect
 from realfolder import STAND_IN, ipynb, look, start, wait_text, write
 
@@ -422,6 +437,7 @@ def test_a_web_cell_becomes_a_folder_of_real_files(page):
     page.get_by_role("menuitem", name="Make a project of it").click()
     # A folder named after the page, with index.html open.
     expect(title(page)).to_have_value("index.html")
+    see_my_work(page)
     folder = item(page, "My cat a page")
     for name in ("index.html", "style.css", "script.js"):
         expect(folder.get_by_role("treeitem", name=name, exact=True).or_(tree(page).locator("[aria-level='2']", has_text=name)).first).to_be_visible()

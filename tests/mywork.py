@@ -8,6 +8,12 @@ from helpers import new_notebook, rename_here, wait_for_notebook
 from playwright.sync_api import expect
 
 
+def see_my_work(page):
+    """My work folds away while the Canvas is open. A press on its button brings it back."""
+    if not page.locator("#column").is_visible():
+        page.locator(".column-toggle").click()
+
+
 def tree(page):
     return page.get_by_role("tree", name="My work")
 
@@ -22,11 +28,13 @@ def item(page, name):
 
 
 def add_menu(page, choice):
+    see_my_work(page)
     page.get_by_role("button", name="New notebook, folder or files").click()
     page.get_by_role("menuitem", name=choice).click()
 
 
 def row_menu(page, name, choice):
+    see_my_work(page)
     item(page, name).locator(":scope > .tree-row .column-more").click()
     page.get_by_role("menuitem", name=choice, exact=True).click()
 
@@ -72,6 +80,7 @@ def add_files(page, files, folder=None):
 
 
 def open_row(page, name):
+    see_my_work(page)
     row = item(page, name)
     if row.get_attribute("aria-expanded") != "true":
         row.locator(":scope > .tree-row").click()
@@ -90,6 +99,7 @@ def move_to(page, name, folder, anyway=False):
 
 def expect_inside(page, folder, names):
     """The names directly inside a folder, as the tree shows them, in order."""
+    see_my_work(page)
     expect(item(page, folder).locator(":scope > [role=group] > [role=treeitem] > .tree-row .tree-name")).to_have_text(names)
 
 
@@ -97,6 +107,7 @@ def give_files(page, *files):
     """Files made up here, as (name, bytes), into the folder of what is on show."""
     page.locator("input[aria-label='Add files']").set_input_files(
         [{"name": name, "mimeType": "application/octet-stream", "buffer": body} for name, body in files])
+    see_my_work(page)
     for name, _ in files:
         expect(item(page, name)).to_be_visible()
 
@@ -111,6 +122,7 @@ def lab(page, *files):
 
 
 def open_file(page, name):
+    see_my_work(page)
     item(page, name).locator(":scope > .tree-row .tree-name").click()
     expect(title(page)).to_have_value(name)
 
@@ -139,11 +151,11 @@ def held(page, name):
 
 # The page is drawn again out of sight, and takes the place of the one on show
 # when it is ready.
-SHOWN = ".site-canvas iframe:not(.coming)"
+SHOWN = ".workbench:not([hidden]) #panel .site-canvas:not(.behind) iframe:not(.coming)"
 
 
 def made(page):
-    """The page an .html file makes, as the Canvas shows it."""
+    """The page on the Canvas."""
     return page.frame_locator(SHOWN)
 
 

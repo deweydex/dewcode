@@ -47,9 +47,9 @@ def point_at(page, thing):
 
 def test_a_new_website_is_a_folder_of_three_empty_files_to_write_in(blank):
     expect(title(blank)).to_have_value("index.html")
-    expect_inside(blank, "My website", ["index.html", "script.js", "style.css"])
     blank.keyboard.type("<h1>Hi")
     expect(made(blank).get_by_role("heading")).to_have_text("Hi")
+    expect_inside(blank, "My website", ["index.html", "script.js", "style.css"])
     # Nothing in the page names the other two, which stay beside it all the same.
     expect(tabs(blank)).to_have_text(["index.html", "style.css", "script.js"])
     tab(blank, "style.css").click()

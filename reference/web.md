@@ -1,6 +1,6 @@
 # HTML & CSS
 
-A Web cell has three tabs. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. **JavaScript** says what the page does. Press **Insert** and each example goes into the right tab.
+A Web cell has three tabs. **HTML** says what is on the page: headings, paragraphs, pictures, links. **CSS** says how it looks: colours, sizes, spacing. **JavaScript** says what the page does. Press **Insert** and each example goes into the right tab. The page is under the code, and changes as you type. Would you like the page beside your code? Press **Show on the Canvas** above the page.
 
 A website has the same three parts, in three files. Press **+** by **My work** and choose **New website**. You get three empty files. Write some HTML, or press **A small working page** to start from one. The page appears on the Canvas, and changes as you type.
 
@@ -91,6 +91,23 @@ document.getElementById("go").addEventListener("click", () => {
 });
 ```
 
+## Changing a page
+
+### Point and change
+Which lines make this heading look like this? Press **Point and change** above the page, then press the heading. A new tab gathers its lines from the HTML, the CSS and the JavaScript. Press a thing's words twice and you can type on the page itself: links and bold words stay as they are. **Use the page** makes its buttons and links work again.
+```html
+<h1>Press me, then find my CSS</h1>
+```
+
+### Sliders for numbers and colours
+In your CSS, press a number or a colour. A slider appears, and the page changes as you drag. With the keyboard, press **Alt+Enter** on the line, then use the arrow keys.
+```css
+h1 {
+  font-size: 60px;
+  color: teal;
+}
+```
+
 ## A website in files
 
 ### Joining the three files
@@ -107,21 +124,6 @@ The page is the HTML file. A `<link>` in its `<head>` brings in the CSS file, an
   <script src="script.js"></script>
 </body>
 </html>
-```
-
-### Point and change
-Which lines make this heading look like this? Press **Point and change** on the Canvas, then press the heading. A new tab gathers its lines from all three files. Press a thing's words twice and you can type on the page itself: links and bold words stay as they are. **Use the page** makes its buttons and links work again.
-```html
-<h1>Press me, then find my CSS</h1>
-```
-
-### Sliders for numbers and colours
-In a CSS file, press a number or a colour. A slider appears, and the page changes as you drag. With the keyboard, press **Alt+Enter** on the line, then use the arrow keys.
-```css
-h1 {
-  font-size: 60px;
-  color: teal;
-}
 ```
 
 ### Another page
@@ -232,7 +234,7 @@ p {
 ```
 
 ### Phones and wide screens
-The lines inside `@media` are used only when the page fits what the brackets say. This one gives a narrow screen smaller words. On the Canvas, press the phone above the page to see the page at that width. The line under the page has the widths where your CSS changes, and a press on one shows the page there.
+The lines inside `@media` are used only when the page fits what the brackets say. This one gives a narrow screen smaller words. Press the phone above the page to see the page at that width. The line under the page has the widths where your CSS changes, and a press on one shows the page there.
 ```css
 @media (max-width: 600px) {
   h1 {

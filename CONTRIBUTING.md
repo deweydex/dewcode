@@ -43,10 +43,12 @@ Four things happen all the time, and between them go through most of the code:
   under the cell, or `canvaspane.js` on the canvas. Files the code wrote go to
   `work.js`. What each line did comes back too (`python/dewcode_steps.py`), and
   waits for the student to press Step through (`stepping.js`).
-- **A website's file is typed in.** `sitepage.js` holds the page and the files it
-  uses, and `sitecanvas.js` shows what they make. `livepage.js` compares the page as
-  it was and as it is now: words, sizes and colours are changed in the page as it
-  runs (`inpage.js`), and anything a script may have used already starts it again.
+- **A web page's code is typed in.** `sitepage.js` holds a website's page and the files
+  it uses, and `webparts.js` a Web cell's three parts. `shownpage.js` shows what they
+  make, on the canvas or under the cell. `livepage.js` compares the page as it was and
+  as it is now: words, sizes and colours are changed in the page as it runs
+  (`inpage.js`), and anything a script may have used already starts it again. When
+  something on the page is pressed, `behind.js` finds its lines.
 - **A file is moved, or has a new name.** `tree.js` makes a plan, and `work.js` carries
   it out. `filesused.js` finds the code it touches: a website's files are written again
   with the new path, and for a notebook the student is asked first.
@@ -76,8 +78,11 @@ The page, Python and the folder on the computer each hold a copy of My work.
   delete can be undone, and a save that fails says so.
 - **Nothing from someone else runs until Run is pressed,** and what a cell makes is
   shown in a frame that can't reach dewcode. Every notebook shares one storage.
-- **A website has no Run or Update.** It shows each change as it is made, so that what
-  a line does can be seen. Only one that came from outside waits, the first time.
+- **A web page needs no Update.** It shows each change as it is made, so that what a
+  line does can be seen. Only one that came from outside waits for Run, the first time;
+  a Web cell keeps its Run as every cell has one, and it starts the page again.
+- **The canvas is where the work is looked at,** so My work folds away as it opens, and
+  comes back as it closes. Whoever opens My work again keeps both.
 - **No limits on a student's code.** Stop ends a loop that never ends.
 - **One Python for each notebook,** as in Jupyter. The last two keep theirs.
 - **Tested in Chromium only,** as the college's computers have Chrome and Edge.

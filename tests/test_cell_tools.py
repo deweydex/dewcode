@@ -145,8 +145,8 @@ def test_a_small_screen_gets_a_note_that_can_be_closed(page):
 def test_a_web_page_keeps_running_while_cells_come_and_go_around_it(page):
     new_notebook(page)
     web = add_cell(page, "web", "<button>0</button>", js="const b = document.querySelector('button'); b.onclick = () => { b.textContent = Number(b.textContent) + 1; };")
-    web.locator(".run-button").click()
-    count = web.locator("iframe.web-frame").content_frame.get_by_role("button")
+    run(page, web)
+    count = web.locator("iframe.web-frame:not(.coming)").content_frame.get_by_role("button")
     count.click()
     expect(count).to_have_text("1")
     below = add_cell(page, "javascript", "2 + 2")

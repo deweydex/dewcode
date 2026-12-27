@@ -1,30 +1,42 @@
-// The Canvas of a website (sitepage.js): the page as a browser shows it, beside
-// the code that makes it. There is no button to bring it up to date. What can be
-// changed in the page while it runs is changed at once, as it is typed: its CSS,
-// its words, its pictures. Where that can't be done, since a script changed or
-// there is another box on the page, it starts again after a pause in the typing,
-// scrolled to where it was.
+// A page as a browser shows it, beside or under the code that makes it: a
+// website's (sitepage.js) or a Web cell's (webparts.js). There is no button to
+// bring it up to date. What can be changed in the page while it runs is changed at
+// once, as it is typed: its CSS, its words, its pictures. Where that can't be done,
+// since a script changed or there is another box on the page, it starts again after
+// a pause in the typing, scrolled to where it was.
 //
-//   const canvas = siteCanvas(site);
-//   box.append(canvas.root);
-//   canvas.update("typed");       // the site's files are different now
+//   const page = shownPage(site);
+//   box.append(page.root);
+//   page.update("typed");       // the code is different now
+//   page.place(true);           // it is under its code, as tall as what is on it.
+//                               // Otherwise it fills the box it is in
 //
-// It is closed off in a sandboxed frame, as a Web cell's page is (webframe.js),
-// so its script can't reach dewcode or the student's work. It never goes
-// anywhere itself: it says which link was pressed, and the site opens that page.
-// A page that came from someone else waits for Run the first time.
+// It is closed off in a sandboxed frame, so its script can't reach dewcode or the
+// student's work, and it says by message (inpage.js, webpage.js) what it prints and
+// what is done to it. It never goes anywhere itself: it says which link was
+// pressed. A page that came from someone else waits for Run the first time.
 //
-// site, which sitepage.js gives:
-//   page()                  the id of the page on show
-//   files()                 what it is made of, itself first: { id, name, text, read }, read by readCode
+// site is what the page is of:
+//   page()                  a name for the page, another for another page
+//   here()                  who looks for the files it names, as missing.js has it
+//   title()                 what a screen reader calls it
+//   isThere(), isEmpty()    whether there is such a page still, and nothing in it
+//   files()                 what it is made of, its HTML first: { id, name, text, read }, read by readCode
+//   parts()                 for a Web cell, { css, js }, which are no files of their own
 //   textOf(id)              what a file holds, if it is open to be changed; or null
+//   idOf(name)              which of the files an error calls that
 //   waits(), run()          it came from elsewhere, and Run was pressed
+//   quietly                 nobody asked for it to be opened, so it opens no box of its own accord
 //   chosen()                what is chosen on it, for when it starts again: { n, steps }, or null
+//   follow(under, to)       a link was pressed, where there is one page; or
 //   goTo(id)                a link to another page was pressed
+//   others()                pages that the CSS may be for, beside this one
 //   show(id, from)          the code at that place is asked for
 //   put(id, from, to, words)  a change to the code
-//   make(folder, name)      a file that isn't there is to be made
-//   back                    the button that goes back to the page before this one
+//   make(folder, name)      a file that isn't there is to be made, if it can be
+//   unused(), join(id)      files the page has no line for, and that line is asked for
+//   starts(), emptied()     what a page with nothing in it can start from, or that it has gone
+//   back, tools, foot       buttons of its own: before the others, after them, and under the page
 //   heard                   what happens on the page: { chosen, under, still, gone, writing, wrote,
 //                           written, notItsWords, escape, undo }. Each is given what inpage.js says of a
 //                           thing, its rules and asks as where they are: { file, from, to } and { file, spans }
@@ -33,14 +45,13 @@ import { pathIn } from "./addresses.js";
 import { beside } from "./inpage.js";
 import { changesBetween, pictureOf } from "./livepage.js";
 import { appendOutput } from "./outputs.js";
-import { STAMP, betweenQuotes, looseNames, readCode, stamped } from "./pagecode.js";
+import { OWN_CSS, STAMP, betweenQuotes, looseNames, readCode, stamped } from "./pagecode.js";
 import { base64, filledIn } from "./pagefiles.js";
 import { gliding } from "./settings.js";
-import { isPage, pagesIn } from "./site.js";
+import { isPage } from "./site.js";
 import { stuckWords, watchPage } from "./stuck.js";
-import { isLive } from "./tree.js";
 import { el, icon } from "./ui.js";
-import { leftOut, sayLink, sayMissing, webLink } from "./webframe.js";
+import { leftOut, sayLink, sayMissing, webLink } from "./pagesays.js";
 import { framePage } from "./webpage.js";
 import * as work from "./work.js";
 
@@ -49,14 +60,18 @@ import * as work from "./work.js";
 const PAUSE = 500;
 const UNFINISHED = 2500;
 const TO_SAY = 900;       // and before what is wrong with a name is said
+const LONGEST = 5000;     // Run waits no longer than this for a page to load, as something on it may never come
 const FEW = 4;            // how many such names are said at once
-const SCREENS = [["fit", null, "As wide as the Canvas"], ["phone", 390, "Phone"], ["tablet", 768, "Tablet"], ["laptop", 1280, "Laptop"]];   // icon, width in pixels, name
+const SCREENS = [["fit", null, ""], ["phone", 390, "Phone"], ["tablet", 768, "Tablet"], ["laptop", 1280, "Laptop"]];   // icon, width in pixels, name
 
-export function siteCanvas(site) {
-  let current = null;      // the page on show: { frame, out, picture, lists, tags }
+const [LEAST, MOST] = [80, 900];   // pixels: how tall a page under its code can be
+
+export function shownPage(site) {
+  let current = null;      // the page on show: { frame, out, picture, lists, tags, tall }
   let coming = null;       // the one that takes its place once it has loaded
   let next = null;         // what the next is to be made of
   let timer = null;        // until it starts
+  let due = null;          // and why it is to start: "again" isn't taken back by a change meanwhile
   let sayTimer = null;
   let wanted = null;       // why the next look at the files is wanted
   let busy = false;
@@ -66,6 +81,7 @@ export function siteCanvas(site) {
   let typing = null;       // words being typed on the page: { string, on }, as write() has it
   let y = 0;               // how far down the page is,
   let yOf = null;          // and which page that is of
+  let below = false;       // it is under its code, and as tall as what is on it
   let shape = null;        // { width, on }: how wide it is, and which @media lines are on
 
   // ---------------------------------------------------------------- its parts
@@ -77,26 +93,31 @@ export function siteCanvas(site) {
     const words = wide ? `${name}, ${wide} pixels wide` : name;
     return el("button", { type: "button", "aria-label": words, "data-tip": words, "aria-pressed": String(wide === screen), onclick: () => showAt(wide) }, icon(sign));
   });
+  function nameFit() {
+    const words = `As wide as the ${below ? "cell" : "Canvas"}`;
+    screens[0].setAttribute("aria-label", words);
+    screens[0].dataset.tip = words;
+  }
+  nameFit();
   const again = el("button", { type: "button", class: "quiet", "aria-label": "Start the page again", "data-tip": "Start the page again", onclick: () => update("again") }, icon("restart"));
-  const tools = el("div", { class: "site-tools" }, site.back, el("div", { class: "segmented", role: "group", "aria-label": "What a press on the page does" }, use, pick),
-    el("div", { class: "segmented", role: "group", "aria-label": "Screen" }, ...screens), again);
+  const tools = el("div", { class: "site-tools" }, site.back || null, el("div", { class: "segmented", role: "group", "aria-label": "What a press on the page does" }, use, pick),
+    el("div", { class: "segmented", role: "group", "aria-label": "Screen" }, ...screens), again, ...(site.tools || []));
 
   const waiting = el("div", { class: "site-note" },
     el("p", {}, "This page came from outside dewcode, so nothing in it runs until you press Run."),
     el("button", { type: "button", class: "run-button", "data-tip": "Run this page", onclick: () => site.run() }, icon("run"), "Run"));
   // For a page with nothing in it, with something to start from.
   const empty = () => el("div", { class: "site-note" },
-    el("p", {}, `There is nothing in this page yet. Write some HTML in ${here().name}, or start from:`),
+    el("p", {}, `There is nothing in this page yet. Write some HTML in ${site.here().name}, or start from:`),
     el("div", { class: "site-starts" }, ...site.starts().map(({ words, run }) => el("button", { type: "button", onclick: run }, words))));
   const stage = el("div", { class: "site-stage" });
   const width = el("p", { class: "site-width" });
   const lacks = el("div", { class: "output" });      // the files it names and couldn't be given
   const loose = el("div", { class: "output" });      // the names in its code that nothing has
   const said = el("div", { class: "site-says", role: "region", "aria-label": "What the page says", tabindex: "0" }, lacks, loose);
-  const root = el("section", { class: "site-canvas", "aria-label": "The page it makes" }, tools, stage, width, said);
+  const root = el("section", { class: "site-canvas", "aria-label": "The page it makes" }, tools, stage, el("div", { class: "site-foot" }, width, ...(site.foot || [])), said);
 
-  const folder = () => work.tree.get(site.page())?.parent ?? null;
-  const here = () => { const { name } = work.tree.get(site.page()); return { name, page: name, folder: folder() }; };
+  const { here } = site;
   const placeOf = (id, from) => { const { name, text } = site.files().find((file) => file.id === id) || { name: "", text: "" }; return { name, line: text.slice(0, from).split("\n").length }; };
   const toCode = (words, id, from) => el("button", { type: "button", class: "link-button", onclick: () => site.show(id, from) }, words);
 
@@ -152,30 +173,32 @@ export function siteCanvas(site) {
 
   async function look(why) {
     const at = site.page();
-    if (!isLive(work.tree.get(at))) return;
+    if (!site.isThere()) return;
     if (site.waits()) { stop(waiting); return; }
     if (why !== "typed") await work.settled();
     const files = site.files();
     const [html] = files;
-    if (!html.text.trim()) {
+    if (site.isEmpty()) {
       // Emptied, perhaps for something else to be pasted in its place.
       clearTimeout(timer);
-      timer = setTimeout(() => stop(empty()), why === "typed" ? PAUSE : 0);
+      timer = setTimeout(() => { stop(site.starts ? empty() : null); site.emptied?.(); }, why === "typed" ? PAUSE : 0);
       return;
     }
     const source = stamped(html.text, html.read.things);
-    const page = await filledIn({ source }, folder(), { blank: true, bytesFor, pack });
+    const page = await filledIn({ ...site.parts?.(), source }, here().folder, { blank: true, bytesFor, pack });
     if (disposed || at !== site.page()) return;
+    if (due === "again") why = due;
     next = { page, picture: pictureOf(at, source, page), lists: listsOf(files), tags: html.read.things.map(({ tag }) => tag).join(), why, first: !current };
     saySoon(why === "typed" ? TO_SAY : 0);
     if (why !== "again" && coming) {
       // It has the files as they were, and hears of a change once it has loaded.
       if (changesBetween(coming.picture, next.picture)) return;
-    } else if (why !== "again" && current && goOn()) { clearTimeout(timer); return; }
+    } else if (why !== "again" && current && goOn()) { clearTimeout(timer); due = null; return; }
     clearTimeout(timer);
     // Taking a link out of the words is a change to what is on the page: it
     // starts again once the typing there is done.
     if (typing && why !== "again") return;
+    due = why;
     timer = setTimeout(begin, why !== "typed" ? 0 : files.every(({ read }) => read.whole) ? PAUSE : UNFINISHED);
   }
 
@@ -190,13 +213,15 @@ export function siteCanvas(site) {
   }
 
   function begin() {
+    due = null;
+    const asked = next.why === "again" || !!coming?.asked;
     coming?.frame.remove();
     const { page, picture, lists, tags, why, first } = next;
-    const { id, name } = work.tree.get(site.page());
-    if (yOf !== id) [yOf, y] = [id, 0];
-    const frame = el("iframe", { class: "web-frame coming", sandbox: "allow-scripts allow-modals", title: `${name}, the page` });
-    frame.srcdoc = framePage(page, "", { name, first: beside({ stamp: STAMP, ...forPage(lists), pointing, chosen: site.chosen(), y, quiet: why === "typed" || (why === "other" && !first) }) });
-    const mine = { frame, out: el("div", { class: "output" }), page, picture, lists, tags };
+    if (yOf !== site.page()) [yOf, y] = [site.page(), 0];
+    const frame = el("iframe", { class: "web-frame coming", sandbox: "allow-scripts allow-modals", title: site.title() });
+    const quiet = why === "typed" || (why === "other" && (!first || !!site.quietly));
+    frame.srcdoc = framePage(page, "", { name: here().page || "", ...(site.parts && { style: ` ${STAMP}="${OWN_CSS}"` }), first: beside({ stamp: STAMP, ...forPage(lists), pointing, chosen: site.chosen(), y, quiet }) });
+    const mine = { frame, out: el("div", { class: "output" }), page, picture, lists, tags, tall: 0, asked };
     coming = mine;
     if (![...stage.children].some((shown) => shown.localName === "iframe")) stage.replaceChildren();
     stage.append(frame);
@@ -206,12 +231,17 @@ export function siteCanvas(site) {
         if (coming !== mine && current !== mine) return;
         stop(null);
         const out = el("div", { class: "output" });
-        appendOutput(out, stuckWords(alone, true));
+        appendOutput(out, stuckWords(alone));
         said.append(out);
       },
       redraw() { if (coming === mine || (current === mine && !coming)) { stop(null); update("other"); } },
     });
   }
+
+  // For Run: from the beginning, and done once the page is there, or was stopped.
+  let ran = [];
+  const run = () => new Promise((done) => { ran.push(done); setTimeout(done, LONGEST); update("again"); });
+  const nowRan = () => { for (const done of ran.splice(0)) done(); };
 
   function arrived(chosen) {
     const hadKeyboard = current && document.activeElement === current.frame;
@@ -225,9 +255,10 @@ export function siteCanvas(site) {
     for (const shown of [...stage.children]) if (shown !== current.frame) shown.remove();
     for (const old of [...said.children]) if (old !== lacks && old !== loose) old.remove();
     said.append(current.out);
-    sayWidth();
+    fit();
     if (chosen) site.heard.still(whereabouts(chosen)); else site.heard.gone();
     if (next && next.picture !== current.picture) update("typed");
+    if (current.asked) nowRan();
   }
 
   // Takes the page away, with note in its place.
@@ -235,11 +266,13 @@ export function siteCanvas(site) {
     clearTimeout(timer);
     clearTimeout(sayTimer);
     for (const one of [current, coming]) { one?.frame.remove(); one?.out.remove(); }
-    current = coming = next = typing = null;
+    current = coming = next = typing = due = null;
     stage.replaceChildren(...[note].filter(Boolean));
     for (const box of [...said.children]) if (box !== lacks && box !== loose) box.remove();
     for (const box of [lacks, loose, width]) box.replaceChildren();
+    stage.style.height = "";
     site.heard.gone();
+    nowRan();
   }
 
   const send = (message) => current?.frame.contentWindow?.postMessage({ dewcode: 1, ...message }, "*");
@@ -255,7 +288,10 @@ export function siteCanvas(site) {
     else if (data.kind === "error") sayError(out, String(data.text));
     else if (data.kind === "missing") sayMissing(out, data.path, from.page, here());
     else if (data.kind === "box") out.append(el("p", { class: "note" }, `The page opens a box as it starts, with ${data.name}(). It waits while you type. `, el("button", { type: "button", class: "link-button", onclick: () => update("again") }, "Start the page again")));
+    else if (data.kind === "size") { from.tall = Number(data.h) || 0; if (below) fit(); }
     else if (data.kind === "ready" && from === coming) arrived(data.chosen);
+    // It was put somewhere else, and the browser has begun it again as it was once.
+    else if (data.kind === "ready") update("again");
     if (from !== current) return;
     if (data.kind === "link" && typeof data.to === "string") follow(data.to);
     else if (data.kind === "scroll") y = Number(data.y) || 0;
@@ -289,8 +325,7 @@ export function siteCanvas(site) {
   function sayError(out, text) {
     if (text.includes("dewcode is holding this page's box back")) return;
     const [, name, line] = /\((.+), line (\d+)\)$/.exec(text) || [];
-    const item = name && work.tree.resolve(pathIn(name) ?? "", folder());
-    const file = item && site.files().find(({ id }) => id === item.id);
+    const file = name && site.files().find(({ id }) => id === site.idOf(name));
     const from = file ? file.text.split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0) : 0;
     say(out, { type: "error", text }, { under: () => (file ? [toCode(`Go to line ${line}`, file.id, from)] : []) });
   }
@@ -299,7 +334,7 @@ export function siteCanvas(site) {
     clearTimeout(sayTimer);
     sayTimer = setTimeout(async () => {
       if (!next || disposed) return;
-      lacks.replaceChildren(...leftOut(next.page, here()).map((box, i) => { if (next.page.missing[i]) box.append(...makeIt(next.page.missing[i])); return box; }), ...site.unused().map(sayUnused));
+      lacks.replaceChildren(...leftOut(next.page, here()).map((box, i) => { if (next.page.missing[i]) box.append(...makeIt(next.page.missing[i])); return box; }), ...(site.unused?.() ?? []).map(sayUnused));
       loose.replaceChildren(...(await lost()).map(sayLoose));
     }, wait);
   }
@@ -307,7 +342,7 @@ export function siteCanvas(site) {
   function makeIt({ path, folder: from }) {
     const cut = path.lastIndexOf("/") + 1;
     const [into, name] = [work.tree.folderAt(path.slice(0, cut), from), path.slice(cut)];
-    if (into === undefined || !/.\.(css|js|html?)$/i.test(name) || work.tree.nameProblem(name, "file", into)) return [];
+    if (!site.make || into === undefined || !/.\.(css|js|html?)$/i.test(name) || work.tree.nameProblem(name, "file", into)) return [];
     return [el("button", { type: "button", class: "small", onclick: () => site.make(into, name) }, `Make ${name}`)];
   }
   function sayUnused({ id, name }) {
@@ -319,7 +354,7 @@ export function siteCanvas(site) {
   async function lost() {
     const files = site.files();
     const found = looseNames([files[0].read], files);
-    const others = found.length ? pagesIn(work.tree, folder()).filter((page) => page.id !== site.page()) : [];
+    const others = (found.length && site.others?.()) || [];
     if (!others.length) return found.slice(0, FEW);
     const bytes = await bytesFor(others.map((page) => page.id));
     const reads = [...bytes.values()].map((one) => readCode("html", new TextDecoder().decode(one)));
@@ -332,10 +367,11 @@ export function siteCanvas(site) {
   }
 
   function follow(to) {
+    if (site.follow) { site.follow(current.out, to); return; }
     const path = pathIn(to);
     if (path === null) { sayLink(current.out, webLink(to), ", outside My work. It can't be shown here."); return; }
     // A folder's address is its index.html, as on a website.
-    const there = work.tree.resolve(path, folder());
+    const there = work.tree.resolve(path, here().folder);
     const item = there?.kind === "folder" ? work.tree.resolve("index.html", there.id) : there;
     if (item?.kind === "file" && isPage(item.name)) { if (item.id !== site.page()) site.goTo(item.id); }
     else if (item?.kind === "file") sayLink(current.out, el("a", { href: `#/f/${item.id}` }, path), ", which isn't a web page.");
@@ -345,10 +381,13 @@ export function siteCanvas(site) {
   // ---------------------------------------------------------------- how wide it is
 
   function fit() {
-    const [w, h] = [stage.clientWidth, stage.clientHeight];
+    const w = stage.clientWidth;
     if (!w) return;
     const wide = screen ?? w;
     const scale = Math.min(1, w / wide);
+    const { tall } = current || coming || {};
+    if (below && tall) stage.style.height = `${Math.round(Math.min(Math.max(tall, LEAST), MOST) * scale) + stage.offsetHeight - stage.clientHeight}px`;
+    const h = stage.clientHeight;
     for (const one of [current, coming]) {
       if (one) Object.assign(one.frame.style, { width: `${wide}px`, height: `${h / scale}px`, left: `${Math.max(0, (w - wide) / 2)}px`, transform: scale < 1 ? `scale(${scale})` : "" });
     }
@@ -374,6 +413,8 @@ export function siteCanvas(site) {
     const widths = [...new Set(current.lists.media.flatMap((one) => one.widths))].sort((a, b) => a - b);
     const numbers = widths.flatMap((wide, i) => [i ? (i < widths.length - 1 ? ", " : " and ") : "",
       el("button", { type: "button", class: "link-button", "aria-label": `${wide} pixels`, "data-tip": `See the page ${wide} pixels wide`, "aria-pressed": String(wide === screen), "data-wide": wide, onclick: () => showAt(wide) }, String(wide))]);
+    // Under its code a page is as wide as the code, and there is nothing to say of that.
+    if (below && screen === null && !widths.length) { width.replaceChildren(); return; }
     const held = width.contains(document.activeElement) ? document.activeElement.dataset.wide : null;
     width.replaceChildren(`${shape.width} pixels wide${scale < 0.995 ? `, shown at ${Math.round(scale * 100)}%` : ""}.`, ...lines.flat(), ...(widths.length ? [" The CSS changes at ", ...numbers, "."] : []));
     if (held) width.querySelector(`[data-wide="${held}"]`)?.focus();
@@ -421,7 +462,20 @@ export function siteCanvas(site) {
   }
 
   return {
-    root, update, wordsOf, write, point, bytesFor,
+    root, update, run, wordsOf, write, point, bytesFor,
+    // Takes the page away: there is none to show now.
+    stop: () => { wanted = null; stop(null); },
+    get runs() { return !!(current || coming); },
+    place(under) {
+      below = under;
+      root.classList.toggle("under", under);
+      again.hidden = under;   // its cell has Run
+      nameFit();
+      if (!under) stage.style.height = "";
+      if (under) said.removeAttribute("tabindex"); else said.tabIndex = 0;   // only there does it scroll
+      fit();
+      sayWidth();
+    },
     get pointing() { return pointing; },
     choose: (n) => send({ kind: "choose", n, see: true, gliding: gliding() }),
     glow: (what) => send({ kind: "glow", ...what }),

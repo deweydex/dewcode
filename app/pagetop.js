@@ -165,6 +165,8 @@ export function pageBar({ label, title, area, panel, column }) {
       barPlace("panel").replaceChildren(...Object.values(panel.buttons));
       Object.assign(column, { onHeading, onDownload });
       arrange(shapeNow());
+      panel.onTurn = () => { if (shape) column.makeRoom(panel.shows("canvas")); };
+      panel.onTurn();
     },
     // Another page is to be on show. Find stays in the bar for it, still with
     // the keyboard if it had it.

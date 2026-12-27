@@ -5,7 +5,6 @@ import { startJavaScript } from "./javascript.js";
 import { insertAtCursor } from "./editor.js";
 import { KIND_FOR } from "./reference.js";
 import { headingsOf } from "./headings.js";
-import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
 import { KINDS, isBlank, isFresh, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
@@ -13,13 +12,12 @@ import { cellView } from "./cellview.js";
 import { bytesOf } from "./tree.js";
 import * as work from "./work.js";
 import { codeRunner } from "./runner.js";
-import { webFrame } from "./webframe.js";
 import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
 import { dragCell } from "./dragcell.js";
 import { gliding, loadSettings, onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
-import { copyText, el, icon, menu, toast, onceReleased } from "./ui.js";
+import { copyText, el, icon, menu, moveInto, toast, onceReleased } from "./ui.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { offerOnce } from "./folderwindow.js";
 import { saver } from "./saver.js";
@@ -134,10 +132,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     onStop: () => { stopAll = true; javaScript.stop(); }, onBusy,
     uncover: (cell) => { if (cell.hideCode) setHidden(cell, "hideCode", false); },
     panel: () => panel, insertExample,
-    goTo: (cell) => {
-      views.get(cell.id)?.root.scrollIntoView({ block: "center" });
-      focusCell(cell);
-    },
+    goTo: (cell) => goToCell(cell),
   });
   const { engine } = runner;
   work.usePython(engine, own ? { notebook: nb } : {});
@@ -145,7 +140,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   engine.start();
 
   // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { canvas: { root: runner.canvas.root }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, cells: () => nb.cells });
+  const panel = sidePanel({ own: { canvas: { root: runner.canvas.root, stays: true }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, cells: () => nb.cells });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   putOnShow(main, workbench);
   const javaScript = startJavaScript();
@@ -252,15 +247,13 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // ------------------------------------------------------------ cells
 
-  // A Web cell's page, with the files it uses in it. What a cell above has
-  // just written is in My work first, so its picture is there to show.
-  async function renderWeb(cell, view) {
-    await work.settled();
-    const page = await filledIn(cell, folderHere(), { blank: true });
-    if (disposed || views.get(cell.id) !== view) return;
-    view.page ||= webFrame(view.output, { here, onLink: (to) => linkInCell(view.output, to, folderHere()) });
-    view.page.show(page, "Web cell page");
-  }
+  // A file that a Web cell's page uses may be different now: a picture that a
+  // cell above has just made, or one that was missing.
+  let looking = null;
+  const offFiles = work.onChange(() => {
+    clearTimeout(looking);
+    looking = setTimeout(() => { for (const view of views.values()) view.page?.look(); }, 300);
+  });
 
   function cellNumber(cell) { return nb.cells.indexOf(cell) + 1; }
 
@@ -284,6 +277,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       written: () => headings.look(),
       hide: (key, hidden) => setHidden(cell, key, hidden),
       toCanvas: () => runner.showOnCanvas(cell),
+      place: (on) => placeOn(cell, on),
+      web: { here, follow: (under, to) => linkInCell(under, to, folderHere()), toCell: () => goToCell(cell), turned: () => runner.renderOutputs(cell) },
       drag: (e) => startDrag(cell, e),
       move: (by) => { moveCellTo(cell, nb.cells.indexOf(cell) + by); view.grip.focus(); },
       menu: (name, button) => MENUS[name](cell, button),
@@ -303,7 +298,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   function edited(cell) {
     if (startersHere.isConnected !== untouched()) layout();
     runner.closeSteps(cell);   // they are of the code as it was
-    if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
+    if (cell.kind === "web") views.get(cell.id)?.showState();
+    else if (cell.count && !cell.stale) { cell.stale = true; views.get(cell.id)?.showState(); }
     if (cell.kind === "text") headings.look();
     scheduleSave();
   }
@@ -316,6 +312,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     current = cell;
     const now = views.get(cell.id)?.root;
     now?.classList.add("current");
+    runner.follow(cell);
     if (last?.kind !== "text" || !before) return;
     // Its words are read again. That can change its height, and this cell stays
     // where it is on the screen.
@@ -328,6 +325,10 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   }
 
   const focusCell = (cell) => views.get(cell.id)?.focus();
+  function goToCell(cell) {
+    views.get(cell.id)?.root.scrollIntoView({ block: "center" });
+    focusCell(cell);
+  }
 
   function focusNext(cell) {
     const i = nb.cells.indexOf(cell);
@@ -370,13 +371,12 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   function layout() {
     const parts = [title.block];
     if (above) parts.push(above);
-    // What is already in its place isn't touched: a web page that is taken out
-    // and put back starts again, and the window can lose its place. A cell
-    // that moves loses the keyboard, so it is given back.
+    // What is already in its place isn't touched, or the window can lose its
+    // place. A cell that moves can lose the keyboard, so it is given back.
     const held = cellsRoot.contains(document.activeElement) ? document.activeElement : null;
     const draw = () => {
       for (const child of [...cellsRoot.children]) if (!parts.includes(child)) child.remove();
-      parts.forEach((part, i) => { if (cellsRoot.children[i] !== part) cellsRoot.insertBefore(part, cellsRoot.children[i] || null); });
+      parts.forEach((part, i) => { if (cellsRoot.children[i] !== part) moveInto(cellsRoot, part, cellsRoot.children[i] || null); });
       if (held?.isConnected && held !== document.activeElement) held.focus({ preventScroll: true });
     };
     if (!nb.cells.length) {
@@ -403,7 +403,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   window.addEventListener("afterprint", runner.fromPaper);
 
   function addCell(kind, index, source = "", extra = {}) {
-    const cell = newCell(kind, source, kind === "web" ? { css: "", js: "", ...extra } : extra);
+    const cell = newCell(kind, source, kind === "web" ? { css: "", js: "", live: true, ...extra } : extra);
     nb.cells.splice(index, 0, cell);
     layout();
     scheduleSave();
@@ -462,7 +462,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     const { kind: before, source, hideCode, hideOutput, onCanvas } = cell;
     const was = resultOf(cell);
     const changes = { kind, ...notRun() };
-    if (kind === "web") changes.css = cell.css ?? "";
+    if (kind === "web") Object.assign(changes, { css: cell.css ?? "", live: isBlank(cell) || undefined });
     if (!KINDS[kind].runs) changes.hideCode = changes.hideOutput = false;
     if (!KINDS[kind].canvas) changes.onCanvas = false;
     change(cell, changes);
@@ -496,7 +496,15 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     if (cell.hideOutput) setHidden(cell, "hideOutput", false);
     runner.setOnCanvas(cell, on);
     scheduleSave();
-    if (!cell.outputs?.length) toast(on ? "What this cell shows will be on the Canvas." : "What this cell shows will be under it.");
+    if (!cell.outputs?.length && !views.get(cell.id)?.page?.isOn()) toast(on ? "What this cell shows will be on the Canvas." : "What this cell shows will be under it.");
+  }
+
+  // By the button under the cell or its page, which goes, so the keyboard is
+  // given another.
+  function placeOn(cell, on) {
+    setOnCanvas(cell, on);
+    const view = views.get(cell.id);
+    if (view?.page) view.page.takeFocus(); else view?.runButton.focus();
   }
 
   function clearAllOutputs() {
@@ -563,7 +571,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       "download-page": { run: () => downloadPage(cell, folderHere(), nb.name, cellNumber(cell)), when: web },
       "copy-code": { run: () => copyCode(cell) },
       "add-below": { run: () => setTimeout(() => menu(more(), Object.entries(KINDS).map(([kind, { label }]) => [label, () => focusCell(addCell(kind, i() + 1))])), 0) },
-      "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "" } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
+      "duplicate-cell": { run: () => focusCell(addCell(cell.kind, i() + 1, cell.source, cell.kind === "web" ? { css: cell.css, js: cell.js || "", live: cell.live } : cell.attachments ? { attachments: structuredClone(cell.attachments) } : {})) },
       "move-up": { run: () => moveCell(cell, -1), disabled: () => i() === 0 },
       "move-down": { run: () => moveCell(cell, 1), disabled: () => i() === nb.cells.length - 1 },
       "delete-cell": { run: () => removeCell(cell) },
@@ -592,7 +600,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     if (cell.kind === "text") { views.get(cell.id).write(); return true; }
     if (runner.stillRunning()) return false;
     const { ok } = await runner.carryOut(cell, async (handlers) => {
-      if (cell.kind === "web") { await renderWeb(cell, views.get(cell.id)); return { ok: true, ms: 0 }; }
+      if (cell.kind === "web") return runner.runPage(cell);
       if (cell.kind === "javascript") return javaScript.run(cell.source, handlers.onOutput);
       return engine.run({ kind: cell.kind, code: cell.source, number: cellNumber(cell), own: ownIpynb(), keep: loadSettings().stepThrough }, handlers);
     });
@@ -780,6 +788,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       window.removeEventListener("pagehide", keepTyped);
       headings.dispose();
       offWork();
+      offFiles();
+      clearTimeout(looking);
       offFolder();
       work.leavePython(engine);
       unprovide();

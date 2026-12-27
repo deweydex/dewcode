@@ -209,6 +209,8 @@ button, .button { white-space: nowrap; }
   .stage .workbench { margin-top: calc(-1 * var(--bar)); }
   .stage .notebook { padding-top: 1.3rem; }
   .stage .nb-where { max-width: 60%; }
+  /* With the column folded, the corner is over the page's own left edge. */
+  body.column-folded .stage .notebook { padding-top: calc(var(--bar) + 0.3rem); }
 }
 /* The corner: the mark, and the column's button at the column's own edge, the
  * same size and in the same place whether the column is open or folded. On a
@@ -376,11 +378,16 @@ button, .button { white-space: nowrap; }
 
 /* The notebook's name, as the page's title, with where it is kept under it. */
 .nb-head { margin: 0 0 0.4rem var(--gutter); }
-.nb-line { display: flex; align-items: center; gap: 1.25rem; }
-.nb-line h1 { flex: 1; min-width: 0; font-size: inherit; margin: 0; }
+.nb-head { container-type: inline-size; }
+.nb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+/* The buttons go under a name that would be broken inside a word beside them. */
+.nb-line h1 { flex: 1 1 12rem; min-width: 0; font-size: inherit; margin: 0; }
 .nb-tools { flex: none; min-width: 0; display: flex; align-items: center; gap: 0.25rem; }
 /* In this order: what Python says, Find, Run all, ⋯. */
 .nb-tools > .bar-tools { display: contents; }
+/* How Python is comes and goes, and the name would be written afresh around it
+   each time. The dot on Python's own button says the same. */
+@container (max-width: 44rem) { .nb-tools .python-says { position: absolute; width: 1px; height: 1px; margin: 0; clip: rect(0 0 0 0); } }
 .nb-tools .bar-tools > * { order: 1; }
 .view-switch { flex: none; }
 .view-switch button { padding: 0.3em 0.85em; }
@@ -542,8 +549,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   background: none; border: 1px dashed var(--rule-strong); border-radius: var(--radius); padding: 0.35rem 0.7rem; margin: 0.2rem 0;
 }
 .hidden-stub:hover { color: var(--ink); border-color: var(--accent); }
-/* One line, too, where what the cell shows is on the canvas. */
-.canvas-stub:not([hidden]) { display: flex; align-items: center; gap: 0.45em; }
+/* Where what the cell shows is on the canvas, a line says so. */
+.canvas-line:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.9rem; margin: 0.2rem 0; font-size: 0.85rem; }
+.canvas-stub { gap: 0.45em; border: 0; background: none; padding: 0.3rem 0; font-size: inherit; color: var(--pencil); }
+.canvas-stub:hover { background: none; color: var(--accent); }
 
 /* Under each cell that runs: Run, with ▾ for the cells above and below,
    then what it says about the cell, and Clear at the far end. */
@@ -585,7 +594,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-step { border: 0; padding: 0.25em 0.5em; font-size: 0.78rem; color: var(--accent); }
 .cell-step:hover { background: var(--paper-sunk); }
 /* On paper the cell is as if it were closed. */
-@media screen { .cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-stub) { display: none; } }
+@media screen { .cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-line) { display: none; } }
 .stepping { margin: 0.35rem 0 0.1rem; padding: 0.35rem 0 0.2rem; background: var(--paper); }
 /* Under code longer than the window it stays at the window's foot. */
 .stepping.over-code { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--rule); }
@@ -716,18 +725,25 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .web-tabs [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--kind); }
 .web-lines { font-family: var(--font-code); font-size: 0.7rem; font-weight: 400; color: var(--pencil); background: var(--paper-sunk); border-radius: 999px; padding: 0 0.45em; }
 .web-lines:empty { display: none; }
+.web-lines.mine { background: var(--gathered); color: var(--ink); }
+.web-tabs [data-tab="thing"][role="tab"] { font-family: var(--font-code); color: var(--mark-ink); }
+.web-tabs [data-tab="thing"][aria-selected="true"] { border-bottom-color: var(--mark); }
 .web-pane { display: none; }
 .web-pane.active { display: block; }
 .web-pane-label { display: none; font-size: 0.7rem; color: var(--pencil); padding: 0 0.2rem 0.1rem; }
+.web-pane > h2 { display: none; }
+.web-editors .site-about:not(:empty) { padding: 0.2rem 0 0.5rem; }
 /* Side by side: the tabs go and each part is named over its own box. Three
  * across when the cell is wide; on a laptop, HTML on the left with CSS and
  * JavaScript one above the other on the right, rather than three narrow
  * boxes; in a narrow cell, all three one above another. */
 .web-editors { container-type: inline-size; }
 :root[data-web-view="split"] .web-bar { display: none; }
+:root[data-web-view="split"] .web-editors .site-about { padding-right: 8rem; }   /* the cell's corner is there */
 :root[data-web-view="split"] .web-panes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.25rem 0.5rem; }
 :root[data-web-view="split"] .web-pane { display: block; }
 :root[data-web-view="split"] .web-pane-label { display: flex; align-items: flex-end; min-height: 1.75rem; font-size: 0.75rem; padding: 0 0.2rem 0.2rem; }
+:root[data-web-view="split"] .web-panes.together .web-pane-label { display: none; }   /* its heading says it */
 @container (max-width: 64rem) {
   :root[data-web-view="split"] .web-panes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root[data-web-view="split"] .web-pane:first-child { grid-row: span 2; }
@@ -738,8 +754,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   :root[data-web-view="split"] .web-pane:first-child { grid-row: auto; }
   :root[data-web-view="split"] .web-pane + .web-pane .web-pane-label { min-height: 1.4rem; }
 }
-.web-frame ~ .stream, .web-frame ~ .error, .web-frame ~ .note { margin-top: 0.4rem; }
-.web-frame { width: 100%; min-height: 8rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
+.web-frame { width: 100%; border: 0; background: #fff; }
 
 /* Output */
 .output { padding: 0.45rem 0.1rem 0.2rem; font-size: 0.92rem; overflow-x: auto; }
@@ -1057,7 +1072,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .stepping, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .picture-show, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .stepping, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .canvas-line, .site-canvas.under > :not(.site-stage, .site-says), .site-canvas:not(:has(iframe)), .picture-show, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }
@@ -1119,7 +1134,7 @@ main:focus { outline: none; }
   --panel-width: var(--canvas-width, clamp(20rem, 100vw - var(--left) - 60 * var(--mono-advance) * var(--code-size) - var(--numbers) - var(--gutter) - 3rem, 40vw));
 }
 .panel-part:has(.canvas-pane) { flex: 1; min-height: 0; padding: 0; }
-.panel:has(.canvas-pane) { overflow: hidden; }
+.panel:has(> .panel-part:not([hidden]) > .canvas-pane) { overflow: hidden; }
 .canvas-pane { display: flex; flex-direction: column; height: 100%; }
 .canvas-around { position: relative; flex: 1; min-height: 0; }
 .canvas-around:focus-visible { outline-offset: -3px; }
@@ -1155,6 +1170,7 @@ main:focus { outline: none; }
 .canvas-output .picture + *, .canvas-output * + .picture { margin-top: 0.6rem; }
 .canvas-output .picture-show, .canvas-pane.drawn .canvas-output .of-drawing { display: none; }
 .canvas-pane:not(.drawn) :is(.canvas-button, .canvas-says, .canvas-tools) { display: none; }
+.canvas-pane > .site-canvas.behind { display: none; }
 .canvas-empty { padding: 0.9rem 1rem; max-width: 30rem; }
 .canvas-empty p { margin: 0 0 0.8rem; }
 .canvas-empty .ref-code { border-radius: var(--radius); }
@@ -1178,9 +1194,9 @@ main:focus { outline: none; }
 .site-files { padding-top: 0.6rem; }
 .site-file[hidden], .site-file > [hidden] { display: none; }
 .site-file > h2 { display: none; }
-.together .site-file { margin-bottom: 1.3rem; }
-.together .site-file > h2 { display: block; margin: 0 0 0.35rem; font-family: var(--font-code); font-size: 0.85rem; }
-.site-file > h2 span { font-family: var(--font-body); font-weight: 400; color: var(--pencil); }
+.together > :is(.site-file, .web-pane) { margin-bottom: 1.3rem; }
+.together > :is(.site-file, .web-pane) > h2 { display: block; margin: 0 0 0.35rem; font-family: var(--font-code); font-size: 0.85rem; }
+:is(.site-file, .web-pane) > h2 span { font-family: var(--font-body); font-weight: 400; color: var(--pencil); }
 .file-none { margin: 0; font-size: 0.9rem; color: var(--pencil); }
 .together .cell-editor .cm-editor { min-height: 0; }
 /* What was pressed on the page: where it is there, and what can be done with it. */
@@ -1194,7 +1210,8 @@ main:focus { outline: none; }
 /* A line that what was pressed comes from, and one that is for another width. */
 :root { --gathered: color-mix(in srgb, var(--mark) 11%, var(--paper)); }
 .cm-line.gathered { background: var(--gathered); }
-.cm-line.gathered.off { opacity: 0.6; }
+/* A rule for another width than the page's has its lines hatched. */
+.cm-line.gathered.off { background: repeating-linear-gradient(-45deg, var(--gathered) 0 0.5em, transparent 0.5em 1em); }
 .fold { display: block; width: 100%; border: 0; border-radius: 0; background: none; padding: 0.15rem 0.6rem; font-family: var(--font-body); font-size: 0.85rem; text-align: left; color: var(--pencil); }
 .fold:hover { background: none; color: var(--accent); text-decoration: underline; }
 /* A number or a colour with a slider (app/knobs.js), and the slider. */
@@ -1235,16 +1252,27 @@ main:focus { outline: none; }
 .site-tools .segmented .icon { width: 1.3rem; height: 1.3rem; }
 .site-tools > button:last-child { margin-left: auto; }
 .site-stage { position: relative; flex: 1; min-height: 6rem; overflow: hidden; border-block: 1px solid var(--rule); background: var(--paper-sunk); }
-.site-stage .web-frame { position: absolute; top: 0; left: 0; min-height: 0; border: 0; border-radius: 0; transform-origin: 0 0; }
+.site-stage .web-frame { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
 .site-stage .web-frame.coming { visibility: hidden; }
 .site-note { margin: 0; padding: 1rem; }
 .site-note p { margin: 0 0 0.7rem; }
 .site-starts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.site-foot { flex: none; display: flex; align-items: baseline; justify-content: space-between; }
 .site-width { margin: 0; padding: 0.35rem 0.8rem; color: var(--pencil); }
+.site-foot > .link-button { flex: none; margin-right: 0.8rem; }
 .site-says { flex: none; max-height: 38%; overflow-y: auto; }
 .site-says:focus-visible { outline-offset: -3px; }
 .site-says .output { padding: 0.35rem 0.8rem 0.6rem; border-top: 1px solid var(--rule); overflow: visible; }
 .site-says .loose { margin: 0.2rem 0; color: var(--ink); }
+/* A Web cell's page under its code is as tall as what is on it. */
+.site-canvas.under { height: auto; }
+.under .site-tools { padding: 0 0 0.45rem; }
+.under .site-stage { flex: none; border: 1px solid var(--rule); border-radius: var(--radius); background: none; }
+.under .site-stage:empty { display: none; }
+.under .site-width { padding: 0.35rem 0.1rem 0; font-size: 0.85rem; }
+.under .site-width:empty { display: none; }
+.under .site-says { max-height: none; overflow: visible; }
+.under .site-says .output { padding: 0.45rem 0.1rem 0.2rem; border-top: 0; }
 
 /* ---------- The panel's edge, for changing its width ---------- */
 
