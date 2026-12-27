@@ -43,6 +43,7 @@ export async function pageZip(cell, folder, title, name = null, more = []) {
   const { found, names } = await filesOnPage(work.tree, work.bytesFor, cell, folder);
   // A page that another links back to is in there already.
   const itself = name && work.tree.resolve(name, folder);
+  // Each once: a page changed a moment ago can use one of the others by now.
   const ids = [...new Set([...found.map((f) => f.item.id).filter((id) => id !== itself?.id), ...more])];
   const { top } = laidOut(ids, folder);
   const here = folder === top ? "" : `${work.tree.relativePath(folder, top)}/`;

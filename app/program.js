@@ -38,7 +38,7 @@ export function programView({ id, name, text, save, move, goToLine, editor, pane
   const showState = (running) => { state.show(running); stepButton.hidden = !runner.canStep(file); };
   const foot = el("div", { class: "cell-foot" },
     el("button", { type: "button", class: "run-button", "data-tip": "Run the file from the top", "data-key": "Shift+Enter", onclick: () => run() }, icon("run"), "Run"),
-    state.words, stepButton,
+    stepButton, state.words,
     el("span", { class: "run-hint", "aria-hidden": "true" }, el("kbd", {}, "Shift+Enter"), " runs the whole file"),
     state.clearButton);
   cell.append(el("div", { class: "cell-body" }, host, foot, output));

@@ -43,6 +43,7 @@
 
 import { pathIn } from "./addresses.js";
 import { beside } from "./inpage.js";
+import { hintForJavaScript } from "./jserrors.js";
 import { changesBetween, pictureOf } from "./livepage.js";
 import { appendOutput } from "./outputs.js";
 import { OWN_CSS, STAMP, betweenQuotes, looseNames, readCode, stamped } from "./pagecode.js";
@@ -327,7 +328,7 @@ export function shownPage(site) {
     const [, name, line] = /\((.+), line (\d+)\)$/.exec(text) || [];
     const file = name && site.files().find(({ id }) => id === site.idOf(name));
     const from = file ? file.text.split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0) : 0;
-    say(out, { type: "error", text }, { under: () => (file ? [toCode(`Go to line ${line}`, file.id, from)] : []) });
+    say(out, { type: "error", text, hint: hintForJavaScript(text, true) }, { under: () => (file ? [toCode(`Go to line ${line}`, file.id, from)] : []) });
   }
 
   function saySoon(wait) {

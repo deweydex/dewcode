@@ -16,6 +16,7 @@ but the line are left out where there is nothing to say:
     into    what is called, on the step that goes into a function,
     code    whose code that is: a number in the list of codes, 0 for the cell's own, and
     from    the line that called it, which waits until it is done
+    def     the line it is defined at
     kept    the names it had already, for a function that goes on after a yield
     names   [[which table, name, its value in a line, or null for one that is gone], …].
             Table 0 is the cell's, and each function gone into has the next
@@ -30,7 +31,8 @@ but the line are left out where there is nothing to say:
             run of too many, "clock" for code that times itself
 
 A generator's code, a lambda's and the body of a class are part of the line that
-runs them. This module does not import Pyodide, so tests/test_steps.py checks it
+runs them. With each code goes where its functions and its loops end, by the line
+each begins at. This module does not import Pyodide, so tests/test_steps.py checks it
 in ordinary Python.
 """
 
@@ -76,6 +78,8 @@ class _Text:
         self.first = {}    # a line inside a statement -> the one it begins at
         self.last = {}     # the line a statement begins at -> where it ends, or its heading does
         self.tests = {}    # the line of an if or a while -> the lines to do where its test is true
+        self.functions = {}    # the line a function or a loop begins at -> the last of its lines
+        self.loops = {}
         for node in ast.walk(tree):
             if not isinstance(node, (ast.stmt, ast.ExceptHandler, ast.match_case)):
                 continue
@@ -84,6 +88,10 @@ class _Text:
             ends = max(begins, body[0].lineno - 1) if body else node.end_lineno
             if ends > begins:
                 self.last[begins] = max(ends, self.last.get(begins, 0))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.functions[begins] = node.end_lineno
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+                self.loops[begins] = body[-1].end_lineno
             if isinstance(node, (ast.If, ast.While)) and body[0].lineno > node.test.end_lineno:
                 self.tests[begins] = range(body[0].lineno, body[-1].end_lineno + 1)
             for line in range(begins, ends + 1):
@@ -222,7 +230,8 @@ class Recording:
         return self.tables[-1]
 
     def _into(self, table, waits) -> dict:
-        return {"into": _called(table.frame.f_code), "code": self._which(table.text), "from": waits}
+        first = table.frame.f_code.co_firstlineno
+        return {"into": _called(table.frame.f_code), "code": self._which(table.text), "from": waits, "def": table.text.first.get(first, first)}
 
     def _goes_into(self, frame, line, waits=None, **more) -> None:
         code = frame.f_code
@@ -355,7 +364,7 @@ class Recording:
 
     def as_json(self) -> str:
         return json.dumps({
-            "codes": [{"title": text.title, "source": text.source, "last": text.last} for text in self.codes],
+            "codes": [{"title": text.title, "source": text.source, "last": text.last, "functions": text.functions, "loops": text.loops} for text in self.codes],
             "before": self.before, "steps": self.steps,
         }, separators=(",", ":"))
 

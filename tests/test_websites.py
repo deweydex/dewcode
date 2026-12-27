@@ -100,6 +100,7 @@ def test_a_change_to_the_script_starts_the_page_again_and_a_slip_says_where_it_i
     error = site.locator(".site-says .error")
     expect(error).to_contain_text("wavs is not defined")
     expect(error).to_contain_text("script.js, line 9")
+    expect(error).to_contain_text("JavaScript doesn't know the name wavs.")
     tab(site, "index.html").click()
     error.get_by_role("button", name="Go to line 9").click()
     expect(words(site, "script.js")).to_be_focused()

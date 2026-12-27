@@ -33,6 +33,9 @@ export function missingOnPage({ path, folder, from = null, part = null, line = n
     box.append(asked(", a name its JavaScript put together as it ran. A page here is given only the files named in full in its code: write the whole name in quotes somewhere in the JavaScript, in a list for example, and run it again."));
   } else if (item) box.append(asked(`, which is a ${item.kind}. A page can use files.`));
   else box.append(whereItIs(path, { ...here, folder, name: who || here.page || "The page" }, { from: who || here.name, counts: "a website" }) || el("p", {}, path));
+  // Lessons elsewhere link the page to its two other files. In a Web cell they are the tabs beside it.
+  const tab = !item && part === "HTML" && !here.page && /\.(css|js)$/i.exec(path)?.[1].toLowerCase();
+  if (tab) box.append(el("p", {}, `A Web cell needs no such line for the code in its own ${tab === "css" ? "CSS" : "JavaScript"} tab: the page has that already, so the line can go.`));
   if (part) box.querySelector("p").append(` It is named in ${who || `the ${part}`}, line ${line}.`);
   return box;
 }

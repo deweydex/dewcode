@@ -180,10 +180,13 @@ def test_sql_cells_share_one_database_with_python(page):
     py = add_cell(page, "python", "db.execute('SELECT COUNT(*) FROM t').fetchone()[0]")
     run(page, py)
     assert output(py).strip() == "2"
+    # The panel has the table, and what its columns are called.
+    page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
+    expect(page.get_by_role("region", name="Tables").get_by_role("listitem")).to_have_text("t 2 rowsn, word")
     missing = add_cell(page, "sql", "SELECT * FROM pupils;")
     run(page, missing)
     assert "no such table" in output(missing)
-    assert "doesn't exist yet" in missing.locator(".hint").inner_text()
+    assert "one table, t." in missing.locator(".hint").inner_text()
 
 
 @needs_python

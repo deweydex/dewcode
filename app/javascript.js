@@ -9,9 +9,8 @@
 //   await javaScript.run(code, onOutput);   // { ok, ms }
 //   javaScript.stop();                      // ends the cell that is running
 
+import { hintForJavaScript } from "./jserrors.js";
 import { printer } from "./printer.js";
-
-const NO_PAGE = "A JavaScript cell has no page to change. Code that changes a page goes in the JavaScript tab of a Web cell.";
 
 export function startJavaScript() {
   let worker = null;
@@ -30,7 +29,7 @@ export function startJavaScript() {
     else if (data.kind === "stream") running.onOutput({ type: "stream", name: data.name, text: data.text, long: data.long });
     else if (data.kind === "note") running.onOutput({ type: "note", text: data.text, long: data.long });
     else if (data.kind === "result") running.onOutput({ type: "display", data: { "text/plain": data.text } });
-    else if (data.kind === "error") running.onOutput({ type: "error", ename: "Error", text: data.text, hint: /\bdocument is not defined/.test(data.text) ? NO_PAGE : "" });
+    else if (data.kind === "error") running.onOutput({ type: "error", ename: "Error", text: data.text, hint: hintForJavaScript(data.text, false) });
   }
 
   async function run(code, onOutput) {

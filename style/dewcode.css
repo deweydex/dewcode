@@ -523,9 +523,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   padding-left: 1.4rem; border-radius: 0 var(--radius) 0 0; --behind: var(--paper-sunk);
 }
 .cell[data-kind="text"] .cell-corner, .cell[data-kind="web"] .cell-corner { --behind: var(--paper); }
-/* Always there, over the first line's own box: on a short line it is the colour
-   that is there already. On the cursor's line it is that line's. */
-.cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
+/* The first line stops before the label, and goes on underneath. */
+.cell:is([data-kind="python"], [data-kind="sql"], [data-kind="javascript"]) .cell-editor .cm-lineWrapping > .cm-line:first-child { padding-right: calc(var(--corner, 5) * 1rem) !important; }
+.cell[data-kind="javascript"] { --corner: 6.8; }
+/* With long lines not folded, code goes under it, and fades. */
+.cell:not(:has(.cm-lineWrapping)) .cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
 .cell:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
 /* A Web cell has its tabs there, not code. */
 .cell[data-kind="web"] .cell-corner::before { display: none; }
@@ -555,7 +557,8 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .canvas-stub:hover { background: none; color: var(--accent); }
 
 /* Under each cell that runs: Run, with ▾ for the cells above and below,
-   then what it says about the cell, and Clear at the far end. */
+   Step through once it has run, what it says about the cell, and Clear at the
+   far end. */
 .cell-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.3rem 0 0.1rem; font-size: 0.8rem; color: var(--pencil); min-height: 1.9rem; }
 .run-group { display: inline-flex; align-items: stretch; }
 .run-button {
@@ -588,73 +591,81 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell-clear { margin-left: auto; font-size: 0.78rem; padding: 0.15em 0.45em; color: var(--pencil); }
 .cell.code-hidden .cell-foot { display: none; }
 
-/* Stepping through a run (app/stepping.js) takes the place of Run and of what
-   the cell showed: a player, and the names, what was printed and the error as
-   they were at the step it is at. */
+/* Stepping through a run (app/stepping.js): the ways to move, and the names
+   with all their values, in the panel. */
 .cell-step { border: 0; padding: 0.25em 0.5em; font-size: 0.78rem; color: var(--accent); }
 .cell-step:hover { background: var(--paper-sunk); }
-/* On paper the cell is as if it were closed. */
-@media screen { .cell.stepped > .cell-body > :is(.cell-foot, .output, .hidden-stub, .canvas-line) { display: none; } }
-.stepping { margin: 0.35rem 0 0.1rem; padding: 0.35rem 0 0.2rem; background: var(--paper); }
-/* Under code longer than the window it stays at the window's foot. */
-.stepping.over-code { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--rule); }
-.stepping.over-code .step-shown { max-height: 38vh; overflow-y: auto; }
-.step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
-.step-row input[type="range"] { accent-color: var(--accent); margin: 0; }
-.step-at { flex: 1; min-width: 8rem; }
-.step-count { font-size: 0.8rem; color: var(--pencil); font-variant-numeric: tabular-nums; min-width: 7.5em; text-align: right; }
-.step-moves { display: inline-flex; align-items: center; gap: 0.35rem; }
-.step-button { justify-content: center; width: 2.4rem; height: 2.2rem; padding: 0; border-color: transparent; }
-.step-button .icon { width: 1.3rem; height: 1.3rem; }
-.step-button:hover { background: var(--paper-sunk); border-color: transparent; }
-.step-button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
-.step-play { width: 3.4rem; color: var(--accent-ink); background: var(--accent); }
-.step-play:hover { background: var(--accent); filter: brightness(1.08); }
-.step-pace { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.78rem; color: var(--pencil); }
-.step-pace input { width: 6.5rem; }
-.step-close { font-size: 0.85rem; padding: 0.3em 0.7em; }
-.step-close kbd { font-size: 0.72rem; color: var(--pencil); }
+.cell-step[aria-expanded="true"] { background: var(--accent-wash); }
 [data-step-through="off"] .output .error .step-from-here { display: none; }
+.python-pane.lent > :not(.stepping) { display: none; }
+.python-pane > .stepping { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* With a drawing, that is between the two parts of it. */
+.canvas-pane > .stepping { display: contents; }
+.canvas-pane > .stepping > .step-controls { order: -1; padding: 0.9rem 1rem 0.6rem; }
+.canvas-pane > .stepping > .step-body { order: 1; flex: 0 1 auto; max-height: 45%; padding: 0.5rem 1rem 1rem; border-top: 1px solid var(--rule); }
+.step-controls { flex: none; padding-bottom: 0.6rem; }
+.step-head { display: flex; align-items: center; justify-content: space-between; }
+.step-head .pane-title { margin: 0; }
+.step-close { font-size: 0.85rem; }
+.step-at { display: block; width: 100%; height: 1.5rem; margin: 0.4rem 0 0; accent-color: var(--accent); }
+/* Where each turn of the loop begins: the bar's own ends are half its handle in. */
+.step-marks { position: relative; height: 0.35rem; margin: 0 8px; }
+.step-marks i { position: absolute; width: 2px; height: 100%; margin-left: -1px; background: var(--pencil); }
+.step-count { display: flex; justify-content: space-between; margin: 0.1rem 0 0.5rem; font-size: 0.85rem; color: var(--pencil); font-variant-numeric: tabular-nums; }
+.step-buttons { display: grid; grid-template-columns: 1fr 1.7fr 2.8rem; gap: 0.4rem; }
+.step-button { justify-content: center; gap: 0.4em; min-height: 2.6rem; padding: 0.2rem; font-size: 1rem; color: var(--accent); border-color: var(--accent); }
+.step-button .icon { width: 1.3rem; height: 1.3rem; }
+.step-button.main { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.step-button[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 
-.step-shown > :is(.step-error, .note, .step-where):empty { display: none; }
-/* The names keep to the left, so that what is printed keeps still as they come and go. */
-.step-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0 1.5rem; margin-top: 0.6rem; }
-.step-sides .output { padding-top: 0; }
-.step-caption { margin: 0 0 0.15rem; font-size: 0.8rem; color: var(--pencil); }
-.none > .step-caption { visibility: hidden; }
-.step-error { margin: 0.55rem 0 0; font-family: var(--font-code); font-size: var(--code-size); line-height: var(--code-line); white-space: pre-wrap; overflow-wrap: anywhere;
+.step-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.step-names { flex: 1; min-height: 0; overflow-y: auto; }
+.step-names section + :is(section, .panel-note) { margin-top: 0.9rem; border-top: 2px solid var(--rule); }
+.step-body > :is(.step-error, .panel-note):empty { display: none; }
+.step-body > .panel-note { margin: 0.55rem 0; }
+.step-error { flex: none; margin: 0.6rem 0; font-family: var(--font-code); font-size: var(--code-size); line-height: var(--code-line); white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--error-wash); border-left: 3px solid var(--error); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.4rem 0.75rem; }
-.step-shown > .note { margin: 0.55rem 0 0; font-size: 0.85rem; color: var(--pencil); }
-.step-where { margin: 0.55rem 0 0.2rem; font-size: 0.8rem; color: var(--pencil); }
-.step-elsewhere .cm-editor { background: var(--paper-sunk); border: var(--code-border-width) solid var(--code-border); border-radius: var(--radius); max-height: 14rem; }
-.step-names { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 2rem; }
-.step-table { border-collapse: collapse; font-family: var(--font-code); font-size: var(--code-size); line-height: 1.45; max-width: 100%; }
-.step-table caption { text-align: left; font-family: var(--font-body); font-size: 0.8rem; color: var(--pencil); padding: 0 0 0.15rem 0.4rem; white-space: nowrap; }
-.step-table th { font-weight: 700; text-align: left; vertical-align: top; padding: 0.12rem 0.9rem 0.12rem 0.4rem; border-left: 2px solid var(--rule-strong); }
-.step-table td { padding: 0.12rem 0.5rem 0.12rem 0; overflow-wrap: anywhere; }
-.step-table .step-none { font-family: var(--font-body); font-size: 0.85rem; color: var(--pencil); padding-left: 0.4rem; border-left: 2px solid var(--rule-strong); }
-.step-table .step-back { font-family: var(--font-body); font-weight: 400; font-style: italic; }
-.step-was { margin-left: 0.7em; color: var(--pencil); font-family: var(--font-body); font-size: 0.85em; font-style: italic; }
-.step-between { align-self: center; margin: 0; font-size: 0.8rem; color: var(--pencil); }
-/* What this step made or changed, as if with a marker pen. */
-.stepping { --new: color-mix(in srgb, var(--mark) 24%, transparent); }
-.step-table .changed > * { background: var(--new); }
-.step-table .changed > th { border-left-color: var(--mark); }
-.stepping .output mark { background: var(--new); color: inherit; }
-.stepping .output .step-new { background: var(--new); }
-.stepping .output .step-new:not(.result, .stream) { outline: 2px solid var(--new); outline-offset: -2px; }
+.step-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; padding: 0.5rem 0 0.2rem; font-size: 0.85rem; color: var(--pencil); }
+.step-heading h3 { margin: 0; font-size: inherit; color: var(--ink); }
+.step-heading .link-button { margin-left: auto; }
+/* The function's code stays, with its names scrolling under it. */
+.step-code { position: sticky; top: 0; z-index: 1; padding-bottom: 0.3rem; background: var(--paper); }
+.step-code .cm-editor { background: var(--paper-sunk); border: var(--code-border-width) solid var(--code-border); border-radius: var(--radius); max-height: min(15rem, 32vh); }
+.step-name { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); font-family: var(--font-code); font-size: var(--code-size); }
+.step-name:last-child { border-bottom: 0; }
+.step-name > :first-child { flex: 0 0 auto; min-width: 5.2em; max-width: 40%; overflow-wrap: anywhere; }
+.step-name > i { font-family: var(--font-body); color: var(--pencil); }
+.step-values { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem; }
+.step-value { display: inline; padding: 0.1rem 0.4rem; border: 1px solid transparent; border-radius: 4px; background: none; font: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+button.step-value:hover { background: var(--accent-wash); }
+.step-value.later { color: var(--pencil); opacity: 0.85; }
+.step-value.now { border-color: var(--ink); font-weight: 700; }
+.step-value.now.new { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 24%, transparent); }
+.step-values small { font-family: var(--font-body); font-style: italic; color: var(--pencil); }
+
+/* On the page, what the cell showed by then, and faint what was still to come.
+   On paper the cell is as if stepping were closed. */
+@media screen { .cell.stepped > .cell-body > :is(.output:not(.step-output), .hidden-stub, .canvas-line) { display: none; } }
+@media print { .step-output { display: none; } }
+.step-output mark, .step-output .step-new { background: color-mix(in srgb, var(--mark) 24%, transparent); color: inherit; }
+.step-output .step-new:not(.result) { outline: 2px solid color-mix(in srgb, var(--mark) 24%, transparent); outline-offset: -2px; }
+.step-later { opacity: 0.5; }
 
 /* The line that has just run; one that waits for a function it called; and one
    that failed. */
-.stepped :is(.cm-activeLine, .cm-matchingBracket) { background: none !important; outline: none; }
+:is(.stepped, .step-code) :is(.cm-activeLine, .cm-activeLineGutter, .cm-matchingBracket) { background: none !important; outline: none; }
 .cell.stepped .cell-corner { --behind: var(--paper-sunk); }
-.cell.stepped:has(> .cell-body > .cell-editor .step-line:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent) 16%, var(--paper-sunk)); }
-.cm-line.step-line { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
-.cm-line.step-waits { background: color-mix(in srgb, var(--accent) 6%, transparent) !important; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+.cell.stepped:has(> .cell-body > .cell-editor .step-line:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent) 10%, var(--paper-sunk)); }
+.cm-line.step-line { background: color-mix(in srgb, var(--accent) 10%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
+.cm-line.step-waits { background: color-mix(in srgb, var(--accent) 4%, transparent) !important; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
 /* How the test on an if or a while came out, after its line. */
 .cm-line.step-line:is(.was-true, .was-false):not(:has(+ .step-line))::after { margin-left: 1.5em; color: var(--pencil); font-family: var(--font-body); font-size: 0.9em; font-style: italic; }
 .cm-line.step-line.was-true:not(:has(+ .step-line))::after { content: "true"; }
 .cm-line.step-line.was-false:not(:has(+ .step-line))::after { content: "false"; }
+/* What a line changed is beside it. It takes no room, so the line never folds
+   for it: where there is too little left it is cut short. */
+.cm-line.step-line[data-beside] { overflow-x: clip; overflow-clip-margin: content-box; }
+.cm-line.step-line[data-beside]:not(.was-true, .was-false)::after { content: attr(data-beside); display: inline-block; text-indent: 0; white-space: nowrap; margin: 0 -100rem 0 1.5em; padding: 0 0.5em; line-height: 1.35; border-radius: 4px; background: color-mix(in srgb, var(--mark) 20%, var(--paper)); color: var(--ink); font-family: var(--font-body); font-size: 0.88em; }
 .cm-line.step-line.bad { background: var(--error-wash) !important; box-shadow: inset 3px 0 0 var(--error); }
 
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
@@ -945,6 +956,9 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .name-line .name { font-family: var(--font-code); font-size: 0.9rem; flex: none; max-width: 45%; overflow-wrap: anywhere; }
 .name-line .value { font-family: var(--font-code); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .names .type, .python-more .type { color: var(--pencil); font-size: 0.85rem; white-space: nowrap; }
+.db-table { border-bottom: 1px solid var(--rule); padding: 0.35rem 0.3rem 0.35rem 1.35rem; font-size: 0.85rem; }
+.db-table b { font-family: var(--font-code); font-size: 0.9rem; margin-right: 0.4rem; }
+.db-table p { margin: 0; font-family: var(--font-code); overflow-wrap: anywhere; }
 .names summary { cursor: pointer; list-style: none; position: relative; }
 .names summary::-webkit-details-marker { display: none; }
 .names summary:hover { background: var(--paper-sunk); }
@@ -1072,7 +1086,7 @@ dialog.download-window { width: min(36rem, 94vw); max-width: none; max-height: 9
 /* ---------- Print ---------- */
 
 @media print {
-  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .stepping, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .canvas-line, .site-canvas.under > :not(.site-stage, .site-says), .site-canvas:not(:has(iframe)), .picture-show, .small-screen-note { display: none !important; }
+  .bar, .column, .intro, .panel, .seam, .starters, .nb-tools, .cell-corner, .cell-foot, .view-switch, .read-only-note, .share-banner, .widget-note, .old-modules, .cell-grip, .hidden-stub, .canvas-line, .site-canvas.under > :not(.site-stage, .site-says), .site-canvas:not(:has(iframe)), .picture-show, .small-screen-note { display: none !important; }
   .notebook { padding: 0; max-width: none; }
   .cell { break-inside: avoid; }
   html { font-size: 12pt; }

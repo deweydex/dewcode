@@ -41,6 +41,7 @@ export function sidePanel({ own = {}, language, insert, cells }) {
   const stays = new Map();   // id -> the box of a part that stays, once it has been shown
   let active = Object.keys(parts)[0];
   let resting = false;   // the page waits, hidden, behind another with a panel of its own
+  let held = null;       // what to do if it is shut while it is needed (hold)
   const putAway = new Set();   // the parts the reader has shut, or left to watch Python's
 
   const aside = el("aside", { class: "panel", id: "panel", hidden: "", tabindex: "-1" });
@@ -59,6 +60,7 @@ export function sidePanel({ own = {}, language, insert, cells }) {
     showPressed();
     draw();
     if (!resting) panel.onTurn();
+    if (!on) held?.();
   }
   function open(id) {
     // Something is looked up in the Reference and Settings, and then left. The
@@ -85,6 +87,19 @@ export function sidePanel({ own = {}, language, insert, cells }) {
   // The code is to be seen.
   function uncover() {
     if (!aside.hidden && covers()) setOpen(false);
+  }
+  // One of its parts is needed for a while, until what this gives is called:
+  // then the panel is as it was, unless the reader has turned to another part.
+  // shut: what to do if they shut the panel before that.
+  function hold(id, shut) {
+    const was = aside.hidden ? null : active;
+    open(id);
+    held = () => { held = null; shut(); };
+    return () => {
+      held = null;
+      if (!shows(id) || was === id) return;
+      if (was) open(was); else setOpen(false);
+    };
   }
   // Opened by its button: the panel comes after every cell in the Tab order,
   // so the keyboard is taken there.
@@ -136,7 +151,7 @@ export function sidePanel({ own = {}, language, insert, cells }) {
   }
 
   const panel = {
-    aside, handle, buttons, open, offer, close, uncover, shows,
+    aside, handle, buttons, open, offer, close, uncover, hold, covers, shows,
     onTurn() {},   // the bar's: the panel was opened or shut, or shows another part
     // The page no longer has this part.
     drop(id) {
