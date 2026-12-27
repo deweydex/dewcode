@@ -9,18 +9,23 @@ import { el } from "./ui.js";
 
 const MOST = 3;   // that are named: code can write hundreds
 
-// paths: from the top of My work. They may not be in My work yet, so each is
-// looked for as it is asked for.
-export function wroteLine(paths) {
-  const act = (path, words, does) => el("button", { type: "button", class: "link-button", "aria-label": `${words} ${path}`, onclick: async () => {
+// Open and Download for a file at this path from the top of My work. It may not
+// be in My work yet, so it is looked for as it is asked for.
+export function fileButtons(path) {
+  const act = (words, does) => el("button", { type: "button", class: "link-button", "aria-label": `${words} ${path}`, onclick: async () => {
     await work.settled();
     const item = work.tree.resolve(`${ROOT}/${path}`, null);
     if (item) does(item);
   } }, words);
+  return [
+    act("Open", ({ id, kind }) => { location.hash = `#/${kind === "notebook" ? "n" : "f"}/${id}`; }), " ",
+    act("Download", ({ id }) => downloadThing(id)),
+  ];
+}
+
+export function wroteLine(paths) {
   const more = paths.length - MOST;
   return el("div", { class: "note wrote" },
-    ...paths.slice(0, MOST).map((path) => el("p", {}, "Wrote ", el("code", {}, path), " to My work. ",
-      act(path, "Open", ({ id, kind }) => { location.hash = `#/${kind === "notebook" ? "n" : "f"}/${id}`; }), " ",
-      act(path, "Download", ({ id }) => downloadThing(id)))),
+    ...paths.slice(0, MOST).map((path) => el("p", {}, "Wrote ", el("code", {}, path), " to My work. ", ...fileButtons(path))),
     more > 0 ? el("p", {}, `And ${more} more, in the column.`) : null);
 }

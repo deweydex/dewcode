@@ -217,13 +217,17 @@ async function moveBack(root, from, to) {
 // size }), left: [{ path, why }] }. known(path) is true for what My work has
 // already, which is never left out. A folder that holds only what is left out
 // is left out with it.
+// The reader's settings go with their work, in a file of dewcode's own at the
+// top of the folder. It isn't one of theirs, so My work doesn't have it.
+export const SETTINGS = "dewcode settings.json";
+
 export async function look(root, known = () => false) {
   const entries = new Map();
   const left = [];
   // Gives whether there is anything to show in it, or it is empty.
   const walk = async (dir, at) => {
     const inside = [];
-    for await (const [name, handle] of dir.entries()) if (!JUNK(name)) inside.push([join(at, name), handle]);
+    for await (const [name, handle] of dir.entries()) if (!JUNK(name) && !(at === "" && name === SETTINGS)) inside.push([join(at, name), handle]);
     const kept = await Promise.all(inside.map(async ([path, handle]) => {
       if (handle.kind === "directory") {
         const worth = await walk(handle, path) || known(path);

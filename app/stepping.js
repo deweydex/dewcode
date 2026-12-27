@@ -20,7 +20,7 @@ import { createEditor, markLines } from "./editor.js";
 import { INTERACT } from "./formats.js";
 import { renderDisplay } from "./outputs.js";
 import { outputAt } from "./steps.js";
-import { loadSettings, updateSettings } from "./settings.js";
+import { gliding, loadSettings, updateSettings } from "./settings.js";
 import { el, icon } from "./ui.js";
 
 const SLOWEST = 3000;   // ms from one step to the next as it plays, and
@@ -179,7 +179,7 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     const bottom = Math.min(player.top, innerHeight - 24);
     const below = Math.min(player.bottom - innerHeight + 12, code.top - top);
     const off = at && at.top < top ? at.top - top : at && at.bottom > bottom ? at.bottom - bottom : Math.max(0, below);
-    if (off && root.isConnected) window.scrollBy({ top: off, behavior: playing ? "auto" : "smooth" });
+    if (off && root.isConnected) window.scrollBy({ top: off, behavior: playing ? "auto" : gliding() });
   }
 
   // A function from another cell has its code shown here, since its cell can

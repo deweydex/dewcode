@@ -39,7 +39,8 @@ const LANGUAGES = {
 const gutters = new Compartment();
 const activeLine = new Compartment();
 const marked = new Compartment();
-const editors = new Map();   // each editor on the page: { language, writes (it is a text cell's) }
+const typing = new Compartment();
+const editors = new Map();   // each editor on the page: { language, writes (it is a text cell's), sources (of names to suggest) }
 
 // Lines of code are numbered, not lines of a note.
 function gutterExtension(s, language) { return s.lineNumbers && language !== "text" ? [lineNumbers(), highlightActiveLineGutter()] : []; }
@@ -67,9 +68,24 @@ function firstWords(view) {
   return Decoration.set(lines);
 }
 
+// The help with typing the reader has chosen: a closing bracket that comes with
+// the opening one, names suggested, and long lines folded.
+const TAKE = completionKeymap.find(({ key }) => key === "Enter").run;
+const COMPLETE = completionKeymap.find(({ key }) => key === "Ctrl-Space").run;
+const afterWord = ({ state }) => state.selection.main.empty && /[\w.]$/.test(state.sliceDoc(state.doc.lineAt(state.selection.main.head).from, state.selection.main.head));
+function typingExtension(s, sources, writes) {
+  return [
+    s.closeBrackets ? closeBrackets() : [],
+    s.wrapLines || writes ? EditorView.lineWrapping : [],
+    s.suggest === "off" || !sources.length ? [] : autocompletion({ override: sources, activateOnTyping: s.suggest === "typing" }),
+    // Tab after a word asks for names, and takes the one that is lit. Anywhere else it indents.
+    s.suggest === "tab" && sources.length ? Prec.highest(keymap.of([{ key: "Tab", run: (view) => TAKE(view) || (afterWord(view) && COMPLETE(view)) }])) : [],
+  ];
+}
+
 onSettings((s) => {
-  for (const [view, { language, writes }] of editors) {
-    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language)), activeLine.reconfigure(activeExtension(s, writes))] });
+  for (const [view, { language, writes, sources }] of editors) {
+    view.dispatch({ effects: [gutters.reconfigure(gutterExtension(s, language)), activeLine.reconfigure(activeExtension(s, writes)), typing.reconfigure(typingExtension(s, sources, writes))] });
     if (writes) redrawWriting(view);
   }
 });
@@ -110,7 +126,6 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     drawSelection(),
     indentOnInput(),
     bracketMatching(),
-    closeBrackets(),
     ...(matches ? [highlightSelectionMatches({ wholeWords: true })] : []),
     syntaxHighlighting(highlight),
     indentUnit.of(indent),
@@ -120,7 +135,6 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     activeLine.of(activeExtension(s, !!words)),
     marked.of([]),
     words || LANGUAGES[language](),
-    EditorView.lineWrapping,
     ...(language === "text" ? [] : [underFirstWord]),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, ...(words ? [] : [indentWithTab])]),
     EditorView.contentAttributes.of({ "aria-label": label || `${language === "text" ? "Text" : language} editor`, "aria-description": "Escape, then Tab, goes on to the next button" }),
@@ -167,7 +181,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
       return { from: word.to - stem.length, options: options.map((o) => ({ label: o.label, type: o.type })), validFor: (typed) => /^\w*$/.test(typed) && !whole(typed) };
     });
   }
-  extensions.push(autocompletion({ override: sources }));
+  extensions.push(typing.of(typingExtension(s, sources, !!words)));
   if (paths) {
     extensions.push(EditorView.domEventHandlers({
       dragover(e) {
@@ -237,7 +251,7 @@ export function createEditor({ parent, doc, language, keys = {}, onChange, onFoc
     }));
   }
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
-  editors.set(view, { language, writes: !!words });
+  editors.set(view, { language, writes: !!words, sources });
   const destroy = view.destroy.bind(view);
   view.destroy = () => { editors.delete(view); destroy(); };
   return view;

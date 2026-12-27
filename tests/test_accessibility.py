@@ -52,6 +52,11 @@ def faults(page, screen):
         page.emulate_media(color_scheme=theme, reduced_motion="reduce")
         page.evaluate("async (contrast) => (await import('/app/settings.js')).updateSettings({ contrast })", contrast)
         found += [f"{screen} ({theme}, {contrast} contrast): {fault}" for fault in page.evaluate(RUN_AXE, [rules, RIGHT_AS_IT_IS])]
+    page.emulate_media(color_scheme="light", reduced_motion="reduce")
+    for look in ("chalkboard", "paperback"):
+        page.evaluate("async (look) => (await import('/app/settings.js')).updateSettings({ look, contrast: 'normal' })", look)
+        found += [f"{screen} ({look}): {fault}" for fault in page.evaluate(RUN_AXE, [COLOUR, RIGHT_AS_IT_IS])]
+    page.evaluate("async () => (await import('/app/settings.js')).updateSettings({ look: 'auto' })")
     return found
 
 
@@ -281,7 +286,7 @@ def test_the_keyboard_is_never_dropped_at_the_top_of_the_page(page):
     settings.focus()
     page.keyboard.press("Enter")
     expect(page.locator("#panel")).to_be_focused()
-    tab_to(page, page.get_by_label("Font", exact=True))
+    tab_to(page, page.get_by_label("Find a setting"))
     page.keyboard.press("Escape")
     expect(page.locator("#panel")).to_be_hidden()
     expect(settings).to_be_focused()

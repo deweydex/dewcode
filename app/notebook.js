@@ -8,7 +8,7 @@ import { headingsOf } from "./headings.js";
 import { filledIn } from "./pagefiles.js";
 import { openDownloadDialog } from "./downloadwindow.js";
 import { getNotebook } from "./store.js";
-import { KINDS, isBlank, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
+import { KINDS, isBlank, isFresh, newCell, newId, notRun, resultOf, usedPictures } from "./cells.js";
 import { cellView } from "./cellview.js";
 import { bytesOf } from "./tree.js";
 import * as work from "./work.js";
@@ -17,7 +17,7 @@ import { webFrame } from "./webframe.js";
 import { downloadPage, linkInCell, makeProject, openPage } from "./webcell.js";
 import { keepPicture } from "./pictures.js";
 import { dragCell } from "./dragcell.js";
-import { loadSettings, onSettings } from "./settings.js";
+import { gliding, loadSettings, onSettings } from "./settings.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu, toast, onceReleased } from "./ui.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
@@ -145,14 +145,14 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   engine.start();
 
   // The Reference opens on the language of the cell being worked on.
-  const panel = sidePanel({ own: { canvas: { root: runner.canvas.root }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample });
+  const panel = sidePanel({ own: { canvas: { root: runner.canvas.root }, python: { root: runner.pane.root, sign: runner.newSign() } }, language: () => (KINDS[current?.kind]?.runs ? current.kind : "python"), insert: () => insertExample, cells: () => nb.cells });
   const workbench = el("div", { class: "workbench", "data-notebook": nb.id }, area, panel.handle, panel.aside, announcer);
   putOnShow(main, workbench);
   const javaScript = startJavaScript();
   const signInFile = runner.newSign();   // on the page of a file opened from here
   const bar = pageBar({ label: "This notebook", title, area, panel, column });
 
-  const isNothing = () => own && !deleted && nb.cells.every(isBlank) && /^Untitled notebook( \d+)?$/.test(title.input.value.trim());   // a name just typed may not be taken up yet
+  const isNothing = () => own && !deleted && (nb.cells.every(isBlank) || isFresh(nb)) && /^Untitled notebook( \d+)?$/.test(title.input.value.trim());   // a name just typed may not be taken up yet
 
   // Over the cells: what becomes of changes in a notebook that isn't the student's.
   let above = null;
@@ -339,7 +339,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
       next = addCell(cell.kind === "text" ? "python" : cell.kind, i + 1);
     }
     focusCell(next);
-    views.get(next.id)?.root.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    views.get(next.id)?.root.scrollIntoView({ block: "nearest", behavior: gliding() });
   }
 
   // ------------------------------------------------------------ the list of cells
@@ -363,8 +363,8 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
     return s;
   }
 
-  // A notebook with nothing in it yet but the cell it began with.
-  const untouched = () => own && nb.cells.length === 1 && isBlank(nb.cells[0]);
+  // A notebook with nothing in it yet but what it began with.
+  const untouched = () => own && ((nb.cells.length === 1 && isBlank(nb.cells[0])) || isFresh(nb));
   const startersHere = starters(examples);
 
   function layout() {
@@ -693,7 +693,7 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
   doAsked();
   // A new notebook that was asked for opens ready to be typed in. As dewcode
   // opens, nobody has pressed anything, and the keyboard starts at the top.
-  if (untouched() && navigator.userActivation?.hasBeenActive) focusCell(nb.cells[0]);
+  if (untouched() && navigator.userActivation?.hasBeenActive) focusCell(nb.cells.find((cell) => cell.kind !== "text" && isBlank(cell)) || nb.cells[0]);
 
   // For Find: a heading, or a line of a cell, scrolled to, with the caret there.
   function goTo({ heading, cell: id, line }) {

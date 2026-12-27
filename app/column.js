@@ -295,7 +295,7 @@ export function columnView({ root, toggle, examples = [] }) {
 
   async function newNotebook(folder) {
     if (folder === here() && !page.id) { openMade("#/new"); return; }
-    const nb = freshNotebook(undefined, folder);
+    const nb = freshNotebook(undefined, folder, loadSettings());
     await work.saveNotebook(nb);
     openMade(`#/n/${nb.id}`);
   }

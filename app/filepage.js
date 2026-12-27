@@ -28,6 +28,7 @@ import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu } from "./ui.js";
 import { sizeWords } from "./words.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
+import { gliding } from "./settings.js";
 import { savedWords, onFolderChange } from "./folder.js";
 import { saver } from "./saver.js";
 import { fileViews } from "./fileviews.js";
@@ -318,7 +319,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     if (!heading) return;
     if (editor) { goToLine(heading.line); return; }
     const place = body.querySelectorAll("h1, h2, h3")[i];
-    place?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    place?.scrollIntoView({ block: "start", behavior: gliding() });
     column.mark(i);
   }
   // Line n, from 0, a little under the bar, with the cursor on it or all of it

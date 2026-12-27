@@ -115,9 +115,9 @@ export function finder({ here, current, examples }) {
       let i = 0;
       for (const cell of tour.cells) if (cell.kind === "text") for (const h of headingsIn(cell.source)) out.tour.push({ label: h.text, words: h.text, heading: i++ });
     } catch { /* the Tour isn't found: left out */ }
-    for (const setting of settingsPanel(() => {}).querySelectorAll(".setting")) {
-      const label = setting.querySelector("[aria-label]")?.getAttribute("aria-label");
-      if (label) out.settings.push({ label, words: `${label} ${setting.textContent}` });
+    for (const setting of settingsPanel().querySelectorAll(".setting")) {
+      const label = setting.dataset.name;
+      out.settings.push({ label, words: `${label} ${setting.textContent}` });
     }
     return out;
   }

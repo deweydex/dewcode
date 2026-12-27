@@ -79,6 +79,59 @@ def summary(value) -> str:
         return kind
 
 
+def opens(value) -> bool:
+    """Whether there is more to it than fits beside its name: the panel then
+    has the whole of it folded away (whole())."""
+    try:
+        if type(value).__name__ in ("DataFrame", "Series", "ndarray"):
+            return value.size > 0
+        if isinstance(value, MANY):
+            return len(value) > 0
+        return (isinstance(value, str) and len(value) > 60) or (is_plain(value) and type(value).__module__ != "turtle")
+    except Exception:
+        return False
+
+
+ROWS, COLUMNS, LETTERS = 100, 20, 5000   # of a whole value that the panel is given
+
+
+def whole(value) -> dict:
+    """What is in a value that opens(): its rows, each a list of texts with the
+    place or the name first, and how many more there are. Rows may have a head,
+    and a long text is only its words."""
+    kind = type(value).__name__
+    if isinstance(value, str):
+        return {"text": value[:LETTERS], "more": max(0, len(value) - LETTERS)}
+    if kind == "DataFrame":
+        some = value.iloc[:ROWS, :COLUMNS]
+        rows = [[str(at), *(cut(str(one), 200) for one in row)] for at, row in zip(some.index, some.itertuples(index=False, name=None), strict=True)]
+        return {"head": ["", *map(str, some.columns)], "rows": rows, "more": len(value) - len(some), "moreColumns": max(0, value.shape[1] - COLUMNS)}
+    if kind == "Series":
+        rows = [[str(at), cut(str(one), 200)] for at, one in value.iloc[:ROWS].items()]
+    elif kind == "ndarray":
+        rows = [[str(at), " ".join(str(one).split())[:200]] for at, one in enumerate(value[:ROWS])] if value.ndim else [["", str(value)]]
+        if value.ndim == 2 and value.shape[1] <= COLUMNS:
+            rows = [[str(at), *map(str, row)] for at, row in enumerate(value[:ROWS].tolist())]
+        return {"rows": rows, "more": max(0, len(value) - ROWS) if value.ndim else 0}
+    elif isinstance(value, (list, tuple)):
+        rows = [[str(at), _inside(one)] for at, one in enumerate(value[:ROWS])]
+    elif isinstance(value, dict):
+        rows = [[cut(spelt(key, 60), 60), _inside(value[key])] for key in itertools.islice(value, ROWS)]
+    elif isinstance(value, MANY):
+        rows = [["", _inside(one)] for one in itertools.islice(value, ROWS)]
+    else:
+        its = vars(value)
+        rows = [[name, _inside(its[name])] for name in itertools.islice(its, ROWS)]
+        return {"rows": rows, "more": max(0, len(its) - ROWS)}
+    return {"rows": rows, "more": max(0, len(value) - ROWS)}
+
+
+def _inside(value) -> str:
+    if is_plain(value) or type(value).__name__ in ("DataFrame", "Series", "ndarray"):
+        return brief(value)
+    return _nameless(cut(spelt(value, 200), 200))
+
+
 def brief(value) -> str:
     """The same for where only the value itself is seen, and not beside it what
     kind it is. What a value looks like in code is how it is shown, if that is

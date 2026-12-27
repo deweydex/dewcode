@@ -41,7 +41,7 @@ import dewcode_widgets as widgets
 import dewcode_window as window
 from _pyodide import _base as pyodide_code
 from dewcode_hints import hint_for
-from dewcode_values import summary
+from dewcode_values import opens, summary, whole
 from pyodide.code import CodeRunner
 
 _emit = None          # emit(kind, json_text)            } what the page gives
@@ -53,6 +53,7 @@ _file = None          # the name of the .py file this Python runs, if it runs on
 _placed = None        # the folder code runs in, first on sys.path
 _first_path = []      # sys.path as Python started with it
 _steps = None         # what the cell that has just run did, a step at a time
+_wanted: set[str] = set()   # libraries the student's code has asked for
 _missed = ""          # libraries this cell imports that couldn't be fetched
 
 # The student's names. Every Python cell runs in this one namespace, so a name
@@ -116,6 +117,7 @@ def loaded(names: str, missed: str) -> None:
     of theirs would otherwise be read by numpy in place of Python's own."""
     global _missed
     _missed = missed
+    _wanted.update(json.loads(names))
     with _path_as([p for p in sys.path if p != _placed]):
         for name in json.loads(names):
             with contextlib.suppress(Exception):   # the cell's own import says what is wrong
@@ -682,9 +684,29 @@ def variables() -> str:
             continue
         if callable(value) and getattr(value, "__module__", None) == "turtle":
             continue   # from turtle import * brings a hundred of them
-        rows.append({"name": name, "type": type(value).__name__, "value": summary(value)})
+        rows.append({"name": name, "type": type(value).__name__, "value": summary(value), "opens": opens(value)})
     rows.sort(key=lambda r: r["name"].lower())
     return json.dumps(rows)
+
+
+def whole_of(name: str) -> str:
+    """All of a value that opens in the list of names, as JSON; null if it has gone."""
+    try:
+        return json.dumps(whole(user_ns[name]) if name in user_ns else None)
+    except Exception as exc:   # its own code may say what is in it, and fail
+        return json.dumps({"rows": [["", f"{type(exc).__name__}: {exc}"]], "more": 0})
+
+
+def libraries_in_use() -> str:
+    """Python's version, and the libraries the student's code has imported with
+    theirs, as JSON."""
+    names = _wanted | {value.__name__.partition(".")[0] for value in list(user_ns.values()) if isinstance(value, types.ModuleType)}
+    rows = []
+    for name in sorted(names - set(sys.stdlib_module_names), key=str.lower):
+        module = sys.modules.get(name)
+        if module and not (getattr(module, "__file__", None) or "").startswith("/work/"):
+            rows.append([name, str(getattr(module, "__version__", ""))])
+    return json.dumps({"python": sys.version.split()[0], "libraries": rows})
 
 
 def complete(code: str, line: int, column: int) -> str:

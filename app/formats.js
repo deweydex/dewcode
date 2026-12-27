@@ -156,7 +156,7 @@ export function bytesToBase64(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(text);
 }
-function fromBase64(text) {
+export function base64ToBytes(text) {
   const raw = atob(text.replace(/\s+/g, ""));
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
@@ -182,7 +182,7 @@ function unpack(cell) {
     const [kind, value] = Object.entries(bundle || {})[0] || [];
     if (value == null) continue;
     const binary = kind === "application/octet-stream" || (kind.startsWith("image/") && kind !== "image/svg+xml");
-    try { files.push({ path, bytes: binary ? fromBase64(joinSource(value)) : new TextEncoder().encode(joinSource(value)) }); } catch { /* left out */ }
+    try { files.push({ path, bytes: binary ? base64ToBytes(joinSource(value)) : new TextEncoder().encode(joinSource(value)) }); } catch { /* left out */ }
   }
   return files;
 }

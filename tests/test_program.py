@@ -51,15 +51,15 @@ def test_a_file_runs_with_the_files_beside_it_and_the_shell_has_its_names(ages):
     assert run_file(page).strip() == "[20, 25]"   # and not the last line's value
     expect(program(page).locator(".run-state")).to_contain_text("ms")
     page.locator(".bar-panel").get_by_role("button", name="Python", exact=True).click()
-    expect(page.locator(".var-table")).to_contain_text("ages")
+    expect(page.locator(".names")).to_contain_text("ages")
     enter(page, "max(ages)")
     expect(page.locator(".py-shell .output")).to_have_text(["24"], timeout=PYTHON_START)
     enter(page, "extra = 1")
-    expect(page.locator(".var-table")).to_contain_text("extra")
+    expect(page.locator(".names")).to_contain_text("extra")
     assert b"extra" not in held(page, "ages.py") and b"max" not in held(page, "ages.py")
     # Run again: from nothing, and the shell says so.
     run_file(page)
-    expect(page.locator(".var-table")).not_to_contain_text("extra")
+    expect(page.locator(".names")).not_to_contain_text("extra")
     expect(page.locator(".py-shell")).to_contain_text("The file ran again")
 
 

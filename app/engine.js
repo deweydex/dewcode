@@ -160,7 +160,7 @@ export class Engine {
       }
       case "done":
         if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
-        this.onVariables(msg.vars || []);
+        this.onVariables(msg.vars || [], msg.inUse || null);
         this.finish(msg.id, { ok: msg.ok, ms: msg.ms, steps: msg.steps ?? null, oldModules: msg.oldModules, wrote: (msg.changes?.files || []).map(({ path }) => path) });
         return;
       case "input":
@@ -313,6 +313,9 @@ export class Engine {
     }
     return [];
   }
+
+  // All of a value that is folded in the list of names; null if it has gone.
+  whole(name) { return this.ask("whole", { name }); }
 
   complete(code, line, column) { return this.ask("complete", { code, line, column }); }
 }
