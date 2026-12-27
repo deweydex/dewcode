@@ -33,7 +33,7 @@ import { pathIn } from "./addresses.js";
 import { beside } from "./inpage.js";
 import { changesBetween, pictureOf } from "./livepage.js";
 import { appendOutput } from "./outputs.js";
-import { STAMP, looseNames, readCode, stamped } from "./pagecode.js";
+import { STAMP, betweenQuotes, looseNames, readCode, stamped } from "./pagecode.js";
 import { base64, filledIn } from "./pagefiles.js";
 import { gliding } from "./settings.js";
 import { isPage, pagesIn } from "./site.js";
@@ -63,6 +63,7 @@ export function siteCanvas(site) {
   let disposed = false;
   let pointing = false;
   let screen = null;       // a width to show the page at, or null for the Canvas's own
+  let typing = null;       // words being typed on the page: { string, on }, as write() has it
   let y = 0;               // how far down the page is,
   let yOf = null;          // and which page that is of
   let shape = null;        // { width, on }: how wide it is, and which @media lines are on
@@ -83,7 +84,10 @@ export function siteCanvas(site) {
   const waiting = el("div", { class: "site-note" },
     el("p", {}, "This page came from outside dewcode, so nothing in it runs until you press Run."),
     el("button", { type: "button", class: "run-button", "data-tip": "Run this page", onclick: () => site.run() }, icon("run"), "Run"));
-  const empty = el("p", { class: "site-note" }, "There is nothing in this page yet.");
+  // For a page with nothing in it, with something to start from.
+  const empty = () => el("div", { class: "site-note" },
+    el("p", {}, `There is nothing in this page yet. Write some HTML in ${here().name}, or start from:`),
+    el("div", { class: "site-starts" }, ...site.starts().map(({ words, run }) => el("button", { type: "button", onclick: run }, words))));
   const stage = el("div", { class: "site-stage" });
   const width = el("p", { class: "site-width" });
   const lacks = el("div", { class: "output" });      // the files it names and couldn't be given
@@ -156,7 +160,7 @@ export function siteCanvas(site) {
     if (!html.text.trim()) {
       // Emptied, perhaps for something else to be pasted in its place.
       clearTimeout(timer);
-      timer = setTimeout(() => stop(empty), why === "typed" ? PAUSE : 0);
+      timer = setTimeout(() => stop(empty()), why === "typed" ? PAUSE : 0);
       return;
     }
     const source = stamped(html.text, html.read.things);
@@ -169,6 +173,9 @@ export function siteCanvas(site) {
       if (changesBetween(coming.picture, next.picture)) return;
     } else if (why !== "again" && current && goOn()) { clearTimeout(timer); return; }
     clearTimeout(timer);
+    // Taking a link out of the words is a change to what is on the page: it
+    // starts again once the typing there is done.
+    if (typing && why !== "again") return;
     timer = setTimeout(begin, why !== "typed" ? 0 : files.every(({ read }) => read.whole) ? PAUSE : UNFINISHED);
   }
 
@@ -207,11 +214,14 @@ export function siteCanvas(site) {
   }
 
   function arrived(chosen) {
+    const hadKeyboard = current && document.activeElement === current.frame;
     current?.frame.remove();
     current?.out.remove();
     current = coming;
-    coming = null;
+    coming = typing = null;
     current.frame.classList.remove("coming");
+    // It stays on the page, where Ctrl+Z takes back what was typed there.
+    if (hadKeyboard) current.frame.focus({ preventScroll: true });
     for (const shown of [...stage.children]) if (shown !== current.frame) shown.remove();
     for (const old of [...said.children]) if (old !== lacks && old !== loose) old.remove();
     said.append(current.out);
@@ -225,7 +235,7 @@ export function siteCanvas(site) {
     clearTimeout(timer);
     clearTimeout(sayTimer);
     for (const one of [current, coming]) { one?.frame.remove(); one?.out.remove(); }
-    current = coming = next = null;
+    current = coming = next = typing = null;
     stage.replaceChildren(...[note].filter(Boolean));
     for (const box of [...said.children]) if (box !== lacks && box !== loose) box.remove();
     for (const box of [lacks, loose, width]) box.replaceChildren();
@@ -251,11 +261,18 @@ export function siteCanvas(site) {
     else if (data.kind === "scroll") y = Number(data.y) || 0;
     else if (data.kind === "wide") { shape = data; sayWidth(); }
     else if (data.kind === "escape" || data.kind === "undo") site.heard[data.kind]();
-    else if (data.kind === "wrote") { if (sameThings()) site.heard.wrote(data.n, String(data.words)); }
-    else if (["chosen", "under", "still", "writing", "written", "not-its-words", "write"].includes(data.kind) && sameThings()) {
+    else if (data.kind === "wrote") {
+      if (typing?.string) putString(typing.string, String(data.now[0] ?? "")); else if (typing?.on) site.heard.wrote(data.n, data.now);
+    } else if (data.kind === "written") {
+      typing = null;
+      site.heard.written(whereabouts(data));
+      if (next && next.picture !== current.picture) update("typed");
+    } else if (["chosen", "under", "still", "writing", "not-its-words", "write"].includes(data.kind) && sameThings()) {
       const about = data.chain ? whereabouts(data) : null;
       if (data.kind === "write") write(about);
-      else site.heard[data.kind === "not-its-words" ? "notItsWords" : data.kind](about);
+      else if (data.kind === "writing") { if (typing) typing.on = true; site.heard.writing(data.n); }
+      else if (data.kind === "not-its-words") { typing = null; site.heard.notItsWords(about); }
+      else site.heard[data.kind](about);
     }
   }
   // While the page is about to start again with other things in it, a number
@@ -282,7 +299,7 @@ export function siteCanvas(site) {
     clearTimeout(sayTimer);
     sayTimer = setTimeout(async () => {
       if (!next || disposed) return;
-      lacks.replaceChildren(...leftOut(next.page, here()).map((box, i) => { if (next.page.missing[i]) box.append(...makeIt(next.page.missing[i])); return box; }));
+      lacks.replaceChildren(...leftOut(next.page, here()).map((box, i) => { if (next.page.missing[i]) box.append(...makeIt(next.page.missing[i])); return box; }), ...site.unused().map(sayUnused));
       loose.replaceChildren(...(await lost()).map(sayLoose));
     }, wait);
   }
@@ -292,6 +309,10 @@ export function siteCanvas(site) {
     const [into, name] = [work.tree.folderAt(path.slice(0, cut), from), path.slice(cut)];
     if (into === undefined || !/.\.(css|js|html?)$/i.test(name) || work.tree.nameProblem(name, "file", into)) return [];
     return [el("button", { type: "button", class: "small", onclick: () => site.make(into, name) }, `Make ${name}`)];
+  }
+  function sayUnused({ id, name }) {
+    return el("p", { class: "note" }, `${here().name} has no line for `, toCode(name, id, 0), `, so nothing in ${name} is on the page yet. `,
+      el("button", { type: "button", class: "small", onclick: () => site.join(id) }, "Add the line"));
   }
   // The names in its code that nothing on the page has. One in a stylesheet may
   // be for another page beside this one, which is read only then.
@@ -368,17 +389,35 @@ export function siteCanvas(site) {
     site.heard.under(null);
   }
 
-  // The words of a thing, to be typed where they stand. words: null, where the
-  // file has none for it.
-  const wordsOf = (n) => {
-    const thing = site.files()[0].read.things[n];
-    return thing?.words ? current?.picture.doc.querySelector(`[${STAMP}="${n}"]`)?.textContent ?? null : null;
-  };
-  function write({ n, steps }) {
-    const words = steps.length ? null : wordsOf(n);
-    if (words === null || !current) return;
+  // Where the words of what was pressed come from, about being what inpage.js
+  // told of it. Null for no words, or for none that are written anywhere:
+  //   { here: true }                    the HTML has them, to be typed over
+  //   { here: true, file, from, to }    one string in a script has them, all of them
+  //   { here: false, file, from }       a script puts them together, this being its longest piece
+  function wordsOf({ n, steps, words, inside }) {
+    if (!words?.trim() || !current) return null;
+    const thing = steps.length ? null : site.files()[0].read.things[n];
+    const there = thing && current.picture.doc.querySelector(`[${STAMP}="${n}"]`);
+    if (there?.textContent === words && there.querySelectorAll("*").length === inside) return thing.words ? { here: true } : null;
+    if (inside) return null;
+    const strings = site.files().flatMap(({ id, read }) => read.quoted.map((one) => ({ ...one, file: id })));
+    const whole = strings.filter((one) => one.whole && one.words === words);
+    if (whole.length === 1) return { here: true, ...whole[0] };
+    const [piece] = strings.filter((one) => /\p{L}{2}/u.test(one.words) && words.includes(one.words.trim())).sort((one, other) => other.words.length - one.words.length);
+    return piece ? { ...piece, here: false } : null;
+  }
+  function write(about) {
+    const place = wordsOf(about);
+    if (!place) return;
+    if (!place.here) { site.heard.notItsWords(about); return; }
+    typing = { string: place.file ? place : null };
     current.frame.focus();
-    send({ kind: "write", n, words });
+    send({ kind: "write", n: about.n, steps: about.steps, words: about.words, inside: about.inside, once: !!place.file });
+  }
+  // Into the script that had them, which starts the page again.
+  function putString({ file, from, to, written }, now) {
+    const text = site.textOf(file);
+    if (text.slice(from, to) === written) site.put(file, from, to, betweenQuotes(now, text[to]));
   }
 
   return {

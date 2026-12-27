@@ -1189,6 +1189,7 @@ main:focus { outline: none; }
 .site-chain { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35em; flex: 1 1 12rem; margin: 0; font-family: var(--font-code); color: var(--pencil); }
 .site-chain strong { color: var(--mark-ink); }
 .site-doings { display: flex; gap: 0.4rem; }
+.site-from { flex: 1 0 100%; margin: 0; color: var(--pencil); }
 .site-word { flex: 1 0 100%; margin: 0; color: var(--mark-ink); }
 /* A line that what was pressed comes from, and one that is for another width. */
 :root { --gathered: color-mix(in srgb, var(--mark) 11%, var(--paper)); }
@@ -1238,6 +1239,7 @@ main:focus { outline: none; }
 .site-stage .web-frame.coming { visibility: hidden; }
 .site-note { margin: 0; padding: 1rem; }
 .site-note p { margin: 0 0 0.7rem; }
+.site-starts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .site-width { margin: 0; padding: 0.35rem 0.8rem; color: var(--pencil); }
 .site-says { flex: none; max-height: 38%; overflow-y: auto; }
 .site-says:focus-visible { outline-offset: -3px; }

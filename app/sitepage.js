@@ -17,18 +17,18 @@ import { EditorView, historyKeymap, keymap } from "../vendor/editor.js";
 import { menuFrom, provide } from "./actions.js";
 import { pageZip } from "./downloads.js";
 import { createEditor, insertAtCursor } from "./editor.js";
-import { endingOf, indentOf, languageOf } from "./files.js";
+import { differenceOf, endingOf, indentOf, languageOf } from "./files.js";
 import { filesOnPage } from "./filesused.js";
 import { onFolderChange } from "./folder.js";
 import { gatherLines, gathering } from "./gathering.js";
 import { heldFile, takeUp } from "./heldfile.js";
 import { sliders } from "./knobs.js";
-import { readCode, thingAt } from "./pagecode.js";
+import { readCode, rewritten, thingAt } from "./pagecode.js";
 import { asOneFile } from "./pagefiles.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { sidePanel } from "./panel.js";
 import { REFERENCE_FOR, TAKES } from "./reference.js";
-import { filesOfPage, pageFor } from "./site.js";
+import { barePage, lineFor, pageFor, SMALL_PAGE, wholeSite } from "./site.js";
 import { siteCanvas } from "./sitecanvas.js";
 import { isLive } from "./tree.js";
 import { download, el, icon, menu, slug, toast } from "./ui.js";
@@ -44,14 +44,15 @@ const ONE_STEP = 500;        // ms: changes closer together than this are undone
 
 const undo = historyKeymap.find(({ key }) => key === "Mod-z").run;
 
-// What is needed to open a file as part of a website: { page, files }, page being
-// the id of the page it goes with, and files what takeUp gives for each. Null
-// when it is to be opened alone.
+// What is needed to open a file as part of a website: { page, files, unused },
+// page being the id of the page it goes with, files what takeUp gives for each,
+// and unused as wholeSite has it. Null when it is to be opened alone.
 export async function siteWith(id) {
   const page = await pageFor(work.tree, work.bytesFor, id).catch(() => null);
   if (!page) return null;
-  const files = (await Promise.all((await filesOfPage(work.tree, work.bytesFor, page)).map((item) => takeUp(item.id)))).filter(Boolean);
-  return files[0]?.id === page && files.some((file) => file.id === id) ? { page, files } : null;
+  const all = await wholeSite(work.tree, work.bytesFor, page);
+  const files = (await Promise.all(all.files.map((item) => takeUp(item.id)))).filter(Boolean);
+  return files[0]?.id === page && files.some((file) => file.id === id) ? { page, files, unused: all.unused } : null;
 }
 
 // site: what siteWith gave for the file id. column, notebook and reopen are as
@@ -61,6 +62,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   let pageId = site.page;        // the page on the Canvas
   let from = notebook;
   let order = [];                // the ids of its files, as their tabs stand
+  let { unused } = site;         // those of them the page has no line for yet
   let last = id;                 // the file whose tab was turned to last
   let tab = id;                  // the tab on show: that file's, or "thing"
   let chosen = null;             // what was pressed on the page, as inpage.js tells of it
@@ -123,20 +125,23 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     sorting = setTimeout(async () => {
       const at = pageId;
       if (disposed || !isLive(work.tree.get(at))) return;
-      const items = await filesOfPage(work.tree, canvas.bytesFor, at);
+      const { files: items, unused: without } = await wholeSite(work.tree, canvas.bytesFor, at);
       const wanted = await Promise.all(items.filter((item) => !files.has(item.id)).map((item) => takeUp(item.id)));
       if (disposed || at !== pageId) return;
       wanted.filter(Boolean).forEach(hold);
-      setOrder(items.map((item) => item.id));
+      setOrder(items.map((item) => item.id), without);
     }, 250);
   }
-  function setOrder(ids) {
+  function setOrder(ids, without) {
     const now = ids.filter((one) => files.has(one));
     // The file being written in keeps its tab, though the page no longer names it.
-    if (files.has(last) && !now.includes(last)) now.push(last);
+    if (files.has(last) && !now.includes(last)) { now.push(last); without.add(last); }
     const same = now.join() === order.join();
+    const sameUse = [...without].join() === [...unused].join();
     order = now;
-    if (!same) { drawFiles(); canvas.update("typed"); }
+    unused = without;
+    if (!same) drawFiles(); else if (!sameUse && tab === "thing") mark(true);
+    if (!same || !sameUse) canvas.update("typed");
   }
 
   // ---------------------------------------------------------------- the title and the bar
@@ -184,7 +189,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   }
   async function downloadFiles() {
     await saveAll();
-    const { blob, index } = await pageZip({ source: pageFile().held.text }, work.tree.get(pageId).parent, titleOf(), pageFile().name);
+    const { blob, index } = await pageZip({ source: pageFile().held.text }, work.tree.get(pageId).parent, titleOf(), pageFile().name, [...unused]);
     download(blob, `${nameToGive()}.zip`);
     if (index.includes("/")) toast(`Once it is unzipped, the page is ${index}, since its code uses files outside its own folder.`);
   }
@@ -201,24 +206,28 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   const canvas = siteCanvas({
     back,
     page: () => pageId,
-    files: () => order.map((one) => files.get(one)).map((file) => ({ id: file.id, name: callOf(file), text: file.held.text, read: file.read })),
+    files: () => order.filter((one) => !unused.has(one)).map((one) => files.get(one)).map((file) => ({ id: file.id, name: callOf(file), text: file.held.text, read: file.read })),
     textOf: (one) => files.get(one)?.held.text ?? null,
     waits: () => !!work.tree.get(pageId)?.arrived && !ran.has(pageId),
     run: () => work.run({ patches: [{ id: pageId, arrived: false }] }),   // the change draws it
     chosen: () => chosen && { n: chosen.n, steps: chosen.steps },
     goTo,
     show: (which, at) => { turnTo(which); goToPlace(files.get(which), at); },
-    put: (which, start, end, insert) => { const { view } = shownEditor(files.get(which)); view.dispatch({ changes: { from: start, to: end, insert }, userEvent: "input" }); },
+    put: (which, start, end, insert) => putIn(files.get(which), start, end, insert),
     make: makeFile,
+    // The files with something in them that the page has no line for.
+    unused: () => [...unused].map((one) => files.get(one)).filter((file) => file?.held.text.trim()).map((file) => ({ id: file.id, name: callOf(file) })),
+    join: writeLine,
+    starts,
     heard: {
       under(now) { under = now?.n === undefined || (now.n === null && !now.chain) ? null : now; drawTabs(); if (tab !== "thing") mark(); },
       chosen(now) { choose(now); show("thing"); },
       still(now) { choose(now); drawTabs(); drawAbout(); mark(true); },
       gone() { if (chosen) letGo(); },
-      writing() { drawAbout("Type on the page. Enter keeps the words, and Escape puts them back."); },
+      writing() { typed = { text: pageFile().held.text, things: pageFile().read.things }; drawAbout("Type on the page. Enter keeps the words, and Escape puts them back."); },
       wrote: writeWords,
       written(now) { choose(now); drawAbout(); },
-      notItsWords(now) { choose(now); show("thing"); drawAbout(`${scriptOf(now)} wrote these words as the page ran, so they are changed there.`); },
+      notItsWords(now) { choose(now); show("thing"); drawAbout(canvas.wordsOf(now) ? null : "A script changed these words as the page ran, so they are changed there."); },
       escape() { letGo(true); },
       undo: undoLast,
     },
@@ -292,12 +301,14 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     }
   }
 
-  // Words typed on the page, into the HTML they came from.
-  function writeWords(n, words) {
-    const thing = pageFile().read.things[n];
-    if (!thing?.words) return;
-    const insert = words.replace(/[&<>]/g, (letter) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[letter]);
-    shownEditor(pageFile()).view.dispatch({ changes: { ...thing.words, insert }, userEvent: "input.type.page" });
+  // Words typed on the page, into the HTML they came from. The numbers of the
+  // tags among them are those the page had when the typing began.
+  let typed = null;
+  function writeWords(n, now) {
+    const { held, read } = pageFile();
+    const place = read.things[n]?.words;
+    const change = place && typed && differenceOf(held.text.slice(place.from, place.to), rewritten(typed.text, typed.things, n, now));
+    if (change) shownEditor(pageFile()).view.dispatch({ changes: { from: place.from + change.from, to: place.from + change.to, insert: change.insert }, userEvent: "input.type.page" });
   }
 
   // A file that the page asks for and My work has not, made with nothing in it.
@@ -309,6 +320,38 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     turnTo(item.id);
     files.get(item.id).view.focus();
     sortOut();
+  }
+
+  const pathTo = (which) => work.tree.relativePath(which, work.tree.get(pageId).parent);
+  function putIn(file, from, to, insert) { shownEditor(file).view.dispatch({ changes: { from, to, insert }, userEvent: "input" }); }
+
+  // The line in the page that makes it use a file.
+  function writeLine(which) {
+    const { from: at, insert } = lineFor(pathTo(which), pageFile().held.text, pageFile().read.things);
+    putIn(pageFile(), at, at, insert);
+    turnTo(pageId);
+    goToPlace(pageFile(), at + insert.length - insert.trimStart().length);
+  }
+
+  // What a page with nothing in it can start from: [{ words, run }].
+  function starts() {
+    const others = order.filter((one) => one !== pageId);
+    const start = (words, texts) => ({ words, run() {
+      for (const [which, text] of texts) putIn(files.get(which), 0, files.get(which).held.text.length, text);
+      turnTo(pageId);
+      const { view, read } = pageFile();
+      const body = read.things.find(({ tag }) => tag === "body");
+      view.dispatch({ selection: { anchor: Math.min(body.head + 3, view.state.doc.length) } });
+      view.focus();
+      canvas.update("other");
+    } });
+    const styles = others.filter((one) => files.get(one).language === "css");
+    const small = new Map([pageId, ...others].map((one, i) => [one, i ? SMALL_PAGE[pathTo(one)] : SMALL_PAGE["index.html"]]));
+    const fits = others.length === 2 && others.every((one) => small.get(one) && !files.get(one).held.text.trim());
+    return [
+      fits && start("A small working page", small),
+      start("The lines every page starts with", [[pageId, barePage(styles.map(pathTo), others.filter((one) => !styles.includes(one)).map(pathTo))]]),
+    ].filter(Boolean);
   }
 
   // An example from the Reference goes in at the cursor, in this file or in the
@@ -355,6 +398,8 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     }
     for (const { file, from: start, to, on } of about.rules) add(file, start, to, on);
     for (const { file, spans } of about.asks) for (const span of spans) add(file, span.from, span.to);
+    const words = canvas.wordsOf(about);
+    if (words?.file) add(words.file, words.from, words.from);
     return { mine, off };
   }
 
@@ -423,12 +468,11 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
       file.view.requestMeasure();
     }
   }
-  const noneOf = (file) => ({
+  const noneOf = (file) => (unused.has(file.id) ? `${callOf(pageFile())} has no line for this file yet.` : {
     html: "Nothing here is this on the page: a script made it as the page ran.",
     css: "No rule here is for this. Its colours and letters come from what is around it.",
     javascript: "Nothing here asks for this.",
   })[file.language];
-  const scriptOf = ({ asks }) => (asks[0] ? callOf(files.get(asks[0].file)) : "A script");
 
   // Turns to a file's tab, and says whether there is one.
   function turnTo(which) {
@@ -498,16 +542,19 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
   // Where it is on the page, from the outside in, and what can be done with it.
   function drawAbout(words = null) {
     if (tab !== "thing" || !chosen) { about.replaceChildren(); return; }
-    const { chain, n, steps: way } = chosen;
+    const { chain } = chosen;
     const names = chain.flatMap(({ n: number, name }, i) => [i ? el("span", { "aria-hidden": "true" }, "\u203a") : null,
       i === chain.length - 1 ? el("strong", {}, name) : number === null ? el("span", {}, name) : el("button", { type: "button", class: "link-button", onclick: () => canvas.choose(number) }, name)]);
-    const canWrite = !way.length && canvas.wordsOf(n)?.trim();
+    const place = canvas.wordsOf(chosen);
+    const line = place?.file && el("button", { type: "button", class: "link-button", onclick: () => { turnTo(place.file); goToPlace(files.get(place.file), place.from); } },
+      `${callOf(files.get(place.file))}, line ${lineAt(files.get(place.file), place.from)}`);
     about.replaceChildren(
       el("p", { class: "site-chain" }, ...names),
       el("span", { class: "site-doings" },
-        canWrite ? el("button", { type: "button", class: "small", onclick: () => canvas.write(chosen) }, "Write on the page") : null,
+        place?.here ? el("button", { type: "button", class: "small", onclick: () => canvas.write(chosen) }, "Write on the page") : null,
         el("button", { type: "button", class: "small quiet", onclick: () => letGo(true) }, "Done")),
-      words ? el("p", { class: "site-word", role: "status" }, words) : "");
+      words ? el("p", { class: "site-word", role: "status" }, words)
+        : line ? el("p", { class: "site-from" }, ...(place.here ? ["These words are in ", line, "."] : ["A script made these words as the page ran, from ", line, "."])) : "");
   }
 
   // Pointing at a line lights up, on the page, what the line is about.
@@ -549,6 +596,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     last = to;
     chosen = under = null;
     order = next.files.map((file) => file.id).filter((one) => files.has(one));
+    ({ unused } = next);
     sayFile();
     onTurn(to, to);
     show(to);
@@ -574,6 +622,7 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
     if (!isLive(work.tree.get(last))) turnTo(pageId);
     if (from?.id && isLive(work.tree.get(from.id)) && work.tree.get(from.id).name !== from.name) { from.name = work.tree.get(from.id).name; drawBar(); }
     let renamed = false;
+    const looks = [];
     for (const file of files.values()) {
       const now = work.tree.get(file.id);
       if (!isLive(now)) continue;
@@ -582,12 +631,12 @@ export function openSite({ main, id, site, column, notebook = null, reopen, onTu
         file.name = now.name;
         renamed = true;
       }
-      file.held.look();
+      looks.push(file.held.look());
     }
     title.where.textContent = `${work.tree.pathOf(work.tree.get(last).parent)}/`;
     if (renamed) { title.setName(files.get(last).name); document.title = `${files.get(last).name} \u00b7 dewcode`; drawTabs(); drawBack(); }
-    canvas.update("other");
-    sortOut();
+    // A new name for one file may have come with a change to those that use it.
+    Promise.all(looks).then(() => { if (disposed) return; canvas.update("other"); sortOut(); });
   });
   const offFolder = onFolderChange(() => files.get(last).held.keeper.saySaved());
   const saveAll = () => Promise.all([...files.values()].map(({ held }) => held.keeper.flush()));

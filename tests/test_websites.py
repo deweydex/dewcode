@@ -10,10 +10,19 @@ from playwright.sync_api import expect
 
 
 @pytest.fixture
-def site(page):
-    """A new website, with its page on show."""
+def blank(page):
+    """A new website, with nothing in its files."""
     page.goto("#/about")
     add_menu(page, "New website")
+    expect(words(page, "index.html")).to_be_focused()
+    return page
+
+
+@pytest.fixture
+def site(blank):
+    """A small website that works, with its page on show."""
+    page = blank
+    page.get_by_role("button", name="A small working page").click()
     expect(made(page).get_by_role("heading")).to_have_text("Hello!")
     return page
 
@@ -36,9 +45,24 @@ def point_at(page, thing):
     press_in_page(made(page).locator(thing))
 
 
-def test_a_new_website_is_a_folder_of_three_files_that_work_together(site):
-    expect(title(site)).to_have_value("index.html")
-    expect_inside(site, "My website", ["index.html", "script.js", "style.css"])
+def test_a_new_website_is_a_folder_of_three_empty_files_to_write_in(blank):
+    expect(title(blank)).to_have_value("index.html")
+    expect_inside(blank, "My website", ["index.html", "script.js", "style.css"])
+    blank.keyboard.type("<h1>Hi")
+    expect(made(blank).get_by_role("heading")).to_have_text("Hi")
+    # Nothing in the page names the other two, which stay beside it all the same.
+    expect(tabs(blank)).to_have_text(["index.html", "style.css", "script.js"])
+    tab(blank, "style.css").click()
+    set_code(blank, words(blank, "style.css"), "h1 { color: rgb(1, 2, 3); }")
+    says = blank.locator(".site-says")
+    expect(says).to_contain_text("index.html has no line for style.css")
+    says.get_by_role("button", name="Add the line").click()
+    expect(words(blank, "index.html")).to_contain_text('<link rel="stylesheet" href="style.css">')
+    expect(made(blank).get_by_role("heading")).to_have_css("color", "rgb(1, 2, 3)")
+    expect(says).not_to_contain_text("has no line")
+
+
+def test_a_new_website_can_start_from_a_small_page_that_works(site):
     expect(tabs(site)).to_have_text(["index.html", "style.css", "script.js"])
     expect(made(site).get_by_role("heading")).to_have_css("color", "rgb(0, 128, 128)")
     wave(site)
@@ -146,6 +170,55 @@ def test_words_typed_on_the_page_go_into_the_html_and_can_be_undone(site):
     site.keyboard.press("ControlOrMeta+z")
     expect(made(site).locator("h1")).to_have_text("Hello!")
     expect(words(site, "index.html")).to_contain_text("<h1>Hello!</h1>")
+
+
+def test_links_and_bold_words_stay_as_words_are_typed_around_them_on_the_page(site):
+    html = held(site, "index.html").decode()
+    set_code(site, words(site, "index.html"), html.replace("<h1>Hello!</h1>", '<h1>See <a href="menu.html">our <b>menu</b></a></h1>'))
+    expect(made(site).locator("h1")).to_have_text("See our menu")
+    point_at(site, "h1")
+    site.get_by_role("button", name="Write on the page").click()
+    expect(made(site).locator("h1")).to_be_focused()
+    site.keyboard.press("ControlOrMeta+Home")
+    site.keyboard.type("Come & ")
+    site.keyboard.press("Enter")
+    expect(words(site, "index.html")).to_contain_text('<h1>Come &amp; See <a href="menu.html">our <b>menu</b></a></h1>')
+    # Taking the link away is another matter: the page starts again, once the typing is done.
+    site.get_by_role("button", name="Write on the page").click()
+    site.keyboard.press("ControlOrMeta+a")
+    site.keyboard.type("Closed")
+    site.keyboard.press("Enter")
+    expect(words(site, "index.html")).to_contain_text("<h1>Closed</h1>")
+    expect(made(site).locator("h1")).to_have_text("Closed")
+
+
+def test_words_a_script_wrote_are_changed_in_the_script_or_it_says_which_line(site):
+    tab(site, "script.js").click()
+    set_code(site, words(site, "script.js"), 'const answer = document.querySelector("#answer");\nanswer.textContent = "Press me";\nlet count = 2;\ndocument.querySelector("#wave").textContent = "Waves: " + count;\n')
+    expect(made(site).locator("#answer")).to_have_text("Press me")
+    point_at(site, "#answer")
+    site.get_by_role("button", name="Write on the page").click()
+    expect(made(site).locator("#answer")).to_be_focused()
+    site.keyboard.type('Press "Wave"')
+    site.keyboard.press("Enter")
+    expect(words(site, "script.js")).to_contain_text(r'answer.textContent = "Press \"Wave\"";')
+    expect(made(site).locator("#answer")).to_have_text('Press "Wave"')
+    # Put together from pieces, these can only be changed in the code.
+    press_in_page(made(site).locator("#wave"))
+    expect(site.get_by_role("button", name="Write on the page")).to_have_count(0)
+    site.get_by_role("button", name="script.js, line 4").click()
+    expect(words(site, "script.js")).to_be_focused()
+
+
+def test_a_new_name_for_a_file_goes_into_the_code_that_uses_it(site):
+    tab(site, "style.css").click()
+    title(site).fill("looks.css")
+    title(site).press("Enter")
+    expect(tabs(site)).to_have_text(["index.html", "looks.css", "script.js"])
+    expect(made(site).get_by_role("heading")).to_have_css("color", "rgb(0, 128, 128)")
+    tab(site, "index.html").click()
+    expect(words(site, "index.html")).to_contain_text('href="looks.css"')
+    expect(site.locator(".site-says")).not_to_contain_text("looks.css")
 
 
 def test_a_name_that_nothing_has_and_a_file_that_is_not_there_are_said_with_a_way_on(site):

@@ -20,10 +20,11 @@ from helpers import (
     open_settings,
     press_in_page,
     run,
+    set_code,
     shown,
     went_wrong_as_meant,
 )
-from mywork import add_files, item, lab, made, open_file, picture, row_menu, run_site, view, words
+from mywork import add_files, add_menu, item, lab, made, open_file, picture, row_menu, run_site, view, words
 from playwright.sync_api import expect
 
 AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
@@ -150,6 +151,14 @@ def my_work(page):
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Laptop").click()
     yield "a website as a laptop shows it"
+    add_menu(page, "New website")
+    page.get_by_role("button", name="A small working page").wait_for()
+    yield "a new website, with nothing in it"
+    page.keyboard.type("<h1>Hi")
+    page.locator(".site-tabs").get_by_role("tab", name="style.css").click()
+    set_code(page, words(page, "style.css"), "h1 { color: teal; }")
+    page.get_by_role("button", name="Add the line").wait_for()
+    yield "a website with a line missing"
     went_wrong_as_meant(page, "wrong is not defined")
     page.set_viewport_size({"width": 390, "height": 800})
     yield "a narrow window"

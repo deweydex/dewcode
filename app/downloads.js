@@ -37,12 +37,13 @@ export async function notebookZip(nb, files) {
 // code uses, so it opens in a browser with no dewcode. Where a path climbs
 // (../images/cat.png), the .zip starts from the folder that holds them all and
 // the page is in its own folder there: { blob, index }, index the page's path.
-// name: what the page is called, for one that is a file (sitepage.js).
-export async function pageZip(cell, folder, title, name = null) {
+// name: what the page is called, for one that is a file (sitepage.js). more: the
+// ids of files to go with it, beside those it uses.
+export async function pageZip(cell, folder, title, name = null, more = []) {
   const { found, names } = await filesOnPage(work.tree, work.bytesFor, cell, folder);
   // A page that another links back to is in there already.
   const itself = name && work.tree.resolve(name, folder);
-  const ids = found.map((f) => f.item.id).filter((id) => id !== itself?.id);
+  const ids = [...found.map((f) => f.item.id).filter((id) => id !== itself?.id), ...more];
   const { top } = laidOut(ids, folder);
   const here = folder === top ? "" : `${work.tree.relativePath(folder, top)}/`;
   const files = ids.map((id) => ({ name: work.tree.relativePath(id, top), id }));

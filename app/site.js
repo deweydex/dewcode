@@ -25,10 +25,29 @@ export async function filesOfPage(tree, bytesFor, id) {
   return [page, ...used.filter(isStyle), ...used.filter(isScript)];
 }
 
+// All that opens with a page: those, and the stylesheets and scripts beside it
+// that no page uses yet, so that the student can write the line that joins them.
+// A folder's index.html takes these, or its only page; many of them are no
+// website of one page. Gives { files, unused }, unused being a set of their ids.
+const FEW = 4;
+export async function wholeSite(tree, bytesFor, id) {
+  const [page, ...used] = await filesOfPage(tree, bytesFor, id);
+  const pages = pagesIn(tree, page.parent);
+  let unused = [];
+  if (pages[0]?.id === id && (pages.length === 1 || isIndex(page))) {
+    const without = (taken) => (item) => !taken.some((one) => one.id === item.id);
+    unused = tree.childrenOf(page.parent).filter((item) => item.kind === "file" && (isStyle(item) || isScript(item)) && (item.size || 0) <= SITE_MOST).filter(without(used));
+    for (const other of unused.length ? pages.slice(1, PAGES_MOST) : []) unused = unused.filter(without(await filesOfPage(tree, bytesFor, other.id)));
+    if (unused.length > FEW) unused = [];
+  }
+  const all = [...used, ...unused];
+  return { files: [page, ...all.filter(isStyle), ...all.filter(isScript)], unused: new Set(unused.map((item) => item.id)) };
+}
+
 // The page to open a file with: itself, for a page; for a stylesheet or a
 // script the nearest that uses it, index.html before the others, from the
-// file's own folder and then each one around that. Its id, or null for a file
-// that is opened alone.
+// file's own folder and then each one around that, or else the page it is
+// beside, as above. Its id, or null for a file that is opened alone.
 export async function pageFor(tree, bytesFor, id) {
   const item = tree.get(id);
   if (item?.kind !== "file") return null;
@@ -40,41 +59,70 @@ export async function pageFor(tree, bytesFor, id) {
       if (++looked > PAGES_MOST) return null;
       if ((await filesOfPage(tree, bytesFor, page.id)).some((one) => one.id === id)) return page.id;
     }
-    if (folder === null) return null;
+    if (folder === null) break;
   }
+  const [beside] = pagesIn(tree, item.parent);
+  return beside && (await wholeSite(tree, bytesFor, beside.id)).files.some((one) => one.id === id) ? beside.id : null;
 }
+
+const isIndex = (page) => /^index\./i.test(page.name);
 
 // The pages in a folder, index.html first.
 export function pagesIn(tree, folder) {
   const pages = tree.childrenOf(folder).filter((item) => item.kind === "file" && isPage(item.name) && (item.size || 0) <= SITE_MOST);
-  const index = pages.filter((page) => /^index\./i.test(page.name));
+  const index = pages.filter(isIndex);
   return [...index, ...pages.filter((page) => !index.includes(page))];
 }
 
 // ------------------------------------------------------------------ a new one
 
-// Three files, joined and working, for a website that starts here.
-export const NEW_SITE = [
-  ["index.html", `<!doctype html>
+// What a new website has, with nothing in them.
+export const NEW_SITE = ["index.html", "style.css", "script.js"];
+
+const inAttribute = (path) => path.replace(/[%?#"]/g, encodeURIComponent).replaceAll("&", "&amp;");
+const styleLine = (path) => `<link rel="stylesheet" href="${inAttribute(path)}">`;
+const scriptLine = (path) => `<script src="${inAttribute(path)}"></script>`;
+
+// The lines that every page starts with, using these files.
+export const barePage = (styles, scripts, inside = "  ") => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My website</title>
-  <link rel="stylesheet" href="style.css">
-</head>
+${styles.map((path) => `  ${styleLine(path)}\n`).join("")}</head>
 <body>
-  <h1>Hello!</h1>
+${inside}
+
+${scripts.map((path) => `  ${scriptLine(path)}\n`).join("")}</body>
+</html>
+`;
+
+// Where the line that uses a stylesheet or a script goes in a page, and the
+// line: { from, insert }. things are what readCode found in the page.
+export function lineFor(path, text, things) {
+  const forScript = isScript({ name: path });
+  const line = forScript ? scriptLine(path) : styleLine(path);
+  const holder = things.find(({ tag }) => tag === (forScript ? "body" : "head"));
+  if (holder && holder.close < holder.to) {
+    const start = text.lastIndexOf("\n", holder.close - 1) + 1;
+    const before = text.slice(start, holder.close);
+    return start < holder.head || before.trim() ? { from: holder.close, insert: line } : { from: start, insert: `${before}  ${line}\n` };
+  }
+  if (forScript) return { from: text.length, insert: `${!text || text.endsWith("\n") ? "" : "\n"}${line}\n` };
+  const [{ length }] = /^(\s*<!doctype[^>]*>[ \t]*\n?)?(\s*<html[^>]*>[ \t]*\n?)?/i.exec(text);
+  return { from: length, insert: `${length && text[length - 1] !== "\n" ? "\n" : ""}${line}\n` };
+}
+
+// A small page that works, to be changed into the student's own: what goes in
+// each of the three files.
+export const SMALL_PAGE = {
+  "index.html": barePage(["style.css"], ["script.js"], `  <h1>Hello!</h1>
   <p>This is my first website. What would you like to say here?</p>
 
   <button id="wave">Wave</button>
-  <p id="answer"></p>
-
-  <script src="script.js"></script>
-</body>
-</html>
-`],
-  ["style.css", `/* How the page looks. Press a number or a colour to change it with a slider. */
+  <p id="answer"></p>`),
+  "style.css": `/* How the page looks. Press a number or a colour to change it with a slider. */
 
 body {
   max-width: 600px;
@@ -99,8 +147,8 @@ button {
   border: none;
   border-radius: 8px;
 }
-`],
-  ["script.js", `// What the page does. This finds the button and the empty paragraph in index.html.
+`,
+  "script.js": `// What the page does. This finds the button and the empty paragraph in index.html.
 const button = document.querySelector("#wave");
 const answer = document.querySelector("#answer");
 
@@ -111,5 +159,5 @@ button.addEventListener("click", () => {
   waves = waves + 1;
   answer.textContent = "Waves so far: " + waves;
 });
-`],
-];
+`,
+};

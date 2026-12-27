@@ -18,7 +18,7 @@ import { contentsOf } from "./saver.js";
 import { tellStudent } from "./telling.js";
 import { DAY } from "./words.js";
 import { Tree, ROOT, isLive, bytesOf, sameBytes, joinPlans } from "./tree.js";
-import { brokenBy as pathsBroken } from "./filesused.js";
+import { brokenBy as pathsBroken, followed } from "./filesused.js";
 
 const KEEP_DAYS = 30;
 
@@ -109,7 +109,7 @@ async function apply({ patches = [], contents = [], drop = [], cellsOnly = false
 
 // A plan, or a function that makes one: made in its turn, on the tree the
 // change before it left, so a name it picks is still free when it is used.
-export const run = (plan) => inStudentsTurn(async () => { const made = typeof plan === "function" ? plan() : plan; await commit(made); return made; });
+export const run = (plan) => inStudentsTurn(async () => { const made = typeof plan === "function" ? await plan() : plan; await commit(made); return made; });
 
 // ------------------------------------------------------------------ saving what is on show
 
@@ -276,3 +276,17 @@ export async function brokenBy(plan) {
   const bodies = await getContents(tree.notebooks().map((n) => n.id).filter((id) => !open.has(id)));
   return pathsBroken(tree, tree.after(plan), (id) => (open.get(id) || bodies.get(id))?.cells || []);
 }
+
+// The same change, with the pages, stylesheets and scripts of websites written
+// again where they name what it moves, so that each still finds it.
+const FOLLOWED = "followed";
+export async function withFollowers(plan) {
+  const files = await followed(tree, tree.after(plan), bytesFor);
+  return joinPlans(plan, {
+    patches: files.map(({ id, bytes }) => ({ id, updated: later(tree.get(id)), size: bytes.byteLength })),
+    contents: files.map(({ id, bytes }) => ({ id, body: bytes, written: `${FOLLOWED} ${newId()}` })),
+    fresh: files.map(({ id }) => id),
+  });
+}
+// Whether that was its last writing.
+export const hasFollowed = (id) => !!tree.get(id)?.written?.startsWith(FOLLOWED);

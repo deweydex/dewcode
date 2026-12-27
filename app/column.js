@@ -314,7 +314,9 @@ export function columnView({ root, toggle, examples = [] }) {
   }
 
   async function newWebsite(folder) {
-    openMade(`#/f/${(await things.newWebsite(folder)).id}`);
+    const { id } = await things.newWebsite(folder);
+    asked = { what: "write", id };
+    openMade(`#/f/${id}`);
   }
 
   async function newFolder(folder) {

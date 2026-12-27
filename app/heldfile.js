@@ -76,7 +76,7 @@ export function heldFile({ id, bytes, written, name, isText = () => true, say, o
     base = there;
     read();
     onOther(couldGoOn && !!words && !looking);
-    keeper.sayNews(`Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`);
+    if (!work.hasFollowed(id)) keeper.sayNews(`Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`);
   }
 
   read();

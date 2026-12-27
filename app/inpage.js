@@ -150,8 +150,9 @@ function inPage(start) {
   // Its number, and those around it from <body> in: { n, steps, name, chain,
   // rules: [{ i, on }], asks: [i] }. One that a script made has the number of the
   // nearest that is written in the HTML, and steps go from there to it: which
-  // child, and which child of that.
-  function about(element) {
+  // child, and which child of that. withWords: also what it says now, and how
+  // many elements are among its words, inside; words are null for a great many.
+  function about(element, withWords = true) {
     const chain = [];
     const steps = [];
     let n = null;
@@ -163,8 +164,10 @@ function inPage(start) {
     }
     return { n, steps, name: nameOf(element), chain,
       rules: rules.flatMap(({ selector, when }, i) => (fits(element, selector) ? [{ i, on: when.every(holds) }] : [])),
-      asks: asks.flatMap((selector, i) => (fits(element, selector) ? [i] : [])) };
+      asks: asks.flatMap((selector, i) => (fits(element, selector) ? [i] : [])),
+      ...(withWords && { inside: element.getElementsByTagName("*").length, words: element.childNodes.length < 200 && element.textContent.length < 5000 ? element.textContent : null }) };
   }
+  const reach = ({ n, steps }) => steps.reduce((element, step) => element?.children[step], numbered.get(n)) || null;
 
   // ---------------------------------------------------------------- pointing
 
@@ -181,18 +184,21 @@ function inPage(start) {
     if (element === under) return;
     under = element;
     draw();
-    say("under", about(element));
+    say("under", about(element, false));
   }, true);
   document.addEventListener("pointerleave", () => { if (under) { under = null; draw(); say("under", { n: null }); } });
   // While things are being pointed at, a press chooses, and the page's own
   // buttons and links wait.
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "submit"]) {
     addEventListener(type, (e) => {
-      if (!pointing || writing?.contains(e.target)) return;
-      e.preventDefault();
+      if (!pointing) return;
+      const typedIn = writing?.contains(e.target);
+      // A press there moves the cursor, and is nothing to the page.
+      if (!typedIn || type === "click" || type === "submit") e.preventDefault();
       e.stopImmediatePropagation();
+      if (typedIn) return;
       if (type === "pointerdown") { finish(); choose(pointedAt(e)); }
-      if (type === "dblclick") say("write", about(pointedAt(e)));
+      if (type === "dblclick") { pressed = { x: e.clientX, y: e.clientY }; say("write", about(pointedAt(e))); }
     }, true);
   }
   addEventListener("keydown", (e) => {
@@ -203,27 +209,52 @@ function inPage(start) {
 
   // ---------------------------------------------------------------- words typed on the page
 
-  // words: what the file has there. Where a script has written something else
-  // since, typing would change what is written over.
-  function write(element, words) {
+  let pressed = null;   // where a second press asked for it
+  // words and inside: what the file has there, as about() has them. Where a script
+  // has written something else since, typing would change what is written over.
+  // once: it is told of at the end, and not at each letter.
+  function write(element, { words, inside, once }) {
+    const at = pressed;
+    pressed = null;
     if (!element?.isConnected) return;
-    if (element.textContent !== words) { say("not-its-words", about(element)); return; }
+    const among = [...element.querySelectorAll("*")];
+    if (element.textContent !== words || among.length !== inside || !among.every((one) => numbers.has(one))) { say("not-its-words", about(element)); return; }
     choose(element, true);
     writing = element;
-    const n = numbers.get(element);
+    const n = numbers.get(element) ?? null;
+    // What was there, for Escape, and to tell what was typed from what wasn't.
+    const nodes = new Map([element, ...among].map((one) => [one, [...one.childNodes]]));
+    const texts = new Map([...nodes.values()].flat().filter((node) => node.nodeType === 3).map((node) => [node, node.data]));
     // A browser types some spaces as a kind that doesn't break a line.
-    const typed = () => element.textContent.replace(/\u00a0/g, " ");
+    const typed = (node) => (node.data === texts.get(node) ? node.data : node.data.replace(/\u00a0/g, " "));
+    const now = (around) => [...around.childNodes].flatMap((node) => {
+      if (node.nodeType === 3) return [typed(node)];
+      if (node.nodeType === 8) return [{ note: node.data }];
+      if (numbers.has(node)) return [{ n: numbers.get(node), now: now(node) }];
+      return node.localName === "br" && node.nextSibling ? [" "] : now(node);
+    });
+    const tell = () => say("wrote", { n, now: now(element) });
     const [cursor, outlined] = [element.style.cursor, element.style.outline];
     element.contentEditable = "plaintext-only";
     Object.assign(element.style, { cursor: "text", outline: "none" });
     element.focus();
-    getSelection().selectAllChildren(element);
+    const caret = getSelection();
+    caret.selectAllChildren(element);
+    // With all of it chosen, the first letter typed would take the links away.
+    if (inside) {
+      const place = at && document.caretRangeFromPoint(at.x, at.y);
+      if (element.contains(place?.startContainer ?? null)) caret.collapse(place.startContainer, place.startOffset); else caret.collapseToEnd();
+    }
     draw();
     say("writing", { n });
-    const input = () => { draw(); say("wrote", { n, words: typed() }); };
+    const input = () => { draw(); if (!once) tell(); };
     const key = (e) => {
       e.stopPropagation();
-      if (e.key === "Escape") { element.textContent = words; input(); }
+      if (e.key === "Escape") {
+        for (const [one, held] of nodes) one.replaceChildren(...held);
+        for (const [node, data] of texts) node.data = data;
+        input();
+      }
       if (e.key !== "Enter" && e.key !== "Escape") return;
       e.preventDefault();
       finish();
@@ -235,7 +266,9 @@ function inPage(start) {
       element.removeEventListener("input", input);
       element.removeEventListener("keydown", key);
       element.removeEventListener("blur", finish);
-      if (element.textContent !== typed()) element.textContent = typed();
+      const all = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = all.nextNode(); node; node = all.nextNode()) if (node.data !== typed(node)) node.data = typed(node);
+      if (once && element.textContent !== words) tell();
       removeAttribute.call(element, "contenteditable");
       Object.assign(element.style, { cursor, outline: outlined });
       if (!element.style.length) removeAttribute.call(element, "style");
@@ -255,11 +288,12 @@ function inPage(start) {
 
   function change({ n, attribute, value, words, was, child, css }) {
     const element = numbered.get(n);
-    if (!element) return;
+    if (!element || (words !== undefined && writing?.contains(element))) return;   // it was typed here
     if (attribute) { if (value === null) removeAttribute.call(element, attribute); else setAttribute.call(element, attribute, value); return; }
     if (css !== undefined) { element.textContent = css; return; }
     // What a script has written since stays, as it would if the page started again.
     if (child === undefined) { if (!element.firstElementChild && element.textContent === was) element.textContent = words; return; }
+    if (element.childNodes[child]?.data === words) return;
     const pieces = [...element.childNodes].filter((node) => node.nodeType === 3);
     const piece = element.childNodes[child]?.data === was ? element.childNodes[child] : pieces.find((node) => node.data === was);
     if (piece) piece.data = words;
@@ -296,7 +330,7 @@ function inPage(start) {
     } else if (data.kind === "measure") {
       measure = data.selector ? data : null;
       draw();
-    } else if (data.kind === "write") write(numbered.get(data.n), data.words);
+    } else if (data.kind === "write") write(reach(data), data);
   });
 
   // ---------------------------------------------------------------- its start
@@ -309,7 +343,7 @@ function inPage(start) {
     started = true;
     new ResizeObserver(() => requestAnimationFrame(draw)).observe(document.documentElement);
     if (start.y) scrollTo(0, start.y);
-    if (start.chosen) choose(start.chosen.steps.reduce((element, step) => element?.children[step], numbered.get(start.chosen.n)) || null, true);
+    if (start.chosen) choose(reach(start.chosen), true);
     sizes();
     say("ready", { chosen: chosen && about(chosen) });
   }

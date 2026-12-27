@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { filesUsed, filesOnPage, brokenBy } from "../../app/filesused.js";
+import { brokenBy, filesOnPage, filesUsed, followed } from "../../app/filesused.js";
 import { Tree } from "../../app/tree.js";
 
 // My work from paths: { "Week 3/marks.csv": "words", "Week 3/Lab": [cells] }.
@@ -108,4 +108,34 @@ test("a move says which paths it breaks, in which notebook, and nothing when all
   assert.deepEqual(broken(tree.planMove(at("Other/x.csv").id, null)), []);
   // The folder goes with everything in it: only the full path breaks.
   assert.deepEqual(broken(tree.planRename(at("W").id, "Week 3")), ["Else: /work/W/marks.csv (marks.csv)"]);
+});
+
+test("a new name or place goes into the code of the pages, stylesheets and scripts that use it", async () => {
+  const { tree, at, read } = madeOf({
+    "Site/index.html": '<link rel="stylesheet" href="css/style.css?v=2"><script src="app.js"></script><img src="cat.png"><a href=about.html#top>About</a>',
+    "Site/about.html": "<p>No files here, but style.css is a word.</p>",
+    "Site/css/style.css": "body { background: url(../cat.png) }",
+    "Site/app.js": 'const picture = "cat.png"; const other = "dog.png";',
+    "Site/notes.txt": "cat.png",
+    "Site/cat.png": "a picture",
+    "elsewhere.html": '<img src="Site/cat.png">',
+  });
+  const now = async (plan) => new Map((await followed(tree, tree.after(plan), read)).map(({ id, bytes }) => [tree.get(id).name, new TextDecoder().decode(bytes)]));
+
+  const cat = await now(tree.planRename(at("Site/cat.png").id, "big cat.png"));
+  assert.deepEqual([...cat.keys()].sort(), ["app.js", "elsewhere.html", "index.html", "style.css"]);
+  assert.match(cat.get("index.html"), /<img src="big cat.png">/);
+  assert.equal(cat.get("style.css"), 'body { background: url("../big cat.png") }');
+  assert.equal(cat.get("app.js"), 'const picture = "big cat.png"; const other = "dog.png";');
+
+  assert.match((await now(tree.planRename(at("Site/css").id, "looks"))).get("index.html"), /href="looks\/style.css\?v=2"/);
+  assert.match((await now(tree.planRename(at("Site/about.html").id, "us.html"))).get("index.html"), /<a href="us.html#top">/);
+  // A stylesheet that moves goes on finding the picture, and its page goes on finding it.
+  const moved = await now(tree.planMove(at("Site/css/style.css").id, null));
+  assert.match(moved.get("index.html"), /href="\.\.\/style.css\?v=2"/);
+  assert.equal(moved.get("style.css"), 'body { background: url("Site/cat.png") }');
+  // A name that would end the string it stands in is left for the student.
+  assert.equal((await now(tree.planRename(at("Site/cat.png").id, "the cat's.png"))).has("app.js"), false);
+  // The whole website somewhere else: only what is outside it looks for it anew.
+  assert.deepEqual([...(await now(tree.planRename(at("Site").id, "Web"))).keys()], ["elsewhere.html"]);
 });

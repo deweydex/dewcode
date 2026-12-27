@@ -24,6 +24,7 @@ const isTag = (node) => node.name === "OpenTag" || node.name === "SelfClosingTag
 //   rules    the rules of its CSS, and media the @media lines around them
 //   asks     what its JavaScript asks the page for
 //   strings  the rest of what stands between quotes in its JavaScript
+//   quoted   every string in its JavaScript that words on the page may come from
 //   whole    whether its JavaScript reads as finished: no bracket or quote is
 //            left open
 export function readCode(language, text) {
@@ -35,6 +36,11 @@ export function readCode(language, text) {
 // ------------------------------------------------------------------ HTML
 
 const NOT_HTML = ["script", "style"];
+// Tags that stand among words, as a link and a bold word do, and those of them
+// that hold nothing.
+const AMONG_WORDS = /^(a|abbr|b|bdi|bdo|br|cite|code|data|del|dfn|em|i|img|ins|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr)$/;
+const HOLDS_NOTHING = /^(br|img|wbr)$/;
+const isWords = ({ name }) => name === "Text" || name === "EntityReference" || name === "CharacterReference";
 
 // Every element, in the order they are written:
 //   n                its number, which is how the page on the screen and the
@@ -42,17 +48,26 @@ const NOT_HTML = ["script", "style"];
 //   tag, id, classes, attributes ({ name: value })
 //   from, to         all of it; head is where its opening tag ends
 //   parent           the number of the one around it, or null
-//   words            where its writing is, { from, to }, if writing is all it holds
+//   close            where its closing tag starts, or its end if it has none
+//   words            where its writing is, { from, to }, if all it holds is
+//                    writing, and tags that stand among words
 function thingsIn(top, text) {
   const out = [];
   const read = (node) => text.slice(node.from, node.to);
+  const insideOf = (node) => kids(node).filter((one) => !isTag(one) && one.name !== "CloseTag");
+  const allWords = (node) => insideOf(node).every((one) => isWords(one) || one.name === "Comment" || (one.name === "Element" && isAmong(one)));
+  function isAmong(node) {
+    const name = kids(node).find(isTag)?.getChild("TagName");
+    const tag = name ? read(name).toLowerCase() : "";
+    return AMONG_WORDS.test(tag) && (HOLDS_NOTHING.test(tag) || !!node.getChild("CloseTag")) && allWords(node);
+  }
   const walk = (node, parent) => {
     for (const kid of kids(node)) {
       if (kid.name !== "Element") continue;
       const open = kids(kid).find(isTag);
       const name = open?.getChild("TagName");
       if (!name) { walk(kid, parent); continue; }
-      const thing = { n: out.length, tag: read(name).toLowerCase(), id: "", classes: [], attributes: {}, from: kid.from, to: kid.to, head: open.to, stamp: name.to, parent, words: null };
+      const thing = { n: out.length, tag: read(name).toLowerCase(), id: "", classes: [], attributes: {}, from: kid.from, to: kid.to, head: open.to, stamp: name.to, parent, close: kid.getChild("CloseTag")?.from ?? kid.to, words: null };
       for (const attribute of open.getChildren("Attribute")) {
         const [key, value] = [attribute.getChild("AttributeName"), attribute.getChild("AttributeValue") || attribute.getChild("UnquotedAttributeValue")];
         if (key) thing.attributes[read(key).toLowerCase()] = value ? read(value).replace(/^(["'])([^]*)\1$/, "$2") : "";
@@ -61,9 +76,7 @@ function thingsIn(top, text) {
       thing.classes = (thing.attributes.class || "").split(/\s+/).filter(Boolean);
       out.push(thing);
       if (NOT_HTML.includes(thing.tag)) continue;
-      const close = kid.getChild("CloseTag");
-      const inside = kids(kid).filter((one) => !isTag(one) && one.name !== "CloseTag");
-      if (close && inside.every((one) => one.name === "Text" || one.name === "EntityReference")) thing.words = { from: open.to, to: close.from };
+      if (kid.getChild("CloseTag") && allWords(kid)) thing.words = { from: open.to, to: thing.close };
       walk(kid, thing.n);
     }
   };
@@ -84,6 +97,33 @@ export function stamped(text, things) {
     done = stamp;
   }
   return out + text.slice(done);
+}
+
+const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
+const asRead = (written) => written.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (all, number, hex, name) => (name ? NAMED[name] ?? all : String.fromCodePoint(number ? Number(number) : parseInt(hex, 16))));
+const asWritten = (words) => words.replace(/[&<>\u00a0]/g, (letter) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\u00a0": "&nbsp;" })[letter]);
+
+// The HTML inside an element once its words were typed over on the page. now is
+// what it holds there: words, { n, now } for a tag among them, { note } for a
+// comment. The tags go in as the student wrote them, and so do the words that
+// were left alone.
+export function rewritten(text, things, n, now) {
+  const before = new Map();
+  for (const thing of things.slice(n)) {
+    if (thing.from >= things[n].to) break;
+    let at = thing.head;
+    for (const { from, to } of [...things.filter(({ parent }) => parent === thing.n), { from: thing.close, to: thing.close }]) {
+      for (const words of text.slice(at, from).split(/<!--[^]*?-->/)) before.set(asRead(words), words);
+      at = to;
+    }
+  }
+  const write = (pieces) => pieces.map((piece) => {
+    if (typeof piece === "string") return before.get(piece) ?? asWritten(piece);
+    if (piece.note !== undefined) return `<!--${piece.note}-->`;
+    const thing = things[piece.n];
+    return text.slice(thing.from, thing.head) + write(piece.now) + text.slice(thing.close, thing.to);
+  }).join("");
+  return write(now);
 }
 
 // The innermost element at a place in the HTML, or undefined.
@@ -143,17 +183,31 @@ const FEW_LINES = 3;
 
 // What JavaScript asks the page for: [{ selector, said, from, to, spans }]. said
 // is what stands between the quotes, from and to where; spans are the
-// statements that use what the page gave: [{ from, to }].
+// statements that use what the page gave: [{ from, to }]. quoted: [{ words,
+// written, from, to, whole }], written being what stands between the quotes, from
+// and to where, and words what they say: \" is written for a ". A string with
+// a value put into it, `Night ${night}`, gives the pieces around that, not whole.
 function asksIn(tree, text) {
   const calls = [];
   const strings = new Map();   // where each starts -> what it says
+  const quoted = [];
   const uses = new Map();     // a name -> where it stands
   const worked = new Map();   // a name given its value inside a function -> that line
   const read = (node) => text.slice(node.from, node.to);
   tree.iterate({ enter({ name, node }) {
     if (name === "VariableName") uses.set(read(node), [...(uses.get(read(node)) || []), node.from]);
     if (name === "CallExpression") calls.push(node);
-    if (name === "String" || name === "TemplateString") strings.set(node.from, read(node));
+    if (name === "String" || name === "TemplateString") {
+      strings.set(node.from, read(node));
+      const values = node.getChildren("Interpolation");
+      let at = node.from + 1;
+      for (const { from, to } of [...values, { from: node.to - 1, to: node.to }]) {
+        const written = text.slice(at, from);
+        const words = written.replace(/\\([^])/g, (all, letter) => (letter === "n" ? "\n" : letter));
+        if (words) quoted.push({ words, written, from: at, to: from, whole: !values.length && !/\\[^n"'`\\]/.test(written) });
+        at = to;
+      }
+    }
     if (name !== "VariableDeclaration") return;
     const defined = node.getChild("VariableDefinition");
     let around = node.parent;
@@ -191,8 +245,11 @@ function asksIn(tree, text) {
     }
     out.push({ selector: WAYS[read(way)](said), said, from: string.from + 1, to: string.to - 1, spans });
   }
-  return { asks: out, strings: [...strings.values()].join("\n") };
+  return { asks: out, strings: [...strings.values()].join("\n"), quoted };
 }
+
+// Words as they stand in JavaScript between quotes of this kind.
+export const betweenQuotes = (words, quote) => words.replace(/\\/g, "\\\\").replaceAll(quote, `\\${quote}`).replace(/\n/g, "\\n").replace(/\$\{/g, quote === "`" ? "\\${" : "${");
 
 // The parser marks a place where something is missing, in the JavaScript as in
 // the HTML around it. Only the JavaScript's count: a browser reads HTML as it can.

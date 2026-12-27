@@ -47,8 +47,9 @@ Four things happen all the time, and between them go through most of the code:
   uses, and `sitecanvas.js` shows what they make. `livepage.js` compares the page as
   it was and as it is now: words, sizes and colours are changed in the page as it
   runs (`inpage.js`), and anything a script may have used already starts it again.
-- **A file is moved.** `tree.js` makes a plan, with the paths in the student's code
-  that would stop working, and `work.js` carries it out.
+- **A file is moved, or has a new name.** `tree.js` makes a plan, and `work.js` carries
+  it out. `filesused.js` finds the code it touches: a website's files are written again
+  with the new path, and for a notebook the student is asked first.
 
 The page, Python and the folder on the computer each hold a copy of My work.
 `work.js` is where they meet.
@@ -59,7 +60,7 @@ The page, Python and the folder on the computer each hold a copy of My work.
 | the bar, the column, the panel | along the top; on the left, with My work; on the right, with the Canvas, Python, the Reference and Settings |
 | the canvas, the easel | where a drawing or a cell's output shows in the panel; the part of it a drawing stands on |
 | the intro | the welcome page, which the mark opens |
-| a website | a page with the stylesheets and scripts it uses, which open together |
+| a website | a page with the stylesheets and scripts it uses, or that lie beside it unused, which open together |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 
 ## Why It Is This Way

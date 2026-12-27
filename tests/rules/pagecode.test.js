@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { colourLike, hexOf, knobs, looseNames, nearest, numberLike, rangeOf, readCode, stamped, thingAt } from "../../app/pagecode.js";
+import { betweenQuotes, colourLike, hexOf, knobs, looseNames, nearest, numberLike, rangeOf, readCode, rewritten, stamped, thingAt } from "../../app/pagecode.js";
 
 const PAGE = `<!doctype html>
 <html>
@@ -23,9 +23,30 @@ test("each thing in the HTML is known by its number, its names and where it is w
   const [heading, paragraph, bold, card] = things.slice(5);
   assert.deepEqual([heading.id, heading.classes, card.classes], ["top", ["big", "red"], ["card"]]);
   assert.equal(cut(PAGE, heading.words), "Hi &amp; hello");
-  assert.equal(paragraph.words, null);   // a link or a bold word is inside, so the words aren't one piece
+  assert.equal(cut(PAGE, paragraph.words), "Some <b>bold</b> words");
+  assert.equal(things[4].words, null);   // <body> holds more than words
   assert.equal(things[bold.parent], paragraph);
   assert.equal(thingAt(things, PAGE.indexOf("bold")), bold);
+});
+
+test("words typed over on the page go into the HTML among the tags as they were written", () => {
+  const html = `<p>Fish &amp; chips, <a  href='menu.html'>our <b>whole</b>\n   menu</a><br>caf&#233; <!-- open late --> here</p><p>Next</p>`;
+  const { things } = readCode("html", html);
+  const inside = (...now) => rewritten(html, things, 0, now);
+  const menu = (...now) => ({ n: 1, now });
+  const same = ["Fish & chips, ", menu("our ", { n: 2, now: ["whole"] }, "\n   menu"), { n: 3, now: [] }];
+  assert.equal(inside(...same, "café ", { note: " open late " }, " here"), cut(html, things[0].words));
+  assert.equal(inside("Soup < ", menu("our menu")), "Soup &lt; <a  href='menu.html'>our menu</a>");
+  assert.equal(things[4].from, html.indexOf("<p>Next"));
+});
+
+test("a string in the JavaScript is known whole, or as the pieces around the values in it", () => {
+  const js = 'const night = 4;\nsay("Look up", `Night ${night} of 30`, `Moon`, "a\\"b");';
+  const { quoted } = readCode("javascript", js);
+  assert.deepEqual(quoted.map(({ words, whole }) => [words, whole]), [["Look up", true], ["Night ", false], [" of 30", false], ["Moon", true], ['a"b', true]]);
+  for (const one of quoted) assert.equal(cut(js, one), one.written);
+  assert.equal(betweenQuotes('say "hi" \\ now', '"'), 'say \\"hi\\" \\\\ now');
+  assert.equal(betweenQuotes("${night}", "`"), "\\${night}");
 });
 
 test("numbers go into the page that is drawn, and nothing else in it moves", () => {
