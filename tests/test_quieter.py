@@ -63,7 +63,7 @@ def test_a_web_cell_shows_its_parts_as_tabs_with_line_counts_or_side_by_side(pag
     cell.get_by_role("button", name="Show as tabs").click()
     expect(cell.locator(".web-pane").nth(0)).to_be_hidden()
     cell.locator(".run-button").click()
-    expect(cell.frame_locator(".web-frame").locator("#hi")).to_have_text("Changed")
+    expect(cell.frame_locator("iframe.web-frame:not(.coming)").locator("#hi")).to_have_text("Changed")
 
 
 def test_a_setting_applies_at_once_and_is_there_next_time(page):

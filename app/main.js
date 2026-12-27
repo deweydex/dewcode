@@ -131,6 +131,7 @@ const settingsElsewhere = panelButton("settings", () => openSettings());
 function plainBar(name = "") {
   barPlace("page").replaceChildren(el("span", { class: "page-name" }, name));
   barPlace("panel").replaceChildren(settingsElsewhere);
+  column.makeRoom(false);
 }
 function openSettings() { go("#/", (page) => page.openPanel("settings")); }
 

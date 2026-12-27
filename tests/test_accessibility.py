@@ -24,7 +24,20 @@ from helpers import (
     shown,
     went_wrong_as_meant,
 )
-from mywork import add_files, add_menu, item, lab, made, open_file, picture, row_menu, run_site, view, words
+from mywork import (
+    add_files,
+    add_menu,
+    item,
+    lab,
+    made,
+    open_file,
+    picture,
+    row_menu,
+    run_site,
+    see_my_work,
+    view,
+    words,
+)
 from playwright.sync_api import expect
 
 AXE = files("axe_playwright_python").joinpath("axe.min.js").read_text(encoding="utf-8")
@@ -164,6 +177,20 @@ def my_work(page):
     yield "a narrow window"
 
 
+def a_web_cell(page):
+    new_notebook(page)
+    cell = add_cell(page, "web", '<h1>Tides</h1>\n<p>High at 07:42</p>', "h1 { color: teal; }", 'console.log("hello"); fetch("tides.csv");')
+    expect(cell.locator(".output .missing")).to_be_visible()
+    yield "a Web cell with its page, and what is missing from it"
+    cell.get_by_role("button", name="Point and change").click()
+    press_in_page(cell.frame_locator("iframe.web-frame:not(.coming)").get_by_role("heading"))
+    cell.get_by_role("tab", name="h1", exact=True).wait_for()
+    yield "the lines of a Web cell that one thing on its page comes from"
+    cell.get_by_role("button", name="Show on the Canvas", exact=True).click()
+    page.get_by_role("button", name="Go to its cell").wait_for()
+    yield "a Web cell's page on the Canvas"
+
+
 CELLS = [
     ("markdown", "text", "# Marks\n\nSome *words*, a [link](https://example.org), `code` and $x^2$.\n\n| Name | Mark |\n|---|---|\n| Aoife | 71 |"),
     ("code", "python", "import pandas as pd\npd.DataFrame({'mark': [71]})  # a table"),
@@ -233,13 +260,14 @@ def a_notebook(page):
     expect(chart.locator(".canvas-stub")).to_have_text("The output is on the Canvas")
     yield "all that a cell shows on the canvas"
     add_files(page, [{"name": "ages.py", "mimeType": "text/x-python", "buffer": b"print(ages)"}])
+    see_my_work(page)
     page.get_by_role("tree").get_by_text("ages.py").click()
     page.locator(".file-cell .run-button").click()
     page.locator(".file-cell .error").wait_for(timeout=PYTHON_START)
     yield "a .py file with an error under it"
 
 
-@pytest.mark.parametrize("walk", [pages_about_dewcode, my_work, pytest.param(a_notebook, marks=needs_python)])
+@pytest.mark.parametrize("walk", [pages_about_dewcode, my_work, a_web_cell, pytest.param(a_notebook, marks=needs_python)])
 def test_axe_finds_nothing_wrong_on_any_screen(page, walk):
     found = [fault for screen in walk(page) for fault in faults(page, screen)]
     assert not found, "\n".join(found)

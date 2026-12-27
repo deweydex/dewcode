@@ -4,7 +4,7 @@
 
 import { framePage, onePage, siteFiles, pageTitle } from "./webpage.js";
 import { filledIn, oneFolderIn } from "./pagefiles.js";
-import { leftOut, sayLink, sayMissing, webLink } from "./webframe.js";
+import { leftOut, sayLink, sayMissing, webLink } from "./pagesays.js";
 import { pathIn } from "./addresses.js";
 import { pageZip } from "./downloads.js";
 import { joinPlans } from "./tree.js";
@@ -46,7 +46,7 @@ iframe{flex:1;border:0;width:100%}#said{font:15px/1.5 system-ui,sans-serif;color
     frame.srcdoc = framePage(page, title);
     said.before(frame);
     watchPage(frame, { redraw: show, stopped(alone) {
-      const { text, hint } = stuckWords(alone, true);
+      const { text, hint } = stuckWords(alone);
       said.append(el("p", {}, text), el("p", {}, `${hint} Then open the page again.`));
     } });
   }

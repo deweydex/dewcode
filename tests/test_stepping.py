@@ -214,3 +214,24 @@ def test_a_py_file_is_stepped_through_too(page):
     player = step_through(program)
     page.keyboard.press("End")
     assert names(player) == {"total": "23", "price": "7"}
+
+
+def test_a_drawing_being_stepped_through_stays_until_a_web_page_is_asked_for(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    drawing = add_cell(page, "python", SQUARE)
+    run(page, drawing)
+    web = add_cell(page, "web", "<h1>Tides</h1>")
+    web.get_by_role("button", name="Show on the Canvas", exact=True).click()
+    on_canvas = page.locator("#panel .site-canvas")
+    expect(on_canvas).to_be_visible()
+    player = step_through(drawing)
+    expect(on_canvas).to_be_hidden()
+    # To write in the Web cell isn't to ask for its page.
+    web.locator(".cm-content").first.click()
+    expect(player).to_be_visible()
+    expect(on_canvas).to_be_hidden()
+    web.get_by_role("button", name="Show the page on the Canvas").click()
+    expect(on_canvas).to_be_visible()
+    expect(player).to_have_count(0)
+    expect(marked(drawing)).to_have_count(0)

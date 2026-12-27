@@ -47,9 +47,9 @@ def point_at(page, thing):
 
 def test_a_new_website_is_a_folder_of_three_empty_files_to_write_in(blank):
     expect(title(blank)).to_have_value("index.html")
-    expect_inside(blank, "My website", ["index.html", "script.js", "style.css"])
     blank.keyboard.type("<h1>Hi")
     expect(made(blank).get_by_role("heading")).to_have_text("Hi")
+    expect_inside(blank, "My website", ["index.html", "script.js", "style.css"])
     # Nothing in the page names the other two, which stay beside it all the same.
     expect(tabs(blank)).to_have_text(["index.html", "style.css", "script.js"])
     tab(blank, "style.css").click()
@@ -100,6 +100,7 @@ def test_a_change_to_the_script_starts_the_page_again_and_a_slip_says_where_it_i
     error = site.locator(".site-says .error")
     expect(error).to_contain_text("wavs is not defined")
     expect(error).to_contain_text("script.js, line 9")
+    expect(error).to_contain_text("JavaScript doesn't know the name wavs.")
     tab(site, "index.html").click()
     error.get_by_role("button", name="Go to line 9").click()
     expect(words(site, "script.js")).to_be_focused()

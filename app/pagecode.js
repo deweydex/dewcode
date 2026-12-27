@@ -87,6 +87,7 @@ function thingsIn(top, text) {
 // The HTML with each element's number written into it, for the page that is
 // drawn. inpage.js takes the numbers off again before any script can see them.
 export const STAMP = "data-dew";
+export const OWN_CSS = -1;   // that of the CSS in a Web cell's own tab, which its HTML doesn't have
 const NO_STAMP = ["html", "head", "script"];
 export function stamped(text, things) {
   let out = "";

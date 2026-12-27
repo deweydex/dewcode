@@ -69,7 +69,7 @@ async function packed(items) {
 //   missing, tooBig   what could not go in
 //   given             each address in the HTML, and what went in its place
 // bytesFor(ids) and pack(items) give what files hold, pack in base64, by id: a
-// page that is drawn as its files are typed has them at hand (sitecanvas.js).
+// page that is drawn as its files are typed has them at hand (shownpage.js).
 // blank: a file that isn't there is given an address with nothing in it, so
 // the browser doesn't ask dewcode's own site for it. still: for a page that
 // runs nothing, so its scripts are left as they are.

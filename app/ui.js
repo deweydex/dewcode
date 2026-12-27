@@ -55,6 +55,14 @@ const PATHS = {
   install: "M4 5h16v11H4zM12 7.5v5m0 0-2.2-2.2M12 12.5l2.2-2.2M8.5 20h7M12 16v4",
 };
 
+// Puts something that is on the page in another place there. A web page in it goes
+// on running, and the keyboard stays, where the browser can do that (moveBefore);
+// otherwise the page begins again.
+export function moveInto(parent, node, before = null) {
+  if (parent.moveBefore && parent.isConnected && node.isConnected) parent.moveBefore(node, before);
+  else parent.insertBefore(node, before);
+}
+
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");

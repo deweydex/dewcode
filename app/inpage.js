@@ -1,4 +1,4 @@
-// What runs inside a website's page while it is on the Canvas (sitecanvas.js),
+// What runs inside a page while it is on show with its code (shownpage.js),
 // beside the student's own script: it takes changes without starting the page
 // again (livepage.js), says what is pointed at, draws the outlines, and lets
 // words be typed where they stand on the page.
@@ -299,7 +299,27 @@ function inPage(start) {
     if (piece) piece.data = words;
   }
 
-  const sizes = () => say("wide", { width: innerWidth, on: media.map(holds) });
+  // How tall what is on the page is. The page can't be less tall than its window,
+  // so where there is room to spare in that, it is looked for.
+  function tall() {
+    const { documentElement: all, body } = document;
+    const bar = innerHeight - all.clientHeight;
+    const inside = body?.getElementsByTagName("*") || [];
+    if (all.scrollHeight > all.clientHeight || inside.length > 3000) return all.scrollHeight + bar;
+    let foot = all.getBoundingClientRect().bottom;
+    for (const element of inside) foot = Math.max(foot, element.getBoundingClientRect().bottom);
+    return Math.min(Math.ceil(foot + scrollY), all.scrollHeight) + bar;
+  }
+  let said = 0;
+  function sayTall() {
+    const h = tall();
+    if (h !== said) say("size", { h });
+    said = h;
+  }
+  function sizes() {
+    say("wide", { width: innerWidth, on: media.map(holds) });
+    sayTall();
+  }
   // A stylesheet takes a moment to be read, and says when it has been.
   function settled() {
     requestAnimationFrame(() => { draw(); sizes(); if (chosen?.isConnected && !writing) say("still", about(chosen)); });
@@ -341,7 +361,7 @@ function inPage(start) {
   function ready() {
     if (started) return;
     started = true;
-    new ResizeObserver(() => requestAnimationFrame(draw)).observe(document.documentElement);
+    new ResizeObserver(() => { sayTall(); requestAnimationFrame(draw); }).observe(document.documentElement);
     if (start.y) scrollTo(0, start.y);
     if (start.chosen) choose(reach(start.chosen), true);
     sizes();

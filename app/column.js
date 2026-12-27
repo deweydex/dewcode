@@ -124,11 +124,30 @@ export function columnView({ root, toggle, examples = [] }) {
 
   // Beside the page, whether it is folded is remembered. Over the page, on a
   // narrow window, it is open only until something is chosen.
-  const isFolded = () => (wide.matches ? localStorage.getItem(FOLDED) === "folded" : !root.classList.contains("open"));
+  //
+  // It folds when the Canvas opens, so that the code and what it makes have the
+  // window, and is as it was once the Canvas has gone. One press brings it back
+  // meanwhile; that is for as long as the Canvas is there, and isn't remembered.
+  let beside = false;    // the Canvas is open,
+  let forNow = null;     // and the column is folded for it (true) or was brought back (false)
+  const isFolded = () => (wide.matches ? forNow ?? localStorage.getItem(FOLDED) === "folded" : !root.classList.contains("open"));
   function fold(off) {
-    if (wide.matches) { if (off) keep(FOLDED, "folded"); else localStorage.removeItem(FOLDED); }
+    if (wide.matches && beside) forNow = off;
+    else if (wide.matches) { if (off) keep(FOLDED, "folded"); else localStorage.removeItem(FOLDED); }
     root.classList.toggle("open", !off && !wide.matches);
     showFolded();
+  }
+  // on: the page on show has the Canvas open. From one such page to another,
+  // the column stays as it is.
+  function makeRoom(on) {
+    if (on === beside) return;
+    beside = on;
+    const { activeElement } = document;
+    const had = root.contains(activeElement);
+    // A name being typed there isn't taken away from under the keyboard.
+    forNow = on && !(had && activeElement.matches("input, textarea")) ? true : null;
+    showFolded();
+    if (had && root.hidden) toggle.focus({ preventScroll: true });
   }
   function showFolded() {
     const off = isFolded();
@@ -490,7 +509,7 @@ export function columnView({ root, toggle, examples = [] }) {
     forgetFrom() { page.from = null; },
     setHeadings: view.setHeadings,
     mark: view.mark,
-    here, runsIn, move, reveal, putBack, rename, notebookHandlers, fileHandlers,
+    makeRoom, here, runsIn, move, reveal, putBack, rename, notebookHandlers, fileHandlers,
     // The bar's ⋯ carries the foot while the column is folded.
     isFolded: () => root.hidden,
     footItems: (anchor) => [

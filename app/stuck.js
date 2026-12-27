@@ -1,6 +1,6 @@
 // A page whose script never ends, stopped from outside.
 //
-// The browser runs every page dewcode draws (webframe.js, webcell.js) in one
+// The browser runs every page dewcode draws (shownpage.js, webcell.js) in one
 // process, apart from dewcode's own. So while (true) in one of them stops them
 // all, and a new page put in its place never starts: nothing in the page can
 // end the loop, and taking that one page away doesn't either. Taking them all
@@ -79,10 +79,9 @@ function stopAll() {
   for (const page of all) if (stuck && page !== stuck) page.redraw(); else page.stopped(page === stuck);
 }
 
-// What a stopped page says. file: the page is a file's, which is drawn again
-// as it changes; a Web cell's waits for Run.
-export const stuckWords = (alone, file = false) => ({
+// What a stopped page says. It begins again as its code is changed.
+export const stuckWords = (alone) => ({
   type: "error",
   text: alone ? "This page stopped answering, so dewcode stopped it." : "One of the pages here stopped answering, and the others stopped with it. dewcode can't tell which one it was.",
-  hint: `The usual cause is a loop that never ends. Look for a while or for loop whose condition never becomes false, and change it.${file ? "" : " Then press Run."}`,
+  hint: "The usual cause is a loop that never ends. Look for a while or for loop whose condition never becomes false, and change it.",
 });
