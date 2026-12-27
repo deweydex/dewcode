@@ -71,9 +71,10 @@ def nb(tmp_path, monkeypatch):
     ("import helpers\nhelpers.table.plot()", {"far"}),
     ("import pandas\ntable.plot.bar()", {"pandas", "matplotlib"}),
     ("from sympy import plot\nplot(x)", {"sympy", "matplotlib"}),
+    ("import pandas\npandas.read_excel('marks.xlsx')", {"pandas", "openpyxl"}),
 ])
 def test_the_libraries_a_cell_needs_are_found_through_the_files_it_imports(nb, monkeypatch, code, wants):
-    for library in ("pandas", "sympy", "matplotlib"):   # this computer may have them
+    for library in ("pandas", "sympy", "matplotlib", "openpyxl"):   # this computer may have them
         monkeypatch.delitem(sys.modules, library, raising=False)
     nb.file("helpers.py", "import far\nimport helpers\n")
     nb.file("colours.py", "red = 1\n")

@@ -90,7 +90,9 @@ export async function bringIn(given, folder, apart) {
 
   notes.push(...added.flatMap((made) => made.notes));
   const words = [...said, ...notes].filter(Boolean).join(" ");
-  if (words) toast(words, { timeout: failed ? 0 : notes.length ? 10000 : undefined });
+  // A file added by itself can be looked at, or its page can say how code reads it.
+  const file = alone && added[0]?.item.kind === "file" && !failed ? added[0].item : null;
+  if (words) toast(words, { timeout: failed ? 0 : notes.length ? 10000 : undefined, ...(file && { action: "Open", onAction: () => { location.hash = `#/f/${file.id}`; } }) });
   return { added, alone };
 }
 

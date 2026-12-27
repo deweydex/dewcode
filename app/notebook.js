@@ -679,13 +679,18 @@ export function openNotebook({ main, notebook, mode = "own", unsaved = false, on
 
   // Asked for from the column before this page was up.
   function doAsked() {
-    if (column.takeAsked(nb.id) === "download") setTimeout(() => openDownload(), 0);
+    const asked = column.takeAsked(nb.id);
+    if (asked === "download") setTimeout(() => openDownload(), 0);
+    if (asked?.code) {   // in the cell being worked on if it is empty, or a new one under it
+      const free = current?.kind === "python" && !current.source.trim();
+      if (free) insertAtCursor(views.get(current.id).editors[0], asked.code, { block: true });
+      else focusCell(addCell("python", current ? nb.cells.indexOf(current) + 1 : nb.cells.length, asked.code));
+    }
   }
-  doAsked();
-
   layout();
   takeBar();
   if (nb.cells.length) setCurrent(nb.cells[0]);
+  doAsked();
   // A new notebook that was asked for opens ready to be typed in. As dewcode
   // opens, nobody has pressed anything, and the keyboard starts at the top.
   if (untouched() && navigator.userActivation?.hasBeenActive) focusCell(nb.cells[0]);

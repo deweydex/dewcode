@@ -5,7 +5,7 @@ what was typed, not the names Python holds for the notebook left behind."""
 import re
 
 from conftest import needs_python
-from helpers import add_cell, name_here, output, press_in_page, run, set_code, shown, wait_for_notebook
+from helpers import add_cell, name_here, new_notebook, output, press_in_page, run, set_code, shown, wait_for_notebook
 from mywork import give_files, held, item, lab, made, open_file, picture, row_menu, title, tree, view, words
 from playwright.sync_api import expect
 from realfolder import STAND_IN, ipynb, look, start, wait_text, write
@@ -443,3 +443,36 @@ def test_a_web_cell_becomes_a_folder_of_real_files(page):
     # The notebook and its cell are as they were.
     back(page)
     expect(page.locator(".cell:visible")).to_have_attribute("data-kind", "web")
+
+
+@needs_python
+def test_a_file_from_the_computer_is_opened_used_written_and_had_back(page):
+    """The way a lesson with a file goes, from the welcome page to the file on the computer again."""
+    page.goto("/")
+    marks = {"name": "marks.csv", "mimeType": "text/csv", "buffer": b"name,mark\nSam,54\n"}
+    with page.expect_file_chooser() as chosen:
+        page.locator("#intro").get_by_text("Open a file", exact=True).click()
+    chosen.value.set_files(marks)
+    expect(title(page)).to_have_value("marks.csv")
+
+    # With a notebook on show it stays, and the notice opens the file.
+    new_notebook(page)
+    give_files(page, ("more.csv", b"name,mark\nKai,60\n"))
+    page.get_by_role("button", name="Open", exact=True).click()
+    page.get_by_role("button", name="Put in a cell").click()
+    expect(item(page, "Untitled notebook")).to_be_visible()   # new and empty, and still there to go back to
+    cell = shown(page).locator(".cell[data-kind=python]")
+    expect(cell).to_have_count(1)   # the empty one was there to use
+    expect(cell).to_contain_text('pd.read_csv("more.csv")')
+    page.keyboard.press("ControlOrMeta+End")
+    page.keyboard.type("\nmore['mark'] = 61\nmore.to_csv('more.csv', index=False)\nmore.to_excel('more.xlsx', index=False)\npd.read_excel('more.xlsx')")
+    run(page, cell)
+    expect(cell.locator(".output")).to_contain_text("Kai")
+    expect(cell.locator(".wrote")).to_contain_text("Wrote more.xlsx to My work.")
+    with page.expect_download() as had:
+        cell.get_by_role("button", name="Download more.csv").click()
+    assert had.value.path().read_bytes() == b"name,mark\nKai,61\n"
+    cell.get_by_role("button", name="Open more.csv").click()
+    with page.expect_download() as had:
+        page.locator(".nb-head").get_by_role("button", name="Download").click()
+    assert had.value.suggested_filename == "more.csv"

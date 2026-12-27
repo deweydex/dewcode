@@ -196,7 +196,7 @@ async function route() {
   const [head, ...rest] = visit.address.replace(/^#\/?/, "").split("/");
   const arg = rest.join("/");
   if (aboutOnShow() !== head) { leavePage?.(); leavePage = null; }
-  const saved = putAway({ forFile: head === "f" });
+  const saved = putAway({ forFile: head === "f", to: visit.address });
   window.scrollTo(0, 0);
 
   if (head === "") { leadTo(visit, await newest()); return; }
@@ -233,9 +233,10 @@ const letGoDownTo = (most) => letGoOf((one) => waiting.indexOf(one) >= most);
 // left: it waits, so its variables and outputs are there when the student
 // comes back. Losing them for a look at a file, the Reference or another
 // notebook would teach students not to look. One with nothing to come back to
-// waits only behind a file, which may be what its code is to be about. Gives a
+// waits only behind a file, which may be what its code is to be about, and is
+// kept if this is the way back to it: to is the address being gone to. Gives a
 // promise, once a file that was being written in is saved.
-function putAway({ forFile }) {
+function putAway({ forFile, to = null }) {
   const leaving = open;
   open = null;
   intro.notebook(null);
@@ -246,7 +247,7 @@ function putAway({ forFile }) {
     leaving.rest();
     waiting.unshift({ page: leaving, hash: shownAt, id: leaving.own() ? leaving.notebook.id : null, name });
   }
-  if (!forFile) letGoOf(({ page }) => page.isOver());
+  if (!forFile) letGoOf(({ page, hash }) => page.isOver() && hash !== to);
   letGoDownTo(ALIVE);
   return saved;
 }

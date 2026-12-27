@@ -642,6 +642,10 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 .cell.stepped:has(> .cell-body > .cell-editor .step-line:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent) 16%, var(--paper-sunk)); }
 .cm-line.step-line { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
 .cm-line.step-waits { background: color-mix(in srgb, var(--accent) 6%, transparent) !important; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+/* How the test on an if or a while came out, after its line. */
+.cm-line.step-line:is(.was-true, .was-false):not(:has(+ .step-line))::after { margin-left: 1.5em; color: var(--pencil); font-family: var(--font-body); font-size: 0.9em; font-style: italic; }
+.cm-line.step-line.was-true:not(:has(+ .step-line))::after { content: "true"; }
+.cm-line.step-line.was-false:not(:has(+ .step-line))::after { content: "false"; }
 .cm-line.step-line.bad { background: var(--error-wash) !important; box-shadow: inset 3px 0 0 var(--error); }
 
 /* A .py file: its text, Run and what it shows, as one cell, and the shell. */
@@ -768,6 +772,7 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
 }
 .output .picture-show:hover { border-color: var(--accent); color: var(--accent); }
 .output .picture-show.shown { color: var(--accent); background: var(--accent-wash); border-color: transparent; }
+.output .wrote p { margin: 0; }
 .output .note { color: var(--pencil); font-size: 0.85rem; font-family: var(--font-body); }
 .output .old-modules { color: var(--ink); }
 .output .old-modules code { font-family: var(--font-code); }

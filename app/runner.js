@@ -44,6 +44,7 @@ import { loadSettings, onSettings } from "./settings.js";
 import { shellView } from "./shell.js";
 import { stepsOf } from "./steps.js";
 import { steppingView } from "./stepping.js";
+import { wroteLine } from "./wrote.js";
 import { askIn, el, icon, toast } from "./ui.js";
 
 const nothing = () => {};
@@ -375,6 +376,7 @@ export function codeRunner({
     if (result.ok && (canvas.drawn()?.n === null ? !drew : !enlarged(cell))) canvas.undraw(cell);
     canvas.arrange();
     showPlaces(cell);
+    if (result.wrote?.length) outputOf(cell, NOTE)?.append(wroteLine(result.wrote));
     sayOldModules(cell, result.oldModules);
     return result;
   }

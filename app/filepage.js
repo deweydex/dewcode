@@ -98,7 +98,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   function drawBar() {
     backLink = from && el("a", { class: "bar-back", href: from.hash, "data-tip": `Back to ${from.name}, as you left it` }, el("span", { "aria-hidden": "true" }, "\u2039"), el("span", { class: "bar-back-name" }, from.name));
     const { runner } = program || {};
-    bar.put({ back: backLink, tools: [program?.barButton, runner?.stopButton || from?.stop, moreButton], says: runner?.statusLine || from?.says });
+    bar.put({ back: backLink, tools: [program?.barButton, runner?.stopButton || from?.stop, downloadButton({ class: "quiet" }), moreButton], says: runner?.statusLine || from?.says });
   }
 
   function fileMenu(anchor) {
@@ -282,7 +282,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   }
 
   // A file it can't show or change can still be had.
-  const downloadButton = () => el("button", { type: "button", onclick: () => column.fileHandlers(id)["file-download"].run() }, icon("download"), "Download");
+  const downloadButton = (more = {}) => el("button", { type: "button", ...more, onclick: () => column.fileHandlers(id)["file-download"].run() }, icon("download"), "Download");
 
   // ------------------------------------------------------------ the code that reads it
 
@@ -300,8 +300,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     reading.dataset.code = `${from?.name} ${code}`;
     const block = el("code", {});
     highlightInto(block, code, "python");
+    const put = from?.id && el("button", { type: "button", class: "quiet small", onclick: () => column.putIn(from.id, code) }, "Put in a cell");
     const copy = el("button", { type: "button", class: "quiet small", "aria-label": "Copy this code", onclick: () => copyText(code, { code: true }) }, "Copy");
-    reading.replaceChildren(el("div", { class: "file-reading-head" }, el("span", {}, from ? `To use it in ${from.name}` : "To use it in a notebook in the same folder"), copy),
+    reading.replaceChildren(el("div", { class: "file-reading-head" }, el("span", {}, from ? `To use it in ${from.name}` : "To use it in a notebook in the same folder"), el("span", {}, ...[put, copy].filter(Boolean))),
       el("pre", { tabindex: "0", role: "group", "aria-label": "Code that reads this file" }, block));
   }
 

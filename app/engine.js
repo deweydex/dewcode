@@ -161,7 +161,7 @@ export class Engine {
       case "done":
         if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
         this.onVariables(msg.vars || []);
-        this.finish(msg.id, { ok: msg.ok, ms: msg.ms, steps: msg.steps ?? null, oldModules: msg.oldModules });
+        this.finish(msg.id, { ok: msg.ok, ms: msg.ms, steps: msg.steps ?? null, oldModules: msg.oldModules, wrote: (msg.changes?.files || []).map(({ path }) => path) });
         return;
       case "input":
         this.runs.get(msg.id)?.handlers.onInput?.(msg.prompt, (answer) => this.answer(answer));

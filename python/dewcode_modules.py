@@ -103,7 +103,8 @@ def libraries(code: str) -> set[str]:
     student's own modules that it imports as well.
 
     pandas and sympy draw with matplotlib and import it only then, so a word
-    such as `plot` beside either of them asks for it.
+    such as `plot` beside either of them asks for it. In the same way it opens
+    a workbook with openpyxl.
     """
     out, seen, words = set(), set(), set()
     todo = [(code, "")]
@@ -122,6 +123,8 @@ def libraries(code: str) -> set[str]:
                     out.add(name)
     if any(w.startswith(("plot", "hist", "boxplot")) for w in words) and {"pandas", "sympy"} & (seen | sys.modules.keys()):
         out.add("matplotlib")
+    if words & {"read_excel", "to_excel", "ExcelFile", "ExcelWriter"}:
+        out.add("openpyxl")
     return out - sys.modules.keys()
 
 

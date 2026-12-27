@@ -158,7 +158,7 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     bringIntoSight(step.elsewhere ? step.waiting.at(0)?.[0] : step.lines?.[0]);
   }
 
-  const lineClass = (step) => (step.error ? "step-line bad" : "step-line");
+  const lineClass = ({ error, test }) => `step-line${error ? " bad" : ""}${test === null || test === undefined ? "" : test ? " was-true" : " was-false"}`;
 
   function markCode(step) {
     const here = step.lines && !step.elsewhere ? [[...step.lines, lineClass(step)]] : [];
@@ -186,12 +186,12 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   // be anywhere, and may have changed since.
   const others = new Map();   // the code -> an editor to read it in
   let other = null;
-  function showElsewhere({ elsewhere: code, lines, error, tables }) {
+  function showElsewhere({ elsewhere: code, lines, error, test, tables }) {
     if (!others.has(code)) others.set(code, createEditor({ parent: elsewhere, doc: code.source, language: "python", readOnly: true, label: `Code from ${code.title}` }));
     const view = others.get(code);
     if (other !== view) { other?.dom.setAttribute("hidden", ""); view.dom.removeAttribute("hidden"); other = view; }
     where.textContent = `${tables.at(-1).title}, from ${code.title}`;
-    markLines(view, [[...lines, lineClass({ error })]]);
+    markLines(view, [[...lines, lineClass({ error, test })]]);
     const { top } = view.coordsAtPos(view.state.doc.line(lines[0]).from) || {};
     if (top !== undefined) view.scrollDOM.scrollTop += top - view.scrollDOM.getBoundingClientRect().top - view.scrollDOM.clientHeight / 3;
   }
@@ -199,8 +199,8 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   function tablesOf({ tables, between }) {
     const drawn = tables.map(({ title, rows, back }, i) => el("table", { class: "step-table" },
       el("caption", {}, title ? `In ${title}` : tables.length > 1 ? "In the cell" : "Names"),
-      ...rows.map(({ name, value, was, changed }) => el("tr", { class: changed ? "changed" : null },
-        el("th", { scope: "row" }, name), el("td", {}, value, was ? el("span", { class: "step-was" }, `was ${was}`) : null))),
+      ...rows.map(({ name, value, was, changed, inside }) => el("tr", { class: changed ? "changed" : null },
+        el("th", { scope: "row" }, name), el("td", {}, value, was || inside ? el("span", { class: "step-was" }, was ? `was ${was}` : "changed further in") : null))),
       back !== null ? el("tr", { class: "changed" }, el("th", { scope: "row", class: "step-back" }, "gives back"), el("td", {}, back)) : null,
       !rows.length && back === null ? el("tr", {}, el("td", { class: "step-none" }, i ? "No names" : "No names yet")) : null));
     if (between) drawn.splice(1, 0, el("p", { class: "step-between" }, `and ${between} more ${between === 1 ? "call" : "calls"}`));
@@ -226,11 +226,11 @@ export function steppingView({ run, outputs, editor, draw, close }) {
   }
 
   // What a screen reader hears of a step: the line, and what is different.
-  function inWords({ lines, elsewhere: code, tables, error, missing: why }) {
+  function inWords({ lines, elsewhere: code, tables, error, test, missing: why }) {
     const changes = tables.flatMap(({ title, rows, back }) => [
       ...rows.filter((row) => row.changed).map(({ name, value }) => `${name} is ${value ?? "gone"}${title ? `, in ${title}` : ""}`),
       ...(back !== null ? [`${title} gives back ${back}`] : [])]);
-    return [why ? "The end" : null, lines ? `Line ${lines[0]}${code ? ` of ${code.title}` : ""}` : null, error, ...changes].filter(Boolean).join(". ");
+    return [why ? "The end" : null, lines ? `Line ${lines[0]}${code ? ` of ${code.title}` : ""}` : null, error, test === null ? null : `The test was ${test ? "true" : "false"}`, ...changes].filter(Boolean).join(". ");
   }
 
   return {
