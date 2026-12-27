@@ -167,11 +167,12 @@ def test_a_name_that_nothing_has_and_a_file_that_is_not_there_are_said_with_a_wa
 def test_the_page_can_be_seen_at_the_width_of_other_screens(site):
     tab(site, "style.css").click()
     set_code(site, words(site, "style.css"), "h1 { color: rgb(1, 1, 1); }\n@media (max-width: 500px) {\n  h1 { color: rgb(2, 2, 2); }\n}\n")
-    screens, heading = site.get_by_role("combobox", name="Screen"), made(site).get_by_role("heading")
-    for screen, colour in (("Laptop, 1280", "rgb(1, 1, 1)"), ("Phone, 390", "rgb(2, 2, 2)"), ("Where the CSS changes, 500", "rgb(2, 2, 2)")):
-        screens.select_option(label=screen)
+    heading = made(site).get_by_role("heading")
+    # The last is a width from the page's own CSS.
+    for screen, wide, colour in (("Laptop", 1280, "rgb(1, 1, 1)"), ("Phone", 390, "rgb(2, 2, 2)"), ("500 pixels", 500, "rgb(2, 2, 2)")):
+        site.get_by_role("button", name=screen).click()
         expect(heading).to_have_css("color", colour)
-        assert made(site).locator("html").evaluate("() => innerWidth") == int(screen.split(", ")[1])
+        assert made(site).locator("html").evaluate("() => innerWidth") == wide
     expect(site.get_by_text("Lines 2 to 4 of style.css")).to_be_visible()
 
 

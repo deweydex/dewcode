@@ -148,7 +148,7 @@ def my_work(page):
         page.get_by_role("slider").first.wait_for()
         yield f"a slider for {size_or_colour}"
     page.keyboard.press("Escape")
-    page.get_by_role("combobox", name="Screen").select_option("1280")
+    page.get_by_role("button", name="Laptop").click()
     yield "a website as a laptop shows it"
     went_wrong_as_meant(page, "wrong is not defined")
     page.set_viewport_size({"width": 390, "height": 800})

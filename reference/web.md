@@ -232,7 +232,7 @@ p {
 ```
 
 ### Phones and wide screens
-The lines inside `@media` are used only when the page fits what the brackets say. This one gives a narrow screen smaller words. On the Canvas, choose **Phone** from the list to see the page at that width.
+The lines inside `@media` are used only when the page fits what the brackets say. This one gives a narrow screen smaller words. On the Canvas, press the phone above the page to see the page at that width. The line under the page has the widths where your CSS changes, and a press on one shows the page there.
 ```css
 @media (max-width: 600px) {
   h1 {

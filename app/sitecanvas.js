@@ -50,7 +50,7 @@ const PAUSE = 500;
 const UNFINISHED = 2500;
 const TO_SAY = 900;       // and before what is wrong with a name is said
 const FEW = 4;            // how many such names are said at once
-const SCREENS = [["Phone", 390], ["Tablet", 768], ["Laptop", 1280]];
+const SCREENS = [["fit", null, "As wide as the Canvas"], ["phone", 390, "Phone"], ["tablet", 768, "Tablet"], ["laptop", 1280, "Laptop"]];   // icon, width in pixels, name
 
 export function siteCanvas(site) {
   let current = null;      // the page on show: { frame, out, picture, lists, tags }
@@ -72,9 +72,13 @@ export function siteCanvas(site) {
   const mode = (on, words, tip) => el("button", { type: "button", "aria-pressed": String(on === pointing), "data-tip": tip, onclick: () => point(on) }, words);
   const use = mode(false, "Use the page", "Buttons and links on the page do what they do");
   const pick = mode(true, "Point and change", "Press anything on the page to see the code behind it");
-  const screens = el("select", { "aria-label": "Screen", "data-tip": "How wide a screen the page is shown on", onchange: () => { screen = Number(screens.value) || null; fit(); } });
+  const screens = SCREENS.map(([sign, wide, name]) => {
+    const words = wide ? `${name}, ${wide} pixels wide` : name;
+    return el("button", { type: "button", "aria-label": words, "data-tip": words, "aria-pressed": String(wide === screen), onclick: () => showAt(wide) }, icon(sign));
+  });
   const again = el("button", { type: "button", class: "quiet", "aria-label": "Start the page again", "data-tip": "Start the page again", onclick: () => update("again") }, icon("restart"));
-  const tools = el("div", { class: "site-tools" }, site.back, el("div", { class: "segmented", role: "group", "aria-label": "What a press on the page does" }, use, pick), screens, again);
+  const tools = el("div", { class: "site-tools" }, site.back, el("div", { class: "segmented", role: "group", "aria-label": "What a press on the page does" }, use, pick),
+    el("div", { class: "segmented", role: "group", "aria-label": "Screen" }, ...screens), again);
 
   const waiting = el("div", { class: "site-note" },
     el("p", {}, "This page came from outside dewcode, so nothing in it runs until you press Run."),
@@ -174,7 +178,7 @@ export function siteCanvas(site) {
     // It will start again, but what its rules and names are now is of use before that.
     Object.assign(current, changes ? next : { lists: next.lists });
     send({ kind: "now", changes: changes || [], ...forPage(next.lists) });
-    if (changes) drawScreens();
+    if (changes) sayWidth();
     return !!changes;
   }
 
@@ -211,7 +215,7 @@ export function siteCanvas(site) {
     for (const shown of [...stage.children]) if (shown !== current.frame) shown.remove();
     for (const old of [...said.children]) if (old !== lacks && old !== loose) old.remove();
     said.append(current.out);
-    drawScreens();
+    sayWidth();
     if (chosen) site.heard.still(whereabouts(chosen)); else site.heard.gone();
     if (next && next.picture !== current.picture) update("typed");
   }
@@ -327,21 +331,15 @@ export function siteCanvas(site) {
     for (const one of [current, coming]) {
       if (one) Object.assign(one.frame.style, { width: `${wide}px`, height: `${h / scale}px`, left: `${Math.max(0, (w - wide) / 2)}px`, transform: scale < 1 ? `scale(${scale})` : "" });
     }
-    drawScreens();
     sayWidth();
+  }
+  function showAt(wide) {
+    screen = wide;
+    screens.forEach((button, i) => button.setAttribute("aria-pressed", String(SCREENS[i][1] === wide)));
+    fit();
   }
   const resized = new ResizeObserver(() => requestAnimationFrame(fit));
   resized.observe(stage);
-
-  // The screens to choose from, with the widths where the page's own CSS changes it.
-  function drawScreens() {
-    const widths = [...new Set((current?.lists.media || []).flatMap((one) => one.widths))].filter((one) => !SCREENS.some(([, usual]) => usual === one)).sort((a, b) => a - b);
-    const choices = [["", "Full width"], ...SCREENS.map(([name, wide]) => [wide, `${name}, ${wide}`]), ...widths.map((wide) => [wide, `Where the CSS changes, ${wide}`])];
-    if (screen && !choices.some(([wide]) => wide === screen)) choices.push([screen, `${screen} pixels`]);
-    const now = choices.join("|");
-    if (screens.dataset.now !== now) { screens.dataset.now = now; screens.replaceChildren(...choices.map(([value, words]) => el("option", { value }, words))); }
-    screens.value = screen ?? "";
-  }
 
   function sayWidth() {
     if (!current || !shape || !stage.clientWidth) { width.replaceChildren(); return; }
@@ -351,7 +349,13 @@ export function siteCanvas(site) {
       const [start, end] = [placeOf(file, from), placeOf(file, to)];
       return [" ", toCode(`Lines ${start.line} to ${end.line} of ${start.name}`, file, from), " are on at this width."];
     });
-    width.replaceChildren(`${shape.width} pixels wide${scale < 0.995 ? `, shown at ${Math.round(scale * 100)}%` : ""}.`, ...lines.flat());
+    // The widths in its own CSS, each to be pressed to see the page there.
+    const widths = [...new Set(current.lists.media.flatMap((one) => one.widths))].sort((a, b) => a - b);
+    const numbers = widths.flatMap((wide, i) => [i ? (i < widths.length - 1 ? ", " : " and ") : "",
+      el("button", { type: "button", class: "link-button", "aria-label": `${wide} pixels`, "data-tip": `See the page ${wide} pixels wide`, "aria-pressed": String(wide === screen), "data-wide": wide, onclick: () => showAt(wide) }, String(wide))]);
+    const held = width.contains(document.activeElement) ? document.activeElement.dataset.wide : null;
+    width.replaceChildren(`${shape.width} pixels wide${scale < 0.995 ? `, shown at ${Math.round(scale * 100)}%` : ""}.`, ...lines.flat(), ...(widths.length ? [" The CSS changes at ", ...numbers, "."] : []));
+    if (held) width.querySelector(`[data-wide="${held}"]`)?.focus();
   }
 
   // ---------------------------------------------------------------- what is done to it
@@ -377,7 +381,6 @@ export function siteCanvas(site) {
     send({ kind: "write", n, words });
   }
 
-  drawScreens();
   return {
     root, update, wordsOf, write, point, bytesFor,
     get pointing() { return pointing; },
