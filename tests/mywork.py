@@ -4,14 +4,8 @@ open as, and Find."""
 import struct
 import zlib
 
-from helpers import new_notebook, rename_here, wait_for_notebook
+from helpers import new_notebook, rename_here, see_my_work, wait_for_notebook
 from playwright.sync_api import expect
-
-
-def see_my_work(page):
-    """My work folds away while the Canvas is open. A press on its button brings it back."""
-    if not page.locator("#column").is_visible():
-        page.locator(".column-toggle").click()
 
 
 def tree(page):

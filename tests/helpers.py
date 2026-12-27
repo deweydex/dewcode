@@ -126,12 +126,19 @@ def panel(page, part):
     return page.get_by_role("complementary", name=part, exact=True)
 
 
+def see_my_work(page):
+    """My work folds away while the Canvas is open. A press on its button brings it back."""
+    if not page.locator("#column").is_visible():
+        page.locator(".column-toggle").click()
+
+
 def download_as(page, form, file_name=None):
     """Download the notebook on show in one of Download or share's forms:
     form is part of the choice's name, such as "alone (.ipynb)". Returns the
     download; the window closes behind it."""
     dialog = page.get_by_role("dialog", name="Download or share")
     if not dialog.is_visible():
+        see_my_work(page)
         page.get_by_role("button", name="Download or share").click()
     dialog.get_by_role("radio", name=form).check()
     if file_name is not None:
