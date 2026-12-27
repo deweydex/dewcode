@@ -294,6 +294,7 @@ export function shownPage(site) {
     // It was put somewhere else, and the browser has begun it again as it was once.
     else if (data.kind === "ready") update("again");
     if (from !== current) return;
+    if (data.kind === "under") over = !!data.chain;
     if (data.kind === "link" && typeof data.to === "string") follow(data.to);
     else if (data.kind === "scroll") y = Number(data.y) || 0;
     else if (data.kind === "wide") { shape = data; sayWidth(); }
@@ -316,6 +317,15 @@ export function shownPage(site) {
   // means one thing there and another in the file.
   const sameThings = () => !next || current.tags === next.tags;
   window.addEventListener("message", onMessage);
+  // The page can't tell that the pointer has left it. It has once it moves over
+  // anything else here.
+  let over = false;
+  function onMove({ target }) {
+    if (!over || target === current?.frame) return;
+    over = false;
+    send({ kind: "away" });
+  }
+  window.addEventListener("pointermove", onMove, true);
 
   function say(out, output, more) {
     const atEnd = said.scrollTop + said.clientHeight >= said.scrollHeight - 20;
@@ -490,6 +500,7 @@ export function shownPage(site) {
       clearTimeout(sayTimer);
       resized.disconnect();
       window.removeEventListener("message", onMessage);
+      window.removeEventListener("pointermove", onMove, true);
     },
   };
 }
