@@ -655,9 +655,9 @@ button.step-value:hover { background: var(--accent-wash); }
    that failed. */
 :is(.stepped, .step-code) :is(.cm-activeLine, .cm-activeLineGutter, .cm-matchingBracket) { background: none !important; outline: none; }
 .cell.stepped .cell-corner { --behind: var(--paper-sunk); }
-.cell.stepped:has(> .cell-body > .cell-editor .step-line:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent) 16%, var(--paper-sunk)); }
-.cm-line.step-line { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
-.cm-line.step-waits { background: color-mix(in srgb, var(--accent) 6%, transparent) !important; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+.cell.stepped:has(> .cell-body > .cell-editor .step-line:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent) 10%, var(--paper-sunk)); }
+.cm-line.step-line { background: color-mix(in srgb, var(--accent) 10%, transparent) !important; box-shadow: inset 3px 0 0 var(--accent); }
+.cm-line.step-waits { background: color-mix(in srgb, var(--accent) 4%, transparent) !important; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
 /* How the test on an if or a while came out, after its line. */
 .cm-line.step-line:is(.was-true, .was-false):not(:has(+ .step-line))::after { margin-left: 1.5em; color: var(--pencil); font-family: var(--font-body); font-size: 0.9em; font-style: italic; }
 .cm-line.step-line.was-true:not(:has(+ .step-line))::after { content: "true"; }

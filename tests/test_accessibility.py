@@ -179,6 +179,14 @@ def a_notebook(page):
     yield "a turtle that listens for keys"
     page.keyboard.press("q")
     expect(page.locator(".canvas-says")).to_have_text("")
+    run(page, add_cell(page, "python", "def double(n):\n    print(n)\n    return n * 2"))
+    stepped = run(page, add_cell(page, "python", "for size in [3, 4]:\n    size = double(size)"))
+    stepped.get_by_role("button", name="Step through").click()
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+    expect(page.locator(".step-code")).to_be_visible()
+    yield "stepping, in a function from another cell"
+    page.keyboard.press("Escape")
     chart = run(page, add_cell(page, "python", "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint('A chart')"))
     chart.locator(".picture-show").click()
     expect(chart.locator(".picture-show")).to_have_text("On the Canvas")
