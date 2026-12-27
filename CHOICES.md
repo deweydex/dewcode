@@ -152,6 +152,23 @@ from the beginning, or from the end while the code is still going on, as in a
 terminal. *What would change it:* students who want it for a whole notebook, when
 it should be a setting.
 
+**A cell is stepped through after it has run, not while it runs.** A debugger asks
+a beginner to choose a line and press a button before they know what they are
+looking for. Here every run is recorded, quietly, and **Step through** goes back
+over it: forward, back, or playing by itself, like music. So it is the run there
+was, with the numbers `random` gave and the answers that were typed, and an error
+can be walked back from. What is said of a line is what it changed: the names, what
+was printed, the drawing. A sentence about each would be wrong as soon as the
+line was a hard one. Libraries aren't gone into, only what the student wrote.
+
+**The recording never holds code up.** Python itself tells of each line, and after
+20,000 steps, or about a third of a second spent on it, the recording ends and the
+code goes on at full speed. It ends too where code reads the clock, or a student
+timing two ways to sort would be timing the recording. The page says so in either
+case. It isn't kept with the notebook, which would grow by megabytes. *What would
+change it:* students who want to see the middle of a long loop, when it could keep
+every hundredth turn.
+
 **Jupyter's file format, and a real page for Web cells.** A notebook opens in
 Jupyter, Colab and VS Code, and a Web cell can become ordinary files.
 

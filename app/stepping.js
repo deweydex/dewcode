@@ -15,6 +15,7 @@
 // It is a recording of the run there was, so nothing here runs any code.
 
 import { createEditor, markLines } from "./editor.js";
+import { INTERACT } from "./formats.js";
 import { renderDisplay } from "./outputs.js";
 import { outputAt } from "./steps.js";
 import { loadSettings, updateSettings } from "./settings.js";
@@ -201,7 +202,8 @@ export function steppingView({ run, outputs, editor, draw, close }) {
     output.replaceChildren(...parts.map((part) => {
       const { output: o } = part;
       if (o.type === "stream") return el("pre", { class: "stream", "data-name": o.name }, part.old, part.new ? el("mark", {}, part.new) : null);
-      const one = o.type === "note" ? el("p", { class: "note" }, o.text) : renderDisplay(o.data || {}, { metadata: o.metadata });
+      const words = o.type === "note" ? o.text : o.data?.[INTERACT] ? "The controls interact() made are here once you press Close." : null;
+      const one = words ? el("p", { class: "note" }, words) : renderDisplay(o.data || {}, { metadata: o.metadata });
       if (part.isNew) one.classList.add("step-new");
       return one;
     }));

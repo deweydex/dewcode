@@ -335,6 +335,17 @@ except TypeError as error:
     print("TypeError:", error)
 ```
 
+### Seeing what code did, line by line
+Run the cell, then press **Step through** under it. The arrows go a line forward or back, and under the code is what each name held at that line. After an error, **Step back from here** begins at the line that failed.
+```python
+numbers = [3, 8, 5]
+biggest = numbers[0]
+for number in numbers:
+    if number > biggest:
+        biggest = number
+print(biggest)
+```
+
 ## Files
 
 ### Writing a file

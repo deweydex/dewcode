@@ -28,7 +28,7 @@ The code is in four layers. Each uses only the ones before it.
 
 | Layer | What it knows | Files in `app/` |
 |---|---|---|
-| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `drawing` `zip` `words` `config` |
+| **Rules** | What things are and what should happen to them. No page and no storage, so all of it is tested in Node in a second | `cells` `tree` `files` `formats` `adding` `agree` `filesused` `addresses` `webpage` `pythonlines` `topics` `colours` `drawing` `steps` `zip` `words` `config` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `saver` `folder` `disk` `pagefiles` `downloads` `offline` `telling` |
 | **Running** | Code: Python's worker, JavaScript's, and what their code prints | `engine` `javascript` `printer`, with `engine/worker.js` and `python/` |
 | **Pages** | What is on the screen, and what a press does | everything else. `notebook`, `filepage` and `main` are the pages, and the rest are their parts |
@@ -51,6 +51,9 @@ Every file begins with a few lines on what it is for. Read those first.
   chosen so, on the canvas (`canvaspane.js`). What a turtle draws, and a chart
   that changes, go to the canvas a frame at a time (`easel.js`), and the finished
   picture goes with the rest of the output.
+  When the code ends, what each of its lines did comes too
+  (`python/dewcode_steps.py`), and waits in case the student presses Step through:
+  `steps.js` works out what there is to see at each step, and `stepping.js` shows it.
   Stop, the answer to `input()`, and the keys and clicks a turtle listens for go
   the other way through memory the page and the worker share, since a message
   would wait until the code had ended.
@@ -77,6 +80,7 @@ The code uses the words on the screen. To find the code behind something, search
 | the panel | the Canvas, Python (its state, the names and the shell), Reference and Settings, on the right |
 | the canvas | where a turtle draws and a chart that changes plays, in the panel. The finished picture goes under the cell too, and is what the notebook keeps. A cell can have all its output there |
 | the easel | the part of the canvas a drawing stands on, with the buttons to zoom and to draw it again. The intro has one too, without the buttons. Only the code has this word |
+| a step | a line of a cell that has run, and what it changed. Step through goes from one to the next |
 | the squares | the lines and numbers behind a drawing on the canvas, which count the turtle's steps |
 | the intro | the welcome page, which the mark opens over everything else: ways to start, and some Python to try and what it draws (`firstexamples.js` has the programs, and `style/first/` a picture from each) |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
@@ -95,7 +99,7 @@ hold it.
 | Kind | Where | What it needs |
 |---|---|---|
 | A rule | `tests/rules/` | Node. All of them take a second |
-| Python's own | `tests/test_runtime.py`, `test_turtle.py`, `test_widgets.py`, `test_jupyter.py` | Python |
+| Python's own | `tests/test_runtime.py`, `test_steps.py`, `test_turtle.py`, `test_widgets.py`, `test_jupyter.py` | Python |
 | A page | the other `tests/test_*.py` | a browser. A file takes about a minute |
 
 ```bash
