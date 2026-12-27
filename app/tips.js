@@ -21,9 +21,9 @@ export function startTips() {
   const over = (e) => e.target.closest?.("[data-tip], [data-word-tip]");
   document.addEventListener("pointerover", (e) => {
     const target = over(e);
+    if (target !== pressed) pressed = null;
     if (target === owner) return;
     hide();
-    if (target !== pressed) pressed = null;
     if (target && !pressed && e.pointerType === "mouse") timer = setTimeout(() => show(target), PAUSE);
   });
   document.addEventListener("focusin", (e) => {
