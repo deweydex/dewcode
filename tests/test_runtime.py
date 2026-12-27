@@ -297,7 +297,7 @@ def test_input_says_when_the_browser_can_t_wait_and_stop_ends_it(py):
     ("print(totl)", "doesn't know the name 'totl' yet. If a cell above makes it"),
     ("x = 1\n%timeit x", "a command for Jupyter"),
     ("!ls", "a command for Jupyter"),
-    ("db.execute('select * from marks')", "That table doesn't exist yet"),
+    ("db.execute('select * from marks')", "The database has no tables yet"),
 ])
 def test_an_error_comes_with_a_plain_sentence(py, code, says):   # each sentence: test_hints.py
     assert not py.run(code)
@@ -373,7 +373,7 @@ def test_statements_end_where_sql_says_they_do(code, statements):
 def test_sql_that_is_wrong_says_so_and_what_came_before_it_ran(py):
     assert not py.sql("create table a (n int);\nselct 1;")
     assert "syntax error" in py.error["text"]
-    assert "Check commas" in py.error["hint"]
+    assert "Did you mean SELECT?" in py.error["hint"]
 
 
 def test_stop_reaches_a_long_sql_statement(py):

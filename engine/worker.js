@@ -154,9 +154,10 @@ function finished(msg, ok, started) {
   const ms = Math.round(performance.now() - started - runtime.steps_cost());   // what the code took
   const vars = JSON.parse(runtime.variables());
   const inUse = JSON.parse(runtime.libraries_in_use());
+  const tables = JSON.parse(runtime.tables());
   const { changes: changed, transfer } = changes();
   status("Python is ready", "ready");
-  post({ type: "done", id: msg.id, ok, ms, steps: runtime.steps_taken(), vars, inUse, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
+  post({ type: "done", id: msg.id, ok, ms, steps: runtime.steps_taken(), vars, inUse, tables, changes: changed, oldModules: msg.kind === "sql" ? [] : JSON.parse(runtime.changed_modules()) }, transfer);
   currentId = null;
 }
 

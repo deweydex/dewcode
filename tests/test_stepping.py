@@ -15,9 +15,14 @@ pytestmark = needs_python
 PRICES = "total = 0\nfor price in [4, 12, 7]:\n    total = total + price\n    print('So far', total)"
 
 
+def stepper(page):
+    """What the panel has while stepping."""
+    return page.get_by_role("group", name="Stepping through the cell")
+
+
 def step_through(cell):
     cell.get_by_role("button", name="Step through").click()
-    player = cell.get_by_role("group", name="Stepping through this cell")
+    player = stepper(cell.page)
     expect(player).to_contain_text("Step 1 of")
     return player
 
@@ -32,7 +37,8 @@ def marked(cell):
 
 
 def names(player):
-    return {row.locator("th").inner_text(): row.locator("td").evaluate("(td) => td.firstChild.textContent") for row in player.locator("tr", has=player.page.locator("th")).all()}
+    """Each name, and the value it has now."""
+    return {row.get_attribute("data-name"): row.locator(".step-value.now").inner_text() for row in player.locator("[data-name]").all()}
 
 
 def test_a_run_is_gone_through_a_line_at_a_time(page):
@@ -42,27 +48,46 @@ def test_a_run_is_gone_through_a_line_at_a_time(page):
     player = step_through(cell)
     expect(marked(cell)).to_have_text("total = 0")
     for _ in range(5):
-        press(player, "Forward a step")
+        press(player, "Next")
     expect(marked(cell)).to_have_text("    total = total + price")
     assert names(player) == {"total": "16", "price": "12"}
-    expect(player.locator(".output")).to_have_text("So far 4\n")
-    press(player, "Back a step")
+    expect(marked(cell)).to_have_attribute("data-beside", "total is 16, was 4")
+    assert player.locator("[data-name=total] .step-value").all_inner_texts() == ["0", "4", "16", "23"]
+    expect(player).to_contain_text("Turn 2 of 3")
+    # What the cell printed is in its place, with what is still to come faint.
+    expect(cell.locator(".step-output .step-later")).to_have_text("So far 16\nSo far 23\n")
+    press(player, "Back")
     assert names(player) == {"total": "4", "price": "12"}
+    # A value goes to the line that made it.
+    player.get_by_role("button", name="23", exact=True).click()
+    expect(player).to_contain_text("Step 9 of 11")
+    expect(marked(cell)).to_have_text("    total = total + price")
 
     # On paper it is the cell, with all it showed.
     page.emulate_media(media="print")
     expect(player).to_be_hidden()
-    expect(cell.locator(":scope > .cell-body > .output")).to_be_visible()
+    expect(cell.locator(":scope > .cell-body > .output:not(.step-output)")).to_be_visible()
     page.emulate_media(media="screen")
 
     # Played, it goes on by itself to the end, and there it stops.
-    player.get_by_role("slider", name="How fast it plays").fill("100")
+    page.evaluate("async () => (await import('/app/settings.js')).updateSettings({ stepPace: 100 })")
     press(player, "Play")
-    expect(player).to_contain_text("Step 11 of 11")
+    expect(player).to_contain_text("11 of 11")
     expect(player.get_by_role("button", name="Play", exact=True)).to_be_visible()
 
-    # Closed, the cell is as it was. Escape closes it from anywhere.
+    # Closed, the cell is as it was, with the keyboard where it was opened from.
     press(player, "Close")
+    expect(player).to_have_count(0)
+    expect(cell.get_by_role("button", name="Step through")).to_be_focused()
+    left = cell.get_by_role("button", name="Step through").bounding_box()["x"]
+    step_through(cell)
+    assert cell.get_by_role("button", name="Step through").bounding_box()["x"] == left   # still under the pointer
+    cell.get_by_role("button", name="Step through").click()
+    expect(player).to_have_count(0)
+    # Escape closes it from anywhere, and so does Run.
+    step_through(cell)
+    cell.get_by_role("button", name="Run", exact=True).click()
+    expect(cell.locator(".cell-count")).to_have_text("[2]")
     expect(player).to_have_count(0)
     step_through(cell)
     page.get_by_role("heading", name="My work").click()
@@ -86,12 +111,12 @@ def test_an_error_can_be_stepped_back_from(page):
     cell = add_cell(page, "python", "for people in [2, 0]:\n    share(10, people)")
     run(page, cell)
     cell.get_by_role("button", name="Step back from here").click()
-    player = cell.get_by_role("group", name="Stepping through this cell")
+    player = stepper(page)
     # It is at the line that failed, though that is in the cell above.
     expect(player.locator(".step-error")).to_have_text("ZeroDivisionError: division by zero")
     expect(player.locator(".step-line.bad")).to_have_text("    return total / people")
-    press(player, "Back a step")
-    press(player, "Back a step")
+    press(player, "Back")
+    press(player, "Back")
     assert names(player)["people"] == "0"
 
 
@@ -104,10 +129,61 @@ def test_a_drawing_is_as_it_was_at_that_step(page):
     player = step_through(cell)
     page.wait_for_function(f"() => ({INK})({RED})[0] === 0")
     for _ in range(8):   # as far as the second side
-        press(player, "Forward a step")
+        press(player, "Next")
     page.wait_for_function(f"() => {{ const ink = ({INK})({RED})[0]; return ink > 0 && ink < {whole * 0.7}; }}")
     press(player, "Close")
     page.wait_for_function(f"() => ({INK})({RED})[0] >= {whole * 0.99}")
+
+
+def test_the_line_is_in_sight_in_code_longer_than_the_window(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", "\n".join(f"n{i} = {i}" for i in range(80)))
+    run(page, cell)
+    step_through(cell)
+    page.keyboard.press("End")
+    expect(marked(cell)).to_have_text("n79 = 79")
+    expect(marked(cell)).to_be_in_viewport()
+
+
+def test_the_page_keeps_still_for_a_function_far_away(page):
+    new_notebook(page)
+    far = "\n".join(f"n{i} = 0" for i in range(60))
+    cell = add_cell(page, "python", f"def double(n):\n    n = n * 2\n    return n\n\n{far}\nfor size in [3, 4]:\n    size = double(size)")
+    run(page, cell)
+    player = step_through(cell)
+    page.keyboard.press("End")
+    player.get_by_role("button", name="8", exact=True).click()   # the last line, in the second turn
+    page.wait_for_timeout(700)
+    was = page.evaluate("scrollY")
+    for _ in range(3):
+        press(player, "Back")
+    # The line that called it waits in sight, and the function is in the panel.
+    expect(player.locator(".step-code .step-line")).to_have_text("def double(n):")
+    expect(cell.locator(".cm-line.step-waits")).to_be_in_viewport()
+    assert player.locator("[data-name=n] .step-value").all_inner_texts() == ["4", "8"]
+    assert page.evaluate("scrollY") == was
+    press(player, "Finish double")
+    expect(marked(cell)).to_have_text("    size = double(size)")
+    assert page.evaluate("scrollY") == was
+
+
+def test_the_panel_is_as_it_was_afterwards(page):
+    new_notebook(page)
+    cell = add_cell(page, "python", PRICES)
+    run(page, cell)
+    panel = page.locator("#panel")
+    expect(panel).to_be_hidden()
+    press(step_through(cell), "Close")
+    expect(panel).to_be_hidden()
+    # To look something up leaves the step where it is; to shut the panel ends it.
+    player = step_through(cell)
+    press(player, "Next")
+    page.locator("[data-panel=reference]:visible").click()
+    page.locator("[data-panel=python]:visible").click()
+    expect(player).to_contain_text("Step 2 of 11")
+    page.locator("[data-panel=python]:visible").click()
+    expect(panel).to_be_hidden()
+    expect(marked(cell)).to_have_count(0)
 
 
 def test_it_can_be_turned_off(page):
@@ -136,5 +212,5 @@ def test_a_py_file_is_stepped_through_too(page):
     page.locator(".run-all:visible").click()
     program = page.locator(".file-cell")
     player = step_through(program)
-    press(player, "Last step")
+    page.keyboard.press("End")
     assert names(player) == {"total": "23", "price": "7"}

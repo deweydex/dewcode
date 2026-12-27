@@ -65,6 +65,7 @@ export function canvasPane({ insert, more, tell, hurry, goTo = null, changed }) 
   let front = null;   // the cell that what is here is from
   let drawn = null;   // what is on the easel: { cell, n }, the nth picture under that cell, or null for what its code draws
   let following = 0;  // the next picture of the screen, if its end is to be in sight by then
+  let guest = null;   // what shares its place for a while (app/stepping.js), before the drawing
   const outputs = new WeakMap();   // a cell whose output is here -> { box, at, atEnd, began }
 
   // What is seen: the front cell's drawing, if the easel has it, and its output
@@ -75,8 +76,9 @@ export function canvasPane({ insert, more, tell, hurry, goTo = null, changed }) 
     const box = place?.box;
     // The picture of a drawing is for when the drawing itself has gone.
     const written = !!box && [...box.children].some((shown) => !(drawing && shown.matches(".of-drawing")));
-    const parts = drawing || written ? [...(drawing ? [easel.around] : []), ...(written ? [box] : []), foot] : [empty];
-    const back = written && box.parentNode !== root;
+    const parts = drawing || written ? [...(drawing ? [easel.around] : []), ...(written && !guest ? [box] : []), foot] : [empty];
+    if (guest) parts.unshift(guest);
+    const back = parts.includes(box) && box.parentNode !== root;
     for (const part of [...root.children]) if (!parts.includes(part)) part.remove();
     parts.forEach((part, i) => { if (root.children[i] !== part) root.insertBefore(part, root.children[i] || null); });
     if (back) box.scrollTop = place.at;   // as it was left
@@ -104,6 +106,7 @@ export function canvasPane({ insert, more, tell, hurry, goTo = null, changed }) 
 
   return {
     root, arrange,
+    lodge(other) { guest = other; arrange(); },
     inSight: () => easel.inSight(),
     front: () => front,
     shows: (cell) => front === cell && root.isConnected && root.checkVisibility(),

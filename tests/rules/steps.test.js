@@ -59,9 +59,29 @@ test("a statement over several lines is marked whole, and another cell's code is
 test("what was printed by a step is there, and what that step printed is new", () => {
   const outputs = [{ type: "stream", text: "one\ntwo\n" }, { type: "display", data: {} }, { type: "stream", text: "three\n" }, { type: "result", data: {} }];
   const { at } = run([{ line: 1, out: 4 }, { line: 2, out: 8 }, { line: 3, shown: 1 }, { line: 4, out: 14 }]);
-  const words = (n) => outputAt(outputs, at(n), n ? at(n - 1) : undefined).map((part) => (part.output.type === "stream" ? [part.old, part.new] : part.isNew));
-  assert.deepEqual(words(0), [["", "one\n"]]);
-  assert.deepEqual(words(1), [["one\n", "two\n"]]);
-  assert.deepEqual(words(2), [["one\ntwo\n", ""], true]);
-  assert.deepEqual(words(3), [["one\ntwo\n", ""], false, ["", "three\n"], true]);   // the last step has the last value too
+  const words = (n) => outputAt(outputs, at(n), n ? at(n - 1) : undefined).map((part) => (part.output.type === "stream" ? [part.old, part.new, part.later] : part.isLater ? "later" : part.isNew));
+  assert.deepEqual(words(0), [["", "one\n", "two\n"], "later", ["", "", "three\n"], "later"]);
+  assert.deepEqual(words(1), [["one\n", "two\n", ""], "later", ["", "", "three\n"], "later"]);
+  assert.deepEqual(words(2), [["one\ntwo\n", "", ""], true, ["", "", "three\n"], "later"]);
+  assert.deepEqual(words(3), [["one\ntwo\n", "", ""], false, ["", "three\n", ""], true]);   // the last step has the last value too
+});
+
+test("a name has every value of the run, and those of a function are that call's own", () => {
+  const twice = [...CALL, { line: 1, into: "double", code: 0, from: 7, names: [[1, "n", "9"]] }, { line: 3, back: "9" }, { line: 7, names: [[0, "size", "9"]] }];
+  const { at } = run(twice, { before: { old: "1" } });
+  const [old, size] = at(4).tables[0].rows;
+  assert.deepEqual([old.values, old.now], [[[-1, "1"]], 0]);
+  assert.deepEqual([size.values, size.now], [[[0, "2"], [4, "4"], [7, "9"]], 1]);
+  assert.deepEqual(at(1).tables[1].rows[0].values, [[1, "2"], [2, "4"]]);
+  assert.deepEqual(at(5).tables[1].rows[0].values, [[5, "9"]]);
+  assert.deepEqual([at(1).tables[1].done, at(5).tables[1].done], [4, 7]);
+});
+
+test("a step in a loop says which turn it is, of how many", () => {
+  const loops = { 1: 4, 3: 4 };
+  const lines = [1, 2, 3, 4, 3, 4, 3, 1, 2, 3, 4, 3, 1, 5];
+  const { at, turns } = run(lines.map((line) => ({ line })), { codes: [{ ...code("cell 1"), loops }] });
+  assert.deepEqual(lines.map((_, n) => { const { turn } = at(n); return turn && `${turn.n}/${turn.of}`; }),
+    ["1/2", "1/2", "1/2", "1/2", "2/2", "2/2", null, "2/2", "2/2", "1/1", "1/1", null, null, null]);
+  assert.deepEqual(turns, [0, 7]);
 });

@@ -160,7 +160,7 @@ export class Engine {
       }
       case "done":
         if (msg.changes && (msg.changes.removed.length || msg.changes.dirs.length || msg.changes.files.length)) this.onChanges(msg.changes);
-        this.onVariables(msg.vars || [], msg.inUse || null);
+        this.onVariables(msg.vars || [], msg.inUse || null, msg.tables);
         this.finish(msg.id, { ok: msg.ok, ms: msg.ms, steps: msg.steps ?? null, oldModules: msg.oldModules, wrote: (msg.changes?.files || []).map(({ path }) => path) });
         return;
       case "input":

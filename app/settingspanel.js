@@ -10,7 +10,7 @@
 
 import { state as folderState } from "./folder.js";
 import { LOOKS, chosenLook, coloursOf, isDarkPage } from "./looks.js";
-import { CHOICES, LIMITS, isDark, isUsual, loadSettings, resetSettings, settingsLink, updateSettings, usual } from "./settings.js";
+import { CHOICES, LIMITS, isDark, isUsual, loadSettings, resetSettings, settingsLink, updateSettings, usual, stepTime } from "./settings.js";
 import { copyText, el, icon } from "./ui.js";
 import { count } from "./words.js";
 
@@ -190,7 +190,8 @@ export function settingsPanel({ cells = () => null } = {}) {
       Cells: [
         range("columns", 4, "Cell width"), steps("borders", "Borders around code"), select("kindColours", "Cell colours"),
         toggle("cornerLabels", "Cell type labels"), toggle("runWord", "Run labels"), toggle("runNumber", "Cell run order"), toggle("runTimes", "Cell run time"),
-        toggle("runWhen", "Time of last run"), toggle("stepThrough", "Step through"), segmented("marks", "Formatting marks in text"), segmented("webView", "Web cells"),
+        toggle("runWhen", "Time of last run"), toggle("stepThrough", "Step through"),
+        range("stepPace", 5, "Speed of Play", (pace) => `${Number((stepTime(pace) / 1000).toPrecision(1))} s a step`), segmented("marks", "Formatting marks in text"), segmented("webView", "Web cells"),
       ],
       "More in the Python panel": [toggle("paneFiles", "Files your code wrote"), toggle("panePackages", "Libraries in use"), toggle("paneOthers", "Other notebooks with variables")],
       Starting: start(),

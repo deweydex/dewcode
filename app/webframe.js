@@ -4,6 +4,7 @@
 // what it prints, what it asks for and which links are pressed.
 
 import { el } from "./ui.js";
+import { hintForJavaScript } from "./jserrors.js";
 import * as work from "./work.js";
 import { framePage } from "./webpage.js";
 import { PAGE_MOST } from "./pagefiles.js";
@@ -24,7 +25,7 @@ export function webFrame(output, { here, onLink }) {
       if (output.offsetParent) frame.style.height = `${Math.min(Math.max(Number(data.h) || 0, 80), 900)}px`;  // hidden, a page has no size
       output.style.minHeight = "";
     } else if (data.kind === "log") appendOutput(output, { type: "stream", name: data.name === "stderr" ? "stderr" : "stdout", text: String(data.text) });
-    else if (data.kind === "error") appendOutput(output, { type: "error", text: String(data.text) });
+    else if (data.kind === "error") appendOutput(output, { type: "error", text: String(data.text), hint: hintForJavaScript(String(data.text), true) });
     else if (data.kind === "missing") sayMissing(output, data.path, page, here());
     else if (data.kind === "link" && typeof data.to === "string") onLink(data.to);
   }

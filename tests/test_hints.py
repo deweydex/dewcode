@@ -2,8 +2,10 @@
 nothing is said where dewcode doesn't know. python/dewcode_hints.py needs no
 browser and no Pyodide; test_runtime.py checks that a cell's error comes with it."""
 
+import sqlite3
 import sys
 import warnings
+from contextlib import closing
 
 import pytest
 from conftest import ROOT
@@ -119,3 +121,24 @@ def test_what_cannot_help_is_left_out():
     assert "spelling" not in under("(5).append(1)")
     assert "cell" not in under("print(totl)", in_file=True)
     assert "in the shell" in under("import nothing_like_it", in_file=True)
+
+
+@pytest.mark.parametrize("sql, says", [
+    ("create table books (title text)", "DROP TABLE IF EXISTS books;"),
+    ("select * from book", "Did you mean books?"),
+    ("select * from films", "one table, books. If a cell above makes films"),
+    ("select titel from books", "Did you mean title?"),
+    ("select * from books where title = Emma", "in single quotes: 'Emma'"),
+    ("insert into books values ('Emma')", "in this order: title, year."),
+    ("selct * from books", "Did you mean SELECT?"),
+    ("select * from books select 1", "the one before it has to end with a ;"),
+    ("select title year, from books group year", "at from"),
+    ("select * from books where title = 'Emma", "single quotes"),
+    ("select (1", "may not be closed"),
+])
+def test_what_is_said_under_an_error_in_sql(sql, says):
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("create table books (title text, year int)")
+        with pytest.raises(sqlite3.Error) as error:
+            db.execute(sql)
+    assert says in hint_for(error.value, tables={"books": ["title", "year"]})
