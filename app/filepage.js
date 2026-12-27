@@ -1,9 +1,10 @@
 // A file's page: any file in My work that isn't a notebook, open in the page
-// under its own name. Words are edited where they stand, in the cells' own
-// editor, and save themselves; a table shows as a table and a picture as a
-// picture, each with the code that reads it. app/files.js holds the rules
-// (what a file is, its encoding, its rows), and fileviews.js draws one
-// that is looked at and not written.
+// under its own name; but a website's files have a page together (sitepage.js).
+// Words are edited where they stand, in the cells' own editor, and save
+// themselves; a table shows as a table and a picture as a picture, each with
+// the code that reads it. app/files.js holds the rules (what a file is, its
+// encoding, its rows), and fileviews.js draws one that is looked at and not
+// written.
 //
 // A .py file runs here too, in a Python of its own (program.js).
 //
@@ -13,38 +14,24 @@
 // Stop and its Python are lent to this page's bar, but not to a .py
 // file's, which has its own.
 //
-// What is typed is never lost silently, and a file is never changed by being
-// looked at: it is written only once something was typed; a file that isn't
-// UTF-8, which can't be written back as it was, is only for reading; and when
-// code, the folder on the computer or another tab writes it too, both are kept.
+// heldfile.js keeps what is typed.
 
 import { createEditor, insertAtCursor, highlightInto } from "./editor.js";
 import { headingsIn } from "./markdown.js";
-import { getContent } from "./store.js";
-import { newId } from "./cells.js";
-import { isLive, sameBytes } from "./tree.js";
+import { isLive } from "./tree.js";
 import * as work from "./work.js";
 import { sidePanel } from "./panel.js";
 import { copyText, el, icon, menu } from "./ui.js";
-import { sizeWords } from "./words.js";
 import { pageBar, putOnShow, titleBlock } from "./pagetop.js";
 import { gliding } from "./settings.js";
-import { savedWords, onFolderChange } from "./folder.js";
-import { saver } from "./saver.js";
+import { onFolderChange } from "./folder.js";
+import { heldFile } from "./heldfile.js";
 import { fileViews } from "./fileviews.js";
-import { pageView, isPage } from "./madepage.js";
+import { REFERENCE_FOR, TAKES } from "./reference.js";
+import { pageFor } from "./site.js";
 import { programView } from "./program.js";
 import { menuFrom, provide } from "./actions.js";
-import {
-  kindOf, languageOf, endingOf, readWords, writeWords, withEndings, differenceOf, indentOf,
-  hasLineOf, separatorOf, codeToRead,
-} from "./files.js";
-
-// Past these the page would be slow under the student's hands, so the start of
-// the file is shown to be read, and nothing can be typed.
-const TEXT_MOST = 2 * 1024 * 1024;
-const LINE_MOST = 100_000;
-const START = 200_000;           // how much of a long file is shown
+import { kindOf, languageOf, endingOf, indentOf, separatorOf, codeToRead } from "./files.js";
 
 // The ways a file is seen, by kindOf()'s view: the word on the switch, and its tip.
 const VIEWS = {
@@ -60,9 +47,6 @@ const HINTS = {
   json: "Write JSON here: {\"name\": \"Aoife\", \"mark\": 71}",
   html: "Write HTML here.", css: "Write CSS here.", js: "Write JavaScript here.",
 };
-// Which notes open first in the Reference, and which examples can go into the file.
-const REFERENCE_FOR = { py: "python", sql: "sql", js: "javascript", html: "web", htm: "web", css: "web" };
-const TAKES = { python: ["python"], sql: ["sql"], javascript: ["javascript"], html: ["html"], css: ["css"] };
 
 // item: the file's record. bytes: what it holds, and written the name of that
 // writing (app/work.js). unsaved: another page left them so and couldn't save
@@ -74,15 +58,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const id = item.id;
   let name = item.name;
   let from = notebook;
-  let base = bytes;              // what the file held when it was last read or saved
   let kind = kindOf(name);
-  let words = null;              // { text, encoding, safe }, or null when the file isn't words
-  let text = "";                 // the words as the editor has them, a new line as \n
-  let looking = false;           // too long, or in an encoding that can't be written back: for reading only
   let view = null;               // "text", or kindOf()'s view
   let editor = null;
-  let made = null;               // the page an .html file makes, under its text
-  let changedHere = false;       // something was typed on this visit
   let byUs = false;              // the editor is being changed by the page, not the student
   let disposed = false;
 
@@ -114,6 +92,23 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     title.input.setSelectionRange(0, dot > 0 ? dot : name.length);
   }
 
+  // Made before a program, which reads its text to say what is in it.
+  const held = heldFile({ id, bytes, written, name: () => name, isText: () => kind.text,
+    say: (now) => { title.saved.textContent = now; },
+    onSaved: () => showReading(),
+    onOther(goesOn) {
+      if (!editor || !goesOn) draw();
+      else {
+        byUs = true;
+        held.putIn(editor);
+        byUs = false;
+        sayHeadings();
+        showReading();
+      }
+      program?.edited();
+    },
+  });
+
   // ------------------------------------------------------------ the page
 
   const reading = el("div", { class: "file-reading", hidden: "" });
@@ -122,13 +117,13 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   const area = el("div", { class: "notebook-area" }, page);
   const isProgram = (called) => languageOf(called) === "python";
   const program = !isProgram(name) ? null : programView({
-    id, name: () => name, text: () => text, save: () => keeper.flush(), move: column.move,
+    id, name: () => name, text: () => held.text, save: () => held.keeper.flush(), move: column.move,
     goToLine: (n, select) => { if (!editor) setView("text"); goToLine(n, select); },
     editor: () => editor, panel: () => panel, insertExample,
   });
   // The file's own Python, or that of the notebook it was opened from.
   const python = program ? { root: program.runner.pane.root, sign: program.runner.newSign() } : from?.python;
-  const panel = sidePanel({ own: { ...(program && { canvas: { root: program.runner.canvas.root } }), ...(python && { python }) }, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (words && !looking && TAKES[languageOf(name)] ? insertExample : null) });
+  const panel = sidePanel({ own: { ...(program && { canvas: { root: program.runner.canvas.root } }), ...(python && { python }) }, language: () => REFERENCE_FOR[endingOf(name)] || "python", insert: () => (held.words && !held.looking && TAKES[languageOf(name)] ? insertExample : null) });
   const workbench = el("div", { class: "workbench", "data-file": id }, area, panel.handle, panel.aside);
   const views = fileViews({ id, downloadButton: () => downloadButton() });
   const bar = pageBar({ label: "This file", title, area, panel, column });
@@ -138,28 +133,24 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     editor?.destroy();
     editor = null;
     kind = kindOf(name);
-    words = kind.text ? readWords(base) : null;
-    text = words ? words.text.replace(/\r\n?/g, "\n") : "";
-    looking = !!words && (!words.safe || base.byteLength > TEXT_MOST || hasLineOf(LINE_MOST, text));
-    const ways = words ? [...(kind.view ? [kind.view] : []), "text"] : [];
+    held.read();
+    const ways = held.words ? [...(kind.view ? [kind.view] : []), "text"] : [];
     if (!ways.includes(view)) view = ways[0] || null;
-    if (!text.trim() && ways.includes("text")) view = "text";  // nothing to look at yet, so it opens to be written in
+    if (!held.text.trim() && ways.includes("text")) view = "text";  // nothing to look at yet, so it opens to be written in
     sayHeadings();
     show();
   }
 
   function show() {
-    const ways = words && kind.view ? [kind.view, "text"] : [];
+    const ways = held.words && kind.view ? [kind.view, "text"] : [];
     title.views.hidden = ways.length < 2;
     title.views.replaceChildren(...ways.map((way) => el("button", { type: "button", "aria-pressed": String(way === view), "data-tip": VIEWS[way]?.[1] || "The file as it is written, to change",
       onclick: () => setView(way) }, VIEWS[way]?.[0] || "Text")));
     showReading();
     views.letGo();
-    made?.dispose();
-    made = null;
     if (view === "text") showText();
-    else body.replaceChildren(...views.show({ name, kind, bytes: base, text: words && text, codeReads: !!codeHere() }));
-    keeper.saySaved();
+    else body.replaceChildren(...views.show({ name, kind, bytes: held.bytes, text: held.words && held.text, codeReads: !!codeHere() }));
+    held.keeper.saySaved();
   }
 
   function setView(way, { focus = false } = {}) {
@@ -182,50 +173,25 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   function showText() {
     const language = languageOf(name);
     const ending = endingOf(name);
-    const start = looking && text.length > START ? text.slice(0, Math.max(text.lastIndexOf("\n", START), START - LINE_MOST)) : text;
+    const start = held.shown();
+    const why = held.whyNot();
     const host = el("div", { class: "cell-editor" });
-    const why = !looking ? null
-      : !words.safe ? `This file is written in ${words.encoding === "utf-16" ? "UTF-16" : "an older encoding, most likely Windows-1252"}, not the UTF-8 that dewcode and Python write, so it can be read here but not changed: saving it could damage its letters.`
-      : `This file is too long to change here (${sizeWords(base.byteLength)}). ${start.length < text.length ? "This is its beginning." : "It can be read and copied."}`;
     program?.host.replaceChildren(host);
     body.replaceChildren(...[why && el("p", { class: "file-note" }, why, " ", downloadButton()), program?.root || host].filter(Boolean));
     editor = createEditor({
-      parent: host, doc: start, language: looking && start.length < text.length ? "plain" : language, label: `${name}, its text`, readOnly: looking,
-      indent: indentOf(text, ending === "tsv" ? "\t" : /^(html?|css|js|json|xml|svg)$/.test(ending) ? "  " : "    "),
+      parent: host, doc: start, language: start.length < held.text.length ? "plain" : language, label: `${name}, its text`, readOnly: held.looking,
+      indent: indentOf(held.text, ending === "tsv" ? "\t" : /^(html?|css|js|json|xml|svg)$/.test(ending) ? "  " : "    "),
       hint: HINTS[ending] || "Write here. It saves as you type.",
       paths: program?.paths || (["javascript", "html", "css"].includes(language) ? paths : null),
       ...(program && { complete: program.runner.complete, onFocus: () => program.start(), keys: { run: program.run, runAndNext: program.run } }),
-      onChange: (now) => { if (byUs) return; text = now; edited(); },
+      onChange: (now) => { if (!byUs) { held.type(now); edited(); } },
     });
-    page.classList.toggle("makes-page", isPage(name));
-    if (!isPage(name) || base.byteLength > TEXT_MOST) return;
-    made = pageView({ id, text: () => text });
-    body.append(made.node);
   }
 
   function edited() {
-    changedHere = true;
-    keeper.changed();
     program?.edited();
     if (kind.view === "words") sayHeadings();
   }
-
-  // What is typed, as the file's bytes: its own line endings and encoding.
-  const typed = () => writeWords(withEndings(words.text, text), words.encoding);
-  const kept = (bytes) => { base = bytes; words = readWords(bytes) || words; };
-  const mark = newId();
-  const keeper = saver({
-    id, name: () => name, body: typed, holds: () => ({ bytes: typed(), written }),
-    say: (now) => { title.saved.textContent = now; }, saved: () => savedWords(id),
-    write: async (bytes) => { written = await work.save(id, bytes, { known: written, by: mark }); kept(bytes); },
-    atOnce: async (bytes) => { written = await work.saveAtOnce(id, bytes, { by: mark }); kept(bytes); },
-    done: () => {
-      if (disposed) return;
-      made?.draw();
-      showReading();
-      look();
-    },
-  });
 
   // ------------------------------------------------------------ changed from elsewhere
 
@@ -240,47 +206,20 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
       const [was, before] = [languageOf(name), kindOf(name)];
       name = now.name;
       if (isProgram(name) !== !!program) { reopen(); return; }
+      // It may be part of a website by its new name, and have a page with the rest of it.
+      if (languageOf(name) !== was) pageFor(work.tree, work.bytesFor, id).then((page) => { if (page && !disposed) reopen(); }, () => {});
       title.setName(name);
       document.title = `${name} · dewcode`;
       if (languageOf(name) !== was || kindOf(name).view !== before.view || kindOf(name).text !== before.text) {
-        if (keeper.pending()) base = typed();
+        held.settle();
         view = null;
         draw();
         panel.newReference();
       }
     }
     showReading();
-    look();
+    held.look();
   });
-
-  async function look() {
-    // Something typed and not yet saved: saving it finds the change, and keeps both.
-    const behind = () => !disposed && !keeper.pending() && isLive(work.tree.get(id)) && work.tree.get(id).written !== written;
-    if (!behind()) return;
-    const now = work.tree.get(id).written;
-    const there = await getContent(id).catch(() => null);
-    if (!there || !behind()) return;
-    written = now;
-    if (sameBytes(there, base)) return;
-    const was = { ways: !!words, looking };
-    base = there;
-    const read = kind.text ? readWords(base) : null;
-    // The same words but for what changed, so the page and the cursor stay
-    // where they are, and undo goes back to how it was.
-    if (editor && read?.safe && was.ways && !was.looking && base.byteLength <= TEXT_MOST) {
-      words = read;
-      text = read.text.replace(/\r\n?/g, "\n");
-      const change = differenceOf(editor.state.doc.toString(), text);
-      byUs = true;
-      if (change) editor.dispatch({ changes: change });
-      byUs = false;
-      sayHeadings();
-      showReading();
-      made?.draw();
-    } else draw();
-    program?.edited();
-    keeper.sayNews(`Changed somewhere else just now, and shown as it is.${changedHere ? " Undo brings back what was here." : ""}`);
-  }
 
   // A file it can't show or change can still be had.
   const downloadButton = (more = {}) => el("button", { type: "button", ...more, onclick: () => column.fileHandlers(id)["file-download"].run() }, icon("download"), "Download");
@@ -289,9 +228,9 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
 
   function codeHere() {
     // A .py file opened by itself is most likely a program, and not to be imported.
-    if (!base.byteLength || endingOf(name) === "md" || (program && !from)) return null;
+    if (!held.bytes.byteLength || endingOf(name) === "md" || (program && !from)) return null;
     const { folder } = column.runsIn();
-    return codeToRead(name, work.tree.relativePath(id, folder), { encoding: words?.encoding, separator: kind.view === "table" ? separatorOf(text, name) : "," });
+    return codeToRead(name, work.tree.relativePath(id, folder), { encoding: held.words?.encoding, separator: kind.view === "table" ? separatorOf(held.text, name) : "," });
   }
 
   function showReading() {
@@ -311,7 +250,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
 
   let outline = [];
   function sayHeadings() {
-    outline = kind.view === "words" ? headingsIn(text) : [];
+    outline = kind.view === "words" ? headingsIn(held.text) : [];
     column.setHeadings(outline.map(({ level, text: heading }) => ({ level, text: heading })));
   }
   function goToHeading(i) {
@@ -346,7 +285,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   // ------------------------------------------------------------ start
 
   const showWhere = () => { title.where.textContent = `${work.tree.pathOf(work.tree.get(id)?.parent ?? null)}/`; };
-  const offFolder = onFolderChange(() => keeper.saySaved());
+  const offFolder = onFolderChange(() => held.keeper.saySaved());
   document.title = `${name} · dewcode`;
   showWhere();
   drawBar();
@@ -385,7 +324,7 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
   };
   const unprovide = provide("page", doings);
 
-  if (unsaved) edited(); else look();
+  if (unsaved) { held.touched(); edited(); } else held.look();
   return {
     file: { id },
     openPanel: panel.open,
@@ -404,14 +343,13 @@ export function openFile({ main, item, bytes, written = item.written, unsaved = 
     // Gives a promise: the file is saved, and Python has been told.
     dispose() {
       if (disposed) return Promise.resolve();
-      const saved = keeper.flush();
+      const saved = held.dispose();
       disposed = true;
       bar.dispose();
       offWork();
       offFolder();
       unprovide();
       views.letGo();
-      made?.dispose();
       program?.dispose();
       editor?.destroy();
       return saved;

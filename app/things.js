@@ -8,9 +8,10 @@ import * as work from "./work.js";
 import { blankNotebook, freshNotebook } from "./cells.js";
 import { joinPlans } from "./tree.js";
 import { toIpynb, fromIpynb, fromPy } from "./formats.js";
-import { contentOf } from "./saver.js";
+import { contentOf, flushAll } from "./saver.js";
 import { loadSettings } from "./settings.js";
 import { readWords, kindOf, endingOf } from "./files.js";
+import { NEW_SITE } from "./site.js";
 import { el, icon, ask, toast, download, slug } from "./ui.js";
 
 // ------------------------------------------------------------------ made, and copied
@@ -55,6 +56,19 @@ export async function newFile(folder) {
   return item;
 }
 
+// A folder with a page, a stylesheet and a script in it, with nothing in them
+// yet: the Canvas offers something to start from (sitepage.js). Gives the page.
+export async function newWebsite(folder) {
+  let page;
+  await work.run(() => {
+    const made = work.tree.planNewFolder(folder, "My website");
+    const files = NEW_SITE.map((name) => work.tree.planNewFile(made.item.id, name, new Uint8Array()));
+    page = files[0].item;
+    return joinPlans(made, ...files);
+  });
+  return page;
+}
+
 export async function duplicate(id) {
   const { name, parent } = work.tree.get(id);
   const { cells } = await contentOf(id);
@@ -82,12 +96,16 @@ export async function downloadThing(id) {
 // ------------------------------------------------------------------ another name, another place
 
 // Carries out a change that could leave code looking in the wrong place: the
-// paths it would break are said first, with the choice to go ahead.
+// paths it would break in a notebook are said first, with the choice to go
+// ahead. A website's own files are changed to go on finding each other.
 async function change(plan, verb) {
   await work.ready();
   const broken = await work.brokenBy(plan());
   if (broken.length && !(await askBroken(broken, verb))) return false;
-  await work.run(plan);
+  await flushAll();
+  const { contents } = await work.run(() => work.withFollowers(plan()));
+  const names = contents.map(({ id }) => work.tree.get(id).name);
+  if (names.length) toast(`The code in ${new Intl.ListFormat("en").format([...names.slice(0, 3), ...(names.length > 3 ? [`${names.length - 3} more`] : [])])} has the new ${verb === "Move" ? "place" : "name"} too.`);
   return true;
 }
 

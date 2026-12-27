@@ -25,7 +25,7 @@ The code is in four layers, and each uses only the ones before it.
 | **Rules** | What things are and what should happen to them, with no page and no storage | `tree` `cells` `formats` |
 | **Keeping** | The student's work, in the browser's storage and in a folder on the computer | `store` `work` `folder` |
 | **Running** | Code: Python's worker, JavaScript's, and what their code prints | `engine` `javascript`, with `engine/` and `python/` |
-| **Pages** | What is on the screen, and what a press does | `notebook` `filepage` `main` and their parts |
+| **Pages** | What is on the screen, and what a press does | `notebook` `filepage` `sitepage` `main` and their parts |
 
 `tools/lint/eslint.config.mjs` lists the first two layers' files, and holds them to it.
 
@@ -33,7 +33,7 @@ Every file begins with what it is for, and a reason is written beside the code i
 explains. To find the code behind something on the screen, search `app/` for its
 label. Every button and menu item is a line in `actions.js`.
 
-Three things happen all the time, and between them go through most of the code:
+Four things happen all the time, and between them go through most of the code:
 
 - **A line is typed.** `cellview.js` (with `writing.js`, for text) changes the cell
   and tells `saver.js`. Half a second later `work.js` puts the notebook in the
@@ -43,8 +43,13 @@ Three things happen all the time, and between them go through most of the code:
   under the cell, or `canvaspane.js` on the canvas. Files the code wrote go to
   `work.js`. What each line did comes back too (`python/dewcode_steps.py`), and
   waits for the student to press Step through (`stepping.js`).
-- **A file is moved.** `tree.js` makes a plan, with the paths in the student's code
-  that would stop working, and `work.js` carries it out.
+- **A website's file is typed in.** `sitepage.js` holds the page and the files it
+  uses, and `sitecanvas.js` shows what they make. `livepage.js` compares the page as
+  it was and as it is now: words, sizes and colours are changed in the page as it
+  runs (`inpage.js`), and anything a script may have used already starts it again.
+- **A file is moved, or has a new name.** `tree.js` makes a plan, and `work.js` carries
+  it out. `filesused.js` finds the code it touches: a website's files are written again
+  with the new path, and for a notebook the student is asked first.
 
 The page, Python and the folder on the computer each hold a copy of My work.
 `work.js` is where they meet.
@@ -55,6 +60,7 @@ The page, Python and the folder on the computer each hold a copy of My work.
 | the bar, the column, the panel | along the top; on the left, with My work; on the right, with the Canvas, Python, the Reference and Settings |
 | the canvas, the easel | where a drawing or a cell's output shows in the panel; the part of it a drawing stands on |
 | the intro | the welcome page, which the mark opens |
+| a website | a page with the stylesheets and scripts it uses, or that lie beside it unused, which open together |
 | a cell's corner and foot | its kind and ⋯, at the top right; Run and how it went, underneath |
 
 ## Why It Is This Way
@@ -70,6 +76,8 @@ The page, Python and the folder on the computer each hold a copy of My work.
   delete can be undone, and a save that fails says so.
 - **Nothing from someone else runs until Run is pressed,** and what a cell makes is
   shown in a frame that can't reach dewcode. Every notebook shares one storage.
+- **A website has no Run or Update.** It shows each change as it is made, so that what
+  a line does can be seen. Only one that came from outside waits, the first time.
 - **No limits on a student's code.** Stop ends a loop that never ends.
 - **One Python for each notebook,** as in Jupyter. The last two keep theirs.
 - **Tested in Chromium only,** as the college's computers have Chrome and Edge.

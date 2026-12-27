@@ -137,9 +137,20 @@ def held(page, name):
         return f.read()
 
 
+# The page is drawn again out of sight, and takes the place of the one on show
+# when it is ready.
+SHOWN = ".site-canvas iframe:not(.coming)"
+
+
 def made(page):
-    """The page an .html file makes, as it is drawn."""
-    return page.frame_locator(".file-made iframe")
+    """The page an .html file makes, as the Canvas shows it."""
+    return page.frame_locator(SHOWN)
+
+
+def run_site(page):
+    """Run, on the Canvas, for a website that came from outside dewcode."""
+    page.locator(".site-canvas").get_by_role("button", name="Run", exact=True).click()
+    expect(page.locator(SHOWN)).to_be_visible()
 
 
 def picture(width, height):

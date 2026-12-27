@@ -5,7 +5,8 @@
 //   #/              the newest notebook; on a first visit, the Tour
 //   #/new           a new notebook
 //   #/n/<id>        one of the student's notebooks
-//   #/f/<id>        one of the student's files (app/filepage.js)
+//   #/f/<id>        one of the student's files (app/filepage.js), or if it is part
+//                   of a website, all of it at that file (app/sitepage.js)
 //   #/start/<file>  a copy of an example, then that copy
 //   #/tour          the Tour, a notebook of how dewcode works (changes not kept)
 //   #/share/<code>  a notebook someone shared (copied to My work when it is run or changed)
@@ -23,7 +24,9 @@
 import { referenceView } from "./reference.js";
 import { openNotebook } from "./notebook.js";
 import { openFile } from "./filepage.js";
-import { getNotebook, getContent } from "./store.js";
+import { openSite, siteWith } from "./sitepage.js";
+import { takeUp } from "./heldfile.js";
+import { getNotebook } from "./store.js";
 import { blankNotebook, freshNotebook, newCell, newId } from "./cells.js";
 import { isLive } from "./tree.js";
 import { planExample } from "./adding.js";
@@ -197,6 +200,8 @@ async function route() {
   const [head, ...rest] = visit.address.replace(/^#\/?/, "").split("/");
   const arg = rest.join("/");
   if (aboutOnShow() !== head) { leavePage?.(); leavePage = null; }
+  // Another file of the website on show: its tab is turned to, and the page goes on.
+  if (head === "f" && open?.turnTo?.(arg)) { doPending(visit.address); return; }
   const saved = putAway({ forFile: head === "f", to: visit.address });
   window.scrollTo(0, 0);
 
@@ -371,18 +376,31 @@ async function showFile(id, visit, saved) {
   if (!visit.goesOn()) return;
   const item = work.tree.get(id);
   if (item?.kind === "notebook" && isLive(item)) { leadTo(visit, `#/n/${id}`); return; }
-  const unsaved = await left(id);
-  const bytes = unsaved?.bytes || (isLive(item) ? await getContent(id).catch(() => null) : null);
+  const site = await siteWith(id);
+  const file = site ? null : await takeUp(id);
   if (!visit.goesOn()) return;
-  if (!bytes) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
+  if (!site && !file) { showNotFound(`There's no file at this address ${installed() ? "on this computer" : "in this browser"}. Files are kept in the browser they were added in.`); return; }
   // The notebook left last is the one the file was opened from.
   const [last] = waiting;
   const from = last ? { id: last.id, hash: last.hash, ...last.page.lent() } : null;
-  column.show(visit.address, { from });
-  nowOnShow(openFile({
-    main, item: work.tree.get(id), bytes, written: unsaved?.written, unsaved: !!unsaved, column, notebook: from,
-    reopen: () => { if (visit.goesOn()) showFile(id, visit, putAway({ forFile: true })); },
-  }), visit);
+  column.show(visit.address, { from, site: site?.page });
+  const reopen = () => {
+    if (location.hash !== shownAt) return;
+    const again = newVisit();
+    showFile(again.address.slice("#/f/".length), again, putAway({ forFile: true }));
+  };
+  nowOnShow(site ? openSite({ main, id, site, column, notebook: from, reopen, onTurn: nowAt })
+    : openFile({ main, item: work.tree.get(id), ...file, column, notebook: from, reopen }), visit);
+}
+
+// The website on show, whose page is the file site, has turned to its file id.
+function nowAt(id, site) {
+  const address = `#/f/${id}`;
+  if (location.hash !== address) history.replaceState(null, "", address);
+  if (shownAt === address) return;
+  shownAt = address;
+  const [last] = waiting;
+  column.show(address, { from: last ? { id: last.id, hash: last.hash, ...last.page.lent() } : null, site });
 }
 
 // ---------------------------------------------------------------- something to do on a page once it is open
