@@ -38,10 +38,12 @@ def kind(name: str) -> str:
     return KINDS.get(name) or f"{'an' if name[0] in 'aeiouAEIOU' else 'a'} {name}"
 
 
-def hint_for(exc: BaseException, in_file: bool = False, missed: str = "") -> str:
+def hint_for(exc: BaseException, in_file: bool = False, missed: str = "",
+             tables: dict[str, list[str]] | None = None) -> str:
     """What to say under exc, or "" for nothing. in_file: a .py file was
     running, and not a notebook's cells. missed: the libraries the code
-    imports that dewcode has and couldn't fetch."""
+    imports that dewcode has and couldn't fetch. tables: what is in the
+    database, each table's name and its columns."""
     if isinstance(exc, ModuleNotFoundError):
         return _module_not_found(in_file, missed)
     if isinstance(exc, NameError) and not isinstance(exc, UnboundLocalError):
@@ -53,6 +55,8 @@ def hint_for(exc: BaseException, in_file: bool = False, missed: str = "") -> str
                 "Take the line out, or put # in front of it.")
     if isinstance(exc, KeyError) and type(exc) is not KeyError:   # a library's own, about something else
         return ""
+    if isinstance(exc, sqlite3.Error):
+        return _sql(str(exc), tables or {})
     message = exc.msg if isinstance(exc, SyntaxError) else str(exc)
     for error, pattern, say in RULES:
         found = isinstance(exc, error) and re.search(pattern, message or "", re.DOTALL)
@@ -105,6 +109,58 @@ def _no_attribute(exc):
     # 5 has no append, however it is spelt.
     misspelt = type(obj).__name__ not in KINDS or difflib.get_close_matches(name, dir(obj))
     return f"{said} {CHECK_THE_SPELLING}" if misspelt else said
+
+
+# ---------------------------------------------------------------- SQL
+
+SQL_WORDS = ["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "INTO", "VALUES", "FROM", "WHERE",
+             "GROUP", "ORDER", "HAVING", "LIMIT", "JOIN", "TABLE", "DISTINCT", "BETWEEN"]
+STATEMENTS = {"SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "WITH"}
+
+
+def _nearest(name, names):
+    """The name that was most likely meant, however its capitals are."""
+    lower = {n.lower(): n for n in names}
+    found = difflib.get_close_matches(name.lower(), lower, n=1, cutoff=0.7)
+    return lower[found[0]] if found else None
+
+
+def _sql(message, tables):
+    if found := re.search(r"^table \W?(\w+)\W? already exists", message):
+        return ("The table is in the database already, perhaps from an earlier run of this cell. To make it afresh each time, "
+                f"put this line first:  DROP TABLE IF EXISTS {found[1]};")
+    if found := re.search(r"^no such table: (.+)", message):
+        if not tables:
+            return "The database has no tables yet. Run the cell that makes them first."
+        meant = _nearest(found[1], tables)
+        return f"Did you mean {meant}?" if meant else (
+            f"The database has {_these(tables, 'table')}. If a cell above makes {found[1]}, run that cell first.")
+    if found := re.search(r"^no such column: (?:\w+\.)?\W?(\w+)", message):
+        name = found[1]
+        meant = _nearest(name, [column for columns in tables.values() for column in columns])
+        return f"Did you mean {meant}?" if meant else (
+            f"No table used here has a column called {name}. If {name} is text to look for, put it in single quotes: '{name}'")
+    if found := re.search(r"^table (\w+) has \d+ columns? but \d+ values? were supplied", message):
+        columns = ", ".join(tables.get(found[1], [])) or "its columns"
+        return (f"Each row needs a value for every column, in this order: {columns}. To fill only some, "
+                f"name them after the table, in brackets: INSERT INTO {found[1]} (…) VALUES (…)")
+    if message.startswith("incomplete input"):
+        return "The statement stops before it is finished. A bracket may not be closed."
+    if message.startswith("unrecognized token"):
+        return "A quote mark may be missing. Text goes between two single quotes: 'like this'"
+    if found := re.search(r'^near "(.+)": syntax error', message):
+        word = found[1].upper()
+        if word in STATEMENTS:
+            return f"If {word} begins a new statement, the one before it has to end with a ;"
+        meant = None if word in SQL_WORDS else _nearest(word, SQL_WORDS)
+        return f"Did you mean {meant}?" if meant else (
+            f"SQL lost its way at {found[1]}. The mistake is there or just before it: a word or a comma left out, one too many, or a spelling.")
+    return ""
+
+
+def _these(names, what):
+    names = sorted(names)
+    return f"one {what}, {names[0]}" if len(names) == 1 else f"these {what}s: {', '.join(names)}"
 
 
 # ---------------------------------------------------------------- values of the wrong kind
@@ -302,6 +358,7 @@ RULES = [
     (ZeroDivisionError, "", "A number was divided by zero somewhere on this line."),
     (RecursionError, "", "A function went on calling itself and never stopped. It needs a case in which it returns without calling itself."),
 
-    (sqlite3.OperationalError, r"no such table", "That table doesn't exist yet. Run the cell that makes it, or check the spelling."),
-    (sqlite3.OperationalError, r"syntax error", "SQL couldn't read the statement near the word it names. Check commas and quote marks."),
+    (ValueError, r"^Table '(.+)' already exists", lambda table:   # pandas's to_sql
+     "The table is in the database already, perhaps from an earlier run. To put this one in its place, "
+     'add if_exists="replace" inside the brackets of to_sql().'),
 ]

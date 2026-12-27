@@ -525,9 +525,11 @@ body.dragging-cell, body.dragging-cell * { cursor: grabbing !important; user-sel
   padding-left: 1.4rem; border-radius: 0 var(--radius) 0 0; --behind: var(--paper-sunk);
 }
 .cell[data-kind="text"] .cell-corner, .cell[data-kind="web"] .cell-corner { --behind: var(--paper); }
-/* Always there, over the first line's own box: on a short line it is the colour
-   that is there already. On the cursor's line it is that line's. */
-.cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
+/* The first line stops before the label, and goes on underneath. */
+.cell:is([data-kind="python"], [data-kind="sql"], [data-kind="javascript"]) .cell-editor .cm-lineWrapping > .cm-line:first-child { padding-right: calc(var(--corner, 5) * 1rem) !important; }
+.cell[data-kind="javascript"] { --corner: 6.8; }
+/* With long lines not folded, code goes under it, and fades. */
+.cell:not(:has(.cm-lineWrapping)) .cell-corner::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0.35rem; height: calc(var(--code-line) * var(--code-size)); background: linear-gradient(to right, transparent, var(--behind) 1.2rem); pointer-events: none; }
 .cell:has(.cm-activeLine:first-child) .cell-corner { --behind: color-mix(in srgb, var(--accent-wash) 55%, var(--paper-sunk)); }
 /* A Web cell has its tabs there, not code. */
 .cell[data-kind="web"] .cell-corner::before { display: none; }

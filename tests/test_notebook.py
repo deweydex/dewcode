@@ -183,7 +183,7 @@ def test_sql_cells_share_one_database_with_python(page):
     missing = add_cell(page, "sql", "SELECT * FROM pupils;")
     run(page, missing)
     assert "no such table" in output(missing)
-    assert "doesn't exist yet" in missing.locator(".hint").inner_text()
+    assert "one table, t." in missing.locator(".hint").inner_text()
 
 
 @needs_python

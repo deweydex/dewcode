@@ -653,6 +653,15 @@ def _table(columns, rows, limit: int = 200) -> dict:
             "text/plain": text}
 
 
+def _tables() -> dict[str, list[str]]:
+    """The tables in db, each with the names of its columns."""
+    try:
+        names = [name for (name,) in db.execute("select name from sqlite_master where type in ('table', 'view') and name not like 'sqlite_%'")]
+        return {name: [column for (column,) in db.execute("select name from pragma_table_info(?)", (name,))] for name in names}
+    except sqlite3.Error:   # the student has closed it
+        return {}
+
+
 # ---------------------------------------------------------------- errors
 
 def _report(exc: BaseException, sql: bool = False) -> None:
@@ -662,7 +671,7 @@ def _report(exc: BaseException, sql: bool = False) -> None:
                         "text": "Stopped.", "hint": ""})
         return
     if sql:
-        text = f"{type(exc).__name__}: {exc}"
+        text = str(exc)
     else:
         te = traceback.TracebackException(type(exc), exc, exc.__traceback__)
         # Only the student's own lines, in modules of theirs too: dewcode's and Pyodide's frames say nothing to them.
@@ -671,7 +680,8 @@ def _report(exc: BaseException, sql: bool = False) -> None:
         )
         text = "".join(te.format()).rstrip()
     _send("error", {"ename": type(exc).__name__, "evalue": str(exc),
-                    "text": text, "hint": hint_for(exc, in_file=bool(_file), missed=_missed)})
+                    "text": text, "hint": hint_for(exc, in_file=bool(_file), missed=_missed,
+                                                  tables=_tables() if isinstance(exc, sqlite3.Error) else None)})
 
 
 # ---------------------------------------------------------------- the panel
