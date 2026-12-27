@@ -108,6 +108,34 @@ def test_pressing_a_thing_on_the_page_gathers_its_lines_from_the_three_tabs(page
     expect(cell.locator(".web-pane:visible")).to_have_count(1)
 
 
+def test_the_name_of_what_is_pressed_hides_none_of_the_words_around_it(page):
+    page.set_viewport_size({"width": 1440, "height": 900})
+    new_notebook(page)
+    cell = add_cell(page, "web", "<h1><i>Tides</i></h1>\n<p><i>High at 07:42</i></p>\n<button>Next</button>\n<p><i>One</i> <b>bold</b> <i>word</i></p>", "* { margin: 2px; line-height: 2; }")
+    cell.get_by_role("button", name="Show on the Canvas", exact=True).click()
+    there = made(page.locator("#panel"))
+    page.locator("#panel").get_by_role("button", name="Point and change").click()
+
+    def words():
+        return [one.screenshot() for one in there.locator("i").all()]
+    def right_of_the_button():
+        box = there.get_by_role("button").bounding_box()
+        return page.screenshot(clip={"x": box["x"] + box["width"] + 8, "y": box["y"], "width": 20, "height": box["height"]})
+    clear, empty = words(), right_of_the_button()
+    # A heading at the top of the page, a button close under some words, and one word of a line.
+    for pressed in ("h1", "button", "b"):
+        press_in_page(there.locator(pressed))
+        cell.get_by_role("tab", name=pressed, exact=True).wait_for()
+        if pressed == "button":
+            assert right_of_the_button() != empty   # where its name is
+        page.mouse.move(720, 5)
+        for _ in range(20):
+            if words() == clear:
+                break
+            page.wait_for_timeout(50)
+        assert words() == clear, pressed
+
+
 def test_a_page_runs_by_itself_in_the_browser_it_was_made_in_and_waits_everywhere_else(page, cell, tmp_path):
     page.wait_for_selector(".saved-note:visible:text('Saved in ')")
     page.reload()

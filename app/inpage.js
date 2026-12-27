@@ -63,16 +63,18 @@ function inPage(start) {
   let measure = null;    // while a size is being changed: { selector, property }
   let writing = null;    // the element whose words are being typed
 
+  const EDGE = 2;       // how thick an outline is. It is close around a thing, to leave the lines over and under that whole
+  const TALL = 20;      // and a name on it
   const ACCENT = "#e07a2f";
   const LIGHT = "#ff9d5c";
-  const TAG = "font: 700 13px/20px ui-monospace, Menlo, Consolas, monospace; color: #1b1206; padding: 0 6px; white-space: nowrap";
+  const TAG = `font: 700 13px/${TALL}px ui-monospace, Menlo, Consolas, monospace; color: #1b1206; padding: 0 6px; white-space: nowrap`;
   const host = document.createElement("div");
   host.style.cssText = "all: initial; position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2147483647; pointer-events: none";
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `<style>
     div, b { position: absolute; box-sizing: border-box; pointer-events: none }
-    .chosen { outline: 2px solid ${ACCENT}; outline-offset: 2px }
-    .under { outline: 2px dashed ${ACCENT}; outline-offset: 2px }
+    .chosen { outline: ${EDGE}px solid ${ACCENT} }
+    .under { outline: ${EDGE}px dashed ${ACCENT} }
     .glow { outline: 2px solid ${ACCENT}; background: ${ACCENT}33 }
     .tag { ${TAG}; background: ${ACCENT} }
     .hatch { background: repeating-linear-gradient(135deg, ${LIGHT} 0 2px, ${LIGHT}40 2px 7px); outline: 1px solid ${LIGHT} }
@@ -81,7 +83,8 @@ function inPage(start) {
   </style><section></section>`;
   const all = root.querySelector("section");
 
-  const place = (element) => { const box = element.getBoundingClientRect(); return { x: box.left + scrollX, y: box.top + scrollY, w: box.width, h: box.height }; };
+  const onPage = (box) => ({ x: box.left + scrollX, y: box.top + scrollY, w: box.width, h: box.height });
+  const place = (element) => onPage(element.getBoundingClientRect());
   function put(kind, x, y, w, h, words) {
     const box = document.createElement("div");
     box.className = kind;
@@ -91,21 +94,79 @@ function inPage(start) {
     return box;
   }
   const nameOf = (element) => element.localName + (element.id ? `#${element.id}` : element.classList.length ? `.${element.classList[0]}` : "");
-  function outline(element, kind) {
-    const { x, y, w, h } = place(element);
-    put(kind, x, y, w, h);
-    put("tag", x - 4, y > 26 ? y - 24 : y + 2, null).textContent = nameOf(element);
+
+  // How much of one box another covers.
+  const covers = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  // What there is to read, look at or press where these boxes are: lines of
+  // words, without the little room that a line has over and under them, pictures
+  // and controls. On a great page it isn't looked for.
+  const SOLID = "img, svg, video, canvas, iframe, object, input, button, select, textarea, progress, meter";
+  function seenAt(boxes) {
+    const inside = document.body?.getElementsByTagName("*") || [];
+    if (!inside.length || inside.length > 3000) return [];
+    const range = document.createRange();
+    return [document.body, ...inside].flatMap((element) => {
+      const its = place(element);
+      if (!boxes.some((box) => covers(box, its)) || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
+      if (element.matches(SOLID)) return [its];
+      return [...element.childNodes].filter((node) => node.nodeType === 3 && node.data.trim()).flatMap((node) => {
+        range.selectNodeContents(node);
+        return [...range.getClientRects()].map(onPage).map(({ x, y, w, h }) => ({ x, y: y + 2, w, h: h - 4 }));
+      });
+    });
   }
 
+  // Where a name this wide goes on an outline: at the first of its corners and
+  // sides where it hides nothing, in sight if it can be. Where all of them hide
+  // something, the one that hides least, and hides is not 0.
+  function spotFor(thing, wide, names) {
+    const { x, y, w, h } = thing;
+    const [most, foot] = [document.documentElement.scrollWidth - wide, document.documentElement.scrollHeight - TALL];
+    const [over, below] = [y - EDGE - TALL, y + h + EDGE];
+    const left = Math.max(0, x - EDGE);
+    const right = Math.min(most, x + w + EDGE - wide);
+    const level = h < 2 * TALL ? y + (h - TALL) / 2 : y - EDGE;
+    const spots = [
+      [left, over], [right, Math.max(0, y - EDGE)], [right, Math.min(foot, below - TALL)], [right, over],
+      [x + w + EDGE, level], [left, below], [right, below], [x - EDGE - wide, level],
+    ].map(([at, down]) => ({ x: at, y: down, w: wide, h: TALL })).filter((spot) => spot.x >= 0 && spot.x <= most && spot.y >= 0 && spot.y <= foot);
+    // A name inside a small thing hides that.
+    const seen = [...seenAt(spots), ...names, ...(w < wide * 3 ? [thing] : [])];
+    for (const spot of spots) spot.hides = seen.reduce((sum, one) => sum + covers(spot, one), 0);
+    const inSight = (spot) => spot.y >= scrollY && spot.y + TALL <= scrollY + innerHeight;
+    const free = spots.filter((spot) => !spot.hides);
+    return free.find(inSight) || free[0] || spots.sort((a, b) => a.hides - b.hides)[0] || { ...thing, hides: 1 };
+  }
+
+  // names: where those drawn already are. A name that has to hide something is
+  // there only while the pointer is over its thing: once that has been pressed,
+  // its name is over the code too.
+  function outline(element, kind, names) {
+    const thing = place(element);
+    // All four sides of it are on the page, for something at the page's edge too.
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    const [x, y] = [Math.max(EDGE, thing.x), Math.max(EDGE, thing.y)];
+    put(kind, x, y, Math.min(scrollWidth - EDGE, thing.x + thing.w) - x, Math.min(scrollHeight - EDGE, thing.y + thing.h) - y);
+    attach();   // or the name has no size
+    const tag = put("tag", 0, 0, null);
+    tag.textContent = nameOf(element);
+    const spot = spotFor(thing, tag.offsetWidth, names);
+    if (spot.hides && (writing || element !== under)) { tag.remove(); return; }
+    Object.assign(tag.style, { left: `${spot.x}px`, top: `${spot.y}px` });
+    names.push(spot);
+  }
+
+  const attach = () => { if (!host.isConnected) document.documentElement.append(host); };
   function draw() {
     all.replaceChildren();
     if (measure) drawMeasure();
     else {
       for (const element of glow.slice(0, 60)) { const { x, y, w, h } = place(element); put("glow", x, y, w, h); }
-      if (pointing && chosen?.isConnected) outline(chosen, "chosen");
-      if (pointing && under?.isConnected && under !== chosen && !writing) outline(under, "under");
+      const names = [];
+      if (pointing && chosen?.isConnected) outline(chosen, "chosen", names);
+      if (pointing && under?.isConnected && under !== chosen && !writing) outline(under, "under", names);
     }
-    if (all.children.length) { if (!host.isConnected) document.documentElement.append(host); } else host.remove();
+    if (all.children.length) attach(); else host.remove();
   }
 
   // While a size is being changed, the page shows which size it is.
@@ -186,7 +247,6 @@ function inPage(start) {
     draw();
     say("under", about(element, false));
   }, true);
-  document.addEventListener("pointerleave", () => { if (under) { under = null; draw(); say("under", { n: null }); } });
   // While things are being pointed at, a press chooses, and the page's own
   // buttons and links wait.
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "submit"]) {
@@ -339,6 +399,8 @@ function inPage(start) {
       if (!pointing) finish();
       under = null;
       draw();
+    } else if (data.kind === "away") {
+      if (under) { under = null; draw(); say("under", { n: null }); }
     } else if (data.kind === "choose") {
       const element = numbered.get(data.n) || null;
       finish();
